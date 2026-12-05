@@ -1,0 +1,31 @@
+# Ratchet UI
+
+A web UI to manage Ratchet Server (`~/projects/ratchet-relay/ratchet-server`), used by teams as a shared service. Design notes and the state of the work are outside this repo, in `~/projects/claude-files/ratchet-ui/`: `context.md` (START HERE), `backend.md` (the backend design), and one file per phase (`u1.md`, ...).
+
+## Layout
+
+A Maven multi-module build. The root `pom.xml` is `ratchet-ui-parent` (plugin versions, Java release, shared rules). Modules, in build order:
+
+- `ratchet-ui-frontend/`: the single-page app, built with Vite and npm through the Maven build; packaged as a jar holding the built files under `META-INF/resources/`.
+- `ratchet-ui-backend/`: the Spring Boot application (package `com.ratchetrelay.ui`). Depends on the frontend jar, so the one boot jar serves the app.
+- `ratchet-ui-e2e/`: browser tests against the packaged jar; never deployed.
+
+The backend talks to Ratchet servers only through the Java SDK (`com.ratchetrelay:ratchet-sdk`), never through the CLI tools.
+
+## Working rules
+
+- Never run `git commit` or `git push`. The owner commits. Give one commit message per batch of work.
+- Discuss before building. A new REST endpoint, table, public interface or module, or a change to the agreed design in `backend.md`, is agreed with the owner first. Take the agreed option for anything already decided.
+- Work in phases (`backend.md` section 13), each in slices that fit one session.
+- Never change the Java SDK or the server repositories from here: other sessions own them. Write the prompt for that session instead.
+
+## Code rules
+
+- Java 25 (`maven.compiler.release` 25), Spring Boot 4.2, Maven.
+- Never use `var`. Write every type.
+- Services are interfaces; values are final classes. Builders are nested final classes. The one exception: REST request and response bodies are records.
+- Unchecked exceptions only.
+- Storage through JDBC (`JdbcClient`) and Flyway; no JPA. SQL must run on both SQLite and PostgreSQL; a database-specific migration only where unavoidable.
+- Secrets (keys, tokens, passwords, client secrets) never reach a log, an exception message, an audit record or a REST response. Tokens are stored only as hashes.
+- REST under `/api`, JSON, errors as RFC 9457 problem details.
+- Name no other messaging product anywhere in code, Javadoc, comments, POMs or commit messages.

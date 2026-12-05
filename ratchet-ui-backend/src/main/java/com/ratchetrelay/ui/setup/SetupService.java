@@ -1,0 +1,83 @@
+package com.ratchetrelay.ui.setup;
+
+import com.ratchetrelay.ui.store.DatabaseConfig;
+import com.ratchetrelay.ui.store.DatabaseProbe;
+import java.util.Optional;
+
+/**
+ * The installation wizard. Steps run in order; a step set by a property or environment variable is a
+ * preset, applied by itself and never changed here. State lives in memory until the database step,
+ * then in the bootstrap file and the {@code install} table.
+ */
+public interface SetupService {
+
+    /**
+     * Where setup stands.
+     *
+     * @return the status
+     */
+    SetupStatus status();
+
+    /**
+     * Whether setup finished (the app then serves everything).
+     *
+     * @return true when finished
+     */
+    boolean isDone();
+
+    /**
+     * Checks a setup token; failures are counted per client.
+     *
+     * @param token  what the installer typed
+     * @param client the client address
+     * @return the answer
+     */
+    TokenCheck checkToken(String token, String client);
+
+    /**
+     * The public URL, once known.
+     *
+     * @return the URL
+     */
+    Optional<PublicUrl> publicUrl();
+
+    /**
+     * Step 2.
+     *
+     * @param url the public URL
+     * @return the URL in its normal form
+     * @throws SetupException when invalid, preset, or the database step is done (the URL is then fixed)
+     */
+    PublicUrl setPublicUrl(String url);
+
+    /**
+     * Tests a database for step 3; writes nothing.
+     *
+     * @param config the database
+     * @return what the test found
+     */
+    DatabaseProbe testDatabase(DatabaseConfig config);
+
+    /**
+     * The SQLite database in the data directory.
+     *
+     * @return its config
+     */
+    DatabaseConfig sqliteInDataDirectory();
+
+    /**
+     * Step 3: opens the database, runs the migrations, writes the bootstrap file.
+     *
+     * @param config the database
+     * @throws SetupException out of order, preset, done, or the database cannot be used
+     */
+    void setDatabase(DatabaseConfig config);
+
+    /**
+     * Step 4: puts the master key in use and stores its check value.
+     *
+     * @param choice where the key is
+     * @throws SetupException out of order, preset, done, or no usable key
+     */
+    void setMasterKey(MasterKeyChoice choice);
+}

@@ -1,0 +1,19 @@
+package com.ratchetrelay.ui.store;
+
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+/** The database and its repositories. */
+@Configuration(proxyBeanMethods = false)
+public class StoreConfiguration {
+
+    @Bean(destroyMethod = "close")
+    PooledDatabase database() {
+        return new PooledDatabase();
+    }
+
+    @Bean
+    InstallRepository installRepository(Database database) {
+        return new JdbcInstallRepository(database);
+    }
+}
