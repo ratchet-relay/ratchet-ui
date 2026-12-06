@@ -9,6 +9,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserRequest;
 import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserService;
+import org.springframework.security.oauth2.client.userinfo.DefaultOAuth2UserService;
 import org.springframework.security.oauth2.client.userinfo.OAuth2UserService;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.core.OAuth2Error;
@@ -27,6 +28,9 @@ final class OidcSignInService implements OAuth2UserService<OidcUserRequest, Oidc
     private final SignInGate gate;
 
     OidcSignInService(LoginMethods methods, SignIns signIns, SignInGate gate) {
+        DefaultOAuth2UserService userInfo = new DefaultOAuth2UserService();
+        userInfo.setRestOperations(ProviderHttp.userInfo());
+        delegate.setOauth2UserService(userInfo);
         this.methods = methods;
         this.signIns = signIns;
         this.gate = gate;

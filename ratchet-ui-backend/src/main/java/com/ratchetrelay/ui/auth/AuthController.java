@@ -37,9 +37,11 @@ public class AuthController {
     private final SignInGate gate;
     private final UserRepository users;
     private final SecurityContextRepository contexts;
+    private final UiAdmins admins;
 
     AuthController(LoginMethods loginMethods, RegistrationSettings registration, SetupService setup, SignIns signIns,
-                   SignInGate gate, UserRepository users, SecurityContextRepository contexts) {
+                   SignInGate gate, UserRepository users, SecurityContextRepository contexts, UiAdmins admins) {
+        this.admins = admins;
         this.loginMethods = loginMethods;
         this.registration = registration;
         this.setup = setup;
@@ -75,7 +77,7 @@ public class AuthController {
         requireLocal();
         AppUser user = signIns.local(body.userName(), body.password(), request.getRemoteAddr());
         Sessions.signIn(user, request, response, contexts);
-        return SessionResponse.of(user, Sessions.hasSetup(current), users, loginMethods);
+        return SessionResponse.of(user, current, users, loginMethods, admins);
     }
 
     /** Local registration, once setup is finished (the first account is wizard step 8). Signs in. */
@@ -90,7 +92,7 @@ public class AuthController {
         AppUser user = signIns.registerLocal(body.userName(), body.password(), body.name(), SignInMode.NORMAL);
         Sessions.signIn(user, request, response, contexts);
         return ResponseEntity.status(HttpStatus.CREATED)
-            .body(SessionResponse.of(user, Sessions.hasSetup(current), users, loginMethods));
+            .body(SessionResponse.of(user, current, users, loginMethods, admins));
     }
 
     private void requireLocal() {

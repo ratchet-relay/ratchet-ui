@@ -13,6 +13,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -21,16 +22,19 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
  * Keeps a signed-in session in step with its user, at each request: a user disabled or gone ends the
- * session (the request goes on signed out); a user approved or set back to pending gets the authorities
- * of its new state. Part of the security filter chain, not a bean.
+ * session (the request goes on signed out); otherwise the session gets the authorities of the user as it
+ * is now: its state, whether it must change its password (an admin set it), and whether {@link UiAdmins}
+ * names it. Part of the security filter chain, not a bean.
  */
 final class SessionUserFilter extends OncePerRequestFilter {
 
     private final UserRepository users;
+    private final UiAdmins admins;
     private final SecurityContextRepository contexts;
 
-    SessionUserFilter(UserRepository users, SecurityContextRepository contexts) {
+    SessionUserFilter(UserRepository users, UiAdmins admins, SecurityContextRepository contexts) {
         this.users = users;
+        this.admins = admins;
         this.contexts = contexts;
     }
 
@@ -49,9 +53,14 @@ final class SessionUserFilter extends OncePerRequestFilter {
                 }
             } else {
                 boolean setup = Sessions.hasSetup(current);
-                List<GrantedAuthority> expected = Sessions.authorities(user.get().state(), setup);
+                long id = user.get().id();
+                boolean active = user.get().state() == UserState.ACTIVE;
+                boolean mustChange = active && users.mustChangePassword(id);
+                boolean admin = active && !mustChange && admins.isAdmin(id);
+                List<GrantedAuthority> expected = Sessions.authorities(user.get().state(), mustChange, admin, setup);
                 if (!names(expected).equals(names(current.getAuthorities()))) {
-                    Sessions.save(Sessions.authentication(user.get(), setup), request, response, contexts);
+                    Sessions.save(UsernamePasswordAuthenticationToken.authenticated(new SessionUser(id), null,
+                        expected), request, response, contexts);
                 }
             }
         }

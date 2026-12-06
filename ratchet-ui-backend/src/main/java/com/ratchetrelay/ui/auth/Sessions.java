@@ -39,16 +39,38 @@ public final class Sessions {
     }
 
     /**
-     * The authorities of a signed-in user.
+     * The authorities of a signed-in user at sign-in. The admin and password-change authorities are worked
+     * out at each request after it ({@link SessionUserFilter}).
      *
      * @param state the user's state
      * @param setup whether the session keeps the setup authority
      * @return the authorities; none for a disabled user
      */
     public static List<GrantedAuthority> authorities(UserState state, boolean setup) {
+        return authorities(state, false, false, setup);
+    }
+
+    /**
+     * The authorities of a signed-in user.
+     *
+     * @param state      the user's state
+     * @param mustChange whether an admin set the password and the user has not changed it: an active user
+     *                   then holds {@link Authorities#PASSWORD_CHANGE} instead of {@link Authorities#USER}
+     * @param admin      whether {@link UiAdmins} names the user: an active user then also holds
+     *                   {@link Authorities#ADMIN}
+     * @param setup      whether the session keeps the setup authority
+     * @return the authorities; none for a disabled user
+     */
+    public static List<GrantedAuthority> authorities(UserState state, boolean mustChange, boolean admin,
+                                                     boolean setup) {
         List<GrantedAuthority> out = new ArrayList<>();
-        if (state == UserState.ACTIVE) {
+        if (state == UserState.ACTIVE && mustChange) {
+            out.add(new SimpleGrantedAuthority(Authorities.PASSWORD_CHANGE));
+        } else if (state == UserState.ACTIVE) {
             out.add(new SimpleGrantedAuthority(Authorities.USER));
+            if (admin) {
+                out.add(new SimpleGrantedAuthority(Authorities.ADMIN));
+            }
         } else if (state == UserState.PENDING) {
             out.add(new SimpleGrantedAuthority(Authorities.PENDING));
         }

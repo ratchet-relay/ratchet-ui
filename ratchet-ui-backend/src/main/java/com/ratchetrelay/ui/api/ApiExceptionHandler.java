@@ -25,7 +25,7 @@ public class ApiExceptionHandler {
         HttpStatus status = switch (e.reason()) {
             case INVALID -> HttpStatus.BAD_REQUEST;
             case NOT_FOUND -> HttpStatus.NOT_FOUND;
-            case EXISTS, PRESET -> HttpStatus.CONFLICT;
+            case EXISTS, PRESET, STATE, SELF, LAST_METHOD, NO_LOCAL_ACCOUNT -> HttpStatus.CONFLICT;
         };
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, e.getMessage());
         problem.setProperty("reason", e.reason().id());

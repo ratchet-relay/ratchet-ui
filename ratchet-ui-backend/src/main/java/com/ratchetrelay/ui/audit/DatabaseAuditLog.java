@@ -121,6 +121,16 @@ public final class DatabaseAuditLog implements AuditLog {
         return statement.query((rs, row) -> read(rs)).list();
     }
 
+    @Override
+    public int deleteBefore(Instant cut) {
+        if (!database.isOpen()) {
+            return 0;
+        }
+        return database.jdbc().sql("DELETE FROM audit_event WHERE occurred_at < :cut")
+            .param("cut", cut.toEpochMilli())
+            .update();
+    }
+
     /** Writes the events kept from before the database existed. Runs under the lock. */
     private void flushWaiting() {
         if (waiting.isEmpty() && dropped == 0) {

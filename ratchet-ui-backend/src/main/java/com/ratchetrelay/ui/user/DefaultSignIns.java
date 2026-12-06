@@ -26,6 +26,7 @@ public final class DefaultSignIns implements SignIns {
 
     private static final String SIGN_IN = "auth.sign-in";
     private static final String LOCAL = "local";
+    private static final String PASSWORD_CHANGE = "user.password-change";
 
     private final Database database;
     private final UserRepository users;
@@ -91,7 +92,8 @@ public final class DefaultSignIns implements SignIns {
         if (known.isPresent()) {
             AppUser user = requireNotDisabled(known.get(), identity);
             users.loginUsed(identity.provider(), identity.subject(), now);
-            return signedIn(updateProfile(user, identity), identity.method(), now);
+            Profile profile = updateProfile(user, identity);
+            return signedIn(profile.user, identity.method(), now, profile.emailTaken);
         }
         Optional<AppUser> holder = identity.emailVerified()
             ? users.findByVerifiedEmail(identity.email().orElseThrow()) : Optional.empty();
@@ -104,15 +106,18 @@ public final class DefaultSignIns implements SignIns {
                 .detail("method", identity.method())
                 .detail("by", "verified-email")
                 .build());
-            return signedIn(updateProfile(user, identity), identity.method(), now);
+            Profile profile = updateProfile(user, identity);
+            return signedIn(profile.user, identity.method(), now, profile.emailTaken);
         }
         UserState state = newUserState(mode, rules);
         String name = LocalAccountRules.displayName(identity.displayName().orElse(null),
             identity.email().orElse(identity.subject()));
-        AppUser user = users.create(name, identity.email().orElse(null), identity.emailVerified(), state, now);
+        String email = identity.email().orElse(null);
+        boolean taken = email != null && !mayHold(null, email, identity.emailVerified());
+        AppUser user = users.create(name, taken ? null : email, identity.emailVerified(), state, now);
         users.addLogin(user.id(), identity.method(), identity.provider(), identity.subject(), now);
         registered(user, identity.method(), mode);
-        return signedIn(user, identity.method(), now);
+        return signedIn(user, identity.method(), now, taken);
     }
 
     @Override
@@ -137,7 +142,7 @@ public final class DefaultSignIns implements SignIns {
                 AppUser user = users.create(shown, null, false, state, now);
                 users.addCredential(user.id(), name, hash, now);
                 registered(user, LOCAL, mode);
-                return signedIn(user, LOCAL, now);
+                return signedIn(user, LOCAL, now, false);
             }));
         } catch (DuplicateKeyException e) {
             throw taken();
@@ -188,7 +193,7 @@ public final class DefaultSignIns implements SignIns {
             if (encoder.upgradeEncoding(found.passwordHash())) {
                 users.setPasswordHash(user.id(), encoder.encode(password), now);
             }
-            return signedIn(user, LOCAL, now);
+            return signedIn(user, LOCAL, now, false);
         });
     }
 
@@ -220,43 +225,117 @@ public final class DefaultSignIns implements SignIns {
         }
     }
 
-    private AppUser signedIn(AppUser user, String method, Instant now) {
+    @Override
+    public void changePassword(long userId, String currentPassword, String newPassword, String client) {
+        String userName = users.localUserName(userId).orElseThrow(() -> new RefusedException(
+            RefusedException.Reason.NO_LOCAL_ACCOUNT, "this account has no password: it signs in through a login method"));
+        if (!byName.allowed(userName) || !byClient.allowed(client)) {
+            audit.record(AuditEvent.builder(PASSWORD_CHANGE, AuditOutcome.DENIED).userId(userId)
+                .target(Long.toString(userId)).client(client).error("too many wrong passwords; wait a minute").build());
+            throw new SignInRefusedException(SignInRefusedException.Reason.LIMITED,
+                "too many wrong passwords; wait a minute");
+        }
+        LocalCredential credential = users.findCredential(userName).orElseThrow();
+        boolean matches = currentPassword != null && LocalAccountRules.fits(currentPassword)
+            && encoder.matches(currentPassword, credential.passwordHash());
+        if (!matches) {
+            byName.failed(userName);
+            byClient.failed(client);
+            audit.record(AuditEvent.builder(PASSWORD_CHANGE, AuditOutcome.FAILED).userId(userId)
+                .target(Long.toString(userId)).client(client).error("wrong current password").build());
+            throw new SignInRefusedException(SignInRefusedException.Reason.WRONG_CREDENTIALS,
+                "the current password is wrong");
+        }
+        try {
+            LocalAccountRules.password(newPassword, userName);
+        } catch (IllegalArgumentException e) {
+            throw new RefusedException(RefusedException.Reason.INVALID, e.getMessage());
+        }
+        if (encoder.matches(newPassword, credential.passwordHash())) {
+            throw new RefusedException(RefusedException.Reason.INVALID, "the new password is the current one");
+        }
+        String hash = encoder.encode(newPassword);
+        database.inTransaction(() -> {
+            users.setPassword(userId, hash, false, clock.instant());
+            audit.record(AuditEvent.builder(PASSWORD_CHANGE, AuditOutcome.OK).userId(userId)
+                .target(Long.toString(userId)).client(client)
+                .detail("was-set-by-admin", credential.mustChange() ? "true" : null).build());
+            return null;
+        });
+    }
+
+    private AppUser signedIn(AppUser user, String method, Instant now, boolean emailTaken) {
         users.signedIn(user.id(), now);
         audit.record(AuditEvent.builder(SIGN_IN, AuditOutcome.OK)
             .userId(user.id())
             .target(method)
             .detail("state", user.state() == UserState.ACTIVE ? null : user.state().id())
+            .detail("email-taken", emailTaken ? "true" : null)
             .build());
         return users.find(user.id()).orElseThrow();
     }
 
     /**
      * Display name and e-mail from the provider. A verified address replaces the stored one unless another
-     * user holds it; an unverified one replaces only an unverified one (a verified address is not lost to
-     * a method that does not vouch for it).
+     * user holds it verified (it takes the address from an unverified holder); an unverified one replaces
+     * only an unverified one, and only when nobody else holds it (a verified address is not lost to a
+     * method that does not vouch for it).
      */
-    private AppUser updateProfile(AppUser user, ExternalIdentity identity) {
+    private Profile updateProfile(AppUser user, ExternalIdentity identity) {
         String name = LocalAccountRules.displayName(identity.displayName().orElse(null), user.displayName());
         String email = user.email().orElse(null);
         boolean verified = user.emailVerified();
+        boolean taken = false;
         Optional<String> given = identity.email();
         if (given.isPresent() && identity.emailVerified()) {
             if (!given.get().equals(email) || !verified) {
-                Optional<AppUser> holder = users.findByVerifiedEmail(given.get());
-                if (holder.isEmpty() || holder.get().id() == user.id()) {
+                if (mayHold(user.id(), given.get(), true)) {
                     email = given.get();
                     verified = true;
+                } else {
+                    taken = true;
                 }
             }
-        } else if (given.isPresent() && !verified) {
-            email = given.get();
+        } else if (given.isPresent() && !verified && !given.get().equals(email)) {
+            if (mayHold(user.id(), given.get(), false)) {
+                email = given.get();
+            } else {
+                taken = true;
+            }
         }
         if (!name.equals(user.displayName()) || !Objects.equals(email, user.email().orElse(null))
             || verified != user.emailVerified()) {
             users.updateProfile(user.id(), name, email, verified);
-            return users.find(user.id()).orElseThrow();
+            return new Profile(users.find(user.id()).orElseThrow(), taken);
         }
-        return user;
+        return new Profile(user, taken);
+    }
+
+    /**
+     * Whether a user may hold an address (one user per address). A verified claim takes the address from
+     * an unverified holder, audited as {@code user.email-released} on that holder.
+     *
+     * @param userId   the user, or null for one about to be made
+     * @param email    the address, stored form
+     * @param verified whether the claim is verified
+     * @return true when the user may store it
+     */
+    private boolean mayHold(Long userId, String email, boolean verified) {
+        Optional<AppUser> holder = users.findByEmail(email);
+        if (holder.isEmpty() || (userId != null && holder.get().id() == userId)) {
+            return true;
+        }
+        AppUser other = holder.get();
+        if (verified && !other.emailVerified()) {
+            users.updateProfile(other.id(), other.displayName(), null, false);
+            audit.record(AuditEvent.builder("user.email-released", AuditOutcome.OK)
+                .userId(other.id())
+                .target(Long.toString(other.id()))
+                .detail("reason", "verified-elsewhere")
+                .build());
+            return true;
+        }
+        return false;
     }
 
     private AppUser requireNotDisabled(AppUser user, ExternalIdentity identity) {
@@ -297,6 +376,18 @@ public final class DefaultSignIns implements SignIns {
             dummyHash = h;
         }
         return h;
+    }
+
+    /** A user after a profile update, and whether the provider's address was left out as another user's. */
+    private static final class Profile {
+
+        private final AppUser user;
+        private final boolean emailTaken;
+
+        private Profile(AppUser user, boolean emailTaken) {
+            this.user = user;
+            this.emailTaken = emailTaken;
+        }
     }
 
     private static RefusedException taken() {

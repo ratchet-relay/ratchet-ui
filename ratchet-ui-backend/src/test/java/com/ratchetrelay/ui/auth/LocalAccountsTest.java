@@ -149,7 +149,8 @@ class LocalAccountsTest {
             assertEquals(429, v4.post("/api/auth/login", login("root", PASSWORD)).status());
 
             // A disabled user, with the right password, is told so.
-            SignInFixture.setState(ui, registered.get("id").asLong(), "disabled");
+            SignInFixture.makeAdmin(ui);
+            expect(200, ui.post("/api/admin/users/" + registered.get("id").asLong() + "/disable", ""));
             assertEquals(401, frank.get("/api/session").status(), "the session ended");
 
             // The local method off: no sign-in, no registration.
@@ -175,7 +176,8 @@ class LocalAccountsTest {
                 "auth.sign-in:failed:-", "auth.sign-in:failed:" + frankId, "auth.sign-in:ok:" + frankId,
                 "auth.sign-in:failed:" + frankId, "auth.sign-in:failed:" + frankId, "auth.sign-in:failed:" + frankId,
                 "auth.sign-in:failed:" + frankId, "auth.sign-in:denied:-", "auth.sign-in:ok:1",
-                "auth.sign-in:failed:-", "auth.sign-in:failed:-", "auth.sign-in:failed:-", "auth.sign-in:denied:-"));
+                "auth.sign-in:failed:-", "auth.sign-in:failed:-", "auth.sign-in:failed:-", "auth.sign-in:denied:-",
+                "user.disable:ok:1"));
             assertEquals(expected, actions);
             AuditEvent unknownEvent = events.get(4);
             assertNull(unknownEvent.userId().orElse(null), "an unknown user name: a failure with no user");

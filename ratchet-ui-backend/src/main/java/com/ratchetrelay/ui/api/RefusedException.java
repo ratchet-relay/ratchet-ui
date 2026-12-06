@@ -3,7 +3,7 @@ package com.ratchetrelay.ui.api;
 import java.io.Serial;
 import java.util.Locale;
 
-/** A request the application refuses: bad input, nothing there, a clash, or a value set by a preset. */
+/** A request the application refuses: bad input, nothing there, a clash, a value set by a preset, a wrong state. */
 public final class RefusedException extends RuntimeException {
 
     @Serial
@@ -18,7 +18,15 @@ public final class RefusedException extends RuntimeException {
         /** Something by that name or of that kind exists (409). */
         EXISTS,
         /** A property or environment variable sets this; the UI does not change it (409). */
-        PRESET;
+        PRESET,
+        /** The target is not in a state that allows this, such as approving a user who is not pending (409). */
+        STATE,
+        /** An admin may not do this to their own account (409). */
+        SELF,
+        /** This would leave no enabled login method (409). */
+        LAST_METHOD,
+        /** The user has no local account (409). */
+        NO_LOCAL_ACCOUNT;
 
         /** @return the form in problem details, lower case */
         public String id() {

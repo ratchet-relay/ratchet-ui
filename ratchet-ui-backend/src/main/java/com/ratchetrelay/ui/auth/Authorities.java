@@ -9,6 +9,13 @@ public final class Authorities {
     public static final String USER = "USER";
     /** A signed-in user waiting for approval: only its own session. */
     public static final String PENDING = "PENDING";
+    /**
+     * An active user whose password an admin set: only its own session, the password change and sign-out,
+     * until it sets a new password. Held instead of {@link #USER}.
+     */
+    public static final String PASSWORD_CHANGE = "PASSWORD_CHANGE";
+    /** An active user that {@link UiAdmins} names: {@code /api/admin/**}. Held with {@link #USER}. */
+    public static final String ADMIN = "ADMIN";
 
     private Authorities() {
     }

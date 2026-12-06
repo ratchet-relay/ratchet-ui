@@ -8,8 +8,15 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Types;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import org.springframework.jdbc.core.RowCallbackHandler;
+import org.springframework.jdbc.core.simple.JdbcClient;
 
 /** The {@link UserRepository} over {@link Database#jdbc()}. */
 public final class JdbcUserRepository implements UserRepository {
@@ -58,6 +65,42 @@ public final class JdbcUserRepository implements UserRepository {
             .param("email", email)
             .query((rs, row) -> readUser(rs))
             .optional();
+    }
+
+    @Override
+    public Optional<AppUser> findByEmail(String email) {
+        return database.jdbc()
+            .sql("SELECT " + USER_COLUMNS + " FROM app_user WHERE email = :email")
+            .param("email", email)
+            .query((rs, row) -> readUser(rs))
+            .optional();
+    }
+
+    @Override
+    public List<AppUser> list(UserState state, Long afterId, int limit) {
+        StringBuilder sql = new StringBuilder("SELECT " + USER_COLUMNS + " FROM app_user WHERE id > :after");
+        if (state != null) {
+            sql.append(" AND state = :state");
+        }
+        sql.append(" ORDER BY id LIMIT ").append(Math.max(1, limit));
+        JdbcClient.StatementSpec statement = database.jdbc().sql(sql.toString())
+            .param("after", afterId == null ? 0L : afterId);
+        if (state != null) {
+            statement = statement.param("state", state.id());
+        }
+        return statement.query((rs, row) -> readUser(rs)).list();
+    }
+
+    @Override
+    public Map<Long, String> displayNames(Collection<Long> ids) {
+        Map<Long, String> out = new HashMap<>();
+        if (ids.isEmpty()) {
+            return out;
+        }
+        database.jdbc().sql("SELECT id, display_name FROM app_user WHERE id IN (:ids)")
+            .param("ids", new ArrayList<>(new HashSet<>(ids)))
+            .query((RowCallbackHandler) rs -> out.put(rs.getLong("id"), rs.getString("display_name")));
+        return out;
     }
 
     @Override
@@ -143,6 +186,58 @@ public final class JdbcUserRepository implements UserRepository {
             .param("at", at.toEpochMilli())
             .param("user", userId)
             .update();
+    }
+
+    @Override
+    public boolean setPassword(long userId, String passwordHash, boolean mustChange, Instant at) {
+        return database.jdbc()
+            .sql("UPDATE local_credential SET password_hash = :hash, must_change = :mustChange, updated_at = :at "
+                + "WHERE user_id = :user")
+            .param("hash", passwordHash)
+            .param("mustChange", mustChange)
+            .param("at", at.toEpochMilli())
+            .param("user", userId)
+            .update() == 1;
+    }
+
+    @Override
+    public boolean mustChangePassword(long userId) {
+        return database.jdbc().sql("SELECT must_change FROM local_credential WHERE user_id = :user")
+            .param("user", userId)
+            .query(Boolean.class)
+            .optional()
+            .orElse(false);
+    }
+
+    @Override
+    public boolean activate(long id, UserState from, long by, Instant at) {
+        return database.jdbc()
+            .sql("UPDATE app_user SET state = :active, approved_by = COALESCE(approved_by, :by), "
+                + "approved_at = COALESCE(approved_at, :at) WHERE id = :id AND state = :from")
+            .param("active", UserState.ACTIVE.id())
+            .param("by", by)
+            .param("at", at.toEpochMilli())
+            .param("id", id)
+            .param("from", from.id())
+            .update() == 1;
+    }
+
+    @Override
+    public boolean disable(long id) {
+        return database.jdbc().sql("UPDATE app_user SET state = :disabled WHERE id = :id AND state <> :disabled")
+            .param("disabled", UserState.DISABLED.id())
+            .param("id", id)
+            .update() == 1;
+    }
+
+    @Override
+    public boolean deletePending(long id) {
+        // One statement, so a user approved meanwhile is not deleted. Logins and the local account go by
+        // ON DELETE CASCADE (foreign keys are on for SQLite connections too, see PooledDatabase).
+        return database.jdbc().sql("DELETE FROM app_user WHERE id = :id AND state = :pending")
+            .param("id", id)
+            .param("pending", UserState.PENDING.id())
+            .update() == 1;
     }
 
     @Override

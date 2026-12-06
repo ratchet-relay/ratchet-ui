@@ -9,6 +9,7 @@ import com.ratchetrelay.ui.audit.AuditEvent;
 import com.ratchetrelay.ui.audit.AuditLog;
 import com.ratchetrelay.ui.audit.AuditOutcome;
 import com.ratchetrelay.ui.audit.AuditQuery;
+import com.ratchetrelay.ui.audit.AuditRetention;
 import com.ratchetrelay.ui.auth.FakeOidcProvider;
 import com.ratchetrelay.ui.auth.LoginMethods;
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres;
@@ -19,6 +20,8 @@ import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -26,6 +29,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import tools.jackson.databind.JsonNode;
 
 /**
  * The database step on PostgreSQL. Runs an embedded PostgreSQL (real binaries, no Docker), or the server
@@ -178,6 +182,61 @@ class PostgresSetupTest {
                 linked.get("/api/session").json().get("id").asLong(), "linked by the verified e-mail");
             assertEquals(1, ui.bean(AuditLog.class).find(AuditQuery.builder().action("user.login-linked").build())
                 .size());
+        }
+    }
+
+    @Test
+    void adminAndAuditOnPostgresql() throws SQLException {
+        String url = newDatabase();
+        try (FakeOidcProvider idp = FakeOidcProvider.start();
+             RunningUi ui = RunningUi.start(temp.resolve("data"))) {
+            idp.client("ratchet-ui", "s3cret-value");
+            ui.openSetupSession();
+            RunningUi.expect(200, ui.put("/api/setup/public-url", "{\"url\":\"" + ui.baseUrl() + "\"}"));
+            RunningUi.expect(200, ui.put("/api/setup/database", body(url, password)));
+            RunningUi.expect(200, ui.put("/api/setup/master-key", "{\"source\":\"file\"}"));
+            RunningUi.expect(201, ui.post("/api/setup/login-methods", "{\"kind\":\"oidc\",\"slug\":\"corp\","
+                + "\"issuer\":\"" + idp.issuer() + "\",\"clientId\":\"ratchet-ui\",\"clientSecret\":\"s3cret-value\"}"));
+            RunningUi.expect(201, ui.post("/api/setup/login-methods", "{\"kind\":\"local\"}"));
+            RunningUi.expect(200, ui.put("/api/setup/registration", "{\"mode\":\"approval\"}"));
+            RunningUi.expect(200, ui.put("/api/setup/recovery", "{\"clearAdminsByDefault\":false}"));
+            idp.nextUser(FakeOidcProvider.User.of("root", "root@example.com", true));
+            assertEquals("/", ui.browser().signIn("corp"));
+            ui.bean(Database.class).jdbc().sql("UPDATE install SET state = 'DONE' WHERE id = 1").update();
+            long root = ui.get("/api/session").json().get("id").asLong();
+            ui.admins().grant(root);
+
+            RunningUi.Browser grace = ui.freshClient();
+            long graceId = RunningUi.expect(201, grace.post("/api/auth/register",
+                "{\"userName\":\"grace\",\"password\":\"a long password here\"}")).json().get("id").asLong();
+            RunningUi.Browser henry = ui.freshClient();
+            long henryId = RunningUi.expect(201, henry.post("/api/auth/register",
+                "{\"userName\":\"henry\",\"password\":\"a long password here\"}")).json().get("id").asLong();
+            assertEquals(2, RunningUi.expect(200, ui.get("/api/admin/registrations")).json().size());
+            RunningUi.expect(200, ui.post("/api/admin/registrations/" + graceId + "/approve", ""));
+            RunningUi.expect(204, ui.post("/api/admin/registrations/" + henryId + "/refuse", ""));
+            assertTrue(ui.bean(UserRepository.class).findCredential("henry").isEmpty(), "gone with its user");
+            RunningUi.expect(204, ui.put("/api/admin/users/" + graceId + "/password",
+                "{\"password\":\"another long one\"}"));
+            assertTrue(grace.get("/api/session").json().get("mustChangePassword").asBoolean());
+            RunningUi.expect(204, grace.put("/api/session/password",
+                "{\"currentPassword\":\"another long one\",\"newPassword\":\"my fresh new secret\"}"));
+            assertEquals("disabled", RunningUi.expect(200, ui.post("/api/admin/users/" + graceId + "/disable", ""))
+                .json().get("state").asString());
+            assertEquals(2, ui.get("/api/admin/users").json().get("items").size());
+            RunningUi.expect(200, ui.put("/api/admin/settings", "{\"auditRetentionDays\":30}"));
+
+            JsonNode approvals = RunningUi.expect(200, ui.get("/api/admin/audit?action=user.&outcome=ok&user=" + root
+                + "&from=2000-01-01T00:00:00Z")).json().get("items");
+            assertEquals("user.disable", approvals.get(0).get("action").asString());
+            assertEquals(5, approvals.size(), "register (root itself), approve, refuse, password-set, disable: " + approvals);
+            assertEquals("User root", approvals.get(0).get("userName").asString());
+            AuditLog audit = ui.bean(AuditLog.class);
+            audit.record(AuditEvent.builder("test.old", AuditOutcome.OK)
+                .at(Instant.now().minus(Duration.ofDays(31))).build());
+            assertEquals(1, ui.bean(AuditRetention.class).deleteExpired());
+            assertEquals("1", audit.find(AuditQuery.builder().action("audit.retention").build()).get(0).details()
+                .get("deleted"));
         }
     }
 

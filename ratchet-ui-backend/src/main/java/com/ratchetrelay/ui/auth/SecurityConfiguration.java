@@ -31,8 +31,9 @@ import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 
 /**
  * Who may call what. The setup API needs a setup session; {@code /api/auth/*} is open (sign-in);
- * {@code /api/session} needs a session; every other {@code /api} path an active user (and, before setup
- * is finished, answers 503). OIDC and GitHub sign in through Spring Security's OAuth2 login, over client
+ * {@code /api/session} needs a session ({@code /api/session/audit} an active user); {@code /api/admin}
+ * a UI admin; every other {@code /api} path an active user (and, before setup is finished, answers 503).
+ * A user whose password an admin set holds neither until it sets a new one. OIDC and GitHub sign in through Spring Security's OAuth2 login, over client
  * registrations made from the login methods. CSRF: Spring Security's single-page-app pattern (the token
  * in the {@code XSRF-TOKEN} cookie, echoed in the {@code X-XSRF-TOKEN} header).
  */
@@ -61,7 +62,7 @@ public class SecurityConfiguration {
     SecurityFilterChain appChain(HttpSecurity http, SetupService setup, SecurityContextRepository contexts,
                                  LoginMethods methods, OidcDiscovery discovery, GitHubEndpoints github,
                                  SignIns signIns, SignInGate gate, UserRepository users, AuditLog audit,
-                                 SecureCookies secureCookies)
+                                 SecureCookies secureCookies, UiAdmins admins)
         throws Exception {
         LoginMethodRegistrations registrations = new LoginMethodRegistrations(methods, discovery, setup, github);
         OAuth2SignInResult result = new OAuth2SignInResult(contexts, audit);
@@ -73,7 +74,9 @@ public class SecurityConfiguration {
                 .requestMatchers("/api/setup/**").hasAuthority(Authorities.SETUP)
                 .requestMatchers(HttpMethod.GET, "/api/auth/methods").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/register").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/session/audit").hasAuthority(Authorities.USER)
                 .requestMatchers("/api/session", "/api/session/**").authenticated()
+                .requestMatchers("/api/admin", "/api/admin/**").hasAuthority(Authorities.ADMIN)
                 .requestMatchers("/api", "/api/**").hasAuthority(Authorities.USER)
                 .anyRequest().permitAll())
             .csrf(c -> c.spa().csrfTokenRepository(csrfTokens))
@@ -83,6 +86,7 @@ public class SecurityConfiguration {
                 .clientRegistrationRepository(registrations)
                 .authorizedClientRepository(new NoAuthorizedClients())
                 .loginPage("/")
+                .tokenEndpoint(t -> t.accessTokenResponseClient(ProviderHttp.tokenClient()))
                 .userInfoEndpoint(u -> u
                     .oidcUserService(new OidcSignInService(methods, signIns, gate))
                     .userService(new GitHubSignInService(github, signIns, gate)))
@@ -106,7 +110,7 @@ public class SecurityConfiguration {
                 .accessDeniedHandler((request, response, ex) ->
                     Problems.write(response, HttpStatus.FORBIDDEN, "not allowed, or the CSRF token is missing")))
             .addFilterBefore(new SetupModeFilter(setup), AuthorizationFilter.class)
-            .addFilterBefore(new SessionUserFilter(users, contexts), AuthorizationFilter.class);
+            .addFilterBefore(new SessionUserFilter(users, admins, contexts), AuthorizationFilter.class);
         return http.build();
     }
 

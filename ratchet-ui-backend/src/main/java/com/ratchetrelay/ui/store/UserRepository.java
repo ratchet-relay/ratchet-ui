@@ -5,13 +5,15 @@ import com.ratchetrelay.ui.user.LocalCredential;
 import com.ratchetrelay.ui.user.UserLogin;
 import com.ratchetrelay.ui.user.UserState;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
  * The {@code app_user}, {@code user_login} and {@code local_credential} tables. E-mail addresses and
  * user names come in their stored form (lower case). Writes that break a unique rule (a second user with
- * the same verified e-mail, a login or user name taken) throw Spring's {@code DuplicateKeyException}.
+ * the same e-mail, a login or user name taken) throw Spring's {@code DuplicateKeyException}.
  */
 public interface UserRepository {
 
@@ -46,6 +48,32 @@ public interface UserRepository {
      * @return the user
      */
     Optional<AppUser> findByVerifiedEmail(String email);
+
+    /**
+     * The user holding an e-mail, verified or not (at most one does).
+     *
+     * @param email the address, stored form
+     * @return the user
+     */
+    Optional<AppUser> findByEmail(String email);
+
+    /**
+     * Users in id order, a page at a time.
+     *
+     * @param state   only users in this state, or null for all
+     * @param afterId only ids above this one, or null from the start
+     * @param limit   at most this many
+     * @return the users
+     */
+    List<AppUser> list(UserState state, Long afterId, int limit);
+
+    /**
+     * The names shown of some users.
+     *
+     * @param ids the users
+     * @return the names by id; users that are gone are left out
+     */
+    Map<Long, String> displayNames(Collection<Long> ids);
 
     /**
      * A local account's credential.
@@ -112,6 +140,52 @@ public interface UserRepository {
      * @param at           now
      */
     void setPasswordHash(long userId, String passwordHash, Instant at);
+
+    /**
+     * Sets a new password.
+     *
+     * @param userId       the user
+     * @param passwordHash the hash
+     * @param mustChange   whether the user must set another at the next sign-in
+     * @param at           now
+     * @return false when the user has no local account
+     */
+    boolean setPassword(long userId, String passwordHash, boolean mustChange, Instant at);
+
+    /**
+     * Whether a user must set a new password before anything else.
+     *
+     * @param userId the user
+     * @return true when an admin set the password and the user has not changed it since
+     */
+    boolean mustChangePassword(long userId);
+
+    /**
+     * Makes a user active, recording who approved it when nobody had.
+     *
+     * @param id   the user
+     * @param from the state it must be in
+     * @param by   the admin
+     * @param at   now
+     * @return false when the user is gone or not in {@code from}
+     */
+    boolean activate(long id, UserState from, long by, Instant at);
+
+    /**
+     * Disables a user that is not disabled.
+     *
+     * @param id the user
+     * @return false when the user is gone or already disabled
+     */
+    boolean disable(long id);
+
+    /**
+     * Deletes a pending user with its logins and local account.
+     *
+     * @param id the user
+     * @return false when the user is gone or not pending
+     */
+    boolean deletePending(long id);
 
     /**
      * Updates what the provider says about a user.

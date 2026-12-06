@@ -29,7 +29,8 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * The whole application, started in this JVM on free ports over a data directory, with a browser-like
  * HTTP client that keeps cookies and sends the CSRF header as the single-page app does. More browsers
- * (each with its own cookies) come from {@link #freshClient()}.
+ * (each with its own cookies) come from {@link #freshClient()}. UI admins are whoever a test names through
+ * {@link #admins()} (the real check comes with certificates, U3).
  */
 public final class RunningUi implements AutoCloseable {
 
@@ -71,8 +72,8 @@ public final class RunningUi implements AutoCloseable {
         for (Map.Entry<String, Object> e : all.entrySet()) {
             args.add("--" + e.getKey() + "=" + e.getValue());
         }
-        ConfigurableApplicationContext context = new SpringApplicationBuilder(RatchetUiApplication.class)
-            .run(args.toArray(new String[0]));
+        ConfigurableApplicationContext context = new SpringApplicationBuilder(RatchetUiApplication.class,
+            TestAdminsSource.class).run(args.toArray(new String[0]));
         return new RunningUi(context, log);
     }
 
@@ -110,6 +111,11 @@ public final class RunningUi implements AutoCloseable {
     /** Opens a setup session with this run's token. */
     public void openSetupSession() {
         main.openSetupSession();
+    }
+
+    /** @return who the application takes for UI admins: nobody until a test grants it */
+    public TestUiAdmins admins() {
+        return context.getBean(TestUiAdmins.class);
     }
 
     public Reply get(String path) {

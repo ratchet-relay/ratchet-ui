@@ -70,14 +70,14 @@ final class SignInFixture {
     }
 
     /**
-     * Sets a user's state in the database (the admin endpoints come in U2c).
+     * Makes the default browser's signed-in user a UI admin (the real check comes with certificates, U3).
      *
-     * @param ui    the UI
-     * @param id    the user
-     * @param state pending, active or disabled
+     * @param ui the UI
+     * @return the admin's user id
      */
-    static void setState(RunningUi ui, long id, String state) {
-        ui.bean(Database.class).jdbc().sql("UPDATE app_user SET state = :state WHERE id = :id")
-            .param("state", state).param("id", id).update();
+    static long makeAdmin(RunningUi ui) {
+        long id = expect(200, ui.get("/api/session")).json().get("id").asLong();
+        ui.admins().grant(id);
+        return id;
     }
 }

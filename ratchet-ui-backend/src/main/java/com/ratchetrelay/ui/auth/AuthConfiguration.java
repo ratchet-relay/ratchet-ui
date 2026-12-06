@@ -61,4 +61,10 @@ public class AuthConfiguration {
     JwtDecoderFactory<ClientRegistration> idTokenDecoders() {
         return new IdTokenDecoders();
     }
+
+    /** Nobody until certificates exist (U3). */
+    @Bean
+    UiAdmins uiAdmins() {
+        return new NoUiAdmins();
+    }
 }

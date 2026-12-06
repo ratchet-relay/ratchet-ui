@@ -32,4 +32,9 @@ public class UserConfiguration {
                     PasswordEncoder encoder, AuditLog audit, Clock clock) {
         return new DefaultSignIns(database, users, registration, encoder, audit, clock);
     }
+
+    @Bean
+    UserAdmin userAdmin(Database database, UserRepository users, PasswordEncoder encoder, AuditLog audit, Clock clock) {
+        return new DefaultUserAdmin(database, users, encoder, audit, clock);
+    }
 }

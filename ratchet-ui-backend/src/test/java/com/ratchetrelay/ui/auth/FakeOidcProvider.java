@@ -21,6 +21,7 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
 import java.util.Base64;
 import java.util.Date;
 import java.util.LinkedHashMap;
@@ -55,6 +56,7 @@ public final class FakeOidcProvider implements AutoCloseable {
     private final Map<String, Grant> codes = new ConcurrentHashMap<>();
     private final Map<String, User> tokens = new ConcurrentHashMap<>();
     private final List<Map<String, String>> authorizeRequests = new CopyOnWriteArrayList<>();
+    private volatile Duration tokenDelay = Duration.ZERO;
 
     private FakeOidcProvider(HttpServer server, RSAKey key) {
         this.server = server;
@@ -103,6 +105,15 @@ public final class FakeOidcProvider implements AutoCloseable {
      */
     public void nextUser(User user) {
         nextUser.set(user);
+    }
+
+    /**
+     * Makes the token endpoint wait before it answers (a hung provider).
+     *
+     * @param delay the wait; zero for none
+     */
+    public void delayToken(Duration delay) {
+        this.tokenDelay = delay;
     }
 
     /**
@@ -186,6 +197,14 @@ public final class FakeOidcProvider implements AutoCloseable {
     }
 
     private void token(HttpExchange exchange) throws IOException {
+        Duration delay = tokenDelay;
+        if (!delay.isZero()) {
+            try {
+                Thread.sleep(delay);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
         Map<String, String> f = form(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
         String[] basic = basic(exchange.getRequestHeaders().getFirst("Authorization"));
         Grant grant = codes.remove(f.getOrDefault("code", ""));

@@ -1,5 +1,6 @@
 package com.ratchetrelay.ui.audit;
 
+import java.time.Instant;
 import java.util.List;
 
 /**
@@ -23,4 +24,12 @@ public interface AuditLog {
      * @return the events; empty before the database exists
      */
     List<AuditEvent> find(AuditQuery query);
+
+    /**
+     * Deletes events older than a time (the retention job).
+     *
+     * @param cut events before this time go
+     * @return how many went; 0 before the database exists
+     */
+    int deleteBefore(Instant cut);
 }

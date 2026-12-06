@@ -45,4 +45,17 @@ public interface SignIns {
      * @throws SignInRefusedException WRONG_CREDENTIALS, LIMITED or DISABLED
      */
     AppUser local(String userName, String password, String client);
+
+    /**
+     * A signed-in user changes its own password; clears "must change". Wrong current passwords count
+     * against the same limits as local sign-ins.
+     *
+     * @param userId          the user
+     * @param currentPassword the current password; never kept, logged or audited
+     * @param newPassword     the new password; never kept, logged or audited
+     * @param client          the client address
+     * @throws SignInRefusedException WRONG_CREDENTIALS or LIMITED
+     * @throws com.ratchetrelay.ui.api.RefusedException NO_LOCAL_ACCOUNT, or INVALID (rules, or the same password)
+     */
+    void changePassword(long userId, String currentPassword, String newPassword, String client);
 }

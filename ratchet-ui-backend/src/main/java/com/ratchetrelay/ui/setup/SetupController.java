@@ -4,8 +4,10 @@ import com.ratchetrelay.ui.api.RefusedException;
 import com.ratchetrelay.ui.auth.Authorities;
 import com.ratchetrelay.ui.auth.LoginMethod;
 import com.ratchetrelay.ui.auth.LoginMethodChange;
-import com.ratchetrelay.ui.auth.LoginMethodCheck;
 import com.ratchetrelay.ui.auth.LoginMethodKind;
+import com.ratchetrelay.ui.auth.LoginMethodRequest;
+import com.ratchetrelay.ui.auth.LoginMethodTestView;
+import com.ratchetrelay.ui.auth.LoginMethodView;
 import com.ratchetrelay.ui.auth.LoginMethods;
 import com.ratchetrelay.ui.auth.Sessions;
 import com.ratchetrelay.ui.store.UserRepository;
@@ -153,7 +155,7 @@ public class SetupController {
         if (body.kind() == null) {
             throw new RefusedException(RefusedException.Reason.INVALID, "kind is needed: oidc, github or local");
         }
-        LoginMethod created = loginMethods.create(change(body).kind(kind(body.kind())).slug(body.slug()).build());
+        LoginMethod created = loginMethods.create(body.change().kind(kind(body.kind())).slug(body.slug()).build());
         return ResponseEntity.status(HttpStatus.CREATED).body(view(created));
     }
 
@@ -161,7 +163,7 @@ public class SetupController {
     @PutMapping("/login-methods/{slug}")
     LoginMethodView updateLoginMethod(@PathVariable String slug, @RequestBody LoginMethodRequest body) {
         setup.requireStepOpen(SetupStep.LOGIN_METHODS);
-        LoginMethodChange.Builder change = change(body).slug(body.slug());
+        LoginMethodChange.Builder change = body.change().slug(body.slug());
         if (body.kind() != null) {
             change.kind(kind(body.kind()));
         }
@@ -178,10 +180,8 @@ public class SetupController {
 
     /** Step 5: tests a method now (OIDC: reads the discovery document). */
     @PostMapping("/login-methods/{slug}/test")
-    LoginMethodTestResponse testLoginMethod(@PathVariable String slug) {
-        LoginMethodCheck check = loginMethods.test(slug);
-        return new LoginMethodTestResponse(check.isOk(), check.problem().orElse(null),
-            check.provider().map(o -> o.authorizationEndpoint().toString()).orElse(null));
+    LoginMethodTestView testLoginMethod(@PathVariable String slug) {
+        return LoginMethodTestView.of(loginMethods.test(slug));
     }
 
     /** Step 6, read. */
@@ -244,20 +244,7 @@ public class SetupController {
     }
 
     private LoginMethodView view(LoginMethod m) {
-        String redirect = m.kind() == LoginMethodKind.LOCAL ? null
-            : setup.publicUrl().map(u -> u.value() + "/login/oauth2/code/" + m.slug()).orElse(null);
-        return new LoginMethodView(m.slug(), m.kind().id(), m.displayName(), m.clientId().orElse(null),
-            m.issuer().orElse(null), m.verifiesEmail(), m.enabled(), m.preset(), m.hasClientSecret(), redirect);
-    }
-
-    private static LoginMethodChange.Builder change(LoginMethodRequest body) {
-        return LoginMethodChange.builder()
-            .displayName(body.name())
-            .clientId(body.clientId())
-            .clientSecret(body.clientSecret())
-            .issuer(body.issuer())
-            .verifiesEmail(body.verifiesEmail())
-            .enabled(body.enabled());
+        return LoginMethodView.of(m, setup.publicUrl().map(PublicUrl::value).orElse(null));
     }
 
     private static LoginMethodKind kind(String id) {
@@ -334,30 +321,6 @@ public class SetupController {
 
     /** Step 4 input: {@code environment} or {@code file}. */
     record MasterKeyRequest(String source) {
-    }
-
-    /**
-     * Step 5 input. {@code kind}: oidc, github or local (fixed after create). {@code slug}: default from
-     * the name (oidc), {@code github}, {@code local}; fixed after create.
-     */
-    record LoginMethodRequest(String kind, String slug, String name, String clientId, String clientSecret,
-                              String issuer, Boolean verifiesEmail, Boolean enabled) {
-
-        @Override
-        public String toString() {
-            return "LoginMethodRequest{kind=" + kind + ", slug=" + slug + ", clientSecret="
-                + (clientSecret == null ? "none" : "(hidden)") + "}";
-        }
-    }
-
-    /** Step 5 output: a method, with the redirect URI to register at the provider; never the secret. */
-    record LoginMethodView(String slug, String kind, String name, String clientId, String issuer,
-                           boolean verifiesEmail, boolean enabled, boolean preset, boolean hasClientSecret,
-                           String redirectUri) {
-    }
-
-    /** Step 5 test result. */
-    record LoginMethodTestResponse(boolean ok, String problem, String authorizationEndpoint) {
     }
 
     /** Step 6 input: {@code mode} open or approval; {@code allowedDomains}, empty for any. */

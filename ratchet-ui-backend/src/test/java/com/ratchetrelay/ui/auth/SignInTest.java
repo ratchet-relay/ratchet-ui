@@ -14,6 +14,7 @@ import com.ratchetrelay.ui.audit.AuditLog;
 import com.ratchetrelay.ui.audit.AuditOutcome;
 import com.ratchetrelay.ui.audit.AuditQuery;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -151,11 +152,12 @@ class SignInTest {
             assertEquals(403, carol.get("/api/clusters").status(), "pending: only its own session");
             long id = session.get("id").asLong();
 
-            SignInFixture.setState(ui, id, "active");
+            SignInFixture.makeAdmin(ui);
+            expect(200, ui.post("/api/admin/registrations/" + id + "/approve", ""));
             assertEquals(404, carol.get("/api/clusters").status(), "approved: the next request has USER");
             assertEquals("active", carol.get("/api/session").json().get("state").asString());
 
-            SignInFixture.setState(ui, id, "disabled");
+            expect(200, ui.post("/api/admin/users/" + id + "/disable", ""));
             assertEquals(401, carol.get("/api/clusters").status(), "disabled: the session ended");
             assertEquals(401, carol.get("/api/session").status());
             assertEquals("/?signin=refused&reason=disabled", carol.signIn("corp"));
@@ -259,9 +261,11 @@ class SignInTest {
             assertNotEquals(root, other.get("id").asLong());
             assertEquals("pending", other.get("state").asString());
             assertFalse(other.get("emailVerified").asBoolean());
+            assertTrue(other.get("email").isNull(), "the address is root's: one user per address");
 
             // A disabled user is not linked to.
-            SignInFixture.setState(ui, erinId, "disabled");
+            SignInFixture.makeAdmin(ui);
+            expect(200, ui.post("/api/admin/users/" + erinId + "/disable", ""));
             idp.nextUser(FakeOidcProvider.User.of("erin-2", "erin@example.com", true));
             assertEquals("/?signin=refused&reason=disabled", ui.freshClient().signIn("corp"));
 
@@ -277,6 +281,66 @@ class SignInTest {
             assertEquals(3, registered.size(), "root, erin and the impostor");
             assertNotNull(ui.bean(AuditLog.class).find(AuditQuery.builder().action("setup.first-account").build())
                 .get(0).userId().orElse(null));
+        }
+    }
+
+    @Test
+    void oneUserPerAddress() {
+        try (RunningUi ui = SignInFixture.start(temp.resolve("data"), github)) {
+            SignInFixture.setupThroughRecovery(ui, idp, github, "open", List.of());
+            idp.nextUser(FakeOidcProvider.User.of("root", "root@example.com", true));
+            assertEquals("/", ui.browser().signIn("corp"));
+            SignInFixture.finishSetup(ui);
+
+            // An unverified address another user holds is not stored; the sign-in goes on.
+            RunningUi.Browser a = ui.freshClient();
+            github.nextUser(new FakeGitHub.User(201, "gh-a", null).email("root@example.com", true, false));
+            assertEquals("/", a.signIn("github"));
+            assertTrue(a.get("/api/session").json().get("email").isNull());
+
+            // A free unverified address is stored, until a verified sign-in claims it.
+            RunningUi.Browser b = ui.freshClient();
+            github.nextUser(new FakeGitHub.User(202, "gh-b", null).email("shared@example.com", true, false));
+            assertEquals("/", b.signIn("github"));
+            long bId = b.get("/api/session").json().get("id").asLong();
+            assertEquals("shared@example.com", b.get("/api/session").json().get("email").asString());
+            RunningUi.Browser c = ui.freshClient();
+            idp.nextUser(FakeOidcProvider.User.of("c", "shared@example.com", true));
+            assertEquals("/", c.signIn("corp"));
+            JsonNode cSession = c.get("/api/session").json();
+            assertNotEquals(bId, cSession.get("id").asLong(), "an unverified holder is not linked to");
+            assertEquals("shared@example.com", cSession.get("email").asString());
+            assertTrue(cSession.get("emailVerified").asBoolean());
+            assertTrue(b.get("/api/session").json().get("email").isNull(), "the unverified holder lost it");
+
+            // A known user whose provider now gives another user's address keeps its own.
+            idp.nextUser(FakeOidcProvider.User.of("c", "root@example.com", true));
+            RunningUi.Browser c2 = ui.freshClient();
+            assertEquals("/", c2.signIn("corp"));
+            assertEquals(cSession.get("id").asLong(), c2.get("/api/session").json().get("id").asLong());
+            assertEquals("shared@example.com", c2.get("/api/session").json().get("email").asString());
+
+            AuditLog audit = ui.bean(AuditLog.class);
+            AuditEvent released = audit.find(AuditQuery.builder().action("user.email-released").build()).get(0);
+            assertEquals(Long.toString(bId), released.target().orElseThrow());
+            assertEquals(bId, released.userId().orElseThrow(), "the holder sees it among its own events");
+            long taken = audit.find(AuditQuery.builder().action("auth.sign-in").outcome(AuditOutcome.OK).build())
+                .stream().filter(e -> "true".equals(e.details().get("email-taken"))).count();
+            assertEquals(2, taken, "gh-a, and c's second sign-in");
+        }
+    }
+
+    @Test
+    void aHungTokenEndpointFailsTheSignInAfterTheReadTimeout() {
+        try (RunningUi ui = SignInFixture.start(temp.resolve("data"), github)) {
+            SignInFixture.setupThroughRecovery(ui, idp, github, "open", List.of());
+            idp.nextUser(FakeOidcProvider.User.of("root", "root@example.com", true));
+            idp.delayToken(Duration.ofSeconds(12));
+            long start = System.nanoTime();
+            assertEquals("/?signin=failed", ui.browser().signIn("corp"));
+            Duration took = Duration.ofNanos(System.nanoTime() - start);
+            assertTrue(took.compareTo(Duration.ofSeconds(9)) > 0 && took.compareTo(Duration.ofSeconds(18)) < 0,
+                "10 s read timeout, took " + took);
         }
     }
 }
