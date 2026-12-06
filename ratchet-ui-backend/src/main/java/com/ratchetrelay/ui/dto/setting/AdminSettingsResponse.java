@@ -14,6 +14,7 @@ public record AdminSettingsResponse(
         long clusterIdleCloseSeconds,
         long rightsCacheSeconds,
         long adminProofHours,
+        long sessionCertMinutes,
         long issuerBannerDays,
         Map<String, String> sources,
         Map<String, Object> defaults) {}

@@ -10,7 +10,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 
 /**
- * Deletes passkeys whose enrolment was left half done more than a day ago: daily, next to the mail
+ * Deletes passkeys whose enrollment was left half done more than a day ago: daily, next to the mail
  * links.
  */
 public final class PendingPasskeyCleanupJob {
@@ -37,7 +37,7 @@ public final class PendingPasskeyCleanupJob {
             int deleted = methods.deletePendingPasskeys(clock.instant().minus(Duration.ofDays(1)));
 
             if (deleted > 0) {
-                LOG.info("{} passkeys whose enrolment was not finished deleted", deleted);
+                LOG.info("{} passkeys whose enrollment was not finished deleted", deleted);
             }
         } catch (RuntimeException e) {
             LOG.warn(

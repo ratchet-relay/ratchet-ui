@@ -109,6 +109,29 @@ public final class UserCertRepositoryImpl implements UserCertRepository {
     }
 
     @Override
+    public Optional<Long> holder(long clusterId, String spiffeId) {
+        database.jdbc()
+                .sql(
+                        "SELECT pg_advisory_xact_lock(hashtextextended("
+                                + "'user_cert:' || :cluster || ':' || :spiffe, 0))")
+                .param("cluster", clusterId)
+                .param("spiffe", spiffeId)
+                .query((rs, row) -> Boolean.TRUE)
+                .list();
+        return database.jdbc()
+                .sql(
+                        "SELECT MIN(user_id) FROM user_cert "
+                                + "WHERE cluster_id = :cluster AND spiffe_id = :spiffe")
+                .param("cluster", clusterId)
+                .param("spiffe", spiffeId)
+                .query((rs, row) -> {
+                    long id = rs.getLong(1);
+                    return rs.wasNull() ? Optional.<Long>empty() : Optional.of(id);
+                })
+                .single();
+    }
+
+    @Override
     public void recordProof(long userId, long clusterId, boolean adminAll, Instant at) {
         database.jdbc()
                 .sql(

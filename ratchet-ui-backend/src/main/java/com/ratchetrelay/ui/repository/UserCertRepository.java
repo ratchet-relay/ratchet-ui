@@ -46,6 +46,17 @@ public interface UserCertRepository {
     int countForCluster(long clusterId);
 
     /**
+     * Who holds a SPIFFE ID on a cluster (one UI user per SPIFFE ID per cluster, u5.md section 3.1
+     * item 6). In a transaction it first takes a lock on (cluster, SPIFFE ID) held to its end, so
+     * two transactions storing one identity cannot both see it free.
+     *
+     * @param clusterId the cluster
+     * @param spiffeId the SPIFFE ID
+     * @return the user holding it (the lowest id if several do, as stored before the rule)
+     */
+    Optional<Long> holder(long clusterId, String spiffeId);
+
+    /**
      * Records a proof of admin on {@code *}.
      *
      * @param userId the user

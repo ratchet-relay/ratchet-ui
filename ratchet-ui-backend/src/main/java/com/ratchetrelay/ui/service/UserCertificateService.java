@@ -57,6 +57,7 @@ public interface UserCertificateService {
      * @param certificate the certificate and key
      * @param rights the rights read with it
      * @return what was stored
+     * @throws RefusedException IDENTITY_IN_USE when another user holds the SPIFFE ID there
      * @throws LockedException when the session is locked
      */
     StoredUpload store(
@@ -76,7 +77,8 @@ public interface UserCertificateService {
      * @param upload the upload; wiped here
      * @return what was stored
      * @throws RefusedException the checks' reasons, NOT_FOUND, INVALID (a cluster not in uploaded
-     *     mode), NO_UNLOCK_METHOD, and the connection failures
+     *     mode), IDENTITY_IN_USE (another user holds the SPIFFE ID there), NO_UNLOCK_METHOD, and
+     *     the connection failures
      * @throws LockedException when the session is locked
      */
     StoredUpload upload(long userId, String sessionId, long clusterId, CertificateUpload upload);

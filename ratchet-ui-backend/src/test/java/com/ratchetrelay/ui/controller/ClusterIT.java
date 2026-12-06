@@ -256,16 +256,11 @@ public class ClusterIT {
             expect(204, peer.post("/api/session/logout", ""));
             assertEquals(1, pool.size(), "sign-out closes them");
 
-            RunningUi.Browser ann = ClusterFixture.user(ui, "ann");
-            expect(
-                    201,
-                    ann.put(
-                            path + "/certificate",
-                            ClusterFixture.pemBody(
-                                    Files.readString(rrd.file("client/peer.crt")),
-                                    Files.readString(rrd.file("client/peer.key")))));
+            // Peer signs in again (one UI user per SPIFFE ID: no one else may take its identity).
+            RunningUi.Browser again = ClusterFixture.signIn(ui, "peer");
+            expect(200, again.get(path + "/me?refresh=true"));
             assertEquals(2, pool.size());
-            expect(200, ui.post("/api/admin/users/" + ClusterFixture.id(ann) + "/disable", ""));
+            expect(200, ui.post("/api/admin/users/" + ClusterFixture.id(again) + "/disable", ""));
             assertEquals(
                     1,
                     pool.size(),

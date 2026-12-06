@@ -29,9 +29,9 @@ public interface PasskeyRelyingParty {
     /**
      * Options to use a passkey, with the PRF extension.
      *
-     * @param kind what for: {@code ENROL_PRF}, {@code UNLOCK} or {@code SIGN_IN}
+     * @param kind what for: {@code ENROLL_PRF}, {@code UNLOCK} or {@code SIGN_IN}
      * @param allow the passkeys allowed; empty for any (a sign-in: discoverable passkeys)
-     * @param passkeyId the passkey of an enrolment's PRF ceremony, or null
+     * @param passkeyId the passkey of an enrollment's PRF ceremony, or null
      * @return the ceremony
      */
     PasskeyCeremony request(PasskeyCeremony.Kind kind, List<Passkey> allow, Long passkeyId);

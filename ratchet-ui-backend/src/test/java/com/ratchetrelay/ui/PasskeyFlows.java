@@ -10,14 +10,14 @@ public final class PasskeyFlows {
     private PasskeyFlows() {}
 
     /**
-     * Enrols a passkey: creation options, the new credential, then the PRF ceremony.
+     * Enrolls a passkey: creation options, the new credential, then the PRF ceremony.
      *
      * @param b the browser, signed in
      * @param a the authenticator
      * @param label the label
      * @return the answer of the last step
      */
-    public static RunningUi.Reply enrol(RunningUi.Browser b, TestAuthenticator a, String label) {
+    public static RunningUi.Reply enroll(RunningUi.Browser b, TestAuthenticator a, String label) {
         JsonNode options =
                 expect(
                                 200,

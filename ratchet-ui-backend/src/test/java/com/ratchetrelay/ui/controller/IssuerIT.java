@@ -162,7 +162,7 @@ public class IssuerIT {
     }
 
     /** The {@code rr_certgen} that {@link LocalRrd} uses. */
-    private static String certgen() {
+    static String certgen() {
         String path = System.getProperty("ratchet.certgen", "");
 
         if (path.isEmpty()) {
@@ -174,8 +174,7 @@ public class IssuerIT {
         return new File(path).getAbsolutePath();
     }
 
-    private static String run(List<String> command, Path dir)
-            throws IOException, InterruptedException {
+    static String run(List<String> command, Path dir) throws IOException, InterruptedException {
         Process p =
                 new ProcessBuilder(command)
                         .directory(dir.toFile())

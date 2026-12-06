@@ -67,6 +67,13 @@ public final class AccessTimes {
     }
 
     /**
+     * @return how long a session certificate lasts, before its cuts
+     */
+    public Duration sessionCertificate() {
+        return duration(AccessSetting.SESSION_CERT_MINUTES);
+    }
+
+    /**
      * @return how long before its intermediate ends a cluster shows the issuer banner
      */
     public Duration issuerBanner() {

@@ -21,7 +21,13 @@ public final class ClusterWritesImpl implements ClusterWrites {
 
     /** Refused before any call: nothing was tried on the cluster, so nothing is recorded. */
     private static final Set<Reason> BEFORE_ANY_CALL =
-            Set.of(Reason.NO_CERTIFICATE, Reason.CERTIFICATE_EXPIRED, Reason.NO_UNLOCK_METHOD);
+            Set.of(
+                    Reason.NO_CERTIFICATE,
+                    Reason.CERTIFICATE_EXPIRED,
+                    Reason.NO_UNLOCK_METHOD,
+                    Reason.CLUSTER_PENDING,
+                    Reason.NO_ISSUER,
+                    Reason.ISSUER_EXPIRED);
 
     /** Properties of a problem that go to the audit row's details (none holds a message value). */
     private static final List<String> PROBLEM_DETAILS =

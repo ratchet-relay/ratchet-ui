@@ -24,7 +24,7 @@ import com.ratchetrelay.ui.repository.ClusterRepository;
 import com.ratchetrelay.ui.repository.UserCertRepository;
 import com.ratchetrelay.ui.service.AuditService;
 import com.ratchetrelay.ui.service.CertificateUploadService;
-import com.ratchetrelay.ui.service.ClientKeyService;
+import com.ratchetrelay.ui.service.ClientCredentialService;
 import com.ratchetrelay.ui.service.ClusterService;
 import com.ratchetrelay.ui.service.IssuerService;
 import com.ratchetrelay.ui.service.RightsService;
@@ -59,7 +59,7 @@ public final class ClusterServiceImpl implements ClusterService {
     private final UserCertRepository certificateRows;
     private final UserCertificateService certificates;
     private final CertificateUploadService uploads;
-    private final ClientKeyService keys;
+    private final ClientCredentialService credentials;
     private final ClientFactory factory;
     private final ClientPool pool;
     private final RightsService rights;
@@ -75,7 +75,7 @@ public final class ClusterServiceImpl implements ClusterService {
      * @param certificateRows the stored certificates (counts)
      * @param certificates the users' certificates
      * @param uploads the upload checks
-     * @param keys the users' keys (a change is tried with the caller's)
+     * @param credentials what the caller presents (a change is tried with it)
      * @param factory builds clients
      * @param pool the sessions' clients
      * @param rights the users' rights (the proof of admin on {@code *})
@@ -91,7 +91,7 @@ public final class ClusterServiceImpl implements ClusterService {
             UserCertRepository certificateRows,
             UserCertificateService certificates,
             CertificateUploadService uploads,
-            ClientKeyService keys,
+            ClientCredentialService credentials,
             ClientFactory factory,
             ClientPool pool,
             RightsService rights,
@@ -105,7 +105,7 @@ public final class ClusterServiceImpl implements ClusterService {
         this.certificateRows = certificateRows;
         this.certificates = certificates;
         this.uploads = uploads;
-        this.keys = keys;
+        this.credentials = credentials;
         this.factory = factory;
         this.pool = pool;
         this.rights = rights;
@@ -194,7 +194,7 @@ public final class ClusterServiceImpl implements ClusterService {
             if (mode != ClusterMode.UPLOADED) {
                 throw new RefusedException(
                         RefusedException.Reason.INVALID,
-                        "mode issued: add the cluster without a certificate; you enrol once its"
+                        "mode issued: add the cluster without a certificate; you enroll once its"
                                 + " issuer is signed");
             }
 
@@ -300,7 +300,8 @@ public final class ClusterServiceImpl implements ClusterService {
         Cluster changed = changed(current, d);
 
         try {
-            RatchetClient trial = factory.connect(changed, keys.key(userId, sessionId, id));
+            RatchetClient trial =
+                    factory.connect(changed, credentials.keyManager(userId, sessionId, changed));
             trial.close();
         } catch (RatchetException e) {
             RuntimeException mapped = ConnectErrors.map(e, id, userId);

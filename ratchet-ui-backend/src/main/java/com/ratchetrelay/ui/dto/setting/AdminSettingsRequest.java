@@ -14,5 +14,6 @@ public record AdminSettingsRequest(
         Long clusterIdleCloseSeconds,
         Long rightsCacheSeconds,
         Long adminProofHours,
+        Long sessionCertMinutes,
         Long issuerBannerDays,
         List<String> reset) {}
