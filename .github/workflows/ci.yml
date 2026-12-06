@@ -96,11 +96,12 @@ jobs:
           --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       # openssl: LocalRrd makes its certificate authorities with it. curl and unzip: the Maven
-      # wrapper.
+      # wrapper. libatomic1: the Node that the frontend build downloads.
       - name: Install packages
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends openssl ca-certificates curl unzip git
+          apt-get install -y --no-install-recommends \
+            openssl ca-certificates curl unzip git libatomic1
 
       - uses: actions/checkout@v4
 

@@ -1,15 +1,16 @@
 # Individual Contributor License Agreement
 
-Thank you for your interest in Ratchet UI (the "Project"), owned by Will Fitch (the
-"Owner"). This agreement states the terms under which you ("You") give a Contribution to the
-Project. Sign it once, through the CLA check on your first pull request; it covers all your
-Contributions. Read it before you sign. If you make Contributions as part of your work, make sure
-your employer allows it (see section 4).
+Thank you for your interest in the Ratchet Relay projects owned by Will Fitch (the "Owner"):
+Ratchet Relay Server, Ratchet UI, the Ratchet Relay SDKs and every other repository of the
+ratchet-relay organization on GitHub (each a "Project"). This agreement states the terms under
+which you ("You") give a Contribution to a Project. Sign it once, through the CLA check on your
+first pull request; it covers all your Contributions to every Project. Read it before you sign.
+If you make Contributions as part of your work, make sure your employer allows it (see section 4).
 
 ## 1. Definitions
 
 "Contribution" means any original work of authorship, including any change or addition to an
-existing work, that You intentionally submit to the Owner for inclusion in the Project, through a
+existing work, that You intentionally submit to the Owner for inclusion in a Project, through a
 pull request, an issue, a patch or any other written or electronic communication.
 
 ## 2. Copyright license
@@ -19,7 +20,7 @@ worldwide, non-exclusive, no-charge, royalty-free, irrevocable copyright license
 prepare derivative works of, publicly display, publicly perform, sublicense and distribute Your
 Contributions and such derivative works, under any license terms, including open source and
 proprietary terms. In particular, the Owner may distribute Your Contributions under a license
-other than the one the Project uses at the time of the Contribution.
+other than the one that Project uses at the time of the Contribution.
 
 ## 3. Patent license
 
@@ -40,7 +41,7 @@ You represent that:
 
 - You are legally entitled to grant the above licenses. If your employer has rights to
   intellectual property that you create, you have permission to make Contributions on its behalf,
-  or your employer has waived such rights for your Contributions to the Project.
+  or your employer has waived such rights for your Contributions to any Project.
 - Each of Your Contributions is Your original creation. If a Contribution includes work of a third
   party, you identify it in the Contribution, with its license and any restriction you know of.
 - To your knowledge, Your Contributions do not violate the rights of any third party.
