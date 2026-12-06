@@ -1,5 +1,6 @@
 package com.ratchetrelay.ui.rights;
 
+import com.ratchetrelay.ui.audit.AuditLog;
 import com.ratchetrelay.ui.cert.UserCertificates;
 import com.ratchetrelay.ui.connect.AccessSettings;
 import com.ratchetrelay.ui.connect.ClusterConnections;
@@ -38,6 +39,12 @@ public class RightsConfiguration {
     }
 
     /** Cluster calls: the mapping of the SDK's exceptions and the refresh after a denial. */
+    @Bean
+    ClusterWrites clusterWrites(
+            ClusterCalls calls, AuditLog audit, UserCertRepository certificates) {
+        return new DefaultClusterWrites(calls, audit, certificates);
+    }
+
     @Bean
     ClusterCalls clusterCalls(ClusterConnections connections, RightsService rights) {
         return new DefaultClusterCalls(connections, rights);

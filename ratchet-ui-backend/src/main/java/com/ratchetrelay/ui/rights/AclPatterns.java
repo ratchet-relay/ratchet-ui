@@ -38,4 +38,20 @@ public final class AclPatterns {
     public static boolean covers(String p, String q) {
         return matches(p, q);
     }
+
+    /**
+     * Whether a text is a pattern the server takes: not empty, with {@code *} only as its last
+     * character.
+     *
+     * @param pattern the text
+     * @return whether it is a pattern
+     */
+    public static boolean isPattern(String pattern) {
+        if (pattern == null || pattern.isEmpty()) {
+            return false;
+        }
+
+        int star = pattern.indexOf('*');
+        return star < 0 || star == pattern.length() - 1;
+    }
 }

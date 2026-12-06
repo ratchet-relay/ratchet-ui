@@ -19,8 +19,8 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * Reading the audit log, newest first, 100 events a page; {@code next} is the {@code before} of the
  * next page. Filters: {@code action} (a prefix when it ends with {@code .}), {@code outcome} (ok,
- * denied, failed), {@code from} and {@code to} (ISO-8601 instants; from inclusive, to exclusive),
- * {@code cluster} (a cluster id), and for admins {@code user}. Views are not audited.
+ * denied, failed, pending), {@code from} and {@code to} (ISO-8601 instants; from inclusive, to
+ * exclusive), {@code cluster} (a cluster id), and for admins {@code user}. Views are not audited.
  */
 @RestController
 public class AuditController {
@@ -87,7 +87,8 @@ public class AuditController {
                 query.outcome(AuditOutcome.fromId(outcome.strip()));
             } catch (IllegalArgumentException e) {
                 throw new RefusedException(
-                        RefusedException.Reason.INVALID, "outcome is ok, denied or failed");
+                        RefusedException.Reason.INVALID,
+                        "outcome is ok, denied, failed or pending");
             }
         }
 

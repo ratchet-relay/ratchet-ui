@@ -24,4 +24,16 @@ public interface AclGateway {
      * @return those rules; the version is the whole table's
      */
     AclTableView list(RatchetClient client, String principal);
+
+    /**
+     * Sends an ACL change ({@code ACL_CHANGE}), all rows or none. The change is built from a fresh
+     * read of the table: when its version is no longer the one in the edit, nothing is sent.
+     *
+     * @param client the client
+     * @param edit the change
+     * @return the table's new version
+     * @throws com.ratchetrelay.client.exception.StaleVersionException when the table changed since
+     *     the edit's version
+     */
+    long change(RatchetClient client, AclEdit edit);
 }

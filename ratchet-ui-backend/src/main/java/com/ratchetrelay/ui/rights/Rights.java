@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.SortedSet;
 import java.util.TreeSet;
 
@@ -249,6 +250,54 @@ public final class Rights {
                 && other.topicAdmin.equals(topicAdmin)
                 && other.publish.equals(publish)
                 && other.consume.equals(consume);
+    }
+
+    /**
+     * The first row of an ACL change these rights do not cover, for the problem of a topic admin's
+     * {@code DENIED} (the server's refusal of the batch names no row). A grant or revoke is covered
+     * when a topic admin pattern covers its topic pattern ({@link AclPatterns#covers}). A principal
+     * removal needs every rule of that principal in scope, and the rules outside the scope are not
+     * visible here: so when every grant and revoke is covered, the first removal is named.
+     *
+     * @param edit the change
+     * @return the row's index in {@link AclEdit#rows()}; empty for a full admin, or when no row can
+     *     be named
+     */
+    public OptionalInt firstOutOfScope(AclEdit edit) {
+        if (admin) {
+            return OptionalInt.empty();
+        }
+
+        List<AclEdit.Row> rows = edit.rows();
+        int removal = -1;
+
+        for (int i = 0; i < rows.size(); i++) {
+            AclEdit.Row row = rows.get(i);
+
+            if (row.op() == AclEdit.Op.REMOVE_PRINCIPAL) {
+                if (removal < 0) {
+                    removal = i;
+                }
+
+                continue;
+            }
+
+            if (!anyCovers(topicAdmin, row.topic())) {
+                return OptionalInt.of(i);
+            }
+        }
+
+        return removal < 0 ? OptionalInt.empty() : OptionalInt.of(removal);
+    }
+
+    private static boolean anyCovers(List<String> scopes, String pattern) {
+        for (String scope : scopes) {
+            if (AclPatterns.covers(scope, pattern)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static boolean anyMatches(List<String> patterns, String topic) {

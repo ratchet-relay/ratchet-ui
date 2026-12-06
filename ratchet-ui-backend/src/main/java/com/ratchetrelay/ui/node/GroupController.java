@@ -4,8 +4,11 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.ArrayList;
 import java.util.List;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 /** {@code GET /api/clusters/{id}/groups}. Not audited (a view). */
@@ -44,6 +47,42 @@ public class GroupController {
 
         return new GroupsResponse(out);
     }
+
+    /** 200 {@code {"leader": id}}, or 202 {@code {"done": false}}. */
+    @PostMapping("/api/clusters/{id}/groups/{name}/leader")
+    ResponseEntity<Object> transferLeader(
+            @PathVariable long id,
+            @PathVariable String name,
+            @RequestBody(required = false) TransferRequest body,
+            HttpServletRequest request) {
+        ChangeOutcome<Integer> moved =
+                nodes.transferLeader(
+                        NodeController.userId(),
+                        request.getSession().getId(),
+                        id,
+                        name,
+                        body == null ? null : body.to());
+
+        if (!moved.isDone()) {
+            return NodeController.pending();
+        }
+
+        return ResponseEntity.ok(new LeaderResponse(moved.value().orElseThrow()));
+    }
+
+    /**
+     * A leader transfer.
+     *
+     * @param to the node to lead the group; null to let the leader pick
+     */
+    record TransferRequest(Integer to) {}
+
+    /**
+     * After a leader transfer.
+     *
+     * @param leader the new leader's node id
+     */
+    record LeaderResponse(int leader) {}
 
     /**
      * The data groups.

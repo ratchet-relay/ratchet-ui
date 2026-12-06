@@ -3,6 +3,7 @@ package com.ratchetrelay.ui.connect;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.ratchetrelay.client.NodeAddress;
 import com.ratchetrelay.client.exception.ChangePendingException;
@@ -128,11 +129,26 @@ public class ClusterErrorsTest {
     }
 
     @Test
+    void aLeaderOfAGroupIsMovedFirst() {
+        RefusedException r =
+                ClusterErrors.map(new ServerException(ErrorCode.MEMBER_IS_LEADER, 1, MARKER), 1, 2);
+        assertEquals(Reason.RETRY, r.reason());
+        assertTrue(r.getMessage().contains("transfer"), r.getMessage());
+    }
+
+    @Test
     void everyExceptionClass() {
         check(new StaleVersionException(MARKER), Reason.STALE_VERSION, false);
         check(new ListChangedException(MARKER), Reason.RETRY, true);
         check(new TransactionLostException(MARKER), Reason.RETRY, true);
-        check(new LeaderTransferFailedException(MARKER, "default", null), Reason.RETRY, true);
+        RefusedException lost =
+                check(
+                        new LeaderTransferFailedException(MARKER, "default", null),
+                        Reason.RETRY,
+                        true);
+        assertEquals("default", lost.properties().get("group"));
+        assertTrue(lost.properties().containsKey("leader"), "null when the SDK does not know");
+        assertNull(lost.properties().get("leader"));
         check(new ChangePendingException(MARKER), Reason.SERVER_ERROR, false);
 
         RefusedException holds =

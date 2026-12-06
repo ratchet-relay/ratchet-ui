@@ -9,7 +9,12 @@ public enum AuditOutcome {
     /** Refused: not allowed, or limited. */
     DENIED,
     /** Tried and failed: wrong input, a wrong token or password, an error. */
-    FAILED;
+    FAILED,
+    /**
+     * Accepted by a cluster, but its wait for the change ran out: the change may still finish
+     * (u4.md section 5).
+     */
+    PENDING;
 
     /**
      * @return the stored form, lower case
@@ -32,6 +37,7 @@ public enum AuditOutcome {
             }
         }
 
-        throw new IllegalArgumentException("unknown outcome \"" + id + "\": ok, denied or failed");
+        throw new IllegalArgumentException(
+                "unknown outcome \"" + id + "\": ok, denied, failed or pending");
     }
 }

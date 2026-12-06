@@ -196,6 +196,10 @@ public final class RunningUi implements AutoCloseable {
         return main.put(path, json);
     }
 
+    public Reply patch(String path, String json) {
+        return main.patch(path, json);
+    }
+
     public Reply delete(String path) {
         return main.delete(path);
     }
@@ -330,6 +334,12 @@ public final class RunningUi implements AutoCloseable {
 
         public Reply put(String path, String json) {
             return send(withJson(path).PUT(HttpRequest.BodyPublishers.ofString(json)), true);
+        }
+
+        public Reply patch(String path, String json) {
+            return send(
+                    withJson(path).method("PATCH", HttpRequest.BodyPublishers.ofString(json)),
+                    true);
         }
 
         public Reply delete(String path) {

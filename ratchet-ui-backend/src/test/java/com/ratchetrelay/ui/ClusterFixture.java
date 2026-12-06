@@ -5,12 +5,16 @@ import static com.ratchetrelay.ui.RunningUi.expect;
 import com.ratchetrelay.client.RatchetClient;
 import com.ratchetrelay.client.admin.AclAction;
 import com.ratchetrelay.client.admin.AclChange;
+import com.ratchetrelay.client.admin.AclRule;
 import com.ratchetrelay.client.admin.Acls;
+import com.ratchetrelay.test.LocalCluster;
 import com.ratchetrelay.test.LocalRrd;
 import com.ratchetrelay.ui.store.Database;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
+import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 
@@ -81,6 +85,82 @@ public final class ClusterFixture {
         grant(rrd, LocalRrd.CLIENT_ID, "*", AclAction.values());
         expect(201, ui.post("/api/setup/first-cluster", clusterBody(rrd, "prod", "client")));
         return expect(200, ui.get("/api/clusters")).json().get(0).get("id").asLong();
+    }
+
+    /**
+     * Steps 2 to 10 against clustered nodes, as {@link #setUpThroughFirstCluster(RunningUi,
+     * LocalRrd)} does against one: {@link LocalRrd#CLIENT_ID} gets a real {@code *:all} rule, and
+     * the cluster entry lists the nodes given as its seeds.
+     *
+     * @param ui the UI
+     * @param cluster the founded cluster
+     * @param seeds the nodes the cluster entry lists
+     * @return the cluster's id
+     */
+    public static long setUpThroughFirstCluster(
+            RunningUi ui, LocalCluster cluster, List<LocalRrd> seeds) {
+        setUpThroughFirstAccount(ui, "{\"kind\":\"sqlite\"}");
+
+        try (RatchetClient admin = cluster.client()) {
+            Acls acls = admin.admin().acls();
+            acls.change(
+                    AclChange.from(acls.list()).grant(LocalRrd.CLIENT_ID, "*", AclAction.values()));
+        }
+
+        List<String> nodes = new ArrayList<>();
+
+        for (LocalRrd n : seeds) {
+            nodes.add(n.address().toString());
+            awaitAdminRule(cluster, n);
+        }
+
+        LocalRrd first = seeds.get(0);
+        expect(
+                201,
+                ui.post(
+                        "/api/setup/first-cluster",
+                        clusterBody(
+                                "prod",
+                                nodes,
+                                read(first, "client/server-ca.crt"),
+                                null,
+                                read(first, "client/client.crt"),
+                                read(first, "client/client.key"))));
+        return expect(200, ui.get("/api/clusters")).json().get(0).get("id").asLong();
+    }
+
+    /**
+     * Waits until a node's ACL table holds the {@code *:all} rule of {@link LocalRrd#CLIENT_ID}: a
+     * follower applies a committed change a moment after the leader answered, and the wizard may
+     * read from any seed.
+     */
+    private static void awaitAdminRule(LocalCluster cluster, LocalRrd node) {
+        long deadline = System.nanoTime() + Duration.ofSeconds(30).toNanos();
+
+        try (RatchetClient c =
+                RatchetClient.builder()
+                        .tls(cluster.clientTls())
+                        .node(node.address().toString())
+                        .maxRedirects(0)
+                        .build()) {
+            for (; ; ) {
+                for (AclRule r : c.admin().acls().list(LocalRrd.CLIENT_ID).rules()) {
+                    if (r.topicPattern().equals("*") && r.actions().contains(AclAction.ADMIN)) {
+                        return;
+                    }
+                }
+
+                if (System.nanoTime() > deadline) {
+                    throw new IllegalStateException(
+                            node.address() + " never showed the admin rule:\n" + cluster.logs());
+                }
+
+                Thread.sleep(50);
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        }
     }
 
     /**

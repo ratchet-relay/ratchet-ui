@@ -1,6 +1,7 @@
 package com.ratchetrelay.ui.topic;
 
 import com.ratchetrelay.ui.rights.ClusterCalls;
+import com.ratchetrelay.ui.rights.ClusterWrites;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -8,14 +9,14 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 public class TopicConfiguration {
 
-    /** Reads through the SDK (tests put a fake in its place). */
+    /** Topic calls through the SDK (tests put a fake in its place). */
     @Bean
     TopicGateway topicGateway() {
         return new SdkTopicGateway();
     }
 
     @Bean
-    Topics topics(ClusterCalls calls, TopicGateway gateway) {
-        return new DefaultTopics(calls, gateway);
+    Topics topics(ClusterCalls calls, ClusterWrites writes, TopicGateway gateway) {
+        return new DefaultTopics(calls, writes, gateway);
     }
 }

@@ -1,5 +1,6 @@
 package com.ratchetrelay.ui.connect;
 
+import com.ratchetrelay.client.cluster.NodeInfo;
 import com.ratchetrelay.client.exception.ConnectionException;
 import com.ratchetrelay.client.exception.CreatedButNotReadException;
 import com.ratchetrelay.client.exception.ErrorCode;
@@ -73,9 +74,17 @@ public final class ClusterErrors {
             return refused(Reason.STALE_VERSION, STALE_TEXT, false, null);
         }
 
-        if (e instanceof ListChangedException
-                || e instanceof TransactionLostException
-                || e instanceof LeaderTransferFailedException) {
+        if (e instanceof LeaderTransferFailedException f) {
+            return refused(
+                            Reason.RETRY,
+                            "the leader transfer did not finish: another node won the election",
+                            true,
+                            null)
+                    .with("group", f.group())
+                    .with("leader", f.leader().map(NodeInfo::id).orElse(null));
+        }
+
+        if (e instanceof ListChangedException || e instanceof TransactionLostException) {
             return refused(Reason.RETRY, RETRY_TEXT, true, null);
         }
 
@@ -176,14 +185,15 @@ public final class ClusterErrors {
                     SELF_NOT_IN_LIST,
                     FOUND_MISMATCH ->
                     refused(Reason.CONFLICT, CONFLICT_TEXT, false, name);
-            case NO_LEADER,
-                    BUSY,
-                    NOT_ACCEPTING,
-                    NOT_CAUGHT_UP,
-                    MEMBER_IS_LEADER,
-                    FORMING,
-                    TOO_MANY_CONNECTIONS ->
+            case NO_LEADER, BUSY, NOT_ACCEPTING, NOT_CAUGHT_UP, FORMING, TOO_MANY_CONNECTIONS ->
                     refused(Reason.RETRY, RETRY_TEXT, true, name);
+            case MEMBER_IS_LEADER ->
+                    refused(
+                            Reason.RETRY,
+                            "the node leads a data group: transfer that group's leader to another"
+                                    + " node first",
+                            true,
+                            name);
             case BAD_REQUEST, LIMIT, MESSAGE_TOO_LARGE, TXN_TOO_LARGE, TXN_GROUPS, EXT_UNKNOWN_OP ->
                     refused(Reason.INVALID, INVALID_TEXT, false, name);
             case INTERNAL, EXT_MISSING, EXT_FAILED, UNKNOWN ->

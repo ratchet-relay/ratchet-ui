@@ -48,4 +48,13 @@ public interface RightsService {
      * @param rights the rights
      */
     void remember(long userId, String sessionId, Rights rights);
+
+    /**
+     * Drops the cached rights for a session and cluster, so the next {@link #me} reads them again
+     * (after an ACL change the user's own rights may differ).
+     *
+     * @param sessionId the session
+     * @param clusterId the cluster
+     */
+    void forget(String sessionId, long clusterId);
 }

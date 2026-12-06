@@ -1,0 +1,64 @@
+package com.ratchetrelay.ui.topic;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+import java.util.List;
+
+/**
+ * What a settings change does or did, as JSON: the answer of {@code PATCH /topics/{name}}, and the
+ * {@code impact} of a 409 {@code confirm-reduction}. Retention in milliseconds: null for the
+ * server's default, -1 for forever.
+ *
+ * @param dryRun whether nothing changed
+ * @param settingsVersion the settings' version after the change
+ * @param changed the settings it changes
+ * @param reductions the settings whose change removes data or may refuse messages
+ * @param old the settings before
+ * @param updated the settings after (JSON {@code new})
+ * @param removedFiles segment files deleted
+ * @param removedBytes bytes deleted
+ * @param removedMessages messages deleted
+ */
+public record AlterResponse(
+        boolean dryRun,
+        long settingsVersion,
+        List<String> changed,
+        List<String> reductions,
+        Settings old,
+        @JsonProperty("new") Settings updated,
+        long removedFiles,
+        long removedBytes,
+        long removedMessages) {
+
+    /**
+     * A topic's settings that a change touches.
+     *
+     * @param retentionMs null for the server's default, -1 for forever
+     * @param maxMessageBytes the largest message
+     * @param segmentBytes the segment size
+     */
+    public record Settings(Long retentionMs, long maxMessageBytes, long segmentBytes) {}
+
+    /**
+     * @param impact the impact
+     * @param dryRun whether nothing changed
+     * @return the answer
+     */
+    public static AlterResponse of(AlterImpactView impact, boolean dryRun) {
+        return new AlterResponse(
+                dryRun,
+                impact.settingsVersion(),
+                impact.changed(),
+                impact.reductions(),
+                new Settings(
+                        impact.oldRetentionMs().orElse(null),
+                        impact.oldMaxMessageBytes(),
+                        impact.oldSegmentBytes()),
+                new Settings(
+                        impact.newRetentionMs().orElse(null),
+                        impact.newMaxMessageBytes(),
+                        impact.newSegmentBytes()),
+                impact.removedFiles(),
+                impact.removedBytes(),
+                impact.removedMessages());
+    }
+}

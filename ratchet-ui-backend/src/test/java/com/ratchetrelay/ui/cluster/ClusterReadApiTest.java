@@ -53,15 +53,15 @@ import tools.jackson.databind.JsonNode;
  */
 class ClusterReadApiTest {
 
-    private static final String ANN = "spiffe://example.org/user/ann";
+    static final String ANN = "spiffe://example.org/user/ann";
     private static final TestCertificates.Made CERT = TestCertificates.ec(ANN).signedByCa().make();
     private static final String CA = TestCertificates.pem(List.of(CERT.chain().get(1)));
-    private static final String MARKER = "sdk-message-marker";
-    private static final String VALUE = "VALUE-MARKER: an order for ännä\twith a tab";
+    static final String MARKER = "sdk-message-marker";
+    static final String VALUE = "VALUE-MARKER: an order for ännä\twith a tab";
 
     @TempDir Path temp;
 
-    private static RuleView rule(String principal, String topic, String... actions) {
+    static RuleView rule(String principal, String topic, String... actions) {
         return new RuleView(principal, topic, List.of(actions));
     }
 
@@ -281,7 +281,7 @@ class ClusterReadApiTest {
         return RunningUi.start(temp.resolve("data"), Map.of(), FakeClusterSource.class);
     }
 
-    private static FakeCluster fill(RunningUi ui) {
+    static FakeCluster fill(RunningUi ui) {
         FakeCluster fake = ui.bean(FakeCluster.class);
         fake.acls(
                 5,
@@ -344,8 +344,7 @@ class ClusterReadApiTest {
      *
      * @param notAfter the stored not-after, or null for no certificate
      */
-    private static long clusterWithCertificate(
-            RunningUi ui, long root, String name, Instant notAfter) {
+    static long clusterWithCertificate(RunningUi ui, long root, String name, Instant notAfter) {
         Instant now = Instant.now();
         Cluster cluster =
                 ui.bean(ClusterRepository.class)
@@ -391,7 +390,7 @@ class ClusterReadApiTest {
         return cluster.id();
     }
 
-    private static void unlock(RunningUi ui) {
+    static void unlock(RunningUi ui) {
         expect(
                 200,
                 ui.post(
@@ -401,7 +400,7 @@ class ClusterReadApiTest {
                                 + "\"}"));
     }
 
-    private static int auditRows(RunningUi ui, long clusterId) {
+    static int auditRows(RunningUi ui, long clusterId) {
         return ui.bean(Database.class)
                 .jdbc()
                 .sql("SELECT COUNT(*) FROM audit_event WHERE cluster_id = :c")
@@ -410,7 +409,7 @@ class ClusterReadApiTest {
                 .single();
     }
 
-    private static JsonNode reason(int status, String reason, RunningUi.Reply reply) {
+    static JsonNode reason(int status, String reason, RunningUi.Reply reply) {
         assertEquals(status, reply.status(), reply.body());
         JsonNode json = reply.json();
         assertEquals(reason, json.get("reason").asString(), reply.body());

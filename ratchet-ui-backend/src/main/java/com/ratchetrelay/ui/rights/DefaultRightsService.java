@@ -174,6 +174,11 @@ public final class DefaultRightsService
     }
 
     @Override
+    public void forget(String sessionId, long clusterId) {
+        cache.remove(new Key(sessionId, clusterId));
+    }
+
+    @Override
     public void sessionDestroyed(HttpSessionEvent se) {
         dropSession(se.getSession().getId());
     }
