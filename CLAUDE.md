@@ -27,6 +27,7 @@ The backend talks to Ratchet servers only through the Java SDK (`com.ratchetrela
 - Format: Google Java format with 4-space indents (google-java-format, AOSP style, through Spotless). `./mvnw spotless:apply` fixes; `verify` fails on unformatted code.
 - No blank line between a comment (Javadoc, block or `//`) and the code it describes.
 - A control structure statement (`if`, `switch`, `for`, `while`, `do`, `try`, `synchronized`) has a blank line before and after it, unless it starts or ends its block. An `if`/`else` chain, `try`/`catch`/`finally` and `do`/`while` count as one; a comment above a structure goes with it, so the blank line goes above the comment. These two rules are checked by Checkstyle (`ratchet-ui-build`); nothing fixes them for you.
+- A commit that only reformats goes in `.git-blame-ignore-revs` (its full hash, after the owner commits it).
 - Services are interfaces; values are final classes. Builders are nested final classes. The one exception: REST request and response bodies are records.
 - Unchecked exceptions only.
 - Storage through JDBC (`JdbcClient`) and Flyway; no JPA. SQL must run on both SQLite and PostgreSQL; a database-specific migration only where unavoidable.

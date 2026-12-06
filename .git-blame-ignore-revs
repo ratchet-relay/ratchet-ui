@@ -1,0 +1,5 @@
+# Commits that only reformat; git blame skips them:
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# Enforce the coding standard and reformat the Java
+15d9e339ab094c499699d6bd1361261d7eeeb22a
