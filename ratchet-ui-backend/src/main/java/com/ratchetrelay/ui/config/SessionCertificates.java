@@ -3,6 +3,7 @@ package com.ratchetrelay.ui.config;
 import com.ratchetrelay.ui.exception.RefusedException;
 import com.ratchetrelay.ui.model.certificate.SessionCertificate;
 import com.ratchetrelay.ui.model.cluster.Cluster;
+import java.time.Instant;
 import java.util.Optional;
 
 /**
@@ -38,6 +39,21 @@ public interface SessionCertificates {
      * @return the certificate, if any
      */
     Optional<SessionCertificate> find(String sessionId, long clusterId);
+
+    /**
+     * Makes a session certificate for a SPIFFE ID without keeping or auditing it: an enrollment's
+     * check call, before the enrollment is stored (u5.md 9.2 answer 4). It lasts {@code
+     * issuer.session-cert-minutes}, cut to the enrolled certificate's and the intermediate's ends,
+     * and is due for renewal at two thirds of that.
+     *
+     * @param userId the user
+     * @param clusterId the cluster, in mode {@code issued}
+     * @param spiffeId the enrolled SPIFFE ID
+     * @param enrolledNotAfter the end of the enrolled certificate
+     * @return the certificate
+     * @throws RefusedException NO_ISSUER, ISSUER_EXPIRED, CERTIFICATE_EXPIRED
+     */
+    SessionCertificate mint(long userId, long clusterId, String spiffeId, Instant enrolledNotAfter);
 
     /**
      * Keeps a certificate made elsewhere (an enrollment's check) as the session's current one,

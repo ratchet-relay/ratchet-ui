@@ -61,6 +61,18 @@ public final class TestIssuerChains {
      * @return the CA
      */
     public static Ca clientCa(String cn, Duration validity) {
+        return clientCa(cn, validity, null);
+    }
+
+    /**
+     * A self-signed client CA, EC P-256, valid from a day ago, with a path length.
+     *
+     * @param cn its common name
+     * @param validity how long from now it lasts
+     * @param pathLength its path length, or null for none
+     * @return the CA
+     */
+    public static Ca clientCa(String cn, Duration validity, Integer pathLength) {
         KeyPair key = keyPair();
         Instant now = Instant.now();
         X509v3CertificateBuilder b =
@@ -73,7 +85,12 @@ public final class TestIssuerChains {
                         key.getPublic());
 
         try {
-            b.addExtension(Extension.basicConstraints, true, new BasicConstraints(true));
+            b.addExtension(
+                    Extension.basicConstraints,
+                    true,
+                    pathLength == null
+                            ? new BasicConstraints(true)
+                            : new BasicConstraints(pathLength));
             b.addExtension(
                     Extension.keyUsage,
                     true,
@@ -167,7 +184,7 @@ public final class TestIssuerChains {
         return out.toString();
     }
 
-    private static X509Certificate sign(X509v3CertificateBuilder b, KeyPair by) {
+    static X509Certificate sign(X509v3CertificateBuilder b, KeyPair by) {
         try {
             return new JcaX509CertificateConverter()
                     .getCertificate(
@@ -179,7 +196,7 @@ public final class TestIssuerChains {
         }
     }
 
-    private static BigInteger serial() {
+    static BigInteger serial() {
         return new BigInteger(127, RANDOM).add(BigInteger.ONE);
     }
 

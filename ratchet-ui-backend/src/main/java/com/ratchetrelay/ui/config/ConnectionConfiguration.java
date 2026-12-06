@@ -3,6 +3,7 @@ package com.ratchetrelay.ui.config;
 import com.ratchetrelay.ui.config.impl.ClientFactoryImpl;
 import com.ratchetrelay.ui.config.impl.ClientPoolImpl;
 import com.ratchetrelay.ui.config.impl.ClusterConnectionsImpl;
+import com.ratchetrelay.ui.config.impl.EnrollmentChallengesImpl;
 import com.ratchetrelay.ui.config.impl.SessionCertificatesImpl;
 import com.ratchetrelay.ui.crypto.CertificateMinter;
 import com.ratchetrelay.ui.job.ClientPoolSweepJob;
@@ -14,6 +15,7 @@ import com.ratchetrelay.ui.service.AuditService;
 import com.ratchetrelay.ui.service.ClientCredentialService;
 import com.ratchetrelay.ui.service.IssuerService;
 import com.ratchetrelay.ui.service.impl.AccessSettingServiceImpl;
+import java.security.SecureRandom;
 import java.time.Clock;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -57,8 +59,15 @@ public class ConnectionConfiguration {
 
     /** Registered with the servlet container by Spring Boot (an HTTP session listener). */
     @Bean
-    SessionCertificatesListener sessionCertificatesListener(SessionCertificates certificates) {
-        return new SessionCertificatesListener(certificates);
+    SessionCertificatesListener sessionCertificatesListener(
+            SessionCertificates certificates, EnrollmentChallenges challenges) {
+        return new SessionCertificatesListener(certificates, challenges);
+    }
+
+    /** The open enrollment challenges (mode {@code issued}). */
+    @Bean
+    EnrollmentChallenges enrollmentChallenges(Clock clock, SecureRandom random) {
+        return new EnrollmentChallengesImpl(clock, random);
     }
 
     @Bean

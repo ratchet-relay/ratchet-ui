@@ -113,7 +113,26 @@ public final class RefusedException extends RuntimeException {
         /** The cluster's intermediate CA has ended: no session certificate until a rekey (409). */
         ISSUER_EXPIRED,
         /** Another UI user holds this SPIFFE ID on the cluster (409). */
-        IDENTITY_IN_USE;
+        IDENTITY_IN_USE,
+        /**
+         * An enrollment's challenge is unknown, used, expired, or another session's, user's or
+         * cluster's: one answer for all (400).
+         */
+        CHALLENGE_INVALID,
+        /**
+         * An enrollment's signature over its challenge does not check with the leaf's key (400).
+         */
+        SIGNATURE_INVALID,
+        /**
+         * An enrolled certificate does not chain to the cluster's client CA, or chains through this
+         * UI's own issuer, or is not for clients (400).
+         */
+        UNTRUSTED_CERTIFICATE,
+        /**
+         * An enrolled certificate's SPIFFE ID is outside the cluster's trust domain or its issuer's
+         * name constraint (400).
+         */
+        OUTSIDE_TRUST_DOMAIN;
 
         /**
          * @return the form in problem details, lower case

@@ -72,6 +72,41 @@ class IssuerChainsTest {
         assertTrue(c.warnings().get(0).contains("ends in 9 days"), c.warnings().get(0));
     }
 
+    /** Owner, U5b-2: a client CA with pathlen:0 cannot have an intermediate with usable leaves. */
+    @Test
+    void aClientCaWithoutRoomForTheIntermediateIsRefused() {
+        TestIssuerChains.Ca zero = TestIssuerChains.clientCa("zero", Duration.ofDays(400), 0);
+        refused(
+                "the client CA allows no intermediate below it (pathlen:0)",
+                TestIssuerChains.intermediate(zero, key.getPublic()).chain());
+
+        TestIssuerChains.Ca one = TestIssuerChains.clientCa("one", Duration.ofDays(400), 1);
+        assertEquals(
+                one.certificate(),
+                IssuerChains.check(
+                                TestIssuerChains.intermediate(one, key.getPublic()).chain(),
+                                hash,
+                                Instant.now(),
+                                BANNER)
+                        .anchor());
+
+        // A root above a client CA must leave room for both CAs below it.
+        TestIssuerChains.Ca root = TestIssuerChains.clientCa("root", Duration.ofDays(500), 1);
+        KeyPair middleKey = TestIssuerChains.keyPair();
+        X509Certificate middle =
+                TestIssuerChains.intermediate(root, middleKey.getPublic())
+                        .pathLength(1)
+                        .eku(null)
+                        .make();
+        TestIssuerChains.Ca middleCa = new TestIssuerChains.Ca(middleKey, middle);
+        refused(
+                "certificate 3 allows only 1 CA below it (pathlen:1)",
+                TestIssuerChains.pem(
+                        TestIssuerChains.intermediate(middleCa, key.getPublic()).make(),
+                        middle,
+                        root.certificate()));
+    }
+
     @Test
     void eachRefusal() {
         String good = TestIssuerChains.intermediate(ca, key.getPublic()).chain();

@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.ratchetrelay.test.LocalRrd;
 import com.ratchetrelay.ui.ClusterFixture;
 import com.ratchetrelay.ui.RunningUi;
+import com.ratchetrelay.ui.TestCertificates;
 import com.ratchetrelay.ui.TestIssuerChains;
 import com.ratchetrelay.ui.model.issuer.Issuer;
 import com.ratchetrelay.ui.model.issuer.IssuerState;
@@ -21,8 +22,10 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.security.PublicKey;
 import java.security.cert.X509Certificate;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -36,14 +39,20 @@ import tools.jackson.databind.JsonNode;
 
 /**
  * The issuer store against the server's own tool (u5.md section 10): the UI's CSR, signed by the
- * real {@code rr_certgen intermediate} with the command the UI gives (and the test's client CA from
- * {@link LocalRrd}), is taken as uploaded and stored. No connection yet (U5b). Skipped, with a
- * message, when {@code rrd} is not built or {@code rr_certgen} has no {@code intermediate} command
- * (older than server {@code 8f60c54}).
+ * real {@code rr_certgen intermediate} with the command the UI gives, is taken as uploaded and
+ * stored. While {@link LocalRrd}'s client CA has pathlen 0 (as the server's installer makes it),
+ * the chain it signs is refused for that (owner, U5b-2), and the tool signs again with a client CA
+ * of the test's own, without a path length (as {@code SessionCertificateIT}); once {@code
+ * LocalRrd}'s CA has room for an intermediate, its chain is taken. No connection here. Skipped,
+ * with a message, when {@code rrd} is not built or {@code rr_certgen} has no {@code intermediate}
+ * command (older than server {@code 8f60c54}).
  */
 public class IssuerIT {
 
     @TempDir Path temp;
+
+    private static final TestIssuerChains.Ca CA =
+            TestIssuerChains.clientCa("ui-test-clients-ca", Duration.ofDays(30));
 
     private LocalRrd rrd;
     private String certgen;
@@ -105,14 +114,15 @@ public class IssuerIT {
             assertEquals("rr_certgen", command.get(0));
             assertTrue(command.contains("--domain=" + domain), command.toString());
             command.set(0, certgen);
-            command.addAll(
+            List<String> signWithLocalRrd = new ArrayList<>(command);
+            signWithLocalRrd.addAll(
                     List.of(
                             "--ca-cert=" + rrd.file("tls/clients-ca.pem"),
                             "--ca-key=" + rrd.file("ca/clients-ca.key"),
                             "--config=" + conf,
                             "--days=1",
                             "--out-dir=" + operator));
-            run(command, operator);
+            run(signWithLocalRrd, operator);
             String name = waiting.get("chainFile").asString();
             Path chainFile = operator.resolve(name);
             assertTrue(Files.exists(chainFile), "the tool wrote " + name);
@@ -129,6 +139,46 @@ public class IssuerIT {
                                                     operator.resolve("ratchet-ui-prod.crt")))));
             assertTrue(single.get("detail").asString().contains("NAME-chain.pem"));
 
+            X509Certificate clientCa =
+                    Pem.certificates(Files.readString(rrd.file("tls/clients-ca.pem")), "ca").get(0);
+
+            if (clientCa.getBasicConstraints() == 0) {
+                // LocalRrd's client CA leaves no room for an intermediate: refused, saying why.
+                JsonNode refused =
+                        ClusterReadApiTest.reason(
+                                400,
+                                "issuer-invalid",
+                                ui.put(
+                                        "/api/clusters/" + id + "/issuer",
+                                        chain(Files.readString(chainFile))));
+                assertTrue(
+                        refused.get("detail").asString().contains("pathlen:0"), refused.toString());
+
+                // The same CSR signed by the tool with a client CA without a path length.
+                Path other = Files.createDirectories(temp.resolve("operator-2"));
+                Path caPem = other.resolve("test-clients-ca.pem");
+                Path caKey = other.resolve("test-clients-ca.key");
+                Files.writeString(caPem, TestIssuerChains.pem(CA.certificate()));
+                Files.writeString(
+                        caKey,
+                        TestCertificates.block("PRIVATE KEY", CA.key().getPrivate().getEncoded()));
+                Files.setPosixFilePermissions(caKey, PosixFilePermissions.fromString("rw-------"));
+                Files.writeString(
+                        other.resolve(waiting.get("csrFile").asString()),
+                        waiting.get("csr").asString());
+                List<String> signWithTestCa = new ArrayList<>(command);
+                signWithTestCa.addAll(
+                        List.of(
+                                "--ca-cert=" + caPem,
+                                "--ca-key=" + caKey,
+                                "--config=" + conf,
+                                "--days=1",
+                                "--out-dir=" + other));
+                run(signWithTestCa, other);
+                chainFile = other.resolve(name);
+                clientCa = CA.certificate();
+            }
+
             JsonNode taken =
                     expect(
                                     200,
@@ -137,14 +187,12 @@ public class IssuerIT {
                                             chain(Files.readString(chainFile))))
                             .json();
             JsonNode active = taken.get("active");
-            X509Certificate clientCa =
-                    Pem.certificates(Files.readString(rrd.file("tls/clients-ca.pem")), "ca").get(0);
             assertEquals(domain, active.get("nameConstraint").asString());
             assertEquals("CN=ratchet-ui-prod", active.get("subject").asString());
             assertEquals(
                     CertificateUploadServiceImpl.fingerprint(clientCa),
                     active.get("anchor").get("fingerprintSha256").asString());
-            // LocalRrd's client CA lasts two days, so the intermediate ends within the banner days.
+            // Signed for one day, the intermediate ends within the banner days.
             assertEquals(1, taken.get("warnings").size(), taken.toString());
             assertTrue(taken.get("warnings").get(0).asString().contains("ends in 0 days"));
 

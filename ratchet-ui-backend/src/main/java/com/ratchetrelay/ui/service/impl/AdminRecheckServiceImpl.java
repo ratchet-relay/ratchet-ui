@@ -4,6 +4,9 @@ import com.ratchetrelay.ui.event.SessionUnlockedEvent;
 import com.ratchetrelay.ui.exception.RefusedException;
 import com.ratchetrelay.ui.model.acl.Rights;
 import com.ratchetrelay.ui.model.certificate.UserCertificate;
+import com.ratchetrelay.ui.model.issuer.Issuer;
+import com.ratchetrelay.ui.model.issuer.IssuerState;
+import com.ratchetrelay.ui.repository.IssuerRepository;
 import com.ratchetrelay.ui.service.AdminRecheckService;
 import com.ratchetrelay.ui.service.RightsService;
 import com.ratchetrelay.ui.service.UserCertificateService;
@@ -26,7 +29,9 @@ import org.springframework.context.event.EventListener;
  * The {@link AdminRecheckService}, run on {@link SessionUnlockedEvent} before the unlock answers.
  * The checks go through {@link RightsService#me} with {@code refresh}, on virtual threads. Checks
  * still running at the deadline are not interrupted: they finish in the background and still record
- * what the cluster says. Certificates without a stored key, or expired, are skipped.
+ * what the cluster says. Expired certificates and enrollments are skipped, and so are enrollments
+ * (mode {@code issued}: no stored key) on a cluster without an active issuer in date, where no
+ * session certificate can be made.
  */
 public final class AdminRecheckServiceImpl implements AdminRecheckService, AutoCloseable {
 
@@ -34,6 +39,7 @@ public final class AdminRecheckServiceImpl implements AdminRecheckService, AutoC
 
     private final UserCertificateService certificates;
     private final RightsService rights;
+    private final IssuerRepository issuers;
     private final Clock clock;
     private final Duration limit;
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
@@ -41,16 +47,19 @@ public final class AdminRecheckServiceImpl implements AdminRecheckService, AutoC
     /**
      * @param certificates the users' certificates
      * @param rights reads and records the rights
+     * @param issuers the clusters' issuers (enrollments are rechecked under an active one)
      * @param clock the clock (expiry)
      * @param limit how long the unlock waits in all
      */
     public AdminRecheckServiceImpl(
             UserCertificateService certificates,
             RightsService rights,
+            IssuerRepository issuers,
             Clock clock,
             Duration limit) {
         this.certificates = certificates;
         this.rights = rights;
+        this.issuers = issuers;
         this.clock = clock;
         this.limit = limit;
     }
@@ -71,7 +80,8 @@ public final class AdminRecheckServiceImpl implements AdminRecheckService, AutoC
         List<Long> clusters = new ArrayList<>();
 
         for (UserCertificate c : certificates.forUser(userId)) {
-            if (c.privateKey().isEmpty() || !c.info().notAfter().isAfter(now)) {
+            if (!c.info().notAfter().isAfter(now)
+                    || (c.privateKey().isEmpty() && !issuing(c.clusterId(), now))) {
                 continue;
             }
 
@@ -105,6 +115,14 @@ public final class AdminRecheckServiceImpl implements AdminRecheckService, AutoC
         }
 
         return answered;
+    }
+
+    /** Whether a cluster has an active issuer in date, so an enrollment there can be used. */
+    private boolean issuing(long clusterId, Instant now) {
+        return issuers.find(clusterId, IssuerState.ACTIVE)
+                .flatMap(Issuer::notAfter)
+                .map(end -> end.isAfter(now))
+                .orElse(false);
     }
 
     /** Stops the checks still running (at shutdown). */
