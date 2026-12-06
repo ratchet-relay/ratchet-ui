@@ -16,4 +16,9 @@ public class StoreConfiguration {
     InstallRepository installRepository(Database database) {
         return new JdbcInstallRepository(database);
     }
+
+    @Bean
+    SettingRepository settingRepository(Database database) {
+        return new JdbcSettingRepository(database);
+    }
 }

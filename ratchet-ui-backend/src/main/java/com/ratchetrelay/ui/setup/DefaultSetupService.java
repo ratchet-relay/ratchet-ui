@@ -2,6 +2,11 @@ package com.ratchetrelay.ui.setup;
 
 import com.ratchetrelay.ui.BootstrapSettings;
 import com.ratchetrelay.ui.DataDirectory;
+import com.ratchetrelay.ui.audit.AuditEvent;
+import com.ratchetrelay.ui.audit.AuditLog;
+import com.ratchetrelay.ui.audit.AuditOutcome;
+import com.ratchetrelay.ui.auth.LoginMethod;
+import com.ratchetrelay.ui.auth.LoginMethods;
 import com.ratchetrelay.ui.crypto.CryptoException;
 import com.ratchetrelay.ui.crypto.EnvironmentMasterKeySource;
 import com.ratchetrelay.ui.crypto.FileMasterKeySource;
@@ -15,6 +20,8 @@ import com.ratchetrelay.ui.store.DatabaseProbe;
 import com.ratchetrelay.ui.store.Install;
 import com.ratchetrelay.ui.store.InstallRepository;
 import com.ratchetrelay.ui.store.InstallState;
+import com.ratchetrelay.ui.user.Registration;
+import com.ratchetrelay.ui.user.RegistrationSettings;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.security.MessageDigest;
@@ -23,6 +30,8 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.Base64;
 import java.util.EnumMap;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
@@ -55,6 +64,10 @@ public final class DefaultSetupService implements SetupService, SmartInitializin
     private final Clock clock;
     private final SecureRandom random;
     private final FailureLimiter limiter;
+    private final LoginMethods loginMethods;
+    private final RegistrationSettings registration;
+    private final RecoverySettings recovery;
+    private final AuditLog audit;
     private final ReentrantLock lock = new ReentrantLock();
 
     private volatile SetupToken token;
@@ -70,10 +83,15 @@ public final class DefaultSetupService implements SetupService, SmartInitializin
      * @param fileKey        the master key file
      * @param clock          the clock
      * @param random         the source of randomness
+     * @param loginMethods   the login methods (step 5)
+     * @param registration   the registration settings (step 6)
+     * @param recovery       the recovery setting (step 7)
+     * @param audit          the audit log
      */
     public DefaultSetupService(BootstrapSettings settings, DataDirectory dataDirectory, Database database,
                                InstallRepository installs, Keyring keyring, EnvironmentMasterKeySource environmentKey,
-                               FileMasterKeySource fileKey, Clock clock, SecureRandom random) {
+                               FileMasterKeySource fileKey, Clock clock, SecureRandom random, LoginMethods loginMethods,
+                               RegistrationSettings registration, RecoverySettings recovery, AuditLog audit) {
         this.settings = settings;
         this.dataDirectory = dataDirectory;
         this.database = database;
@@ -84,6 +102,10 @@ public final class DefaultSetupService implements SetupService, SmartInitializin
         this.clock = clock;
         this.random = random;
         this.limiter = new FailureLimiter(clock, 5, Duration.ofMinutes(1));
+        this.loginMethods = loginMethods;
+        this.registration = registration;
+        this.recovery = recovery;
+        this.audit = audit;
     }
 
     /** Runs at start, before the web server opens: a failure stops the start. */
@@ -116,6 +138,12 @@ public final class DefaultSetupService implements SetupService, SmartInitializin
             : install.isPresent() ? StepState.DONE : StepState.TODO);
         steps.put(SetupStep.MASTER_KEY, masterKeyPreset() ? StepState.PRESET
             : install.isPresent() && done(install.get(), SetupStep.MASTER_KEY) ? StepState.DONE : StepState.TODO);
+        steps.put(SetupStep.LOGIN_METHODS, loginMethodsState());
+        Registration r = registration.current();
+        steps.put(SetupStep.REGISTRATION, r.modePreset() ? StepState.PRESET
+            : r.mode().isPresent() ? StepState.DONE : StepState.TODO);
+        steps.put(SetupStep.RECOVERY, recovery.isPreset() ? StepState.PRESET
+            : recovery.clearAdminsByDefault().isPresent() ? StepState.DONE : StepState.TODO);
         return new SetupStatus(isDone(), steps);
     }
 
@@ -132,13 +160,18 @@ public final class DefaultSetupService implements SetupService, SmartInitializin
             return TokenCheck.SETUP_DONE;
         }
         if (!limiter.allowed(client)) {
+            audit.record(AuditEvent.builder("setup.session", AuditOutcome.DENIED).client(client)
+                .error("too many wrong setup tokens").build());
             return TokenCheck.LIMITED;
         }
         if (current.matches(input)) {
+            audit.record(AuditEvent.builder("setup.session", AuditOutcome.OK).client(client).build());
             return TokenCheck.ACCEPTED;
         }
         limiter.failed(client);
         LOG.warn("A wrong setup token came from {}", client);
+        audit.record(AuditEvent.builder("setup.session", AuditOutcome.FAILED).client(client)
+            .error("wrong setup token").build());
         return TokenCheck.REFUSED;
     }
 
@@ -166,6 +199,7 @@ public final class DefaultSetupService implements SetupService, SmartInitializin
             }
             PublicUrl parsed = PublicUrl.parse(url);
             pendingPublicUrl = parsed;
+            audit.record(AuditEvent.builder("setup.public-url", AuditOutcome.OK).detail("url", parsed.value()).build());
             advance();
             return parsed;
         } finally {
@@ -237,6 +271,25 @@ public final class DefaultSetupService implements SetupService, SmartInitializin
         }
     }
 
+    @Override
+    public void requireStepOpen(SetupStep step) {
+        if (!step.atOrBefore(SetupStep.RECOVERY) || step.atOrBefore(SetupStep.MASTER_KEY)) {
+            throw new IllegalArgumentException("only steps 5 to 7 are checked here");
+        }
+        requireNotFinished();
+        SetupStatus status = status();
+        if (status.state(SetupStep.FIRST_ACCOUNT) != StepState.TODO) {
+            throw new SetupException(SetupException.Reason.ALREADY_DONE,
+                "the first account exists: admins change this in the admin pages");
+        }
+        for (SetupStep before : List.of(SetupStep.MASTER_KEY, SetupStep.LOGIN_METHODS, SetupStep.REGISTRATION)) {
+            if (before.ordinal() < step.ordinal() && status.state(before) == StepState.TODO) {
+                throw new SetupException(SetupException.Reason.OUT_OF_ORDER, "do step " + before.number()
+                    + " first (" + before.name().toLowerCase(Locale.ROOT).replace('_', ' ') + ")");
+            }
+        }
+    }
+
     /** Applies whatever is known: presets, the stored database, the stored master key. Runs under the lock. */
     private void advance() {
         if (!database.isOpen() && publicUrl().isPresent()) {
@@ -265,6 +318,18 @@ public final class DefaultSetupService implements SetupService, SmartInitializin
         }
     }
 
+    private StepState loginMethodsState() {
+        boolean preset = false;
+        boolean stored = false;
+        for (LoginMethod m : loginMethods.list()) {
+            if (m.enabled()) {
+                preset |= m.preset();
+                stored |= !m.preset();
+            }
+        }
+        return preset ? StepState.PRESET : stored ? StepState.DONE : StepState.TODO;
+    }
+
     private void openDatabase(DatabaseConfig config) {
         database.open(config);
         installs.createIfMissing(SetupStep.DATABASE.name(), clock.instant());
@@ -276,6 +341,8 @@ public final class DefaultSetupService implements SetupService, SmartInitializin
         config.password().ifPresent(p -> values.put(BootstrapSettings.DB_PASSWORD, p));
         settings.store(values);
         LOG.info("Database open: {}", config);
+        audit.record(AuditEvent.builder("setup.database", AuditOutcome.OK).detail("kind", config.kind().id())
+            .detail("preset", settings.isPreset(BootstrapSettings.DB_KIND) ? "true" : null).build());
     }
 
     private Optional<DatabaseConfig> configuredDatabase() {
@@ -311,6 +378,8 @@ public final class DefaultSetupService implements SetupService, SmartInitializin
         installs.masterKey(SetupStep.MASTER_KEY.name(), key.id(), check);
         settings.store(Map.of(BootstrapSettings.MASTER_KEY_SOURCE, source));
         LOG.info("Master key in use: {} (source {})", key.id(), source);
+        audit.record(AuditEvent.builder("setup.master-key", AuditOutcome.OK).detail("source", source)
+            .detail("key-id", key.id()).detail("preset", masterKeyPreset() ? "true" : null).build());
         if (FileMasterKeySource.KIND.equals(source)) {
             LOG.warn("The master key is in a file in the data directory: for development only. Anyone who can read "
                 + "the data directory can read every secret. Use RATCHET_UI_MASTER_KEY in production.");

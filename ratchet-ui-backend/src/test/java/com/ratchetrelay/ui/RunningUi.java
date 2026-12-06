@@ -122,6 +122,43 @@ public final class RunningUi implements AutoCloseable {
         return send(withJson(path).PUT(HttpRequest.BodyPublishers.ofString(json)), true);
     }
 
+    public Reply delete(String path) {
+        return send(HttpRequest.newBuilder(uri(port, path)).DELETE(), true);
+    }
+
+    /**
+     * A bean of the running application.
+     *
+     * @param type its type
+     * @param <T>  its type
+     * @return the bean
+     */
+    public <T> T bean(Class<T> type) {
+        return context.getBean(type);
+    }
+
+    /** Opens a setup session and does steps 2 to 4: public URL, SQLite, master key file. */
+    public void setupThroughMasterKey() {
+        openSetupSession();
+        expect(200, put("/api/setup/public-url", "{\"url\":\"https://ui.example.com\"}"));
+        expect(200, put("/api/setup/database", "{\"kind\":\"sqlite\"}"));
+        expect(200, put("/api/setup/master-key", "{\"source\":\"file\"}"));
+    }
+
+    /**
+     * Checks a status.
+     *
+     * @param status the status expected
+     * @param reply  the answer
+     * @return the answer
+     */
+    public static Reply expect(int status, Reply reply) {
+        if (reply.status() != status) {
+            throw new AssertionError("expected HTTP " + status + ", got " + reply);
+        }
+        return reply;
+    }
+
     /** A new client of the same server: no session, no cookies. */
     public RunningUi.Client freshClient() {
         return new Client();

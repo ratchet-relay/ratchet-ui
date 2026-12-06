@@ -1,5 +1,6 @@
 package com.ratchetrelay.ui.store;
 
+import java.util.function.Supplier;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
@@ -30,6 +31,17 @@ public interface Database {
      * @throws IllegalStateException when not open
      */
     JdbcClient jdbc();
+
+    /**
+     * Runs work in one transaction: every {@link #jdbc()} call in it commits together, or none does
+     * when it throws.
+     *
+     * @param work the work
+     * @param <T>  what it returns
+     * @return what the work returned
+     * @throws IllegalStateException when not open
+     */
+    <T> T inTransaction(Supplier<T> work);
 
     /**
      * Opens the pool and runs the migrations. Once only.

@@ -80,4 +80,13 @@ public interface SetupService {
      * @throws SetupException out of order, preset, done, or no usable key
      */
     void setMasterKey(MasterKeyChoice choice);
+
+    /**
+     * Checks that the wizard may change step 5, 6 or 7 now: setup not finished, the first account (step 8)
+     * not made, the steps before done. Steps 5 to 7 can be gone back to until step 8.
+     *
+     * @param step {@link SetupStep#LOGIN_METHODS}, {@link SetupStep#REGISTRATION} or {@link SetupStep#RECOVERY}
+     * @throws SetupException OUT_OF_ORDER or ALREADY_DONE
+     */
+    void requireStepOpen(SetupStep step);
 }

@@ -18,4 +18,16 @@ public class ApiExceptionHandler {
         problem.setProperty("reason", e.reason().name().toLowerCase(Locale.ROOT));
         return problem;
     }
+
+    @ExceptionHandler(RefusedException.class)
+    ProblemDetail refused(RefusedException e) {
+        HttpStatus status = switch (e.reason()) {
+            case INVALID -> HttpStatus.BAD_REQUEST;
+            case NOT_FOUND -> HttpStatus.NOT_FOUND;
+            case EXISTS, PRESET -> HttpStatus.CONFLICT;
+        };
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, e.getMessage());
+        problem.setProperty("reason", e.reason().id());
+        return problem;
+    }
 }

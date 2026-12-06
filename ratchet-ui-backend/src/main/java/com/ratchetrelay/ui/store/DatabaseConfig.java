@@ -3,11 +3,15 @@ package com.ratchetrelay.ui.store;
 import java.nio.file.Path;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 /** Where the database is and how to log in. The password never shows in {@link #toString()}. */
 public final class DatabaseConfig {
 
     private final DatabaseKind kind;
+    /** A password in the URL's parameters ({@code password}, {@code sslpassword}), any case. */
+    private static final Pattern PASSWORD_IN_URL = Pattern.compile("[?&;][a-z]*password=", Pattern.CASE_INSENSITIVE);
+
     private final String url;
     private final String username;
     private final String password;
@@ -41,6 +45,10 @@ public final class DatabaseConfig {
     public static DatabaseConfig postgresql(String url, String username, String password) {
         if (url == null || !url.startsWith("jdbc:postgresql://")) {
             throw new IllegalArgumentException("a PostgreSQL URL starts with jdbc:postgresql://");
+        }
+        if (PASSWORD_IN_URL.matcher(url).find()) {
+            throw new IllegalArgumentException("give the password in its own field, not in the URL (the URL is "
+                + "logged and shown)");
         }
         if (username == null || username.isBlank()) {
             throw new IllegalArgumentException("a PostgreSQL user is needed");

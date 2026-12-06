@@ -5,6 +5,12 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.ratchetrelay.ui.RunningUi;
+import com.ratchetrelay.ui.audit.AuditEvent;
+import com.ratchetrelay.ui.audit.AuditLog;
+import com.ratchetrelay.ui.audit.AuditOutcome;
+import com.ratchetrelay.ui.audit.AuditQuery;
+import com.ratchetrelay.ui.auth.FakeOidcProvider;
+import com.ratchetrelay.ui.auth.LoginMethods;
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres;
 import java.io.IOException;
 import java.nio.file.Path;
@@ -90,12 +96,36 @@ class PostgresSetupTest {
             RunningUi.Reply db = ui.put("/api/setup/database", body(url, password));
             assertEquals("done", db.step("DATABASE"), db.body());
             assertEquals("done", ui.put("/api/setup/master-key", "{\"source\":\"file\"}").step("MASTER_KEY"));
+            try (FakeOidcProvider idp = FakeOidcProvider.start()) {
+                RunningUi.expect(201, ui.post("/api/setup/login-methods", "{\"kind\":\"oidc\",\"name\":\"Corp\","
+                    + "\"issuer\":\"" + idp.issuer() + "\",\"clientId\":\"ui\",\"clientSecret\":\"s3cret-value\"}"));
+                RunningUi.expect(200, ui.put("/api/setup/login-methods/corp",
+                    "{\"clientSecret\":\"other-s3cret\",\"verifiesEmail\":true}"));
+            }
+            RunningUi.expect(201, ui.post("/api/setup/login-methods", "{\"kind\":\"local\"}"));
+            RunningUi.expect(200, ui.put("/api/setup/registration",
+                "{\"mode\":\"approval\",\"allowedDomains\":[\"example.com\"]}"));
+            RunningUi.expect(200, ui.put("/api/setup/registration", "{\"mode\":\"open\"}"));
+            RunningUi.expect(200, ui.put("/api/setup/recovery", "{\"clearAdminsByDefault\":true}"));
+            assertEquals("other-s3cret", ui.bean(LoginMethods.class).clientSecret("corp").orElseThrow());
+            List<AuditEvent> events = ui.bean(AuditLog.class).find(AuditQuery.builder().limit(3).build());
+            assertEquals("settings.recovery", events.get(0).action());
+            assertEquals(2, ui.bean(AuditLog.class).find(AuditQuery.builder().action("settings.registration").build())
+                .size());
+            assertEquals(1, ui.bean(AuditLog.class).find(AuditQuery.builder().action("setup.session")
+                .outcome(AuditOutcome.OK).build()).size());
         }
-        assertEquals(List.of("flyway_schema_history", "install", "setting"), tables(url));
+        assertEquals(List.of("audit_event", "auth_provider", "flyway_schema_history", "install", "setting"), tables(url));
         try (RunningUi ui = RunningUi.start(data)) {
             RunningUi.Reply status = ui.get("/api/setup");
             assertEquals("done", status.step("DATABASE"));
             assertEquals("done", status.step("MASTER_KEY"));
+            assertEquals("done", status.step("LOGIN_METHODS"));
+            assertEquals("done", status.step("REGISTRATION"));
+            assertEquals("done", status.step("RECOVERY"));
+            ui.openSetupSession();
+            assertEquals("[\"example.com\"]", ui.get("/api/setup/registration").json().get("allowedDomains").toString());
+            assertTrue(ui.get("/api/setup/login-methods").json().get(0).get("verifiesEmail").asBoolean());
         }
     }
 

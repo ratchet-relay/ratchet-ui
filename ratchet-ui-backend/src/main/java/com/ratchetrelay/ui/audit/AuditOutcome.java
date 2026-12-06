@@ -1,0 +1,34 @@
+package com.ratchetrelay.ui.audit;
+
+import java.util.Locale;
+
+/** How an audited action ended. */
+public enum AuditOutcome {
+    /** Done. */
+    OK,
+    /** Refused: not allowed, or limited. */
+    DENIED,
+    /** Tried and failed: wrong input, a wrong token or password, an error. */
+    FAILED;
+
+    /** @return the stored form, lower case */
+    public String id() {
+        return name().toLowerCase(Locale.ROOT);
+    }
+
+    /**
+     * Reads the stored form.
+     *
+     * @param id the stored form
+     * @return the outcome
+     * @throws IllegalArgumentException when unknown
+     */
+    public static AuditOutcome fromId(String id) {
+        for (AuditOutcome o : values()) {
+            if (o.id().equals(id)) {
+                return o;
+            }
+        }
+        throw new IllegalArgumentException("unknown outcome \"" + id + "\": ok, denied or failed");
+    }
+}

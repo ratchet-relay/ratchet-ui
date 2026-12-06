@@ -1,9 +1,19 @@
 package com.ratchetrelay.ui.setup;
 
+import com.ratchetrelay.ui.api.RefusedException;
 import com.ratchetrelay.ui.auth.Authorities;
+import com.ratchetrelay.ui.auth.LoginMethod;
+import com.ratchetrelay.ui.auth.LoginMethodChange;
+import com.ratchetrelay.ui.auth.LoginMethodCheck;
+import com.ratchetrelay.ui.auth.LoginMethodKind;
+import com.ratchetrelay.ui.auth.LoginMethods;
 import com.ratchetrelay.ui.store.DatabaseConfig;
 import com.ratchetrelay.ui.store.DatabaseKind;
 import com.ratchetrelay.ui.store.DatabaseProbe;
+import com.ratchetrelay.ui.user.AllowedDomains;
+import com.ratchetrelay.ui.user.Registration;
+import com.ratchetrelay.ui.user.RegistrationMode;
+import com.ratchetrelay.ui.user.RegistrationSettings;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.ArrayList;
@@ -18,24 +28,33 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** The wizard's REST API, steps 1 to 4 (setup mode only). */
+/** The wizard's REST API, steps 1 to 7 (setup mode only). */
 @RestController
 @RequestMapping("/api/setup")
 public class SetupController {
 
     private final SetupService setup;
     private final SecurityContextRepository contexts;
+    private final LoginMethods loginMethods;
+    private final RegistrationSettings registration;
+    private final RecoverySettings recovery;
 
-    SetupController(SetupService setup, SecurityContextRepository contexts) {
+    SetupController(SetupService setup, SecurityContextRepository contexts, LoginMethods loginMethods,
+                    RegistrationSettings registration, RecoverySettings recovery) {
         this.setup = setup;
         this.contexts = contexts;
+        this.loginMethods = loginMethods;
+        this.registration = registration;
+        this.recovery = recovery;
     }
 
     /** Where setup stands; open to anyone (no values, no secrets). */
@@ -107,6 +126,117 @@ public class SetupController {
         return SetupResponse.of(setup.status());
     }
 
+    /** Step 5: the login methods, presets included; never a client secret. */
+    @GetMapping("/login-methods")
+    List<LoginMethodView> loginMethods() {
+        List<LoginMethodView> out = new ArrayList<>();
+        for (LoginMethod m : loginMethods.list()) {
+            out.add(view(m));
+        }
+        return out;
+    }
+
+    /** Step 5: adds a method. OIDC: the issuer's discovery document must be readable. */
+    @PostMapping("/login-methods")
+    ResponseEntity<LoginMethodView> addLoginMethod(@RequestBody LoginMethodRequest body) {
+        setup.requireStepOpen(SetupStep.LOGIN_METHODS);
+        if (body.kind() == null) {
+            throw new RefusedException(RefusedException.Reason.INVALID, "kind is needed: oidc, github or local");
+        }
+        LoginMethod created = loginMethods.create(change(body).kind(kind(body.kind())).slug(body.slug()).build());
+        return ResponseEntity.status(HttpStatus.CREATED).body(view(created));
+    }
+
+    /** Step 5: changes a stored method; a client secret left out stays. */
+    @PutMapping("/login-methods/{slug}")
+    LoginMethodView updateLoginMethod(@PathVariable String slug, @RequestBody LoginMethodRequest body) {
+        setup.requireStepOpen(SetupStep.LOGIN_METHODS);
+        LoginMethodChange.Builder change = change(body).slug(body.slug());
+        if (body.kind() != null) {
+            change.kind(kind(body.kind()));
+        }
+        return view(loginMethods.update(slug, change.build()));
+    }
+
+    /** Step 5: deletes a stored method. */
+    @DeleteMapping("/login-methods/{slug}")
+    ResponseEntity<Void> deleteLoginMethod(@PathVariable String slug) {
+        setup.requireStepOpen(SetupStep.LOGIN_METHODS);
+        loginMethods.delete(slug);
+        return ResponseEntity.noContent().build();
+    }
+
+    /** Step 5: tests a method now (OIDC: reads the discovery document). */
+    @PostMapping("/login-methods/{slug}/test")
+    LoginMethodTestResponse testLoginMethod(@PathVariable String slug) {
+        LoginMethodCheck check = loginMethods.test(slug);
+        return new LoginMethodTestResponse(check.isOk(), check.problem().orElse(null),
+            check.provider().map(o -> o.authorizationEndpoint().toString()).orElse(null));
+    }
+
+    /** Step 6, read. */
+    @GetMapping("/registration")
+    RegistrationResponse registration() {
+        return RegistrationResponse.of(registration.current());
+    }
+
+    /** Step 6: open or approval, and the allowed domains (empty: any). */
+    @PutMapping("/registration")
+    RegistrationResponse setRegistration(@RequestBody RegistrationRequest body) {
+        setup.requireStepOpen(SetupStep.REGISTRATION);
+        RegistrationMode mode;
+        AllowedDomains domains;
+        try {
+            mode = body.mode() == null ? null : RegistrationMode.fromId(body.mode());
+            domains = body.allowedDomains() == null ? null : AllowedDomains.of(body.allowedDomains());
+        } catch (IllegalArgumentException e) {
+            throw new RefusedException(RefusedException.Reason.INVALID, e.getMessage());
+        }
+        return RegistrationResponse.of(registration.set(mode, domains));
+    }
+
+    /** Step 7, read. */
+    @GetMapping("/recovery")
+    RecoveryResponse recovery() {
+        return new RecoveryResponse(recovery.clearAdminsByDefault().orElse(null), recovery.isPreset());
+    }
+
+    /** Step 7: whether recovery offers to clear the admins by default. */
+    @PutMapping("/recovery")
+    RecoveryResponse setRecovery(@RequestBody RecoveryRequest body) {
+        setup.requireStepOpen(SetupStep.RECOVERY);
+        if (body.clearAdminsByDefault() == null) {
+            throw new RefusedException(RefusedException.Reason.INVALID, "clearAdminsByDefault is needed: true or false");
+        }
+        recovery.setClearAdminsByDefault(body.clearAdminsByDefault());
+        return recovery();
+    }
+
+    private LoginMethodView view(LoginMethod m) {
+        String redirect = m.kind() == LoginMethodKind.LOCAL ? null
+            : setup.publicUrl().map(u -> u.value() + "/login/oauth2/code/" + m.slug()).orElse(null);
+        return new LoginMethodView(m.slug(), m.kind().id(), m.displayName(), m.clientId().orElse(null),
+            m.issuer().orElse(null), m.verifiesEmail(), m.enabled(), m.preset(), m.hasClientSecret(), redirect);
+    }
+
+    private static LoginMethodChange.Builder change(LoginMethodRequest body) {
+        return LoginMethodChange.builder()
+            .displayName(body.name())
+            .clientId(body.clientId())
+            .clientSecret(body.clientSecret())
+            .issuer(body.issuer())
+            .verifiesEmail(body.verifiesEmail())
+            .enabled(body.enabled());
+    }
+
+    private static LoginMethodKind kind(String id) {
+        try {
+            return LoginMethodKind.fromId(id);
+        } catch (IllegalArgumentException e) {
+            throw new RefusedException(RefusedException.Reason.INVALID, e.getMessage());
+        }
+    }
+
     private DatabaseConfig config(DatabaseRequest body) {
         if (body.kind() == null) {
             throw new SetupException(SetupException.Reason.INVALID, "kind is needed: sqlite or postgresql");
@@ -173,5 +303,51 @@ public class SetupController {
 
     /** Step 4 input: {@code environment} or {@code file}. */
     record MasterKeyRequest(String source) {
+    }
+
+    /**
+     * Step 5 input. {@code kind}: oidc, github or local (fixed after create). {@code slug}: default from
+     * the name (oidc), {@code github}, {@code local}; fixed after create.
+     */
+    record LoginMethodRequest(String kind, String slug, String name, String clientId, String clientSecret,
+                              String issuer, Boolean verifiesEmail, Boolean enabled) {
+
+        @Override
+        public String toString() {
+            return "LoginMethodRequest{kind=" + kind + ", slug=" + slug + ", clientSecret="
+                + (clientSecret == null ? "none" : "(hidden)") + "}";
+        }
+    }
+
+    /** Step 5 output: a method, with the redirect URI to register at the provider; never the secret. */
+    record LoginMethodView(String slug, String kind, String name, String clientId, String issuer,
+                           boolean verifiesEmail, boolean enabled, boolean preset, boolean hasClientSecret,
+                           String redirectUri) {
+    }
+
+    /** Step 5 test result. */
+    record LoginMethodTestResponse(boolean ok, String problem, String authorizationEndpoint) {
+    }
+
+    /** Step 6 input: {@code mode} open or approval; {@code allowedDomains}, empty for any. */
+    record RegistrationRequest(String mode, List<String> allowedDomains) {
+    }
+
+    /** Step 6 output. */
+    record RegistrationResponse(String mode, List<String> allowedDomains, boolean modePreset,
+                                boolean allowedDomainsPreset) {
+
+        static RegistrationResponse of(Registration r) {
+            return new RegistrationResponse(r.mode().map(RegistrationMode::id).orElse(null),
+                r.allowedDomains().domains(), r.modePreset(), r.domainsPreset());
+        }
+    }
+
+    /** Step 7 input. */
+    record RecoveryRequest(Boolean clearAdminsByDefault) {
+    }
+
+    /** Step 7 output. */
+    record RecoveryResponse(Boolean clearAdminsByDefault, boolean preset) {
     }
 }
