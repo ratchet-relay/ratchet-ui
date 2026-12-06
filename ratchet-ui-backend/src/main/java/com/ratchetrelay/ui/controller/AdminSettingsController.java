@@ -6,6 +6,7 @@ import com.ratchetrelay.ui.dto.setting.AllowedDomainsRequest;
 import com.ratchetrelay.ui.dto.setting.AllowedDomainsResponse;
 import com.ratchetrelay.ui.exception.RefusedException;
 import com.ratchetrelay.ui.model.setting.AccessSetting;
+import com.ratchetrelay.ui.model.setting.SettingValue;
 import com.ratchetrelay.ui.model.user.AllowedDomains;
 import com.ratchetrelay.ui.model.user.Registration;
 import com.ratchetrelay.ui.model.user.RegistrationMode;
@@ -13,27 +14,38 @@ import com.ratchetrelay.ui.service.AccessSettingService;
 import com.ratchetrelay.ui.service.AuditRetentionService;
 import com.ratchetrelay.ui.service.RecoverySettingService;
 import com.ratchetrelay.ui.service.RegistrationSettingService;
-import com.ratchetrelay.ui.support.AccessTimes;
-import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.EnumSet;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
+import java.util.Set;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
  * The UI settings after setup, for UI admins: the allowed e-mail domains ({@code
  * /api/admin/domains}) and the rest ({@code /api/admin/settings}): registration mode, whether
  * recovery clears the admins by default, the audit retention, and the access times ({@link
- * AccessSetting}). The same services and rules as wizard steps 6 and 7; each change audited.
+ * AccessSetting}). A property gives a setting's default; an admin's value is stored and wins; a
+ * reset deletes it. The same services and rules as wizard steps 6 and 7; each change and reset
+ * audited.
  */
 @RestController
 @RequestMapping("/api/admin")
 public class AdminSettingsController {
+
+    private static final String REGISTRATION_MODE = "registrationMode";
+    private static final String RECOVERY_CLEAR = "recoveryClearAdminsDefault";
+    private static final String AUDIT_RETENTION = "auditRetentionDays";
 
     private final RegistrationSettingService registration;
     private final RecoverySettingService recovery;
@@ -51,15 +63,14 @@ public class AdminSettingsController {
         this.access = access;
     }
 
-    /** The allowed e-mail domains (empty: any). */
+    /** The allowed e-mail domains (empty: any), their source and default. */
     @GetMapping("/domains")
     AllowedDomainsResponse domains() {
-        Registration r = registration.current();
-        return new AllowedDomainsResponse(r.allowedDomains().domains(), r.domainsPreset());
+        return AllowedDomainsResponse.of(registration.current().allowedDomainsSetting());
     }
 
     /**
-     * Replaces the allowed e-mail domains; narrowing the list shuts out those outside it at their
+     * Stores the allowed e-mail domains; narrowing the list shuts out those outside it at their
      * next sign-in.
      */
     @PutMapping("/domains")
@@ -81,38 +92,51 @@ public class AdminSettingsController {
         return domains();
     }
 
-    /** The settings, and which of them properties set. */
+    /** Resets the allowed e-mail domains: the property applies again, else any. */
+    @DeleteMapping("/domains")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void resetDomains() {
+        registration.resetDomains();
+    }
+
+    /** The settings, the source of each and what each falls back to on a reset. */
     @GetMapping("/settings")
     AdminSettingsResponse settings() {
         Registration r = registration.current();
-        List<String> presets = new ArrayList<>();
+        SettingValue<Boolean> clear = recovery.clearAdminsByDefault();
+        SettingValue<Integer> days = retention.daysSetting();
+        Map<AccessSetting, SettingValue<Long>> times = access.settings();
+        Map<String, String> sources = new LinkedHashMap<>();
+        Map<String, Object> defaults = new LinkedHashMap<>();
+        sources.put(REGISTRATION_MODE, r.modeSetting().source().id());
+        defaults.put(
+                REGISTRATION_MODE,
+                r.modeSetting().fallback().map(RegistrationMode::id).orElse(null));
+        sources.put(RECOVERY_CLEAR, clear.source().id());
+        defaults.put(RECOVERY_CLEAR, clear.fallback().orElse(null));
+        sources.put(AUDIT_RETENTION, days.source().id());
+        defaults.put(AUDIT_RETENTION, days.fallback().orElse(null));
 
-        if (r.modePreset()) {
-            presets.add("registrationMode");
+        for (Map.Entry<AccessSetting, SettingValue<Long>> e : times.entrySet()) {
+            sources.put(e.getKey().field(), e.getValue().source().id());
+            defaults.put(e.getKey().field(), e.getValue().fallback().orElse(null));
         }
 
-        if (recovery.isPreset()) {
-            presets.add("recoveryClearAdminsDefault");
-        }
-
-        for (AccessSetting a : access.presets()) {
-            presets.add(a.field());
-        }
-
-        AccessTimes times = access.current();
         return new AdminSettingsResponse(
                 r.mode().map(RegistrationMode::id).orElse(null),
-                recovery.clearAdminsByDefault().orElse(null),
-                retention.days(),
-                times.value(AccessSetting.IDLE_CLOSE),
-                times.value(AccessSetting.RIGHTS_CACHE),
-                times.value(AccessSetting.ADMIN_PROOF),
-                presets);
+                clear.value().orElse(null),
+                days.value().orElseThrow(),
+                times.get(AccessSetting.IDLE_CLOSE).value().orElseThrow(),
+                times.get(AccessSetting.RIGHTS_CACHE).value().orElseThrow(),
+                times.get(AccessSetting.ADMIN_PROOF).value().orElseThrow(),
+                sources,
+                defaults);
     }
 
     /**
-     * Changes the settings given; those left out stay. Every value is checked before any is saved.
-     * A value a property sets may be repeated, not changed ({@code preset} 409).
+     * Stores the settings given and resets those named in {@code reset}; those left out stay. Every
+     * value and name is checked before any is saved. A value equal to the one in force is no
+     * change: nothing is stored, so a setting a property gives keeps following it.
      */
     @PutMapping("/settings")
     AdminSettingsResponse setSettings(@RequestBody AdminSettingsRequest body) {
@@ -134,7 +158,8 @@ public class AdminSettingsController {
                         || days > AuditRetentionService.MAX_DAYS)) {
             throw new RefusedException(
                     RefusedException.Reason.INVALID,
-                    "auditRetentionDays is "
+                    AUDIT_RETENTION
+                            + " is "
                             + AuditRetentionService.MIN_DAYS
                             + " to "
                             + AuditRetentionService.MAX_DAYS);
@@ -144,7 +169,6 @@ public class AdminSettingsController {
         put(times, AccessSetting.IDLE_CLOSE, body.clusterIdleCloseSeconds());
         put(times, AccessSetting.RIGHTS_CACHE, body.rightsCacheSeconds());
         put(times, AccessSetting.ADMIN_PROOF, body.adminProofHours());
-        AccessTimes currentTimes = access.current();
 
         for (Map.Entry<AccessSetting, Long> e : times.entrySet()) {
             if (!e.getKey().allows(e.getValue())) {
@@ -152,41 +176,38 @@ public class AdminSettingsController {
                         RefusedException.Reason.INVALID,
                         e.getKey().field() + " is " + e.getKey().range());
             }
-
-            if (access.presets().contains(e.getKey())
-                    && currentTimes.value(e.getKey()) != e.getValue()) {
-                throw new RefusedException(
-                        RefusedException.Reason.PRESET,
-                        e.getKey().field() + " is set by " + e.getKey().property());
-            }
         }
 
-        Registration current = registration.current();
+        Set<String> given = new HashSet<>();
 
-        if (mode != null && current.modePreset() && current.mode().orElse(null) != mode) {
-            throw new RefusedException(
-                    RefusedException.Reason.PRESET, "the registration mode is set by a property");
+        if (mode != null) {
+            given.add(REGISTRATION_MODE);
         }
 
-        Boolean clear = body.recoveryClearAdminsDefault();
-        Optional<Boolean> currentClear = recovery.clearAdminsByDefault();
-        boolean clearChanges = clear != null && !currentClear.equals(Optional.of(clear));
-
-        if (clearChanges && recovery.isPreset()) {
-            throw new RefusedException(
-                    RefusedException.Reason.PRESET,
-                    "whether recovery clears the admins is set by a property");
+        if (body.recoveryClearAdminsDefault() != null) {
+            given.add(RECOVERY_CLEAR);
         }
 
-        if (mode != null && current.mode().orElse(null) != mode) {
+        if (days != null) {
+            given.add(AUDIT_RETENTION);
+        }
+
+        for (AccessSetting a : times.keySet()) {
+            given.add(a.field());
+        }
+
+        Set<String> resets = resets(body.reset(), given);
+        checkResettable(resets);
+
+        if (mode != null) {
             registration.set(mode, null);
         }
 
-        if (clearChanges) {
-            recovery.setClearAdminsByDefault(clear);
+        if (body.recoveryClearAdminsDefault() != null) {
+            recovery.setClearAdminsByDefault(body.recoveryClearAdminsDefault());
         }
 
-        if (days != null && days != retention.days()) {
+        if (days != null) {
             retention.setDays(days);
         }
 
@@ -194,7 +215,85 @@ public class AdminSettingsController {
             access.change(times);
         }
 
+        if (resets.contains(REGISTRATION_MODE)) {
+            registration.resetMode();
+        }
+
+        if (resets.contains(RECOVERY_CLEAR)) {
+            recovery.reset();
+        }
+
+        if (resets.contains(AUDIT_RETENTION)) {
+            retention.resetDays();
+        }
+
+        Set<AccessSetting> accessResets = EnumSet.noneOf(AccessSetting.class);
+
+        for (AccessSetting a : AccessSetting.values()) {
+            if (resets.contains(a.field())) {
+                accessResets.add(a);
+            }
+        }
+
+        if (!accessResets.isEmpty()) {
+            access.reset(accessResets);
+        }
+
         return settings();
+    }
+
+    /** The names in {@code reset}, checked: each a field, none also given a value. */
+    private static Set<String> resets(List<String> names, Set<String> given) {
+        Set<String> out = new LinkedHashSet<>();
+
+        if (names == null) {
+            return out;
+        }
+
+        Set<String> known =
+                new HashSet<>(List.of(REGISTRATION_MODE, RECOVERY_CLEAR, AUDIT_RETENTION));
+
+        for (AccessSetting a : AccessSetting.values()) {
+            known.add(a.field());
+        }
+
+        for (String name : names) {
+            if (name == null || !known.contains(name)) {
+                throw new RefusedException(
+                        RefusedException.Reason.INVALID, "reset names an unknown field: " + name);
+            }
+
+            if (given.contains(name)) {
+                throw new RefusedException(
+                        RefusedException.Reason.INVALID, name + " is both given and reset");
+            }
+
+            out.add(name);
+        }
+
+        return out;
+    }
+
+    /**
+     * Refuses, before anything is saved, a reset that would leave no value: a stored registration
+     * mode or recovery default that no property backs.
+     */
+    private void checkResettable(Set<String> resets) {
+        SettingValue<RegistrationMode> mode = registration.current().modeSetting();
+
+        if (resets.contains(REGISTRATION_MODE) && mode.isStored() && mode.fallback().isEmpty()) {
+            throw new RefusedException(
+                    RefusedException.Reason.STATE,
+                    REGISTRATION_MODE + " has no default to fall back to");
+        }
+
+        SettingValue<Boolean> clear = recovery.clearAdminsByDefault();
+
+        if (resets.contains(RECOVERY_CLEAR) && clear.isStored() && clear.fallback().isEmpty()) {
+            throw new RefusedException(
+                    RefusedException.Reason.STATE,
+                    RECOVERY_CLEAR + " has no default to fall back to");
+        }
     }
 
     private static void put(Map<AccessSetting, Long> into, AccessSetting setting, Long value) {

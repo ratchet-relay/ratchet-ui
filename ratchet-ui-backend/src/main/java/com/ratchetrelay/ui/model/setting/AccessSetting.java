@@ -7,8 +7,8 @@ import java.util.Locale;
 
 /**
  * The settings of access to clusters that UI admins change under {@code /api/admin/settings}: each
- * with its name in the {@code setting} table, the property that presets it, its unit, bounds and
- * default.
+ * with its name in the {@code setting} table, the property that gives its default, its unit, bounds
+ * and built-in default.
  */
 public enum AccessSetting {
 
@@ -73,7 +73,7 @@ public enum AccessSetting {
     }
 
     /**
-     * @return the property that presets it: {@code ratchet.ui.} and the key
+     * @return the property that gives its default: {@code ratchet.ui.} and the key
      */
     public String property() {
         return RatchetUiConfiguration.PREFIX + "." + key;
@@ -108,7 +108,7 @@ public enum AccessSetting {
     }
 
     /**
-     * @return the value when nothing sets it
+     * @return the built-in default: the value when neither an admin nor a property sets it
      */
     public long defaultValue() {
         return defaultValue;

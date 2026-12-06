@@ -427,7 +427,7 @@ public class AdminTest {
             // Domains.
             JsonNode domains = expect(200, ui.get("/api/admin/domains")).json();
             assertEquals(0, domains.get("allowedDomains").size());
-            assertFalse(domains.get("preset").asBoolean());
+            assertEquals("built-in", domains.get("source").asString());
             assertEquals(
                     "[\"example.com\"]",
                     expect(
@@ -446,17 +446,23 @@ public class AdminTest {
             idp.nextUser(FakeOidcProvider.User.of("o1", "someone@other.com", true));
             assertEquals("/?signin=refused&reason=domain", ui.freshClient().signIn("corp"));
 
-            // Settings; the registration mode is a preset here.
+            // Settings; a property gives the registration mode here (step 6 repeated it).
             JsonNode settings = expect(200, ui.get("/api/admin/settings")).json();
             assertEquals("open", settings.get("registrationMode").asString());
             assertFalse(settings.get("recoveryClearAdminsDefault").asBoolean());
             assertEquals(365, settings.get("auditRetentionDays").asInt());
-            assertEquals("[\"registrationMode\"]", settings.get("presets").toString());
+            assertEquals("property", settings.get("sources").get("registrationMode").asString());
+            assertEquals("open", settings.get("defaults").get("registrationMode").asString());
             assertEquals(
-                    "preset",
-                    ui.put("/api/admin/settings", "{\"registrationMode\":\"approval\"}")
+                    "admin",
+                    expect(
+                                    200,
+                                    ui.put(
+                                            "/api/admin/settings",
+                                            "{\"registrationMode\":\"approval\"}"))
                             .json()
-                            .get("reason")
+                            .get("sources")
+                            .get("registrationMode")
                             .asString());
             JsonNode changed =
                     expect(
@@ -517,7 +523,7 @@ public class AdminTest {
                     audit.find(AuditQuery.builder().action("settings.audit-retention").build())
                             .get(0)
                             .details()
-                            .get("days"));
+                            .get("new"));
 
             for (AuditEvent e : audit.find(AuditQuery.builder().action("login-method.").build())) {
                 assertFalse((e + " " + e.details()).contains("partner-secret"), e.toString());

@@ -106,7 +106,7 @@ public class SetupStepsFiveToSevenTest {
             assertEquals("approval", reg.get("mode").asString());
             assertEquals(
                     "[\"eu.example.com\",\"example.com\"]", reg.get("allowedDomains").toString());
-            assertFalse(reg.get("modePreset").asBoolean());
+            assertEquals("admin", reg.get("sources").get("mode").asString());
 
             assertEquals(400, ui.put("/api/setup/recovery", "{}").status());
             JsonNode rec =
@@ -303,8 +303,9 @@ public class SetupStepsFiveToSevenTest {
         try (RunningUi ui = RunningUi.start(data, presets)) {
             RunningUi.Reply status = ui.get("/api/setup");
             assertEquals("preset", status.step("LOGIN_METHODS"));
-            assertEquals("preset", status.step("REGISTRATION"));
-            assertEquals("preset", status.step("RECOVERY"));
+            // Steps 6 and 7: a property gives a default, so they are done and changeable (R3).
+            assertEquals("done", status.step("REGISTRATION"));
+            assertEquals("done", status.step("RECOVERY"));
             assertEquals("PUBLIC_URL", status.json().get("next").asString());
             ui.setupThroughMasterKey();
             assertEquals("SMTP", ui.get("/api/setup").json().get("next").asString());
@@ -333,14 +334,26 @@ public class SetupStepsFiveToSevenTest {
 
             JsonNode reg = expect(200, ui.get("/api/setup/registration")).json();
             assertEquals("approval", reg.get("mode").asString());
-            assertTrue(reg.get("modePreset").asBoolean());
-            assertTrue(reg.get("allowedDomainsPreset").asBoolean());
+            assertEquals("property", reg.get("sources").get("mode").asString());
+            assertEquals("property", reg.get("sources").get("allowedDomains").asString());
+            assertEquals("approval", reg.get("defaults").get("mode").asString());
             assertEquals("[\"example.com\",\"example.org\"]", reg.get("allowedDomains").toString());
-            assertEquals(
-                    "preset", reason(ui.put("/api/setup/registration", "{\"mode\":\"open\"}")));
-            assertEquals(
-                    "preset",
-                    reason(ui.put("/api/setup/recovery", "{\"clearAdminsByDefault\":true}")));
+            JsonNode rec = expect(200, ui.get("/api/setup/recovery")).json();
+            assertFalse(rec.get("clearAdminsByDefault").asBoolean());
+            assertEquals("property", rec.get("source").asString());
+
+            // The wizard may still change them: stored, over the property.
+            reg = expect(200, ui.put("/api/setup/registration", "{\"mode\":\"open\"}")).json();
+            assertEquals("open", reg.get("mode").asString());
+            assertEquals("admin", reg.get("sources").get("mode").asString());
+            assertEquals("approval", reg.get("defaults").get("mode").asString());
+            assertEquals("property", reg.get("sources").get("allowedDomains").asString());
+            rec =
+                    expect(200, ui.put("/api/setup/recovery", "{\"clearAdminsByDefault\":true}"))
+                            .json();
+            assertTrue(rec.get("clearAdminsByDefault").asBoolean());
+            assertEquals("admin", rec.get("source").asString());
+            assertFalse(rec.get("default").asBoolean());
             assertEquals(
                     SECRET, ui.bean(LoginMethodService.class).clientSecret("corp").orElseThrow());
         }

@@ -8,21 +8,23 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
  * Every {@code ratchet.ui.*} property. Environment variables use Spring's relaxed names: {@code
- * RATCHET_UI_DB_URL} for {@code ratchet.ui.db.url}. A value that presets what the wizard or the
- * admins set otherwise is kept as given (null when not set); its reader checks it, treats a blank
- * as not set, and stops the start when it is not valid.
+ * RATCHET_UI_DB_URL} for {@code ratchet.ui.db.url}. A value that gives the default of a UI setting
+ * (one the wizard or the admins may override) or presets what the wizard sets otherwise is kept as
+ * given (null when not set); its reader checks it, treats a blank as not set, and stops the start
+ * when it is not valid.
  *
  * @param publicUrl the UI's public URL (preset of wizard step 2)
  * @param db the database (required at start)
  * @param masterKey the master key (required at start): base64 of 32 bytes, or {@code file:} and an
  *     absolute path to a file holding that
- * @param allowedDomains the e-mail domains that may sign in through OIDC and GitHub (preset)
+ * @param allowedDomains the e-mail domains that may sign in through OIDC and GitHub (default)
  * @param passphrase the unlock passphrases
  * @param cluster calls to clusters
  * @param rights the rights cache
  * @param admin the UI admins' proof
- * @param registration registration (preset)
- * @param recovery recovery (preset)
+ * @param audit the audit log
+ * @param registration registration (default)
+ * @param recovery recovery (default)
  * @param github where GitHub is
  * @param login the login methods (presets of step 5)
  * @param smtp the mail server (preset of step 8)
@@ -37,6 +39,7 @@ public record RatchetUiConfiguration(
         @DefaultValue Cluster cluster,
         @DefaultValue Rights rights,
         @DefaultValue Admin admin,
+        @DefaultValue Audit audit,
         @DefaultValue Registration registration,
         @DefaultValue Recovery recovery,
         @DefaultValue GitHub github,
@@ -47,12 +50,12 @@ public record RatchetUiConfiguration(
     public static final String PREFIX = "ratchet.ui";
 
     /**
-     * The preset of an access setting, as given.
+     * The property of an access setting (its default), as given.
      *
      * @param setting the setting
      * @return the value, null when not set
      */
-    public String accessPreset(AccessSetting setting) {
+    public String accessProperty(AccessSetting setting) {
         return switch (setting) {
             case IDLE_CLOSE -> cluster.idleCloseSeconds();
             case RIGHTS_CACHE -> rights.cacheSeconds();
@@ -92,35 +95,42 @@ public record RatchetUiConfiguration(
      * {@code ratchet.ui.cluster.*}.
      *
      * @param changeWait how long a replicated change is waited for before answering 202
-     * @param idleCloseSeconds the idle time after which a pooled client closes (preset)
+     * @param idleCloseSeconds the idle time after which a pooled client closes (default)
      */
     public record Cluster(@DefaultValue("30s") Duration changeWait, String idleCloseSeconds) {}
 
     /**
      * {@code ratchet.ui.rights.*}.
      *
-     * @param cacheSeconds how long a user's rights on a cluster are cached (preset)
+     * @param cacheSeconds how long a user's rights on a cluster are cached (default)
      */
     public record Rights(String cacheSeconds) {}
 
     /**
      * {@code ratchet.ui.admin.*}.
      *
-     * @param proofHours how long a stored proof of admin on {@code *} counts (preset)
+     * @param proofHours how long a stored proof of admin on {@code *} counts (default)
      */
     public record Admin(String proofHours) {}
 
     /**
+     * {@code ratchet.ui.audit.*}.
+     *
+     * @param retentionDays how many days audit events are kept (default)
+     */
+    public record Audit(String retentionDays) {}
+
+    /**
      * {@code ratchet.ui.registration.*}.
      *
-     * @param mode {@code open} or {@code approval} (preset)
+     * @param mode {@code open} or {@code approval} (default)
      */
     public record Registration(String mode) {}
 
     /**
      * {@code ratchet.ui.recovery.*}.
      *
-     * @param clearAdminsDefault whether recovery offers to clear the UI admins (preset)
+     * @param clearAdminsDefault whether recovery offers to clear the UI admins (default)
      */
     public record Recovery(String clearAdminsDefault) {}
 
