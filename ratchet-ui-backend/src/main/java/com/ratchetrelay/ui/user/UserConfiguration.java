@@ -5,10 +5,14 @@ import com.ratchetrelay.ui.mail.Mailer;
 import com.ratchetrelay.ui.setup.SetupService;
 import com.ratchetrelay.ui.store.Database;
 import com.ratchetrelay.ui.store.EmailTokenRepository;
+import com.ratchetrelay.ui.crypto.Keyring;
+import com.ratchetrelay.ui.crypto.PassphraseKdf;
 import com.ratchetrelay.ui.store.SettingRepository;
+import com.ratchetrelay.ui.store.UnlockMethodRepository;
 import com.ratchetrelay.ui.store.UserRepository;
 import java.security.SecureRandom;
 import java.time.Clock;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
@@ -47,8 +51,8 @@ public class UserConfiguration {
     @Bean
     PasswordResets passwordResets(Database database, UserRepository users, EmailTokenRepository tokens,
                                   PasswordEncoder encoder, Mailer mailer, SetupService setup, AuditLog audit,
-                                  Clock clock, SecureRandom random) {
-        return new DefaultPasswordResets(database, users, tokens, encoder, mailer, setup, audit, clock, random);
+                                  Clock clock, SecureRandom random, ApplicationEventPublisher events) {
+        return new DefaultPasswordResets(database, users, tokens, encoder, mailer, setup, audit, clock, random, events);
     }
 
     @Bean
@@ -58,7 +62,40 @@ public class UserConfiguration {
     }
 
     @Bean
-    UserAdmin userAdmin(Database database, UserRepository users, PasswordEncoder encoder, AuditLog audit, Clock clock) {
-        return new DefaultUserAdmin(database, users, encoder, audit, clock);
+    UserAdmin userAdmin(Database database, UserRepository users, PasswordEncoder encoder, AuditLog audit, Clock clock,
+                        ApplicationEventPublisher events) {
+        return new DefaultUserAdmin(database, users, encoder, audit, clock, events);
+    }
+
+    @Bean
+    PasskeyRelyingParty passkeyRelyingParty(SetupService setup, UnlockMethodRepository methods,
+                                            SettingRepository settings, Clock clock, SecureRandom random) {
+        return new SpringPasskeyRelyingParty(setup, methods, settings, clock, random);
+    }
+
+    @Bean
+    UnlockedKeys unlockedKeys() {
+        return new MemoryUnlockedKeys();
+    }
+
+    /** Registered with the servlet container by Spring Boot (an HTTP session listener). */
+    @Bean
+    UnlockedKeysListener unlockedKeysListener(UnlockedKeys keys) {
+        return new UnlockedKeysListener(keys);
+    }
+
+    @Bean
+    UnlockMethods unlockMethods(Database database, UnlockMethodRepository methods, UserRepository users,
+                                PasskeyRelyingParty relyingParty, UnlockedKeys keys, Keyring keyring,
+                                PassphraseKdf kdf, PasswordEncoder encoder, AuditLog audit, Clock clock,
+                                SecureRandom random) {
+        return new DefaultUnlockMethods(database, methods, users, relyingParty, keys, keyring, kdf, encoder, audit,
+            clock, random);
+    }
+
+    @Bean
+    PendingPasskeyCleanup pendingPasskeyCleanup(UnlockMethodRepository methods, Database database,
+                                                SetupService setup, Clock clock) {
+        return new PendingPasskeyCleanup(methods, database, setup, clock);
     }
 }

@@ -14,7 +14,8 @@ public record LoginMethodView(String slug, String kind, String name, String clie
      * @return the view
      */
     public static LoginMethodView of(LoginMethod m, String publicUrl) {
-        String redirect = m.kind() == LoginMethodKind.LOCAL || publicUrl == null ? null
+        String redirect = m.kind() == LoginMethodKind.LOCAL || m.kind() == LoginMethodKind.PASSKEY || publicUrl == null
+            ? null
             : publicUrl + "/login/oauth2/code/" + m.slug();
         return new LoginMethodView(m.slug(), m.kind().id(), m.displayName(), m.clientId().orElse(null),
             m.issuer().orElse(null), m.verifiesEmail(), m.enabled(), m.preset(), m.hasClientSecret(), redirect);

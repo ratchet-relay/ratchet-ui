@@ -34,6 +34,8 @@ import tools.jackson.databind.json.JsonMapper;
  */
 public final class RunningUi implements AutoCloseable {
 
+    /** A passphrase the tests unlock with. */
+    public static final String PASSPHRASE = "a long test passphrase";
     private static final AtomicInteger RUNS = new AtomicInteger();
     private static final Pattern TOKEN = Pattern.compile("Setup token: ([0-9A-Z-]+)");
     private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -66,6 +68,8 @@ public final class RunningUi implements AutoCloseable {
         all.put("server.port", "0");
         all.put("management.server.port", "0");
         all.put("logging.file.name", log.toString());
+        // Argon2id at its lowest, so passphrases do not slow the tests (the KDF's own tests use the real ones).
+        all.put("ratchet.ui.passphrase.kdf", "m=1024,t=1,p=1");
         all.putAll(properties);
         // As command line arguments: they win over application.properties, as an operator's flags do.
         List<String> args = new ArrayList<>();
@@ -79,6 +83,15 @@ public final class RunningUi implements AutoCloseable {
 
     public static RunningUi start(Path dataDirectory) {
         return start(dataDirectory, Map.of());
+    }
+
+    /** @return everything this run logged so far: tests check that no secret reached it */
+    public String logText() {
+        try {
+            return Files.readString(log, StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     /** The setup token printed by this run. */

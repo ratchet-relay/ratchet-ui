@@ -31,4 +31,9 @@ public class StoreConfiguration {
     EmailTokenRepository emailTokenRepository(Database database) {
         return new JdbcEmailTokenRepository(database);
     }
+
+    @Bean
+    UnlockMethodRepository unlockMethodRepository(Database database) {
+        return new JdbcUnlockMethodRepository(database);
+    }
 }

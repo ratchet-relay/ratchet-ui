@@ -9,7 +9,9 @@ public enum LoginMethodKind {
     /** GitHub: plain OAuth2, the user from its API. */
     GITHUB,
     /** User names and passwords kept by the UI. */
-    LOCAL;
+    LOCAL,
+    /** Passkeys enrolled by signed-in users (U3a); never the only method: an account must exist first. */
+    PASSKEY;
 
     /** @return the stored form, lower case */
     public String id() {
@@ -29,6 +31,6 @@ public enum LoginMethodKind {
                 return k;
             }
         }
-        throw new IllegalArgumentException("unknown login method kind \"" + id + "\": oidc, github or local");
+        throw new IllegalArgumentException("unknown login method kind \"" + id + "\": oidc, github, local or passkey");
     }
 }

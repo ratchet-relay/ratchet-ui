@@ -38,6 +38,8 @@
     <embedded-postgres-binaries.version>18.7.0</embedded-postgres-binaries.version>
     <!-- The SMTP server the mail tests run against (STARTTLS, implicit TLS, AUTH), in the test JVM. -->
     <greenmail.version>2.1.16</greenmail.version>
+    <!-- Argon2id for the B unlock passphrases (U3a); U5 adds bcpkix for D. -->
+    <bouncycastle.version>1.87</bouncycastle.version>
     <!-- The Node the frontend build downloads and uses (the LTS line); bump on purpose. -->
     <node.version>v26.3.1</node.version>
   </properties>
@@ -58,6 +60,11 @@
         <groupId>com.icegreen</groupId>
         <artifactId>greenmail</artifactId>
         <version>${greenmail.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.bouncycastle</groupId>
+        <artifactId>bcprov-jdk18on</artifactId>
+        <version>${bouncycastle.version}</version>
       </dependency>
       <dependency>
         <groupId>io.zonky.test.postgres</groupId>

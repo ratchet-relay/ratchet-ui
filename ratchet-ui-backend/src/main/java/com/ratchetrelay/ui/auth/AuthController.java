@@ -11,6 +11,7 @@ import com.ratchetrelay.ui.user.RegistrationSettings;
 import com.ratchetrelay.ui.user.SignInMode;
 import com.ratchetrelay.ui.user.SignInRefusedException;
 import com.ratchetrelay.ui.user.SignIns;
+import com.ratchetrelay.ui.user.UnlockMethods;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.ArrayList;
@@ -46,10 +47,12 @@ public class AuthController {
     private final EmailAddresses addresses;
     private final PasswordResets resets;
     private final Mailer mailer;
+    private final UnlockMethods unlockMethods;
 
     AuthController(LoginMethods loginMethods, RegistrationSettings registration, SetupService setup, SignIns signIns,
                    SignInGate gate, UserRepository users, SecurityContextRepository contexts, UiAdmins admins,
-                   EmailAddresses addresses, PasswordResets resets, Mailer mailer) {
+                   EmailAddresses addresses, PasswordResets resets, Mailer mailer, UnlockMethods unlockMethods) {
+        this.unlockMethods = unlockMethods;
         this.addresses = addresses;
         this.resets = resets;
         this.mailer = mailer;
@@ -68,19 +71,22 @@ public class AuthController {
     MethodsResponse methods() {
         List<MethodView> out = new ArrayList<>();
         boolean local = false;
+        boolean passkey = false;
         for (LoginMethod m : loginMethods.list()) {
             if (!m.enabled()) {
                 continue;
             }
             boolean isLocal = m.kind() == LoginMethodKind.LOCAL;
+            boolean isPasskey = m.kind() == LoginMethodKind.PASSKEY;
             local |= isLocal;
+            passkey |= isPasskey;
             out.add(new MethodView(m.slug(), m.kind().id(), m.displayName(),
-                isLocal ? null : "/oauth2/authorization/" + m.slug()));
+                isLocal || isPasskey ? null : "/oauth2/authorization/" + m.slug()));
         }
         boolean mail = mailer.isOn();
         return new MethodsResponse(out, local, local && setup.isDone(),
             registration.current().mode().map(RegistrationMode::id).orElse(null), local && mail && setup.isDone(),
-            local && mail);
+            local && mail, passkey);
     }
 
     /** Local sign-in. 401 for a wrong user name or password (the same for both), 429 when limited. */
@@ -92,7 +98,7 @@ public class AuthController {
         AppUser user = signIns.local(body.userName(), body.password(), request.getRemoteAddr());
         Sessions.signIn(user, request, response, contexts);
         return SessionResponse.of(user, current, users, loginMethods, admins,
-            addresses.pending(user.id()).orElse(null));
+            addresses.pending(user.id()).orElse(null), unlockMethods.state(user.id(), request.getSession().getId()));
     }
 
     /** Local registration, once setup is finished (the first account is wizard step 9). Signs in. */
@@ -110,7 +116,7 @@ public class AuthController {
         Sessions.signIn(user, request, response, contexts);
         return ResponseEntity.status(HttpStatus.CREATED)
             .body(SessionResponse.of(user, current, users, loginMethods, admins,
-            addresses.pending(user.id()).orElse(null)));
+            addresses.pending(user.id()).orElse(null), unlockMethods.state(user.id(), request.getSession().getId())));
     }
 
     /**
@@ -152,10 +158,10 @@ public class AuthController {
     /**
      * The sign-in page's methods. {@code registration}: open or approval, null before setup step 6.
      * {@code passwordReset}: local accounts can reset their password by mail. {@code emailRequired}: a local
-     * account must give an e-mail address (mail is on).
+     * account must give an e-mail address (mail is on). {@code passkeySignIn}: passkeys sign in (U3a).
      */
     record MethodsResponse(List<MethodView> methods, boolean localSignIn, boolean localRegistration,
-                           String registration, boolean passwordReset, boolean emailRequired) {
+                           String registration, boolean passwordReset, boolean emailRequired, boolean passkeySignIn) {
     }
 
     /** {@code POST /api/auth/email/confirm} input. */

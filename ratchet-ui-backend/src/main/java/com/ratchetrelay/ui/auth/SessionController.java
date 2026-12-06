@@ -4,9 +4,12 @@ import com.ratchetrelay.ui.store.UserRepository;
 import com.ratchetrelay.ui.user.AppUser;
 import com.ratchetrelay.ui.user.EmailAddresses;
 import com.ratchetrelay.ui.user.SignIns;
+import com.ratchetrelay.ui.user.UnlockMethods;
+import com.ratchetrelay.ui.user.UserSessionsEnded;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.Optional;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -32,9 +35,14 @@ public class SessionController {
     private final UiAdmins admins;
     private final EmailAddresses addresses;
     private final SecurityContextRepository contexts;
+    private final UnlockMethods unlockMethods;
+    private final ApplicationEventPublisher events;
 
     SessionController(UserRepository users, LoginMethods loginMethods, SignIns signIns, UiAdmins admins,
-                      EmailAddresses addresses, SecurityContextRepository contexts) {
+                      EmailAddresses addresses, SecurityContextRepository contexts, UnlockMethods unlockMethods,
+                      ApplicationEventPublisher events) {
+        this.unlockMethods = unlockMethods;
+        this.events = events;
         this.addresses = addresses;
         this.contexts = contexts;
         this.users = users;
@@ -45,13 +53,14 @@ public class SessionController {
 
     /** Who is signed in; 401 when nobody is (a setup session alone included). */
     @GetMapping
-    ResponseEntity<?> session(Authentication authentication) {
+    ResponseEntity<?> session(Authentication authentication, HttpServletRequest request) {
         Optional<AppUser> user = SessionUser.of(authentication).flatMap(u -> users.find(u.id()));
         if (user.isEmpty()) {
             return notSignedIn();
         }
         return ResponseEntity.ok(SessionResponse.of(user.get(), authentication, users, loginMethods, admins,
-            addresses.pending(user.get().id()).orElse(null)));
+            addresses.pending(user.get().id()).orElse(null),
+            unlockMethods.state(user.get().id(), request.getSession().getId())));
     }
 
     /**
@@ -69,6 +78,7 @@ public class SessionController {
         }
         signIns.changePassword(user.get().id(), body.currentPassword(), body.newPassword(), request.getRemoteAddr());
         users.find(user.get().id()).ifPresent(u -> Sessions.keep(u, request, response, contexts));
+        events.publishEvent(new UserSessionsEnded(user.get().id(), request.getSession().getId()));
         return ResponseEntity.noContent().build();
     }
 

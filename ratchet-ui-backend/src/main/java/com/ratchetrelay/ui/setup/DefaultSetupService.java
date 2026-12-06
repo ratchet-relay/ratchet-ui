@@ -6,6 +6,7 @@ import com.ratchetrelay.ui.audit.AuditEvent;
 import com.ratchetrelay.ui.audit.AuditLog;
 import com.ratchetrelay.ui.audit.AuditOutcome;
 import com.ratchetrelay.ui.auth.LoginMethod;
+import com.ratchetrelay.ui.auth.LoginMethodKind;
 import com.ratchetrelay.ui.auth.LoginMethods;
 import com.ratchetrelay.ui.crypto.CryptoException;
 import com.ratchetrelay.ui.crypto.EnvironmentMasterKeySource;
@@ -21,6 +22,7 @@ import com.ratchetrelay.ui.store.DatabaseProbe;
 import com.ratchetrelay.ui.store.Install;
 import com.ratchetrelay.ui.store.InstallRepository;
 import com.ratchetrelay.ui.store.InstallState;
+import com.ratchetrelay.ui.store.UnlockMethodRepository;
 import com.ratchetrelay.ui.store.UserRepository;
 import com.ratchetrelay.ui.user.Registration;
 import com.ratchetrelay.ui.user.RegistrationSettings;
@@ -71,6 +73,7 @@ public final class DefaultSetupService implements SetupService, SmartInitializin
     private final RecoverySettings recovery;
     private final AuditLog audit;
     private final UserRepository users;
+    private final UnlockMethodRepository unlockMethods;
     private final MailSettings mail;
     private final ReentrantLock lock = new ReentrantLock();
 
@@ -98,7 +101,7 @@ public final class DefaultSetupService implements SetupService, SmartInitializin
                                InstallRepository installs, Keyring keyring, EnvironmentMasterKeySource environmentKey,
                                FileMasterKeySource fileKey, Clock clock, SecureRandom random, LoginMethods loginMethods,
                                RegistrationSettings registration, RecoverySettings recovery, AuditLog audit,
-                               UserRepository users, MailSettings mail) {
+                               UserRepository users, MailSettings mail, UnlockMethodRepository unlockMethods) {
         this.settings = settings;
         this.dataDirectory = dataDirectory;
         this.database = database;
@@ -115,6 +118,7 @@ public final class DefaultSetupService implements SetupService, SmartInitializin
         this.audit = audit;
         this.users = users;
         this.mail = mail;
+        this.unlockMethods = unlockMethods;
     }
 
     /** Runs at start, before the web server opens: a failure stops the start. */
@@ -155,7 +159,9 @@ public final class DefaultSetupService implements SetupService, SmartInitializin
             : recovery.clearAdminsByDefault().isPresent() ? StepState.DONE : StepState.TODO);
         steps.put(SetupStep.SMTP, mail.isPreset() ? StepState.PRESET
             : mail.enabled().isPresent() ? StepState.DONE : StepState.TODO);
-        steps.put(SetupStep.FIRST_ACCOUNT, install.isPresent() && users.any() ? StepState.DONE : StepState.TODO);
+        // Step 9 is done once the first user has a passkey or passphrase that unlocks (U3a).
+        steps.put(SetupStep.FIRST_ACCOUNT, install.isPresent() && users.any() && unlockMethods.anyUnlockMethod()
+            ? StepState.DONE : StepState.TODO);
         return new SetupStatus(isDone(), steps);
     }
 
@@ -290,7 +296,7 @@ public final class DefaultSetupService implements SetupService, SmartInitializin
         }
         requireNotFinished();
         SetupStatus status = status();
-        if (step != SetupStep.FIRST_ACCOUNT && status.state(SetupStep.FIRST_ACCOUNT) != StepState.TODO) {
+        if (step != SetupStep.FIRST_ACCOUNT && users.any()) {
             throw new SetupException(SetupException.Reason.ALREADY_DONE,
                 "the first account exists: admins change this in the admin pages");
         }
@@ -335,7 +341,8 @@ public final class DefaultSetupService implements SetupService, SmartInitializin
         boolean preset = false;
         boolean stored = false;
         for (LoginMethod m : loginMethods.list()) {
-            if (m.enabled()) {
+            // Passkey sign-in never counts: an account must exist before a passkey is enrolled.
+            if (m.enabled() && m.kind() != LoginMethodKind.PASSKEY) {
                 preset |= m.preset();
                 stored |= !m.preset();
             }

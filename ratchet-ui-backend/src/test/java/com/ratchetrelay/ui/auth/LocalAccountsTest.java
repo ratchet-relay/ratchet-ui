@@ -77,8 +77,10 @@ class LocalAccountsTest {
             String before = ui.browser().cookie("JSESSIONID");
             RunningUi.Reply made = expect(201, ui.post("/api/setup/first-account",
                 "{\"userName\":\"Root\",\"password\":\"" + PASSWORD + "\",\"name\":\"The Root\"}"));
-            assertEquals("done", made.step("FIRST_ACCOUNT"));
+            assertEquals("todo", made.step("FIRST_ACCOUNT"), "step 9 also needs an unlock method (U3a)");
             assertNotEquals(before, ui.browser().cookie("JSESSIONID"));
+            expect(204, ui.put("/api/session/passphrase", "{\"passphrase\":\"" + RunningUi.PASSPHRASE + "\"}"));
+            assertEquals("done", ui.get("/api/setup").step("FIRST_ACCOUNT"));
             JsonNode session = expect(200, ui.get("/api/session")).json();
             assertEquals("active", session.get("state").asString(), "active under approval");
             assertEquals("root", session.get("userName").asString(), "user names in lower case");

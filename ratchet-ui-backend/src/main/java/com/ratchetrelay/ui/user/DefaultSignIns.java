@@ -280,6 +280,29 @@ public final class DefaultSignIns implements SignIns {
         });
     }
 
+    @Override
+    public AppUser passkey(long userId, long passkeyId, String client) {
+        AppUser user = users.find(userId).orElseThrow(() -> new SignInRefusedException(
+            SignInRefusedException.Reason.WRONG_CREDENTIALS, "the passkey was not accepted"));
+        if (user.state() == UserState.DISABLED) {
+            audit.record(AuditEvent.builder(SIGN_IN, AuditOutcome.DENIED).userId(user.id()).target("passkey")
+                .client(client).error("the user is disabled").detail("passkey", Long.toString(passkeyId)).build());
+            throw new SignInRefusedException(SignInRefusedException.Reason.DISABLED, "this account is disabled");
+        }
+        return database.inTransaction(() -> {
+            Instant now = clock.instant();
+            users.signedIn(user.id(), now);
+            audit.record(AuditEvent.builder(SIGN_IN, AuditOutcome.OK)
+                .userId(user.id())
+                .target("passkey")
+                .client(client)
+                .detail("passkey", Long.toString(passkeyId))
+                .detail("state", user.state() == UserState.ACTIVE ? null : user.state().id())
+                .build());
+            return users.find(user.id()).orElseThrow();
+        });
+    }
+
     private AppUser signedIn(AppUser user, String method, Instant now, boolean emailTaken) {
         users.signedIn(user.id(), now);
         audit.record(AuditEvent.builder(SIGN_IN, AuditOutcome.OK)

@@ -10,6 +10,8 @@ public final class LoginMethod {
 
     /** The slug of the local accounts method. */
     public static final String LOCAL_SLUG = "local";
+    /** The slug of the passkey method (there is one at most). */
+    public static final String PASSKEY_SLUG = "passkey";
     /** The default slug of the GitHub method. */
     public static final String GITHUB_SLUG = "github";
 

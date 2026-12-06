@@ -121,7 +121,7 @@ class PostgresSetupTest {
                 .outcome(AuditOutcome.OK).build()).size());
         }
         assertEquals(List.of("app_user", "audit_event", "auth_provider", "email_token", "flyway_schema_history",
-            "install", "local_credential", "setting", "user_login"), tables(url));
+            "install", "local_credential", "passkey", "setting", "unlock_passphrase", "user_login"), tables(url));
         try (RunningUi ui = RunningUi.start(data)) {
             RunningUi.Reply status = ui.get("/api/setup");
             assertEquals("done", status.step("DATABASE"));
@@ -144,6 +144,7 @@ class PostgresSetupTest {
             RunningUi.expect(200, ui.put("/api/setup/database", body(url, password)));
             UserStorageChecks.run(ui.bean(UserRepository.class));
             EmailTokenChecks.run(ui.bean(UserRepository.class), ui.bean(EmailTokenRepository.class));
+            UnlockStorageChecks.run(ui.bean(UserRepository.class), ui.bean(UnlockMethodRepository.class));
         }
     }
 
@@ -165,6 +166,7 @@ class PostgresSetupTest {
             RunningUi.expect(200, ui.put("/api/setup/smtp", "{\"enabled\":false}"));
             idp.nextUser(FakeOidcProvider.User.of("root", "root@example.com", true));
             assertEquals("/", ui.browser().signIn("corp"));
+            RunningUi.expect(204, ui.put("/api/session/passphrase", "{\"passphrase\":\"" + RunningUi.PASSPHRASE + "\"}"));
             assertEquals("done", ui.get("/api/setup").step("FIRST_ACCOUNT"));
             assertEquals("active", ui.get("/api/session").json().get("state").asString());
             ui.bean(Database.class).jdbc().sql("UPDATE install SET state = 'DONE' WHERE id = 1").update();

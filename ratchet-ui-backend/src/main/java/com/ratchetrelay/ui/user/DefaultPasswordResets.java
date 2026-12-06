@@ -17,6 +17,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 /** The {@link PasswordResets}. */
@@ -26,6 +27,7 @@ public final class DefaultPasswordResets implements PasswordResets {
     private static final String REQUESTED = "user.password-reset-requested";
     private static final String RESET = "user.password-reset";
 
+    private final ApplicationEventPublisher events;
     private final Database database;
     private final UserRepository users;
     private final EmailTokenRepository tokens;
@@ -49,10 +51,12 @@ public final class DefaultPasswordResets implements PasswordResets {
      * @param audit    the audit log
      * @param clock    the clock
      * @param random   the source of tokens
+     * @param events   where {@link UserSessionsEnded} goes
      */
     public DefaultPasswordResets(Database database, UserRepository users, EmailTokenRepository tokens,
                                  PasswordEncoder encoder, Mailer mailer, SetupService setup, AuditLog audit, Clock clock,
-                                 SecureRandom random) {
+                                 SecureRandom random, ApplicationEventPublisher events) {
+        this.events = events;
         this.database = database;
         this.users = users;
         this.tokens = tokens;
@@ -146,6 +150,7 @@ public final class DefaultPasswordResets implements PasswordResets {
                 .client(client).build());
             return null;
         });
+        events.publishEvent(new UserSessionsEnded(id, null));
         mailer.queue(MailTexts.passwordWasReset(publicUrl(), id, userName.get(), t.email()));
     }
 

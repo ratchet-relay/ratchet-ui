@@ -76,7 +76,7 @@ public final class StoredLoginMethods implements LoginMethods {
 
     @Override
     public LoginMethod create(LoginMethodChange change) {
-        LoginMethodKind kind = change.kind().orElseThrow(() -> invalid("kind is needed: oidc, github or local"));
+        LoginMethodKind kind = change.kind().orElseThrow(() -> invalid("kind is needed: oidc, github, local or passkey"));
         String slug = slugFor(kind, change);
         if (find(slug).isPresent()) {
             throw new RefusedException(RefusedException.Reason.EXISTS, "a login method \"" + slug + "\" exists");
@@ -89,9 +89,9 @@ public final class StoredLoginMethods implements LoginMethods {
         String clientId = null;
         String secret = null;
         String issuer = null;
-        if (kind == LoginMethodKind.LOCAL) {
+        if (kind == LoginMethodKind.LOCAL || kind == LoginMethodKind.PASSKEY) {
             if (change.clientId().isPresent() || change.clientSecret().isPresent() || change.issuer().isPresent()) {
-                throw invalid("local accounts take no client id, client secret or issuer");
+                throw invalid(kind.id() + " takes no client id, client secret or issuer");
             }
         } else {
             clientId = clientId(change.clientId().orElse(null));
@@ -154,9 +154,9 @@ public final class StoredLoginMethods implements LoginMethods {
         String clientId = current.clientId().orElse(null);
         String issuer = current.issuer().orElse(null);
         String sealed = null;
-        if (kind == LoginMethodKind.LOCAL) {
+        if (kind == LoginMethodKind.LOCAL || kind == LoginMethodKind.PASSKEY) {
             if (change.clientId().isPresent() || change.clientSecret().isPresent() || change.issuer().isPresent()) {
-                throw invalid("local accounts take no client id, client secret or issuer");
+                throw invalid(kind.id() + " takes no client id, client secret or issuer");
             }
         } else {
             if (change.clientId().isPresent() && !change.clientId().get().strip().equals(clientId)) {
@@ -280,6 +280,12 @@ public final class StoredLoginMethods implements LoginMethods {
     }
 
     private String slugFor(LoginMethodKind kind, LoginMethodChange change) {
+        if (kind == LoginMethodKind.PASSKEY) {
+            if (change.slug().isPresent() && !change.slug().get().equals(LoginMethod.PASSKEY_SLUG)) {
+                throw invalid("the passkey method has the slug \"passkey\"");
+            }
+            return LoginMethod.PASSKEY_SLUG;
+        }
         if (kind == LoginMethodKind.LOCAL) {
             if (change.slug().isPresent() && !change.slug().get().equals(LoginMethod.LOCAL_SLUG)) {
                 throw invalid("the local accounts method has the slug \"local\"");
@@ -296,6 +302,9 @@ public final class StoredLoginMethods implements LoginMethods {
         }
         if (slug.equals(LoginMethod.LOCAL_SLUG)) {
             throw invalid("the slug \"local\" is for local accounts");
+        }
+        if (slug.equals(LoginMethod.PASSKEY_SLUG)) {
+            throw invalid("the slug \"passkey\" is for passkey sign-in");
         }
         return slug;
     }
@@ -328,6 +337,7 @@ public final class StoredLoginMethods implements LoginMethods {
             ? switch (kind) {
                 case LOCAL -> "User name and password";
                 case GITHUB -> "GitHub";
+                case PASSKEY -> "Passkey";
                 case OIDC -> slug;
             }
             : given.strip();

@@ -79,14 +79,17 @@ public class AdminLoginMethodController {
         return LoginMethodTestView.of(loginMethods.test(slug));
     }
 
-    /** Refuses when the method is enabled and no other enabled method would be left. */
+    /**
+     * Refuses when the method is enabled and no other enabled method would be left. Passkey sign-in does not
+     * count as another: a new account cannot be made through it.
+     */
     private void requireAnotherEnabled(String slug) {
         boolean enabled = false;
         boolean other = false;
         for (LoginMethod m : loginMethods.list()) {
             if (m.slug().equals(slug)) {
-                enabled = m.enabled();
-            } else if (m.enabled()) {
+                enabled = m.enabled() && m.kind() != LoginMethodKind.PASSKEY;
+            } else if (m.enabled() && m.kind() != LoginMethodKind.PASSKEY) {
                 other = true;
             }
         }

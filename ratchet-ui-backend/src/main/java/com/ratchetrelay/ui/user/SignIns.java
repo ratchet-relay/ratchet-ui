@@ -48,6 +48,17 @@ public interface SignIns {
     AppUser local(String userName, String password, String client);
 
     /**
+     * Signs in through a passkey already checked ({@link UnlockMethods#signIn}): the user's state decides.
+     *
+     * @param userId    the passkey's user
+     * @param passkeyId the passkey
+     * @param client    the client address
+     * @return the user, active or pending
+     * @throws SignInRefusedException DISABLED
+     */
+    AppUser passkey(long userId, long passkeyId, String client);
+
+    /**
      * Checks a signed-in user's current password before a change to the account (its e-mail address).
      * Wrong passwords count against the same limits as local sign-ins and are audited under the action.
      *

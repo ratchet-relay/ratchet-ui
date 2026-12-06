@@ -21,6 +21,7 @@ class UserStorageTest {
             assertFalse(ui.bean(UserRepository.class).any());
             UserStorageChecks.run(ui.bean(UserRepository.class));
             EmailTokenChecks.run(ui.bean(UserRepository.class), ui.bean(EmailTokenRepository.class));
+            UnlockStorageChecks.run(ui.bean(UserRepository.class), ui.bean(UnlockMethodRepository.class));
         }
     }
 }

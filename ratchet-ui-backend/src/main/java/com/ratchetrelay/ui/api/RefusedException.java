@@ -34,7 +34,17 @@ public final class RefusedException extends RuntimeException {
         /** A link's token is unknown, used or expired: one answer for all three (400). */
         TOKEN_INVALID,
         /** The mail check code is wrong (400). */
-        CODE_WRONG;
+        CODE_WRONG,
+        /** Too many failures in the last minute (429). */
+        LIMITED,
+        /** The user has no passkey or passphrase that unlocks (409). */
+        NO_UNLOCK_METHOD,
+        /** This is the user's last method that unlocks, and stored keys need it (409). */
+        LAST_UNLOCK_METHOD,
+        /** The PRF output or passphrase does not unlock: one answer for both (400). */
+        UNLOCK_FAILED,
+        /** A passkey's answer does not check out: challenge, origin, signature, flags, or another user's (400). */
+        WEBAUTHN_FAILED;
 
         /** @return the form in problem details, lower case */
         public String id() {

@@ -8,11 +8,13 @@ import com.ratchetrelay.ui.store.Database;
 import com.ratchetrelay.ui.store.UserRepository;
 import java.time.Clock;
 import java.util.List;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 /** The {@link UserAdmin} over the user tables. */
 public final class DefaultUserAdmin implements UserAdmin {
 
+    private final ApplicationEventPublisher events;
     private final Database database;
     private final UserRepository users;
     private final PasswordEncoder encoder;
@@ -25,9 +27,11 @@ public final class DefaultUserAdmin implements UserAdmin {
      * @param encoder  the password encoder
      * @param audit    the audit log
      * @param clock    the clock
+     * @param events   where {@link UserSessionsEnded} goes
      */
     public DefaultUserAdmin(Database database, UserRepository users, PasswordEncoder encoder, AuditLog audit,
-                            Clock clock) {
+                            Clock clock, ApplicationEventPublisher events) {
+        this.events = events;
         this.database = database;
         this.users = users;
         this.encoder = encoder;
@@ -66,6 +70,7 @@ public final class DefaultUserAdmin implements UserAdmin {
             record("user.refuse", id, adminId, user.displayName());
             return null;
         });
+        events.publishEvent(new UserSessionsEnded(id, null));
     }
 
     @Override
@@ -73,7 +78,7 @@ public final class DefaultUserAdmin implements UserAdmin {
         if (id == adminId) {
             throw new RefusedException(RefusedException.Reason.SELF, "an admin cannot disable their own account");
         }
-        return database.inTransaction(() -> {
+        AppUser disabled = database.inTransaction(() -> {
             if (!users.disable(id)) {
                 users.find(id).orElseThrow(() -> notFound(id));
                 throw new RefusedException(RefusedException.Reason.STATE, "user " + id + " is disabled already");
@@ -81,6 +86,8 @@ public final class DefaultUserAdmin implements UserAdmin {
             record("user.disable", id, adminId, null);
             return users.find(id).orElseThrow();
         });
+        events.publishEvent(new UserSessionsEnded(id, null));
+        return disabled;
     }
 
     @Override

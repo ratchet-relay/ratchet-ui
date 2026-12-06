@@ -18,6 +18,7 @@ import org.springframework.core.env.Environment;
  *   <li>{@code ratchet.ui.login.oidc[N].slug|name|issuer|client-id|client-secret|verifies-email|enabled}</li>
  *   <li>{@code ratchet.ui.login.github.slug|name|client-id|client-secret|enabled}</li>
  *   <li>{@code ratchet.ui.login.local=true}</li>
+ *   <li>{@code ratchet.ui.login.passkey=true}: passkey sign-in (off unless set here or in the wizard)</li>
  * </ul>
  * A list comes whole from one source: all properties, or all environment variables.
  */
@@ -62,6 +63,10 @@ public final class LoginPresets {
         if (binder.bind(PREFIX + ".local", Boolean.class).orElse(false)) {
             methods.put(LoginMethod.LOCAL_SLUG, LoginMethod.builder(LoginMethod.LOCAL_SLUG, LoginMethodKind.LOCAL,
                 "User name and password").preset(true).build());
+        }
+        if (binder.bind(PREFIX + ".passkey", Boolean.class).orElse(false)) {
+            methods.put(LoginMethod.PASSKEY_SLUG, LoginMethod.builder(LoginMethod.PASSKEY_SLUG, LoginMethodKind.PASSKEY,
+                "Passkey").preset(true).build());
         }
         return new LoginPresets(methods, secrets);
     }

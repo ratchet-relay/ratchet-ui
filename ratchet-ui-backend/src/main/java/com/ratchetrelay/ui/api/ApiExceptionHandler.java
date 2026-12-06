@@ -2,6 +2,7 @@ package com.ratchetrelay.ui.api;
 
 import com.ratchetrelay.ui.mail.SmtpFailedException;
 import com.ratchetrelay.ui.setup.SetupException;
+import com.ratchetrelay.ui.user.LockedException;
 import com.ratchetrelay.ui.user.SignInRefusedException;
 import java.util.Locale;
 import org.springframework.http.HttpStatus;
@@ -24,13 +25,24 @@ public class ApiExceptionHandler {
     @ExceptionHandler(RefusedException.class)
     ProblemDetail refused(RefusedException e) {
         HttpStatus status = switch (e.reason()) {
-            case INVALID, TOKEN_INVALID, CODE_WRONG -> HttpStatus.BAD_REQUEST;
+            case INVALID, TOKEN_INVALID, CODE_WRONG, UNLOCK_FAILED, WEBAUTHN_FAILED -> HttpStatus.BAD_REQUEST;
             case NOT_FOUND -> HttpStatus.NOT_FOUND;
-            case EXISTS, PRESET, STATE, SELF, LAST_METHOD, NO_LOCAL_ACCOUNT, EMAIL_TAKEN, NOT_AVAILABLE ->
-                HttpStatus.CONFLICT;
+            case EXISTS, PRESET, STATE, SELF, LAST_METHOD, NO_LOCAL_ACCOUNT, EMAIL_TAKEN, NOT_AVAILABLE,
+                NO_UNLOCK_METHOD, LAST_UNLOCK_METHOD -> HttpStatus.CONFLICT;
+            case LIMITED -> HttpStatus.TOO_MANY_REQUESTS;
         };
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, e.getMessage());
         problem.setProperty("reason", e.reason().id());
+        return problem;
+    }
+
+    /** The session holds no unlocked key: 423, with what the user can unlock with. */
+    @ExceptionHandler(LockedException.class)
+    ProblemDetail locked(LockedException e) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.LOCKED, e.getMessage());
+        problem.setTitle("Locked");
+        problem.setProperty("reason", "locked");
+        problem.setProperty("unlockWith", e.unlockWith());
         return problem;
     }
 

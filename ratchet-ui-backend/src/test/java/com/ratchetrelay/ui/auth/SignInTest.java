@@ -75,6 +75,8 @@ class SignInTest {
             assertEquals("corp", session.get("methods").get(0).get("slug").asString());
             assertEquals("oidc", session.get("methods").get(0).get("kind").asString());
 
+            assertEquals("todo", ui.get("/api/setup").step("FIRST_ACCOUNT"), "an unlock method is still needed");
+            expect(204, ui.put("/api/session/passphrase", "{\"passphrase\":\"" + RunningUi.PASSPHRASE + "\"}"));
             RunningUi.Reply status = ui.get("/api/setup");
             assertEquals("done", status.step("FIRST_ACCOUNT"));
             assertEquals("FIRST_CLUSTER", status.json().get("next").asString());

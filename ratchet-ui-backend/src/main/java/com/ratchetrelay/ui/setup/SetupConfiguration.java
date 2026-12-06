@@ -11,6 +11,7 @@ import com.ratchetrelay.ui.mail.MailSettings;
 import com.ratchetrelay.ui.store.Database;
 import com.ratchetrelay.ui.store.InstallRepository;
 import com.ratchetrelay.ui.store.SettingRepository;
+import com.ratchetrelay.ui.store.UnlockMethodRepository;
 import com.ratchetrelay.ui.store.UserRepository;
 import com.ratchetrelay.ui.user.RegistrationSettings;
 import java.security.SecureRandom;
@@ -29,9 +30,9 @@ public class SetupConfiguration {
                                      EnvironmentMasterKeySource environmentKey, FileMasterKeySource fileKey,
                                      Clock clock, SecureRandom random, LoginMethods loginMethods,
                                      RegistrationSettings registration, RecoverySettings recovery, AuditLog audit,
-                                     UserRepository users, MailSettings mail) {
+                                     UserRepository users, MailSettings mail, UnlockMethodRepository unlockMethods) {
         return new DefaultSetupService(settings, dataDirectory, database, installs, keyring, environmentKey, fileKey,
-            clock, random, loginMethods, registration, recovery, audit, users, mail);
+            clock, random, loginMethods, registration, recovery, audit, users, mail, unlockMethods);
     }
 
     @Bean
