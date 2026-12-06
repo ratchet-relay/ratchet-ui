@@ -283,4 +283,9 @@ public final class EmailAddressServiceImpl implements EmailAddressService {
                 RefusedException.Reason.TOKEN_INVALID,
                 "this link does not work: it was used, replaced or is too old");
     }
+
+    @Override
+    public int deleteExpiredLinks(Instant now) {
+        return tokens.deleteExpired(now);
+    }
 }

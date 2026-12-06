@@ -1,6 +1,7 @@
 package com.ratchetrelay.ui.config;
 
 import com.ratchetrelay.ui.crypto.Keyring;
+import com.ratchetrelay.ui.repository.LoginMethodRepository;
 import com.ratchetrelay.ui.security.IdTokenDecoderFactory;
 import com.ratchetrelay.ui.security.OidcDiscovery;
 import com.ratchetrelay.ui.security.SecureCookies;
@@ -38,11 +39,13 @@ public class AuthConfiguration {
     LoginMethodService loginMethods(
             LoginPresets presets,
             Database database,
+            LoginMethodRepository methods,
             Keyring keyring,
             OidcDiscovery discovery,
             AuditService audit,
             Clock clock) {
-        return new LoginMethodServiceImpl(presets, database, keyring, discovery, audit, clock);
+        return new LoginMethodServiceImpl(
+                presets, database, methods, keyring, discovery, audit, clock);
     }
 
     @Bean

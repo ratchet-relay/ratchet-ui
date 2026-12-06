@@ -35,7 +35,6 @@ import com.ratchetrelay.ui.model.setup.TokenCheck;
 import com.ratchetrelay.ui.model.user.AllowedDomains;
 import com.ratchetrelay.ui.model.user.AppUser;
 import com.ratchetrelay.ui.model.user.RegistrationMode;
-import com.ratchetrelay.ui.repository.UserRepository;
 import com.ratchetrelay.ui.security.Authorities;
 import com.ratchetrelay.ui.security.SessionUser;
 import com.ratchetrelay.ui.security.Sessions;
@@ -48,6 +47,7 @@ import com.ratchetrelay.ui.service.RecoverySettingService;
 import com.ratchetrelay.ui.service.RegistrationSettingService;
 import com.ratchetrelay.ui.service.SetupService;
 import com.ratchetrelay.ui.service.SignInService;
+import com.ratchetrelay.ui.service.UserService;
 import com.ratchetrelay.ui.support.SmtpForms;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -87,7 +87,7 @@ public class SetupController {
     private final RegistrationSettingService registration;
     private final RecoverySettingService recovery;
     private final SignInService signIns;
-    private final UserRepository users;
+    private final UserService users;
     private final SmtpForms smtp;
     private final EmailAddressService addresses;
     private final ClusterService clusters;
@@ -99,7 +99,7 @@ public class SetupController {
             RegistrationSettingService registration,
             RecoverySettingService recovery,
             SignInService signIns,
-            UserRepository users,
+            UserService users,
             MailSettingService mailSettings,
             MailSetupService mailSetup,
             EmailAddressService addresses,

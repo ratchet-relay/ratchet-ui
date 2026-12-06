@@ -1,7 +1,7 @@
 package com.ratchetrelay.ui.job;
 
 import com.ratchetrelay.ui.config.Database;
-import com.ratchetrelay.ui.repository.EmailTokenRepository;
+import com.ratchetrelay.ui.service.EmailAddressService;
 import com.ratchetrelay.ui.service.SetupService;
 import java.time.Clock;
 import java.util.concurrent.TimeUnit;
@@ -16,14 +16,14 @@ public final class EmailTokenCleanupJob {
 
     private static final Logger LOG = LoggerFactory.getLogger(EmailTokenCleanupJob.class);
 
-    private final EmailTokenRepository tokens;
+    private final EmailAddressService emails;
     private final Database database;
     private final SetupService setup;
     private final Clock clock;
 
     public EmailTokenCleanupJob(
-            EmailTokenRepository tokens, Database database, SetupService setup, Clock clock) {
-        this.tokens = tokens;
+            EmailAddressService emails, Database database, SetupService setup, Clock clock) {
+        this.emails = emails;
         this.database = database;
         this.setup = setup;
         this.clock = clock;
@@ -36,7 +36,7 @@ public final class EmailTokenCleanupJob {
         }
 
         try {
-            int deleted = tokens.deleteExpired(clock.instant());
+            int deleted = emails.deleteExpiredLinks(clock.instant());
 
             if (deleted > 0) {
                 LOG.info("{} expired mail links deleted", deleted);

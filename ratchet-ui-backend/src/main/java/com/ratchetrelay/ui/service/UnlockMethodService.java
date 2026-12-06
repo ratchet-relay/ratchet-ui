@@ -7,6 +7,7 @@ import com.ratchetrelay.ui.exception.SignInRefusedException;
 import com.ratchetrelay.ui.model.unlock.Passkey;
 import com.ratchetrelay.ui.model.unlock.UnlockState;
 import com.ratchetrelay.ui.security.PasskeyCeremony;
+import java.time.Instant;
 import java.util.List;
 import tools.jackson.databind.JsonNode;
 
@@ -186,4 +187,12 @@ public interface UnlockMethodService {
      * @return true when unlocked
      */
     boolean unlockAtSignIn(Passkey passkey, String sessionId, byte[] prf, String client);
+
+    /**
+     * Deletes passkeys whose enrolment was left half done.
+     *
+     * @param before made before this
+     * @return how many
+     */
+    int deletePendingPasskeys(Instant before);
 }

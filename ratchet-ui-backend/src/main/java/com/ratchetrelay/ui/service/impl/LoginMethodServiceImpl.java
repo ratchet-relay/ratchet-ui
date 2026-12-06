@@ -11,15 +11,14 @@ import com.ratchetrelay.ui.model.auth.LoginMethod;
 import com.ratchetrelay.ui.model.auth.LoginMethodChange;
 import com.ratchetrelay.ui.model.auth.LoginMethodCheck;
 import com.ratchetrelay.ui.model.auth.LoginMethodKind;
+import com.ratchetrelay.ui.repository.LoginMethodRepository;
 import com.ratchetrelay.ui.security.OidcDiscovery;
 import com.ratchetrelay.ui.security.impl.OidcDiscoveryImpl;
 import com.ratchetrelay.ui.service.AuditService;
 import com.ratchetrelay.ui.service.LoginMethodService;
 import java.nio.charset.StandardCharsets;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Types;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
@@ -27,18 +26,16 @@ import java.util.Optional;
 import java.util.StringJoiner;
 
 /**
- * The {@link LoginMethodService}: presets in memory, the rest in the {@code auth_provider} table.
+ * The {@link LoginMethodService}: presets in memory, the rest in the {@link LoginMethodRepository}.
  */
 public final class LoginMethodServiceImpl implements LoginMethodService {
 
-    private static final String COLUMNS =
-            "slug, kind, display_name, client_id, client_secret, issuer, verifies_email, "
-                    + "enabled";
     private static final int MAX_NAME = 100;
     private static final int MAX_CLIENT_ID = 255;
 
     private final LoginPresets presets;
     private final Database database;
+    private final LoginMethodRepository methods;
     private final Keyring keyring;
     private final OidcDiscovery discovery;
     private final AuditService audit;
@@ -47,6 +44,7 @@ public final class LoginMethodServiceImpl implements LoginMethodService {
     /**
      * @param presets the methods set by properties
      * @param database the database
+     * @param methods the stored methods
      * @param keyring seals the client secrets
      * @param discovery reads OIDC discovery documents
      * @param audit the audit log
@@ -55,12 +53,14 @@ public final class LoginMethodServiceImpl implements LoginMethodService {
     public LoginMethodServiceImpl(
             LoginPresets presets,
             Database database,
+            LoginMethodRepository methods,
             Keyring keyring,
             OidcDiscovery discovery,
             AuditService audit,
             Clock clock) {
         this.presets = presets;
         this.database = database;
+        this.methods = methods;
         this.keyring = keyring;
         this.discovery = discovery;
         this.audit = audit;
@@ -72,14 +72,7 @@ public final class LoginMethodServiceImpl implements LoginMethodService {
         List<LoginMethod> out = new ArrayList<>(presets.methods().values());
 
         if (database.isOpen()) {
-            for (LoginMethod m :
-                    database.jdbc()
-                            .sql(
-                                    "SELECT "
-                                            + COLUMNS
-                                            + " FROM auth_provider ORDER BY created_at, slug")
-                            .query((rs, row) -> read(rs))
-                            .list()) {
+            for (LoginMethod m : methods.list()) {
                 if (!presets.methods().containsKey(m.slug())) {
                     out.add(m);
                 }
@@ -148,22 +141,15 @@ public final class LoginMethodServiceImpl implements LoginMethodService {
         String finalClientId = clientId;
         String finalIssuer = issuer;
         database.inTransaction(() -> {
-            database.jdbc()
-                    .sql(
-                            "INSERT INTO auth_provider ("
-                                    + COLUMNS
-                                    + ", created_at, updated_at) VALUES (:slug, :kind, :name, "
-                                    + ":clientId, :secret, :issuer, :verifies, :enabled, :now, :now)")
-                    .param("slug", slug)
-                    .param("kind", kind.id())
-                    .param("name", name)
-                    .param("clientId", finalClientId)
-                    .param("secret", sealed)
-                    .param("issuer", finalIssuer)
-                    .param("verifies", verifies)
-                    .param("enabled", enabled)
-                    .param("now", now)
-                    .update();
+            methods.insert(
+                    LoginMethod.builder(slug, kind, name)
+                            .clientId(finalClientId)
+                            .issuer(finalIssuer)
+                            .verifiesEmail(verifies)
+                            .enabled(enabled)
+                            .build(),
+                    sealed,
+                    Instant.ofEpochMilli(now));
             audit.record(
                     AuditEvent.builder("login-method.create", AuditOutcome.OK)
                             .target(slug)
@@ -259,20 +245,15 @@ public final class LoginMethodServiceImpl implements LoginMethodService {
         boolean v = verifies;
         boolean e = enabled;
         database.inTransaction(() -> {
-            database.jdbc()
-                    .sql(
-                            "UPDATE auth_provider SET display_name = :name, client_id = :clientId, issuer = :issuer, "
-                                    + "verifies_email = :verifies, enabled = :enabled, updated_at = :now, "
-                                    + "client_secret = COALESCE(:secret, client_secret) WHERE slug = :slug")
-                    .param("name", n)
-                    .param("clientId", c)
-                    .param("issuer", i)
-                    .param("verifies", v)
-                    .param("enabled", e)
-                    .param("now", clock.millis())
-                    .param("secret", s, Types.VARCHAR)
-                    .param("slug", slug)
-                    .update();
+            methods.update(
+                    LoginMethod.builder(slug, current.kind(), n)
+                            .clientId(c)
+                            .issuer(i)
+                            .verifiesEmail(v)
+                            .enabled(e)
+                            .build(),
+                    s,
+                    clock.instant());
             audit.record(
                     AuditEvent.builder("login-method.update", AuditOutcome.OK)
                             .target(slug)
@@ -288,10 +269,7 @@ public final class LoginMethodServiceImpl implements LoginMethodService {
     public void delete(String slug) {
         storedOrRefuse(slug);
         database.inTransaction(() -> {
-            database.jdbc()
-                    .sql("DELETE FROM auth_provider WHERE slug = :slug")
-                    .param("slug", slug)
-                    .update();
+            methods.delete(slug);
             audit.record(
                     AuditEvent.builder("login-method.delete", AuditOutcome.OK)
                             .target(slug)
@@ -325,12 +303,7 @@ public final class LoginMethodServiceImpl implements LoginMethodService {
             return Optional.empty();
         }
 
-        Optional<String> sealed =
-                database.jdbc()
-                        .sql("SELECT client_secret FROM auth_provider WHERE slug = :slug")
-                        .param("slug", slug)
-                        .query(String.class)
-                        .optional();
+        Optional<String> sealed = methods.sealedSecret(slug);
         return sealed.map(v ->
                 new String(
                         keyring.open(Base64.getDecoder().decode(v), context(slug)),
@@ -342,11 +315,7 @@ public final class LoginMethodServiceImpl implements LoginMethodService {
             return Optional.empty();
         }
 
-        return database.jdbc()
-                .sql("SELECT " + COLUMNS + " FROM auth_provider WHERE slug = :slug")
-                .param("slug", slug)
-                .query((rs, row) -> read(rs))
-                .optional();
+        return methods.find(slug);
     }
 
     private LoginMethod storedOrRefuse(String slug) {
@@ -469,19 +438,6 @@ public final class LoginMethodServiceImpl implements LoginMethodService {
         }
 
         return value.strip();
-    }
-
-    private static LoginMethod read(ResultSet rs) throws SQLException {
-        return LoginMethod.builder(
-                        rs.getString("slug"),
-                        LoginMethodKind.fromId(rs.getString("kind")),
-                        rs.getString("display_name"))
-                .clientId(rs.getString("client_id"))
-                .issuer(rs.getString("issuer"))
-                .verifiesEmail(rs.getBoolean("verifies_email"))
-                .enabled(rs.getBoolean("enabled"))
-                .hasClientSecret(rs.getString("client_secret") != null)
-                .build();
     }
 
     private static RefusedException invalid(String message) {

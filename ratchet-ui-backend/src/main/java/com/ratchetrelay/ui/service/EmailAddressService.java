@@ -1,6 +1,7 @@
 package com.ratchetrelay.ui.service;
 
 import com.ratchetrelay.ui.exception.SignInRefusedException;
+import java.time.Instant;
 import java.util.Optional;
 
 /**
@@ -62,4 +63,13 @@ public interface EmailAddressService {
      * @return the address, empty when none waits
      */
     Optional<String> pending(long userId);
+
+    /**
+     * Deletes the links sent by mail (address confirmations and password resets) that stopped
+     * working.
+     *
+     * @param now now
+     * @return how many went
+     */
+    int deleteExpiredLinks(Instant now);
 }

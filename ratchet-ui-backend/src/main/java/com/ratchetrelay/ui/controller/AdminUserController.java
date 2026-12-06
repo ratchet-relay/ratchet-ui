@@ -6,11 +6,11 @@ import com.ratchetrelay.ui.dto.user.UserResponse;
 import com.ratchetrelay.ui.exception.RefusedException;
 import com.ratchetrelay.ui.model.user.AppUser;
 import com.ratchetrelay.ui.model.user.UserState;
-import com.ratchetrelay.ui.repository.UserRepository;
 import com.ratchetrelay.ui.security.Authorities;
 import com.ratchetrelay.ui.security.SessionUser;
 import com.ratchetrelay.ui.service.LoginMethodService;
 import com.ratchetrelay.ui.service.UserAdminService;
+import com.ratchetrelay.ui.service.UserService;
 import java.util.ArrayList;
 import java.util.List;
 import org.springframework.http.ResponseEntity;
@@ -34,11 +34,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class AdminUserController {
 
     private final UserAdminService admin;
-    private final UserRepository users;
+    private final UserService users;
     private final LoginMethodService loginMethods;
 
     AdminUserController(
-            UserAdminService admin, UserRepository users, LoginMethodService loginMethods) {
+            UserAdminService admin, UserService users, LoginMethodService loginMethods) {
         this.admin = admin;
         this.users = users;
         this.loginMethods = loginMethods;
@@ -113,7 +113,7 @@ public class AdminUserController {
     }
 
     private UserResponse view(AppUser user) {
-        return UserResponse.of(user, users, loginMethods);
+        return UserResponse.of(users.account(user), loginMethods);
     }
 
     private List<UserResponse> views(List<AppUser> list) {

@@ -6,7 +6,6 @@ import com.ratchetrelay.ui.dto.user.PasswordChangeRequest;
 import com.ratchetrelay.ui.dto.user.PendingEmailResponse;
 import com.ratchetrelay.ui.event.UserSessionsEndedEvent;
 import com.ratchetrelay.ui.model.user.AppUser;
-import com.ratchetrelay.ui.repository.UserRepository;
 import com.ratchetrelay.ui.security.SessionUser;
 import com.ratchetrelay.ui.security.Sessions;
 import com.ratchetrelay.ui.service.EmailAddressService;
@@ -14,6 +13,7 @@ import com.ratchetrelay.ui.service.LoginMethodService;
 import com.ratchetrelay.ui.service.SignInService;
 import com.ratchetrelay.ui.service.UiAdminService;
 import com.ratchetrelay.ui.service.UnlockMethodService;
+import com.ratchetrelay.ui.service.UserService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.Optional;
@@ -38,7 +38,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/session")
 public class SessionController {
 
-    private final UserRepository users;
+    private final UserService users;
     private final LoginMethodService loginMethods;
     private final SignInService signIns;
     private final UiAdminService admins;
@@ -48,7 +48,7 @@ public class SessionController {
     private final ApplicationEventPublisher events;
 
     SessionController(
-            UserRepository users,
+            UserService users,
             LoginMethodService loginMethods,
             SignInService signIns,
             UiAdminService admins,
@@ -77,9 +77,8 @@ public class SessionController {
 
         return ResponseEntity.ok(
                 SessionResponse.of(
-                        user.get(),
+                        users.account(user.get()),
                         authentication,
-                        users,
                         loginMethods,
                         admins,
                         addresses.pending(user.get().id()).orElse(null),

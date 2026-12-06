@@ -1,16 +1,20 @@
 package com.ratchetrelay.ui.config;
 
 import com.ratchetrelay.ui.config.impl.DatabaseImpl;
+import com.ratchetrelay.ui.repository.AuditRepository;
 import com.ratchetrelay.ui.repository.ClusterRepository;
 import com.ratchetrelay.ui.repository.EmailTokenRepository;
 import com.ratchetrelay.ui.repository.InstallRepository;
+import com.ratchetrelay.ui.repository.LoginMethodRepository;
 import com.ratchetrelay.ui.repository.SettingRepository;
 import com.ratchetrelay.ui.repository.UnlockMethodRepository;
 import com.ratchetrelay.ui.repository.UserCertRepository;
 import com.ratchetrelay.ui.repository.UserRepository;
+import com.ratchetrelay.ui.repository.impl.AuditRepositoryImpl;
 import com.ratchetrelay.ui.repository.impl.ClusterRepositoryImpl;
 import com.ratchetrelay.ui.repository.impl.EmailTokenRepositoryImpl;
 import com.ratchetrelay.ui.repository.impl.InstallRepositoryImpl;
+import com.ratchetrelay.ui.repository.impl.LoginMethodRepositoryImpl;
 import com.ratchetrelay.ui.repository.impl.SettingRepositoryImpl;
 import com.ratchetrelay.ui.repository.impl.UnlockMethodRepositoryImpl;
 import com.ratchetrelay.ui.repository.impl.UserCertRepositoryImpl;
@@ -25,6 +29,16 @@ public class DatabaseConfiguration {
     @Bean(destroyMethod = "close")
     DatabaseImpl database() {
         return new DatabaseImpl();
+    }
+
+    @Bean
+    AuditRepository auditRepository(Database database) {
+        return new AuditRepositoryImpl(database);
+    }
+
+    @Bean
+    LoginMethodRepository loginMethodRepository(Database database) {
+        return new LoginMethodRepositoryImpl(database);
     }
 
     @Bean

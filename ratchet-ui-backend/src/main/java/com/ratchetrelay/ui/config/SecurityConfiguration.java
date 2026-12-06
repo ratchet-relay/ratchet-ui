@@ -3,7 +3,6 @@ package com.ratchetrelay.ui.config;
 import com.ratchetrelay.ui.exception.Problems;
 import com.ratchetrelay.ui.model.audit.AuditEvent;
 import com.ratchetrelay.ui.model.audit.AuditOutcome;
-import com.ratchetrelay.ui.repository.UserRepository;
 import com.ratchetrelay.ui.security.Authorities;
 import com.ratchetrelay.ui.security.GitHubUserLoader;
 import com.ratchetrelay.ui.security.LoginMethodRegistrations;
@@ -21,6 +20,7 @@ import com.ratchetrelay.ui.service.LoginMethodService;
 import com.ratchetrelay.ui.service.SetupService;
 import com.ratchetrelay.ui.service.SignInService;
 import com.ratchetrelay.ui.service.UiAdminService;
+import com.ratchetrelay.ui.service.UserService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.Optional;
@@ -82,7 +82,7 @@ public class SecurityConfiguration {
             GitHubEndpoints github,
             SignInService signIns,
             SignInGate gate,
-            UserRepository users,
+            UserService users,
             AuditService audit,
             SecureCookies secureCookies,
             UiAdminService admins)

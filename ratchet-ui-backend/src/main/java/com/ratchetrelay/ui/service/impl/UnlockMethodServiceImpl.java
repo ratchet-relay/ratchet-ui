@@ -830,4 +830,9 @@ public final class UnlockMethodServiceImpl implements UnlockMethodService {
             Arrays.fill(secret, '\0');
         }
     }
+
+    @Override
+    public int deletePendingPasskeys(Instant before) {
+        return methods.deletePendingBefore(before);
+    }
 }

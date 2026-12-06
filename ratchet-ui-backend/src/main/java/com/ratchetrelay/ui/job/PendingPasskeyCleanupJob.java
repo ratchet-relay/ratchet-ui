@@ -1,8 +1,8 @@
 package com.ratchetrelay.ui.job;
 
 import com.ratchetrelay.ui.config.Database;
-import com.ratchetrelay.ui.repository.UnlockMethodRepository;
 import com.ratchetrelay.ui.service.SetupService;
+import com.ratchetrelay.ui.service.UnlockMethodService;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.concurrent.TimeUnit;
@@ -18,13 +18,13 @@ public final class PendingPasskeyCleanupJob {
 
     private static final Logger LOG = LoggerFactory.getLogger(PendingPasskeyCleanupJob.class);
 
-    private final UnlockMethodRepository methods;
+    private final UnlockMethodService methods;
     private final Database database;
     private final SetupService setup;
     private final Clock clock;
 
     public PendingPasskeyCleanupJob(
-            UnlockMethodRepository methods, Database database, SetupService setup, Clock clock) {
+            UnlockMethodService methods, Database database, SetupService setup, Clock clock) {
         this.methods = methods;
         this.database = database;
         this.setup = setup;
@@ -38,7 +38,7 @@ public final class PendingPasskeyCleanupJob {
         }
 
         try {
-            int deleted = methods.deletePendingBefore(clock.instant().minus(Duration.ofDays(1)));
+            int deleted = methods.deletePendingPasskeys(clock.instant().minus(Duration.ofDays(1)));
 
             if (deleted > 0) {
                 LOG.info("{} passkeys whose enrolment was not finished deleted", deleted);

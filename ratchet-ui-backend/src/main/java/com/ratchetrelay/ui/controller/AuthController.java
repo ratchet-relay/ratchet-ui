@@ -15,7 +15,6 @@ import com.ratchetrelay.ui.model.auth.LoginMethodKind;
 import com.ratchetrelay.ui.model.auth.SignInMode;
 import com.ratchetrelay.ui.model.user.AppUser;
 import com.ratchetrelay.ui.model.user.RegistrationMode;
-import com.ratchetrelay.ui.repository.UserRepository;
 import com.ratchetrelay.ui.security.Sessions;
 import com.ratchetrelay.ui.security.SignInGate;
 import com.ratchetrelay.ui.service.EmailAddressService;
@@ -26,6 +25,7 @@ import com.ratchetrelay.ui.service.SetupService;
 import com.ratchetrelay.ui.service.SignInService;
 import com.ratchetrelay.ui.service.UiAdminService;
 import com.ratchetrelay.ui.service.UnlockMethodService;
+import com.ratchetrelay.ui.service.UserService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.ArrayList;
@@ -55,7 +55,7 @@ public class AuthController {
     private final SetupService setup;
     private final SignInService signIns;
     private final SignInGate gate;
-    private final UserRepository users;
+    private final UserService users;
     private final SecurityContextRepository contexts;
     private final UiAdminService admins;
     private final EmailAddressService addresses;
@@ -69,7 +69,7 @@ public class AuthController {
             SetupService setup,
             SignInService signIns,
             SignInGate gate,
-            UserRepository users,
+            UserService users,
             SecurityContextRepository contexts,
             UiAdminService admins,
             EmailAddressService addresses,
@@ -139,9 +139,8 @@ public class AuthController {
         AppUser user = signIns.local(body.userName(), body.password(), request.getRemoteAddr());
         Sessions.signIn(user, request, response, contexts);
         return SessionResponse.of(
-                user,
+                users.account(user),
                 current,
-                users,
                 loginMethods,
                 admins,
                 addresses.pending(user.id()).orElse(null),
@@ -173,9 +172,8 @@ public class AuthController {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(
                         SessionResponse.of(
-                                user,
+                                users.account(user),
                                 current,
-                                users,
                                 loginMethods,
                                 admins,
                                 addresses.pending(user.id()).orElse(null),

@@ -8,7 +8,6 @@ import com.ratchetrelay.ui.model.auth.LoginMethod;
 import com.ratchetrelay.ui.model.unlock.Passkey;
 import com.ratchetrelay.ui.model.user.AppUser;
 import com.ratchetrelay.ui.model.user.UserState;
-import com.ratchetrelay.ui.repository.UserRepository;
 import com.ratchetrelay.ui.security.PasskeyCeremony;
 import com.ratchetrelay.ui.security.Sessions;
 import com.ratchetrelay.ui.security.SignInGate;
@@ -17,6 +16,7 @@ import com.ratchetrelay.ui.service.LoginMethodService;
 import com.ratchetrelay.ui.service.SignInService;
 import com.ratchetrelay.ui.service.UiAdminService;
 import com.ratchetrelay.ui.service.UnlockMethodService;
+import com.ratchetrelay.ui.service.UserService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.security.core.Authentication;
@@ -40,7 +40,7 @@ public class PasskeySignInController {
     private final SignInGate gate;
     private final UnlockMethodService unlockMethods;
     private final SignInService signIns;
-    private final UserRepository users;
+    private final UserService users;
     private final UiAdminService admins;
     private final EmailAddressService addresses;
     private final SecurityContextRepository contexts;
@@ -51,7 +51,7 @@ public class PasskeySignInController {
             SignInGate gate,
             UnlockMethodService unlockMethods,
             SignInService signIns,
-            UserRepository users,
+            UserService users,
             UiAdminService admins,
             EmailAddressService addresses,
             SecurityContextRepository contexts,
@@ -105,9 +105,8 @@ public class PasskeySignInController {
         }
 
         return SessionResponse.of(
-                user,
+                users.account(user),
                 current,
-                users,
                 loginMethods,
                 admins,
                 addresses.pending(user.id()).orElse(null),

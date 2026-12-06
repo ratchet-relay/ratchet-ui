@@ -1,6 +1,7 @@
 package com.ratchetrelay.ui.config;
 
 import com.ratchetrelay.ui.job.AuditRetentionJob;
+import com.ratchetrelay.ui.repository.AuditRepository;
 import com.ratchetrelay.ui.repository.SettingRepository;
 import com.ratchetrelay.ui.service.AuditRetentionService;
 import com.ratchetrelay.ui.service.AuditService;
@@ -18,8 +19,8 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 public class AuditConfiguration {
 
     @Bean
-    AuditService auditLog(Database database, Clock clock) {
-        return new AuditServiceImpl(database, clock);
+    AuditService auditLog(Database database, AuditRepository events, Clock clock) {
+        return new AuditServiceImpl(database, events, clock);
     }
 
     @Bean

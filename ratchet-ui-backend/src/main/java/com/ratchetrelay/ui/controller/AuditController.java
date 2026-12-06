@@ -6,9 +6,9 @@ import com.ratchetrelay.ui.exception.RefusedException;
 import com.ratchetrelay.ui.model.audit.AuditEvent;
 import com.ratchetrelay.ui.model.audit.AuditOutcome;
 import com.ratchetrelay.ui.model.audit.AuditQuery;
-import com.ratchetrelay.ui.repository.UserRepository;
 import com.ratchetrelay.ui.security.SessionUser;
 import com.ratchetrelay.ui.service.AuditService;
+import com.ratchetrelay.ui.service.UserService;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -31,9 +31,9 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuditController {
 
     private final AuditService audit;
-    private final UserRepository users;
+    private final UserService users;
 
-    AuditController(AuditService audit, UserRepository users) {
+    AuditController(AuditService audit, UserService users) {
         this.audit = audit;
         this.users = users;
     }

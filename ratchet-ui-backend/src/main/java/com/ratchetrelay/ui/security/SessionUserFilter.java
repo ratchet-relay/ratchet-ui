@@ -2,9 +2,9 @@ package com.ratchetrelay.ui.security;
 
 import com.ratchetrelay.ui.model.user.AppUser;
 import com.ratchetrelay.ui.model.user.UserState;
-import com.ratchetrelay.ui.repository.UserRepository;
 import com.ratchetrelay.ui.service.SetupService;
 import com.ratchetrelay.ui.service.UiAdminService;
+import com.ratchetrelay.ui.service.UserService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -32,13 +32,13 @@ import org.springframework.web.filter.OncePerRequestFilter;
  */
 public final class SessionUserFilter extends OncePerRequestFilter {
 
-    private final UserRepository users;
+    private final UserService users;
     private final UiAdminService admins;
     private final SecurityContextRepository contexts;
     private final SetupService setup;
 
     public SessionUserFilter(
-            UserRepository users,
+            UserService users,
             UiAdminService admins,
             SecurityContextRepository contexts,
             SetupService setup) {

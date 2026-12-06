@@ -4,9 +4,9 @@ import com.ratchetrelay.ui.model.auth.LoginMethod;
 import com.ratchetrelay.ui.model.auth.LoginMethodKind;
 import com.ratchetrelay.ui.model.unlock.UnlockState;
 import com.ratchetrelay.ui.model.user.AppUser;
+import com.ratchetrelay.ui.model.user.UserAccount;
 import com.ratchetrelay.ui.model.user.UserLogin;
 import com.ratchetrelay.ui.model.user.UserState;
-import com.ratchetrelay.ui.repository.UserRepository;
 import com.ratchetrelay.ui.security.Sessions;
 import com.ratchetrelay.ui.service.LoginMethodService;
 import com.ratchetrelay.ui.service.UiAdminService;
@@ -39,15 +39,14 @@ public record SessionResponse(
         SessionUnlockResponse unlock) {
 
     public static SessionResponse of(
-            AppUser user,
+            UserAccount account,
             Authentication authentication,
-            UserRepository users,
             LoginMethodService loginMethods,
             UiAdminService admins,
             String pendingEmail,
             UnlockState unlock) {
-        Optional<String> userName = users.localUserName(user.id());
-        boolean mustChange = userName.isPresent() && users.mustChangePassword(user.id());
+        AppUser user = account.user();
+        boolean mustChange = account.mustChangePassword();
         boolean admin =
                 user.state() == UserState.ACTIVE && !mustChange && admins.isAdmin(user.id());
         return new SessionResponse(
@@ -56,8 +55,8 @@ public record SessionResponse(
                 user.email().orElse(null),
                 user.emailVerified(),
                 user.state().id(),
-                userName.orElse(null),
-                methods(user, userName, users, loginMethods),
+                account.userName().orElse(null),
+                methods(account, loginMethods),
                 Sessions.hasSetup(authentication),
                 mustChange,
                 admin,
@@ -68,20 +67,15 @@ public record SessionResponse(
     /**
      * The methods a user signs in with: its local account first, then its logins, oldest first.
      *
-     * @param user the user
-     * @param userName its local user name, if any
-     * @param users the users
+     * @param account the user
      * @param loginMethods the login methods
      * @return the methods
      */
     public static List<SessionLoginMethodResponse> methods(
-            AppUser user,
-            Optional<String> userName,
-            UserRepository users,
-            LoginMethodService loginMethods) {
+            UserAccount account, LoginMethodService loginMethods) {
         List<SessionLoginMethodResponse> methods = new ArrayList<>();
 
-        if (userName.isPresent()) {
+        if (account.userName().isPresent()) {
             methods.add(
                     new SessionLoginMethodResponse(
                             LoginMethod.LOCAL_SLUG,
@@ -92,7 +86,7 @@ public record SessionResponse(
                                     .orElse("User name and password")));
         }
 
-        for (UserLogin login : users.logins(user.id())) {
+        for (UserLogin login : account.logins()) {
             Optional<LoginMethod> method = loginMethods.find(login.method());
             methods.add(
                     new SessionLoginMethodResponse(

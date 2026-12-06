@@ -21,12 +21,14 @@ import com.ratchetrelay.ui.service.SetupService;
 import com.ratchetrelay.ui.service.SignInService;
 import com.ratchetrelay.ui.service.UnlockMethodService;
 import com.ratchetrelay.ui.service.UserAdminService;
+import com.ratchetrelay.ui.service.UserService;
 import com.ratchetrelay.ui.service.impl.EmailAddressServiceImpl;
 import com.ratchetrelay.ui.service.impl.PasswordResetServiceImpl;
 import com.ratchetrelay.ui.service.impl.RegistrationSettingServiceImpl;
 import com.ratchetrelay.ui.service.impl.SignInServiceImpl;
 import com.ratchetrelay.ui.service.impl.UnlockMethodServiceImpl;
 import com.ratchetrelay.ui.service.impl.UserAdminServiceImpl;
+import com.ratchetrelay.ui.service.impl.UserServiceImpl;
 import java.security.SecureRandom;
 import java.time.Clock;
 import org.springframework.context.ApplicationEventPublisher;
@@ -99,8 +101,8 @@ public class UserConfiguration {
 
     @Bean
     EmailTokenCleanupJob emailTokenCleanup(
-            EmailTokenRepository tokens, Database database, SetupService setup, Clock clock) {
-        return new EmailTokenCleanupJob(tokens, database, setup, clock);
+            EmailAddressService emails, Database database, SetupService setup, Clock clock) {
+        return new EmailTokenCleanupJob(emails, database, setup, clock);
     }
 
     @Bean
@@ -168,7 +170,12 @@ public class UserConfiguration {
 
     @Bean
     PendingPasskeyCleanupJob pendingPasskeyCleanup(
-            UnlockMethodRepository methods, Database database, SetupService setup, Clock clock) {
+            UnlockMethodService methods, Database database, SetupService setup, Clock clock) {
         return new PendingPasskeyCleanupJob(methods, database, setup, clock);
+    }
+
+    @Bean
+    UserService userService(UserRepository users) {
+        return new UserServiceImpl(users);
     }
 }
