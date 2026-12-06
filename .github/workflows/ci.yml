@@ -6,6 +6,10 @@
 # builds use the embedded PostgreSQL 18). They run in Debian trixie because the server needs
 # OpenSSL 3.5, and as root there, where the embedded PostgreSQL cannot start.
 #
+# In the merge queue, the build is skipped when the pull request's own run already tested the same
+# files: the queue's commit has the tree of the pull request's head (the branch was up to date with
+# main) and "CI result" passed there. Otherwise, or when in doubt, the queue runs everything.
+#
 # Make only "CI result" a required check: it passes when every job passed or was skipped.
 name: CI
 
@@ -23,8 +27,54 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  covered:
+    name: already tested
+    if: github.event_name == 'merge_group'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+    outputs:
+      skip: ${{ steps.compare.outputs.skip }}
+    steps:
+      # The queue's branch is gh-readonly-queue/<base>/pr-<number>-<base sha>. Any failed lookup
+      # leaves skip false, so the queue runs the whole build.
+      - name: Compare the queue's commit with the pull request's head
+        id: compare
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_REF: ${{ github.event.merge_group.head_ref }}
+          HEAD_SHA: ${{ github.event.merge_group.head_sha }}
+        run: |
+          skip=false
+          number=$(printf '%s' "$HEAD_REF" | sed -nE 's#.*/pr-([0-9]+)-[0-9a-f]+$#\1#p')
+
+          if [ -n "$number" ]; then
+            pr_sha=$(gh api "repos/$REPO/pulls/$number" --jq .head.sha || true)
+            queue_tree=$(gh api "repos/$REPO/git/commits/$HEAD_SHA" --jq .tree.sha || true)
+            pr_tree=$(gh api "repos/$REPO/git/commits/$pr_sha" --jq .tree.sha || true)
+            passed=$(gh api "repos/$REPO/commits/$pr_sha/check-runs?check_name=CI%20result" \
+              --jq '[.check_runs[] | select(.conclusion == "success")] | length' || true)
+            echo "pull request #$number at $pr_sha, tree $pr_tree; queue tree $queue_tree;" \
+              "CI result passed there: ${passed:-0}"
+
+            if [ -n "$pr_sha" ] && [ -n "$queue_tree" ] && [ "$queue_tree" = "$pr_tree" ] \
+              && [ "${passed:-0}" -gt 0 ]; then
+              skip=true
+            fi
+          fi
+
+          echo "skip=$skip" >> "$GITHUB_OUTPUT"
+          echo "skip: $skip"
+
   rrd:
     name: build rrd
+    needs: covered
+    # Runs when "covered" was skipped (not in the queue) or found nothing to skip.
+    if: ${{ !cancelled() && needs.covered.result != 'failure' && needs.covered.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     container: debian:trixie-slim
@@ -83,6 +133,7 @@ jobs:
   build:
     name: build and test
     needs: rrd
+    if: ${{ !cancelled() && needs.rrd.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     # Same image as the rrd build, so the binaries find the OpenSSL they were linked against.
@@ -144,7 +195,7 @@ jobs:
   result:
     name: CI result
     if: always()
-    needs: [rrd, build]
+    needs: [covered, rrd, build]
     runs-on: ubuntu-latest
     steps:
       - name: Fail when a job failed or was cancelled
