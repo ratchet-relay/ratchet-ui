@@ -75,7 +75,7 @@ public interface UnlockMethodRepository {
     void passkeyUsed(String credentialId, long signCount, Instant at);
 
     /**
-     * Ends a passkey's enrolment.
+     * Ends a passkey's enrollment.
      *
      * @param id the passkey
      * @param wrappedKey the sealed, wrapped data key (base64), or null for a passkey without PRF
@@ -93,7 +93,7 @@ public interface UnlockMethodRepository {
     boolean deletePasskey(long id, long userId);
 
     /**
-     * Deletes passkeys whose enrolment was left half done.
+     * Deletes passkeys whose enrollment was left half done.
      *
      * @param before made before this
      * @return how many

@@ -78,7 +78,7 @@ public class BannerApiTest {
             // Active, with bob enrolled: he sees it; with a proof of admin on *, he can act.
             exec(ui, "UPDATE cluster SET state = 'active' WHERE id = " + id);
             long bobId = ClusterFixture.id(bob);
-            enrol(ui, bobId, id, false);
+            enroll(ui, bobId, id, false);
             JsonNode bobs = banners(bob).get(0);
             assertFalse(bobs.get("canAct").asBoolean());
             assertFalse(banners(ui).get(0).get("canAct").asBoolean(), "creator of active: no");
@@ -160,8 +160,8 @@ public class BannerApiTest {
                 .chain();
     }
 
-    /** A D enrolment, stored as U5b will: a certificate row with no key. */
-    private static void enrol(RunningUi ui, long userId, long clusterId, boolean admin) {
+    /** A D enrollment, stored as U5b will: a certificate row with no key. */
+    private static void enroll(RunningUi ui, long userId, long clusterId, boolean admin) {
         long now = Instant.now().toEpochMilli();
         exec(
                 ui,

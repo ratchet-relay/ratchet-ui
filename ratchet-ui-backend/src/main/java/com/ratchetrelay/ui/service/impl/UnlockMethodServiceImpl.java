@@ -156,7 +156,7 @@ public final class UnlockMethodServiceImpl implements UnlockMethodService {
     }
 
     @Override
-    public PasskeyCeremony enrolOptions(long userId, String sessionId, String label) {
+    public PasskeyCeremony enrollOptions(long userId, String sessionId, String label) {
         String l = label == null ? "" : label.strip();
 
         if (l.isEmpty() || l.length() > LABEL_MAX) {
@@ -191,11 +191,11 @@ public final class UnlockMethodServiceImpl implements UnlockMethodService {
                     RefusedException.Reason.WEBAUTHN_FAILED, "the passkey is not this user's");
         }
 
-        return relyingParty.request(PasskeyCeremony.Kind.ENROL_PRF, List.of(p), p.id());
+        return relyingParty.request(PasskeyCeremony.Kind.ENROLL_PRF, List.of(p), p.id());
     }
 
     @Override
-    public Passkey finishEnrolment(
+    public Passkey finishEnrollment(
             long userId,
             String sessionId,
             PasskeyCeremony request,
@@ -519,7 +519,7 @@ public final class UnlockMethodServiceImpl implements UnlockMethodService {
         if (!methods.hasUnlockMethod(userId)) {
             throw new RefusedException(
                     RefusedException.Reason.NO_UNLOCK_METHOD,
-                    "enrol a passkey or set a passphrase first: it protects your private keys");
+                    "enroll a passkey or set a passphrase first: it protects your private keys");
         }
 
         if (!unlocked.isUnlocked(sessionId, userId)) {
@@ -571,7 +571,7 @@ public final class UnlockMethodServiceImpl implements UnlockMethodService {
                             .userId(p.userId())
                             .target(PASSKEY)
                             .client(client)
-                            .error("the passkey's enrolment is not finished")
+                            .error("the passkey's enrollment is not finished")
                             .build());
             throw new SignInRefusedException(
                     SignInRefusedException.Reason.WRONG_CREDENTIALS,

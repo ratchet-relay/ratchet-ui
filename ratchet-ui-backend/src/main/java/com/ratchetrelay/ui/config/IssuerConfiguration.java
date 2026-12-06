@@ -29,8 +29,8 @@ public class IssuerConfiguration {
     }
 
     @Bean
-    CertificateMinter certificateMinter() {
-        return new CertificateMinter();
+    CertificateMinter certificateMinter(Clock clock, SecureRandom random) {
+        return new CertificateMinter(clock, random);
     }
 
     @Bean

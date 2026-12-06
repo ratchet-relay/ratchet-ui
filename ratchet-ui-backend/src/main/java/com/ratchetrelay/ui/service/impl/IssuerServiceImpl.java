@@ -4,6 +4,7 @@ import com.ratchetrelay.ui.config.Database;
 import com.ratchetrelay.ui.crypto.CertificateMinter;
 import com.ratchetrelay.ui.crypto.DatabaseIssuerKey;
 import com.ratchetrelay.ui.crypto.IssuerKeySeal;
+import com.ratchetrelay.ui.crypto.IssuerSigner;
 import com.ratchetrelay.ui.event.IssuerChangedEvent;
 import com.ratchetrelay.ui.exception.RefusedException;
 import com.ratchetrelay.ui.model.acl.Rights;
@@ -24,12 +25,15 @@ import com.ratchetrelay.ui.service.AuditService;
 import com.ratchetrelay.ui.service.IssuerService;
 import com.ratchetrelay.ui.service.RightsService;
 import com.ratchetrelay.ui.support.IssuerChains;
+import com.ratchetrelay.ui.support.Pem;
 import java.security.SecureRandom;
+import java.security.cert.X509Certificate;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.springframework.context.ApplicationEventPublisher;
 
@@ -138,7 +142,7 @@ public final class IssuerServiceImpl implements IssuerService {
         } else if (certificates.find(userId, clusterId).isEmpty()) {
             throw new RefusedException(
                     RefusedException.Reason.NO_CERTIFICATE,
-                    "you have no certificate for cluster " + clusterId + ": enrol first");
+                    "you have no certificate for cluster " + clusterId + ": enroll first");
         }
 
         return status(cluster);
@@ -249,6 +253,60 @@ public final class IssuerServiceImpl implements IssuerService {
     @Override
     public Optional<Issuer> active(long clusterId) {
         return issuers.find(clusterId, IssuerState.ACTIVE);
+    }
+
+    @Override
+    public IssuerSigner signer(long clusterId) {
+        Issuer active =
+                issuers.find(clusterId, IssuerState.ACTIVE)
+                        .orElseThrow(() ->
+                                new RefusedException(
+                                        RefusedException.Reason.NO_ISSUER,
+                                        "cluster "
+                                                + clusterId
+                                                + " has no signed issuer: its key waits for the"
+                                                + " operator's chain"));
+        Instant end = active.notAfter().orElseThrow();
+
+        if (!end.isAfter(clock.instant())) {
+            throw issuerExpired(clusterId, end);
+        }
+
+        if (active.keyStore() != IssuerKeyStore.DATABASE) {
+            throw new IllegalStateException("issuer keys are kept in the database only");
+        }
+
+        X509Certificate intermediate =
+                Pem.certificates(active.certificate().orElseThrow(), "stored intermediate").get(0);
+        String sealed =
+                issuers.sealedKey(active.id())
+                        .orElseThrow(() ->
+                                new IllegalStateException(
+                                        "issuer " + active.id() + " has no stored key"));
+        return new IssuerSigner(
+                active.id(),
+                clusterId,
+                seal.open(clusterId, active.id(), sealed, intermediate.getPublicKey()),
+                intermediate,
+                active.fingerprint().orElseThrow());
+    }
+
+    /**
+     * The refusal of a call on a cluster whose intermediate has ended.
+     *
+     * @param clusterId the cluster
+     * @param end when its intermediate ended
+     * @return 409 {@code issuer-expired}
+     */
+    public static RefusedException issuerExpired(long clusterId, Instant end) {
+        return new RefusedException(
+                RefusedException.Reason.ISSUER_EXPIRED,
+                "the issuer of cluster "
+                        + clusterId
+                        + " ended at "
+                        + end
+                        + ": its admins must rekey and upload a new signed chain",
+                Map.of("notAfter", end.toString()));
     }
 
     /** The cluster, in mode issued, as this reader may see it. */

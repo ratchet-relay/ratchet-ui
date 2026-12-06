@@ -7,8 +7,9 @@ import java.util.Locale;
 
 /**
  * The settings of access to clusters that UI admins change under {@code /api/admin/settings} (the
- * times of clients, rights and proofs, and the issuer banner): each with its name in the {@code
- * setting} table, the property that gives its default, its unit, bounds and built-in default.
+ * times of clients, rights, proofs and session certificates, and the issuer banner): each with its
+ * name in the {@code setting} table, the property that gives its default, its unit, bounds and
+ * built-in default.
  */
 public enum AccessSetting {
 
@@ -39,6 +40,18 @@ public enum AccessSetting {
             1,
             720,
             24),
+    /**
+     * How long a session certificate lasts (mode {@code issued}), before the cuts to the enrolled
+     * certificate's and the intermediate's ends.
+     */
+    SESSION_CERT_MINUTES(
+            "issuer.session-cert-minutes",
+            "sessionCertMinutes",
+            "settings.session-cert",
+            ChronoUnit.MINUTES,
+            5,
+            720,
+            60),
     /** How many days before its intermediate ends a cluster shows the issuer banner. */
     ISSUER_BANNER_DAYS(
             "issuer.banner-days",

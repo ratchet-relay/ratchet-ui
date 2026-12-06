@@ -10,6 +10,7 @@ import com.ratchetrelay.ui.TestIssuerChains;
 import com.ratchetrelay.ui.exception.CryptoException;
 import java.security.SecureRandom;
 import java.security.interfaces.ECPublicKey;
+import java.time.Clock;
 import org.bouncycastle.asn1.x500.style.BCStyle;
 import org.bouncycastle.pkcs.PKCS10CertificationRequest;
 import org.junit.jupiter.api.Test;
@@ -25,7 +26,7 @@ class IssuerKeysTest {
         assertEquals(
                 256,
                 ((ECPublicKey) key.publicKey()).getParams().getCurve().getField().getFieldSize());
-        String pem = new CertificateMinter().csr(key, "prod");
+        String pem = new CertificateMinter(Clock.systemUTC(), new SecureRandom()).csr(key, "prod");
         assertTrue(pem.startsWith("-----BEGIN CERTIFICATE REQUEST-----\n"), pem);
         assertEquals(key.publicKey(), TestIssuerChains.csrKey(pem), "signed by the key");
         PKCS10CertificationRequest request = TestIssuerChains.parse(pem);
@@ -38,7 +39,9 @@ class IssuerKeysTest {
         assertEquals(0, request.getAttributes().length, "nothing requested");
         assertEquals(64, key.publicKeySha256().length());
 
-        String longName = new CertificateMinter().csr(key, "n".repeat(100));
+        String longName =
+                new CertificateMinter(Clock.systemUTC(), new SecureRandom())
+                        .csr(key, "n".repeat(100));
         assertEquals(
                 64,
                 TestIssuerChains.parse(longName)

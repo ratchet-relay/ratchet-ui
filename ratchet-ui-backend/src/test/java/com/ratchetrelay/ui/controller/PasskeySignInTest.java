@@ -66,7 +66,7 @@ public class PasskeySignInTest {
             expect(200, ui.put("/api/setup/smtp", "{\"enabled\":false}"));
             expect(201, ui.post("/api/setup/first-account", account("root", PASSWORD)));
             TestAuthenticator key = new TestAuthenticator(ui.baseUrl());
-            expect(201, PasskeyFlows.enrol(ui.browser(), key, "laptop"));
+            expect(201, PasskeyFlows.enroll(ui.browser(), key, "laptop"));
             assertEquals(
                     "setup",
                     ui.freshClient()
@@ -160,7 +160,7 @@ public class PasskeySignInTest {
                             .get("id")
                             .asLong();
             TestAuthenticator carolsKey = new TestAuthenticator(ui.baseUrl());
-            expect(201, PasskeyFlows.enrol(carol, carolsKey, "carol's key"));
+            expect(201, PasskeyFlows.enroll(carol, carolsKey, "carol's key"));
 
             // A credential the UI does not know.
             TestAuthenticator stranger = new TestAuthenticator(ui.baseUrl());

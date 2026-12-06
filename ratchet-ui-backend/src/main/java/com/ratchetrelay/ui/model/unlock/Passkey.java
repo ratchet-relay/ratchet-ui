@@ -147,7 +147,7 @@ public final class Passkey {
     }
 
     /**
-     * @return where its enrolment stands
+     * @return where its enrollment stands
      */
     public PasskeyState state() {
         return state;

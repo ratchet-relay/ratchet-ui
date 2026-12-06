@@ -32,7 +32,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The B unlock of the signed-in user (U3a): passkeys (two ceremonies to enrol: create, then the
+ * The B unlock of the signed-in user (U3a): passkeys (two ceremonies to enroll: create, then the
  * PRF), the passphrase, unlocking and locking the session. An active user (wizard step 9: the setup
  * session signed in as the first user). A ceremony's options wait in the session and are used once.
  */
@@ -61,17 +61,17 @@ public class UnlockController {
     }
 
     /**
-     * Enrolment, first ceremony: creation options. 423 when the user has a method and the session
+     * Enrollment, first ceremony: creation options. 423 when the user has a method and the session
      * is locked.
      */
     @PostMapping("/passkeys/options")
-    PasskeyOptionsResponse enrolOptions(
+    PasskeyOptionsResponse enrollOptions(
             @RequestBody PasskeyLabelRequest body, HttpServletRequest request) {
-        PasskeyCeremony c = methods.enrolOptions(userId(), sessionId(request), body.label());
+        PasskeyCeremony c = methods.enrollOptions(userId(), sessionId(request), body.label());
         return keep(c, request);
     }
 
-    /** Enrolment: the new passkey; answers the PRF ceremony's options and the passkey's id. */
+    /** Enrollment: the new passkey; answers the PRF ceremony's options and the passkey's id. */
     @PostMapping("/passkeys")
     PasskeyRegisteredResponse register(
             @RequestBody PasskeyCredentialRequest body, HttpServletRequest request) {
@@ -82,23 +82,23 @@ public class UnlockController {
     }
 
     /**
-     * Enrolment, second ceremony: the PRF output wraps the data key; without one the passkey only
+     * Enrollment, second ceremony: the PRF output wraps the data key; without one the passkey only
      * signs in.
      */
     @PostMapping("/passkeys/{id}/prf")
-    ResponseEntity<PasskeyResponse> finishEnrolment(
+    ResponseEntity<PasskeyResponse> finishEnrollment(
             @PathVariable long id,
             @RequestBody PasskeyCredentialRequest body,
             HttpServletRequest request) {
-        PasskeyCeremony c = take(PasskeyCeremony.Kind.ENROL_PRF, request);
+        PasskeyCeremony c = take(PasskeyCeremony.Kind.ENROLL_PRF, request);
 
         if (c.passkeyId().orElse(-1L) != id) {
             throw new RefusedException(
-                    RefusedException.Reason.STATE, "no enrolment of passkey " + id + " waits");
+                    RefusedException.Reason.STATE, "no enrollment of passkey " + id + " waits");
         }
 
         Passkey p =
-                methods.finishEnrolment(
+                methods.finishEnrollment(
                         userId(),
                         sessionId(request),
                         c,

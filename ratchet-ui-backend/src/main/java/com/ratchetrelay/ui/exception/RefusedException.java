@@ -109,7 +109,11 @@ public final class RefusedException extends RuntimeException {
          */
         CLUSTER_PENDING,
         /** The cluster has no signed issuer yet: a key waits for the operator's chain (409). */
-        NO_ISSUER;
+        NO_ISSUER,
+        /** The cluster's intermediate CA has ended: no session certificate until a rekey (409). */
+        ISSUER_EXPIRED,
+        /** Another UI user holds this SPIFFE ID on the cluster (409). */
+        IDENTITY_IN_USE;
 
         /**
          * @return the form in problem details, lower case

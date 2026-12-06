@@ -9,30 +9,34 @@ import com.ratchetrelay.ui.exception.ConnectErrors;
 import com.ratchetrelay.ui.exception.RefusedException;
 import com.ratchetrelay.ui.model.cluster.Cluster;
 import com.ratchetrelay.ui.repository.ClusterRepository;
-import com.ratchetrelay.ui.service.ClientKeyService;
+import com.ratchetrelay.ui.service.ClientCredentialService;
 import java.util.function.Function;
 
-/** The {@link ClusterConnections} over the {@link ClientPool}. */
+/**
+ * The {@link ClusterConnections} over the {@link ClientPool}. Every call starts with the checks of
+ * {@link ClientCredentialService#check}, which also renews a due session certificate (mode {@code
+ * issued}): the pooled client stays, and its next connection presents the new certificate.
+ */
 public final class ClusterConnectionsImpl implements ClusterConnections {
 
     private final ClusterRepository clusters;
-    private final ClientKeyService keys;
+    private final ClientCredentialService credentials;
     private final ClientFactory factory;
     private final ClientPool pool;
 
     /**
      * @param clusters the cluster entries
-     * @param keys the users' keys
+     * @param credentials what each session presents (and the checks at the start of a call)
      * @param factory builds clients
      * @param pool the pool
      */
     public ClusterConnectionsImpl(
             ClusterRepository clusters,
-            ClientKeyService keys,
+            ClientCredentialService credentials,
             ClientFactory factory,
             ClientPool pool) {
         this.clusters = clusters;
-        this.keys = keys;
+        this.credentials = credentials;
         this.factory = factory;
         this.pool = pool;
     }
@@ -40,7 +44,7 @@ public final class ClusterConnectionsImpl implements ClusterConnections {
     @Override
     public <T> T call(
             long userId, String sessionId, long clusterId, Function<RatchetClient, T> work) {
-        keys.check(userId, sessionId, clusterId);
+        credentials.check(userId, sessionId, clusterId);
 
         try {
             return pool.use(
@@ -54,7 +58,8 @@ public final class ClusterConnectionsImpl implements ClusterConnections {
                                                 new RefusedException(
                                                         RefusedException.Reason.NOT_FOUND,
                                                         "no cluster " + clusterId));
-                        return factory.connect(cluster, keys.key(userId, sessionId, clusterId));
+                        return factory.connect(
+                                cluster, credentials.keyManager(userId, sessionId, cluster));
                     },
                     work);
         } catch (RatchetException e) {

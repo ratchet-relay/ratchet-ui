@@ -8,7 +8,6 @@ import com.ratchetrelay.ui.config.ClientFactory;
 import com.ratchetrelay.ui.model.acl.AclEdit;
 import com.ratchetrelay.ui.model.acl.AclRuleEntry;
 import com.ratchetrelay.ui.model.acl.AclRuleSet;
-import com.ratchetrelay.ui.model.certificate.ClientKey;
 import com.ratchetrelay.ui.model.cluster.Cluster;
 import com.ratchetrelay.ui.model.message.Published;
 import com.ratchetrelay.ui.model.node.ClusterHealthStatus;
@@ -31,6 +30,7 @@ import com.ratchetrelay.ui.repository.NodeRepository;
 import com.ratchetrelay.ui.repository.TopicRepository;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
+import java.security.cert.X509Certificate;
 import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -42,6 +42,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+import javax.net.ssl.X509KeyManager;
 
 /**
  * A cluster in memory for whole-app tests, in place of the SDK: the client factory gives a stub
@@ -66,6 +68,7 @@ public final class FakeCluster
     private final Map<String, Deque<RuntimeException>> failures = new HashMap<>();
     private final AtomicInteger aclLists = new AtomicInteger();
     private final AtomicInteger connects = new AtomicInteger();
+    private final AtomicReference<X509KeyManager> lastKeys = new AtomicReference<>();
     private AclRuleSet acls = new AclRuleSet(1, List.of());
     private List<Node> nodes = List.of();
     private Map<String, NodeHealthStatus> nodeHealth = Map.of();
@@ -156,9 +159,28 @@ public final class FakeCluster
         return lastBudget;
     }
 
+    /**
+     * What the last client built would present at a handshake now: its key manager asked for an EC
+     * key, as the JDK asks.
+     *
+     * @return the chain, leaf first; empty when it offers none
+     */
+    public List<X509Certificate> presented() {
+        X509KeyManager keys = lastKeys.get();
+
+        if (keys == null) {
+            return List.of();
+        }
+
+        String alias = keys.chooseClientAlias(new String[] {"EC"}, null, null);
+        X509Certificate[] chain = alias == null ? null : keys.getCertificateChain(alias);
+        return chain == null ? List.of() : List.of(chain);
+    }
+
     @Override
-    public RatchetClient connect(Cluster cluster, ClientKey key) {
+    public RatchetClient connect(Cluster cluster, X509KeyManager keys) {
         connects.incrementAndGet();
+        lastKeys.set(keys);
         return (RatchetClient)
                 Proxy.newProxyInstance(
                         RatchetClient.class.getClassLoader(),

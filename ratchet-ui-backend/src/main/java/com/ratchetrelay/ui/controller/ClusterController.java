@@ -105,7 +105,7 @@ public class ClusterController {
             if (body.certificate() != null) {
                 throw new RefusedException(
                         RefusedException.Reason.INVALID,
-                        "certificate: a cluster in mode issued takes none; you enrol once its"
+                        "certificate: a cluster in mode issued takes none; you enroll once its"
                                 + " issuer is signed");
             }
 

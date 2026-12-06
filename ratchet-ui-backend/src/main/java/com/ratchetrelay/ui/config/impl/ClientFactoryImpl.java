@@ -5,7 +5,6 @@ import com.ratchetrelay.client.NodeAddress;
 import com.ratchetrelay.client.RatchetClient;
 import com.ratchetrelay.client.TlsConfig;
 import com.ratchetrelay.ui.config.ClientFactory;
-import com.ratchetrelay.ui.model.certificate.ClientKey;
 import com.ratchetrelay.ui.model.cluster.AddressMapping;
 import com.ratchetrelay.ui.model.cluster.Cluster;
 import com.ratchetrelay.ui.support.ClusterChecks;
@@ -16,24 +15,25 @@ import java.security.cert.X509Certificate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import javax.net.ssl.KeyManager;
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.TrustManagerFactory;
+import javax.net.ssl.X509KeyManager;
 
 /**
- * The {@link ClientFactory} over the SDK: the key and chain, and the server CA, go into in-memory
- * PKCS#12 stores (never a file) for {@link TlsConfig#fromKeyStore}; the server identity is pinned;
- * the address map becomes an {@link AddressResolver} (unmapped addresses are dialled as
- * advertised). The SDK's timeouts.
+ * The {@link ClientFactory} over the SDK: an {@link SSLContext} (TLS 1.3) over the key manager
+ * given and a trust manager over the server CA (held in an in-memory store, never a file), for
+ * {@link TlsConfig#fromSslContext}; the server identity is pinned (the SDK still checks it); the
+ * address map becomes an {@link AddressResolver} (unmapped addresses are dialed as advertised). The
+ * SDK's timeouts.
  */
 public final class ClientFactoryImpl implements ClientFactory {
 
-    private static final char[] NO_PASSWORD = new char[0];
-
     @Override
-    public RatchetClient connect(Cluster cluster, ClientKey key) {
+    public RatchetClient connect(Cluster cluster, X509KeyManager keys) {
         RatchetClient.Builder builder =
                 RatchetClient.builder()
-                        .tls(
-                                TlsConfig.fromKeyStore(
-                                        keyStore(key), NO_PASSWORD, trustStore(cluster)))
+                        .tls(TlsConfig.fromSslContext(sslContext(cluster, keys)))
                         .serverIdentity(cluster.serverIdentity())
                         .addressResolver(resolver(cluster.addressMap()));
 
@@ -44,19 +44,17 @@ public final class ClientFactoryImpl implements ClientFactory {
         return builder.build();
     }
 
-    private static KeyStore keyStore(ClientKey key) {
+    private static SSLContext sslContext(Cluster cluster, X509KeyManager keys) {
         try {
-            KeyStore store = KeyStore.getInstance("PKCS12");
-            store.load(null, null);
-            store.setKeyEntry(
-                    "client",
-                    key.privateKey(),
-                    NO_PASSWORD,
-                    key.chain().toArray(new X509Certificate[0]));
-            return store;
-        } catch (GeneralSecurityException | IOException e) {
+            TrustManagerFactory trust =
+                    TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
+            trust.init(trustStore(cluster));
+            SSLContext context = SSLContext.getInstance("TLSv1.3");
+            context.init(new KeyManager[] {keys}, trust.getTrustManagers(), null);
+            return context;
+        } catch (GeneralSecurityException e) {
             throw new IllegalStateException(
-                    "cannot hold the key in memory: " + e.getClass().getSimpleName());
+                    "cannot make the TLS context: " + e.getClass().getSimpleName());
         }
     }
 

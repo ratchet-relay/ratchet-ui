@@ -1,5 +1,6 @@
 package com.ratchetrelay.ui.service;
 
+import com.ratchetrelay.ui.crypto.IssuerSigner;
 import com.ratchetrelay.ui.exception.LockedException;
 import com.ratchetrelay.ui.exception.RefusedException;
 import com.ratchetrelay.ui.model.cluster.Cluster;
@@ -91,4 +92,14 @@ public interface IssuerService {
      * @return its active issuer, if any
      */
     Optional<Issuer> active(long clusterId);
+
+    /**
+     * The active issuer of a cluster, ready to sign a session certificate: its key opened from the
+     * database for this issuance (never cached). No check of who: the call path checked the caller.
+     *
+     * @param clusterId the cluster
+     * @return the signer
+     * @throws RefusedException NO_ISSUER (no active issuer), ISSUER_EXPIRED (it has ended)
+     */
+    IssuerSigner signer(long clusterId);
 }

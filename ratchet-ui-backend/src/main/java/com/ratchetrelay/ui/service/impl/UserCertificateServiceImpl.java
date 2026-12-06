@@ -8,6 +8,7 @@ import com.ratchetrelay.ui.config.ClientFactory;
 import com.ratchetrelay.ui.config.ClientPool;
 import com.ratchetrelay.ui.config.Database;
 import com.ratchetrelay.ui.config.UnlockedKeys;
+import com.ratchetrelay.ui.crypto.FixedKeyManager;
 import com.ratchetrelay.ui.crypto.KeyWrap;
 import com.ratchetrelay.ui.crypto.PrivateKeySeal;
 import com.ratchetrelay.ui.event.AdminProofChangedEvent;
@@ -127,7 +128,9 @@ public final class UserCertificateServiceImpl implements UserCertificateService 
         try {
             client =
                     factory.connect(
-                            cluster, new ClientKey(certificate.privateKey(), certificate.chain()));
+                            cluster,
+                            new FixedKeyManager(
+                                    new ClientKey(certificate.privateKey(), certificate.chain())));
         } catch (RatchetException e) {
             throw ConnectErrors.map(e, cluster.id(), userId);
         }
@@ -189,6 +192,7 @@ public final class UserCertificateServiceImpl implements UserCertificateService 
                             .updatedAt(now)
                             .build();
             return database.inTransaction(() -> {
+                requireFree(userId, clusterId, certificate.spiffeId());
                 boolean replaced = certificates.save(c);
                 audit.record(
                         details(
@@ -245,6 +249,13 @@ public final class UserCertificateServiceImpl implements UserCertificateService 
             upload.wipe();
         }
 
+        try {
+            requireFree(userId, clusterId, certificate.spiffeId());
+        } catch (RefusedException e) {
+            recordIdentityInUse(userId, clusterId, certificate.info());
+            throw e;
+        }
+
         CheckedConnection connection;
 
         try {
@@ -267,6 +278,12 @@ public final class UserCertificateServiceImpl implements UserCertificateService 
             stored = store(userId, sessionId, clusterId, certificate, connection.rights());
         } catch (RuntimeException | Error e) {
             connection.close();
+
+            if (e instanceof RefusedException r
+                    && r.reason() == RefusedException.Reason.IDENTITY_IN_USE) {
+                recordIdentityInUse(userId, clusterId, certificate.info());
+            }
+
             throw e;
         }
 
@@ -326,6 +343,32 @@ public final class UserCertificateServiceImpl implements UserCertificateService 
                             .detail("rights-known", Boolean.toString(rights.rightsKnown()))
                             .build());
         }
+    }
+
+    /**
+     * Refuses a SPIFFE ID another UI user holds on the cluster (u5.md section 3.1 item 6); the
+     * other user is not named in the answer.
+     */
+    private void requireFree(long userId, long clusterId, String spiffeId) {
+        Optional<Long> holder = certificates.holder(clusterId, spiffeId);
+
+        if (holder.isPresent() && holder.get() != userId) {
+            throw new RefusedException(
+                    RefusedException.Reason.IDENTITY_IN_USE,
+                    "another UI user has this identity on cluster "
+                            + clusterId
+                            + ": ask for a certificate of your own");
+        }
+    }
+
+    /** The audit row of an upload refused as {@code identity-in-use}: it names the other user. */
+    private void recordIdentityInUse(long userId, long clusterId, CertificateInfo info) {
+        Optional<Long> holder = certificates.holder(clusterId, info.spiffeId());
+        audit.record(
+                details(AuditEvent.builder(UPLOAD, AuditOutcome.FAILED), userId, clusterId, info)
+                        .detail("reason", RefusedException.Reason.IDENTITY_IN_USE.id())
+                        .detail("other-user", holder.map(Object::toString).orElse(null))
+                        .build());
     }
 
     private static AuditEvent.Builder details(

@@ -3,16 +3,21 @@ package com.ratchetrelay.ui.config;
 import com.ratchetrelay.ui.config.impl.ClientFactoryImpl;
 import com.ratchetrelay.ui.config.impl.ClientPoolImpl;
 import com.ratchetrelay.ui.config.impl.ClusterConnectionsImpl;
+import com.ratchetrelay.ui.config.impl.SessionCertificatesImpl;
+import com.ratchetrelay.ui.crypto.CertificateMinter;
 import com.ratchetrelay.ui.job.ClientPoolSweepJob;
 import com.ratchetrelay.ui.repository.ClusterRepository;
 import com.ratchetrelay.ui.repository.SettingRepository;
+import com.ratchetrelay.ui.repository.UserCertRepository;
 import com.ratchetrelay.ui.service.AccessSettingService;
 import com.ratchetrelay.ui.service.AuditService;
-import com.ratchetrelay.ui.service.ClientKeyService;
+import com.ratchetrelay.ui.service.ClientCredentialService;
+import com.ratchetrelay.ui.service.IssuerService;
 import com.ratchetrelay.ui.service.impl.AccessSettingServiceImpl;
 import java.time.Clock;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Lazy;
 
 /** The clients of signed-in sessions. */
 @Configuration(proxyBeanMethods = false)
@@ -35,6 +40,27 @@ public class ConnectionConfiguration {
         return new ClientPoolListener(pool);
     }
 
+    /**
+     * The sessions' certificates (mode {@code issued}). The issuer service is resolved lazily: it
+     * reads rights through the cluster connections, which stand on these certificates.
+     */
+    @Bean
+    SessionCertificates sessionCertificates(
+            UserCertRepository enrollments,
+            @Lazy IssuerService issuers,
+            CertificateMinter minter,
+            AccessSettingService settings,
+            AuditService audit,
+            Clock clock) {
+        return new SessionCertificatesImpl(enrollments, issuers, minter, settings, audit, clock);
+    }
+
+    /** Registered with the servlet container by Spring Boot (an HTTP session listener). */
+    @Bean
+    SessionCertificatesListener sessionCertificatesListener(SessionCertificates certificates) {
+        return new SessionCertificatesListener(certificates);
+    }
+
     @Bean
     AccessSettingService accessSettings(
             RatchetUiConfiguration ui,
@@ -52,9 +78,9 @@ public class ConnectionConfiguration {
     @Bean
     ClusterConnections clusterConnections(
             ClusterRepository clusters,
-            ClientKeyService keys,
+            ClientCredentialService credentials,
             ClientFactory factory,
             ClientPool pool) {
-        return new ClusterConnectionsImpl(clusters, keys, factory, pool);
+        return new ClusterConnectionsImpl(clusters, credentials, factory, pool);
     }
 }

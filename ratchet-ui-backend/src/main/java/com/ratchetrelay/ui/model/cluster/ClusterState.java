@@ -8,7 +8,7 @@ public enum ClusterState {
     ACTIVE,
     /**
      * Added in mode {@code issued} and not in use yet: its creator has the intermediate signed,
-     * then enrols and is proven admin on {@code *} there. Listed to UI admins only; only its
+     * then enrolls and is proven admin on {@code *} there. Listed to UI admins only; only its
      * creator acts on it.
      */
     PENDING;

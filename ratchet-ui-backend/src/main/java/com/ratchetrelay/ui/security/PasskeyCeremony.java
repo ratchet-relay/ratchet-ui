@@ -18,8 +18,8 @@ public final class PasskeyCeremony implements Serializable {
     public enum Kind {
         /** Registering a new passkey ({@code create()}). */
         CREATE,
-        /** The PRF ceremony that ends an enrolment ({@code get()} on the new passkey). */
-        ENROL_PRF,
+        /** The PRF ceremony that ends an enrollment ({@code get()} on the new passkey). */
+        ENROLL_PRF,
         /** Unlocking a signed-in session. */
         UNLOCK,
         /** Signing in. */
@@ -37,7 +37,7 @@ public final class PasskeyCeremony implements Serializable {
      * @param json the options for the browser ({@code publicKey})
      * @param options Spring's options object
      * @param label the label of a passkey being created, or null
-     * @param passkeyId the passkey of an enrolment's PRF ceremony, or null
+     * @param passkeyId the passkey of an enrollment's PRF ceremony, or null
      */
     public PasskeyCeremony(
             Kind kind, String json, Serializable options, String label, Long passkeyId) {
@@ -77,7 +77,7 @@ public final class PasskeyCeremony implements Serializable {
     }
 
     /**
-     * @return the passkey of an enrolment's PRF ceremony
+     * @return the passkey of an enrollment's PRF ceremony
      */
     public Optional<Long> passkeyId() {
         return Optional.ofNullable(passkeyId);

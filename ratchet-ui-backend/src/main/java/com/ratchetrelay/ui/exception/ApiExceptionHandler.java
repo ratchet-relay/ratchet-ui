@@ -49,7 +49,9 @@ public class ApiExceptionHandler {
                             CONFIRM_REDUCTION,
                             CERTIFICATE_EXPIRED,
                             CLUSTER_PENDING,
-                            NO_ISSUER ->
+                            NO_ISSUER,
+                            ISSUER_EXPIRED,
+                            IDENTITY_IN_USE ->
                             HttpStatus.CONFLICT;
                     case RETRY -> HttpStatus.SERVICE_UNAVAILABLE;
                     case SERVER_ERROR -> HttpStatus.BAD_GATEWAY;

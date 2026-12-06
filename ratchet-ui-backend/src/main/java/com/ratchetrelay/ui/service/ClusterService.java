@@ -14,8 +14,8 @@ import java.util.function.Consumer;
  * Cluster entries (u3.md section 2, u5.md section 4.1). Every active user lists the active ones. A
  * UI admin adds one: in mode {@code uploaded} with their own certificate for it, which must prove
  * admin on {@code *} there; in mode {@code issued} as a pending cluster with a waiting issuer key
- * and CSR, active once its creator enrols (a later version). A user proven admin on {@code *} on an
- * active cluster changes or removes it; a pending one only its creator (any UI admin once the
+ * and CSR, active once its creator enrolls (a later version). A user proven admin on {@code *} on
+ * an active cluster changes or removes it; a pending one only its creator (any UI admin once the
  * creator is gone), with no connection. Pending clusters are seen by UI admins and their creator
  * only.
  */

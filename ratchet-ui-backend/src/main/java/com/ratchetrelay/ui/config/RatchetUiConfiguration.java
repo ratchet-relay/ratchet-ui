@@ -62,6 +62,7 @@ public record RatchetUiConfiguration(
             case IDLE_CLOSE -> cluster.idleCloseSeconds();
             case RIGHTS_CACHE -> rights.cacheSeconds();
             case ADMIN_PROOF -> admin.proofHours();
+            case SESSION_CERT_MINUTES -> issuer.sessionCertMinutes();
             case ISSUER_BANNER_DAYS -> issuer.bannerDays();
         };
     }
@@ -140,9 +141,10 @@ public record RatchetUiConfiguration(
     /**
      * {@code ratchet.ui.issuer.*}: the UI's intermediate CAs (mode {@code issued}).
      *
+     * @param sessionCertMinutes how long a session certificate lasts (default)
      * @param bannerDays how many days before an intermediate ends its banner shows (default)
      */
-    public record Issuer(String bannerDays) {}
+    public record Issuer(String sessionCertMinutes, String bannerDays) {}
 
     /**
      * {@code ratchet.ui.github.*}: GitHub's endpoints, for GitHub Enterprise or a test double.

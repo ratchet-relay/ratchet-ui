@@ -45,7 +45,7 @@ public interface UnlockMethodService {
      * @return the creation ceremony
      * @throws LockedException when the user has a method that unlocks and the session is locked
      */
-    PasskeyCeremony enrolOptions(long userId, String sessionId, String label);
+    PasskeyCeremony enrollOptions(long userId, String sessionId, String label);
 
     /**
      * Checks the new passkey and stores it pending; next, its PRF ceremony.
@@ -58,7 +58,7 @@ public interface UnlockMethodService {
     PasskeyCeremony register(long userId, PasskeyCeremony creation, JsonNode credential);
 
     /**
-     * Ends an enrolment: the PRF output wraps the data key (made when the user has no method yet)
+     * Ends an enrollment: the PRF output wraps the data key (made when the user has no method yet)
      * and the session is unlocked; without one, the passkey only signs in.
      *
      * @param userId the user
@@ -69,7 +69,7 @@ public interface UnlockMethodService {
      * @param client the client address
      * @return the passkey, ready
      */
-    Passkey finishEnrolment(
+    Passkey finishEnrollment(
             long userId,
             String sessionId,
             PasskeyCeremony request,
@@ -189,7 +189,7 @@ public interface UnlockMethodService {
     boolean unlockAtSignIn(Passkey passkey, String sessionId, byte[] prf, String client);
 
     /**
-     * Deletes passkeys whose enrolment was left half done.
+     * Deletes passkeys whose enrollment was left half done.
      *
      * @param before made before this
      * @return how many

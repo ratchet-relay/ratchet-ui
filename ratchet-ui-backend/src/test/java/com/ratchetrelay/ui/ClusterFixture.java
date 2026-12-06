@@ -10,10 +10,17 @@ import com.ratchetrelay.client.admin.Acls;
 import com.ratchetrelay.test.LocalCluster;
 import com.ratchetrelay.test.LocalRrd;
 import com.ratchetrelay.ui.config.Database;
+import com.ratchetrelay.ui.model.certificate.CertificateInfo;
+import com.ratchetrelay.ui.model.certificate.UserCertificate;
+import com.ratchetrelay.ui.repository.UserCertRepository;
+import com.ratchetrelay.ui.service.impl.CertificateUploadServiceImpl;
+import com.ratchetrelay.ui.support.SpiffeIds;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
+import java.security.cert.X509Certificate;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
@@ -250,6 +257,27 @@ public final class ClusterFixture {
     }
 
     /**
+     * Signs an existing local user in from a new browser and unlocks the session with the
+     * passphrase {@link #user} set.
+     *
+     * @param ui the UI
+     * @param name the user name
+     * @return the user's new browser, signed in and unlocked
+     */
+    public static RunningUi.Browser signIn(RunningUi ui, String name) {
+        RunningUi.Browser b = ui.freshClient();
+        expect(200, b.post("/api/auth/login", account(name)));
+        expect(
+                200,
+                b.post(
+                        "/api/session/unlock",
+                        "{\"method\":\"passphrase\",\"passphrase\":\""
+                                + RunningUi.PASSPHRASE
+                                + "\"}"));
+        return b;
+    }
+
+    /**
      * @param b the browser
      * @return its user's id
      */
@@ -306,6 +334,59 @@ public final class ClusterFixture {
                 + json(serverCa)
                 + (trustDomain == null ? "" : ",\"trustDomain\":" + json(trustDomain))
                 + "}";
+    }
+
+    /**
+     * Stores a D enrollment directly, as U5b-2's enrollment will: a certificate row with no key for
+     * the leaf's SPIFFE ID and dates (until enrollment comes, U5b-1's tests insert it).
+     *
+     * @param ui the UI
+     * @param userId the user
+     * @param clusterId the cluster, mode {@code issued}
+     * @param chain the enrolled certificate, leaf first
+     * @param admin the stored proof of admin on {@code *}
+     */
+    public static void enroll(
+            RunningUi ui, long userId, long clusterId, List<X509Certificate> chain, boolean admin) {
+        X509Certificate leaf = chain.get(0);
+        Instant now = Instant.now();
+        ui.bean(UserCertRepository.class)
+                .save(
+                        UserCertificate.builder(userId, clusterId)
+                                .info(
+                                        CertificateInfo.builder()
+                                                .spiffeId(SpiffeIds.principal(leaf).orElseThrow())
+                                                .subject(leaf.getSubjectX500Principal().getName())
+                                                .issuer(leaf.getIssuerX500Principal().getName())
+                                                .serialNumber(leaf.getSerialNumber().toString(16))
+                                                .notBefore(leaf.getNotBefore().toInstant())
+                                                .notAfter(leaf.getNotAfter().toInstant())
+                                                .fingerprintSha256(
+                                                        CertificateUploadServiceImpl.fingerprint(
+                                                                leaf))
+                                                .chainLength(chain.size())
+                                                .keyAlgorithm("EC P-256")
+                                                .build())
+                                .certificate(TestCertificates.pem(chain))
+                                .adminAll(admin)
+                                .rightsCheckedAt(admin ? now : null)
+                                .createdAt(now)
+                                .updatedAt(now)
+                                .build());
+    }
+
+    /**
+     * Makes a pending cluster active directly (U5b-2's activation, until it comes).
+     *
+     * @param ui the UI
+     * @param clusterId the cluster
+     */
+    public static void activate(RunningUi ui, long clusterId) {
+        ui.bean(Database.class)
+                .jdbc()
+                .sql("UPDATE cluster SET state = 'active' WHERE id = :id")
+                .param("id", clusterId)
+                .update();
     }
 
     /**

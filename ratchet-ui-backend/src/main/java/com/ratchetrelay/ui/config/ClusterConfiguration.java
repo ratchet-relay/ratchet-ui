@@ -4,7 +4,7 @@ import com.ratchetrelay.ui.repository.ClusterRepository;
 import com.ratchetrelay.ui.repository.UserCertRepository;
 import com.ratchetrelay.ui.service.AuditService;
 import com.ratchetrelay.ui.service.CertificateUploadService;
-import com.ratchetrelay.ui.service.ClientKeyService;
+import com.ratchetrelay.ui.service.ClientCredentialService;
 import com.ratchetrelay.ui.service.ClusterService;
 import com.ratchetrelay.ui.service.IssuerService;
 import com.ratchetrelay.ui.service.RightsService;
@@ -27,7 +27,7 @@ public class ClusterConfiguration {
             UserCertRepository certificateRows,
             UserCertificateService certificates,
             CertificateUploadService uploads,
-            ClientKeyService keys,
+            ClientCredentialService credentials,
             ClientFactory factory,
             ClientPool pool,
             RightsService rights,
@@ -42,7 +42,7 @@ public class ClusterConfiguration {
                 certificateRows,
                 certificates,
                 uploads,
-                keys,
+                credentials,
                 factory,
                 pool,
                 rights,

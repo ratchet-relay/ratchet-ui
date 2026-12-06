@@ -65,7 +65,7 @@ public class UnlockTest {
                     "passkey sign-in is off unless turned on");
 
             // The first passkey makes the data key, and unlocks the session that enrolled it.
-            JsonNode laptop = expect(201, PasskeyFlows.enrol(b, key, "laptop")).json();
+            JsonNode laptop = expect(201, PasskeyFlows.enroll(b, key, "laptop")).json();
             assertTrue(laptop.get("unlocks").asBoolean());
             assertEquals("laptop", laptop.get("label").asString());
             assertEquals(List.of("usb"), List.of(laptop.get("transports").get(0).asString()));
@@ -140,7 +140,7 @@ public class UnlockTest {
 
             // A passkey without PRF signs in only.
             TestAuthenticator plain = new TestAuthenticator(ui.baseUrl()).prf(false);
-            JsonNode phone = expect(201, PasskeyFlows.enrol(b, plain, "phone")).json();
+            JsonNode phone = expect(201, PasskeyFlows.enroll(b, plain, "phone")).json();
             assertFalse(phone.get("unlocks").asBoolean());
             assertEquals(2, expect(200, b.get("/api/session/passkeys")).json().size());
             assertEquals(1, b.get("/api/session").json().get("unlock").get("passkeys").asInt());
