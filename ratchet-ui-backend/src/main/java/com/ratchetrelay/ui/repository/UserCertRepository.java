@@ -4,6 +4,7 @@ import com.ratchetrelay.ui.model.certificate.UserCertificate;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /** The {@code user_cert} table: one certificate at most per user and cluster. */
 public interface UserCertRepository {
@@ -64,6 +65,17 @@ public interface UserCertRepository {
      * @return true for at least one such certificate
      */
     boolean hasAdminProof(long userId, Instant since, Instant now);
+
+    /**
+     * The clusters where a user holds a certificate, not expired, whose stored proof says admin on
+     * {@code *} and was read at or after a time.
+     *
+     * @param userId the user
+     * @param since the oldest proof that counts
+     * @param now now (certificates whose end of validity is not after it do not count)
+     * @return the clusters' ids
+     */
+    Set<Long> adminProofClusters(long userId, Instant since, Instant now);
 
     /**
      * Whether a user has a stored private key on any cluster (then their last unlock method must

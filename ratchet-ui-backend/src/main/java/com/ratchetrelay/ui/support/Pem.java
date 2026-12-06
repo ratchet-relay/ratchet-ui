@@ -130,6 +130,23 @@ public final class Pem {
     }
 
     /**
+     * One PEM block.
+     *
+     * @param label the label, such as {@code CERTIFICATE REQUEST}
+     * @param der the bytes
+     * @return the block, lines of 64 characters, ending with a line break
+     */
+    public static String encode(String label, byte[] der) {
+        return "-----BEGIN "
+                + label
+                + "-----\n"
+                + Base64.getMimeEncoder(64, new byte[] {'\n'}).encodeToString(der)
+                + "\n-----END "
+                + label
+                + "-----\n";
+    }
+
+    /**
      * PEM text of certificates.
      *
      * @param chain the certificates

@@ -13,11 +13,14 @@ import java.util.List;
  * @param registrations users waiting for approval; left out for a user who is not a UI admin
  * @param rightsChanged clusters where the session's rights shrank since {@code /me} last answered
  *     there
+ * @param pendingClusters the user's own pending clusters waiting on a signed chain; left out for a
+ *     user who is not a UI admin
  */
 public record PendingActionsResponse(
         int total,
         @JsonInclude(JsonInclude.Include.NON_NULL) Integer registrations,
-        List<RightsChangedBody> rightsChanged) {
+        List<RightsChangedBody> rightsChanged,
+        @JsonInclude(JsonInclude.Include.NON_NULL) List<PendingClusterResponse> pendingClusters) {
 
     /**
      * One cluster where the rights shrank.
@@ -41,9 +44,22 @@ public record PendingActionsResponse(
                             c.change().clusterId(), c.clusterName(), c.change().at()));
         }
 
+        List<PendingClusterResponse> clusters = null;
+
+        if (pending.pendingClusters().isPresent()) {
+            clusters = new ArrayList<>();
+
+            for (PendingActions.PendingCluster c : pending.pendingClusters().get()) {
+                clusters.add(
+                        new PendingClusterResponse(
+                                c.clusterId(), c.clusterName(), c.waitingSince()));
+            }
+        }
+
         return new PendingActionsResponse(
                 pending.total(),
                 pending.registrations().isPresent() ? pending.registrations().getAsInt() : null,
-                changed);
+                changed,
+                clusters);
     }
 }

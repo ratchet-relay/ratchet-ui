@@ -4,6 +4,7 @@ import com.ratchetrelay.ui.config.impl.ClusterCallsImpl;
 import com.ratchetrelay.ui.config.impl.ClusterWritesImpl;
 import com.ratchetrelay.ui.repository.AclRepository;
 import com.ratchetrelay.ui.repository.ClusterRepository;
+import com.ratchetrelay.ui.repository.IssuerRepository;
 import com.ratchetrelay.ui.repository.UserCertRepository;
 import com.ratchetrelay.ui.repository.impl.AclRepositoryImpl;
 import com.ratchetrelay.ui.service.AccessSettingService;
@@ -76,7 +77,10 @@ public class RightsConfiguration {
     /** The pending indicator ({@code GET /api/pending}). */
     @Bean
     PendingService pendingService(
-            UserAdminService users, ClusterRepository clusters, RightsService rights) {
-        return new PendingServiceImpl(users, clusters, rights);
+            UserAdminService users,
+            ClusterRepository clusters,
+            IssuerRepository issuers,
+            RightsService rights) {
+        return new PendingServiceImpl(users, clusters, issuers, rights);
     }
 }

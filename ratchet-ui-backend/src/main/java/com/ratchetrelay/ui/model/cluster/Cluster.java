@@ -7,14 +7,15 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * A cluster entry as stored: its id, mode, the checked definition (identity always set), and who
- * and when.
+ * A cluster entry as stored: its id, mode, state, the checked definition (the server identity set
+ * once the cluster is active), and who and when.
  */
 public final class Cluster {
 
     private final long id;
     private final String name;
     private final ClusterMode mode;
+    private final ClusterState state;
     private final List<String> nodes;
     private final String serverCa;
     private final String serverIdentity;
@@ -27,9 +28,15 @@ public final class Cluster {
         this.id = b.id;
         this.name = Objects.requireNonNull(b.name, "name");
         this.mode = Objects.requireNonNull(b.mode, "mode");
+        this.state = Objects.requireNonNull(b.state, "state");
         this.nodes = List.copyOf(b.nodes);
         this.serverCa = Objects.requireNonNull(b.serverCa, "serverCa");
-        this.serverIdentity = Objects.requireNonNull(b.serverIdentity, "serverIdentity");
+        this.serverIdentity = b.serverIdentity;
+
+        if (state == ClusterState.ACTIVE && serverIdentity == null) {
+            throw new IllegalArgumentException("an active cluster needs its server identity");
+        }
+
         this.addressMap = List.copyOf(b.addressMap);
         this.createdBy = b.createdBy;
         this.createdAt = Objects.requireNonNull(b.createdAt, "createdAt");
@@ -51,6 +58,7 @@ public final class Cluster {
                 .id(id)
                 .name(name)
                 .mode(mode)
+                .state(state)
                 .nodes(nodes)
                 .serverCa(serverCa)
                 .serverIdentity(serverIdentity)
@@ -82,6 +90,20 @@ public final class Cluster {
     }
 
     /**
+     * @return the state
+     */
+    public ClusterState state() {
+        return state;
+    }
+
+    /**
+     * @return whether it is pending
+     */
+    public boolean isPending() {
+        return state == ClusterState.PENDING;
+    }
+
+    /**
      * @return the nodes, {@code host:port}, in order
      */
     public List<String> nodes() {
@@ -96,10 +118,11 @@ public final class Cluster {
     }
 
     /**
-     * @return the identity a node must present, a SPIFFE pattern
+     * @return the identity a node must present, a SPIFFE pattern; always there on an active
+     *     cluster, empty on a pending one whose trust domain is not known yet
      */
-    public String serverIdentity() {
-        return serverIdentity;
+    public Optional<String> serverIdentity() {
+        return Optional.ofNullable(serverIdentity);
     }
 
     /**
@@ -132,7 +155,17 @@ public final class Cluster {
 
     @Override
     public String toString() {
-        return "Cluster{" + id + " " + name + ", " + mode.id() + ", " + nodes + "}";
+        return "Cluster{"
+                + id
+                + " "
+                + name
+                + ", "
+                + mode.id()
+                + ", "
+                + state.id()
+                + ", "
+                + nodes
+                + "}";
     }
 
     /** Builds a {@link Cluster}. */
@@ -141,6 +174,7 @@ public final class Cluster {
         private long id;
         private String name;
         private ClusterMode mode;
+        private ClusterState state = ClusterState.ACTIVE;
         private List<String> nodes = new ArrayList<>();
         private String serverCa;
         private String serverIdentity;
@@ -179,6 +213,15 @@ public final class Cluster {
         }
 
         /**
+         * @param value the state ({@link ClusterState#ACTIVE} when not set)
+         * @return this builder
+         */
+        public Builder state(ClusterState value) {
+            this.state = value;
+            return this;
+        }
+
+        /**
          * @param value the nodes
          * @return this builder
          */
@@ -197,7 +240,7 @@ public final class Cluster {
         }
 
         /**
-         * @param value the server identity pattern
+         * @param value the server identity pattern; null only on a pending cluster
          * @return this builder
          */
         public Builder serverIdentity(String value) {

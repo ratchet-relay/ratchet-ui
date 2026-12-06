@@ -10,15 +10,19 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * A cluster to add or change. {@code mode} and {@code certificate} only when adding.
+ * A cluster to add or change. {@code mode} and {@code certificate} only when adding; no {@code
+ * certificate} for mode {@code issued}.
  *
  * @param name the name
  * @param mode {@code uploaded} (default) or {@code issued}
  * @param nodes {@code host:port}, in order
  * @param serverCa PEM
- * @param serverIdentity a SPIFFE pattern; left out: from the certificate's trust domain (or kept)
+ * @param serverIdentity a SPIFFE pattern; left out: from {@code trustDomain}, else from the
+ *     certificate's trust domain (or kept)
+ * @param trustDomain the trust domain of the cluster's IDs (optional; for mode {@code issued} it
+ *     goes into the operator's command as {@code --domain})
  * @param addressMap advertised address to the one dialled
- * @param certificate the adder's certificate and key
+ * @param certificate the adder's certificate and key (mode {@code uploaded} only)
  */
 public record ClusterRequest(
         String name,
@@ -26,6 +30,7 @@ public record ClusterRequest(
         List<String> nodes,
         String serverCa,
         String serverIdentity,
+        String trustDomain,
         List<AddressMappingRequest> addressMap,
         CertificateRequest certificate) {
 
@@ -78,6 +83,7 @@ public record ClusterRequest(
                 .nodes(nodes == null ? List.of() : nodes)
                 .serverCa(serverCa == null ? "" : serverCa)
                 .serverIdentity(serverIdentity)
+                .trustDomain(trustDomain)
                 .addressMap(map)
                 .build();
     }

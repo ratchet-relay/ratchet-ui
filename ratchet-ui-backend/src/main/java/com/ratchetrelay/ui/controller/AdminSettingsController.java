@@ -34,10 +34,10 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * The UI settings after setup, for UI admins: the allowed e-mail domains ({@code
  * /api/admin/domains}) and the rest ({@code /api/admin/settings}): registration mode, whether
- * recovery clears the admins by default, the audit retention, and the access times ({@link
- * AccessSetting}). A property gives a setting's default; an admin's value is stored and wins; a
- * reset deletes it. The same services and rules as wizard steps 6 and 7; each change and reset
- * audited.
+ * recovery clears the admins by default, the audit retention, and the access times and issuer
+ * banner ({@link AccessSetting}). A property gives a setting's default; an admin's value is stored
+ * and wins; a reset deletes it. The same services and rules as wizard steps 6 and 7; each change
+ * and reset audited.
  */
 @RestController
 @RequestMapping("/api/admin")
@@ -129,6 +129,7 @@ public class AdminSettingsController {
                 times.get(AccessSetting.IDLE_CLOSE).value().orElseThrow(),
                 times.get(AccessSetting.RIGHTS_CACHE).value().orElseThrow(),
                 times.get(AccessSetting.ADMIN_PROOF).value().orElseThrow(),
+                times.get(AccessSetting.ISSUER_BANNER_DAYS).value().orElseThrow(),
                 sources,
                 defaults);
     }
@@ -169,6 +170,7 @@ public class AdminSettingsController {
         put(times, AccessSetting.IDLE_CLOSE, body.clusterIdleCloseSeconds());
         put(times, AccessSetting.RIGHTS_CACHE, body.rightsCacheSeconds());
         put(times, AccessSetting.ADMIN_PROOF, body.adminProofHours());
+        put(times, AccessSetting.ISSUER_BANNER_DAYS, body.issuerBannerDays());
 
         for (Map.Entry<AccessSetting, Long> e : times.entrySet()) {
             if (!e.getKey().allows(e.getValue())) {

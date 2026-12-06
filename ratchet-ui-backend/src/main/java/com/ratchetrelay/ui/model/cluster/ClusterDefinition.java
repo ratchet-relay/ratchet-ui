@@ -9,7 +9,8 @@ import java.util.Optional;
 /**
  * What defines a cluster entry, as a caller gives it: name, nodes to dial ({@code host:port}, in
  * order), the server CA (PEM), the identity a node must present (a SPIFFE pattern; left out, set
- * from the adder's certificate), and the address map. Checked by {@link ClusterChecks}.
+ * from the trust domain when given, else from the adder's certificate), the trust domain
+ * (optional), and the address map. Checked by {@link ClusterChecks}.
  */
 public final class ClusterDefinition {
 
@@ -17,6 +18,7 @@ public final class ClusterDefinition {
     private final List<String> nodes;
     private final String serverCa;
     private final String serverIdentity;
+    private final String trustDomain;
     private final List<AddressMapping> addressMap;
 
     private ClusterDefinition(Builder b) {
@@ -24,6 +26,7 @@ public final class ClusterDefinition {
         this.nodes = List.copyOf(b.nodes);
         this.serverCa = Objects.requireNonNull(b.serverCa, "serverCa");
         this.serverIdentity = b.serverIdentity;
+        this.trustDomain = b.trustDomain;
         this.addressMap = List.copyOf(b.addressMap);
     }
 
@@ -43,6 +46,7 @@ public final class ClusterDefinition {
                 .nodes(nodes)
                 .serverCa(serverCa)
                 .serverIdentity(serverIdentity)
+                .trustDomain(trustDomain)
                 .addressMap(addressMap);
     }
 
@@ -75,6 +79,14 @@ public final class ClusterDefinition {
     }
 
     /**
+     * @return the trust domain of the cluster's IDs, such as {@code example.org}; empty when left
+     *     out
+     */
+    public Optional<String> trustDomain() {
+        return Optional.ofNullable(trustDomain);
+    }
+
+    /**
      * @return the address map
      */
     public List<AddressMapping> addressMap() {
@@ -93,6 +105,7 @@ public final class ClusterDefinition {
         private List<String> nodes = new ArrayList<>();
         private String serverCa;
         private String serverIdentity;
+        private String trustDomain;
         private List<AddressMapping> addressMap = new ArrayList<>();
 
         private Builder() {}
@@ -130,6 +143,15 @@ public final class ClusterDefinition {
          */
         public Builder serverIdentity(String value) {
             this.serverIdentity = value;
+            return this;
+        }
+
+        /**
+         * @param value the trust domain, or null
+         * @return this builder
+         */
+        public Builder trustDomain(String value) {
+            this.trustDomain = value;
             return this;
         }
 

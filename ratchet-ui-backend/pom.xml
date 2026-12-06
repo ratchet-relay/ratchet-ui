@@ -56,6 +56,11 @@
       <groupId>org.bouncycastle</groupId>
       <artifactId>bcprov-jdk18on</artifactId>
     </dependency>
+    <!-- Certificates and CSRs: the issuer's key and request, the session certificates (D). -->
+    <dependency>
+      <groupId>org.bouncycastle</groupId>
+      <artifactId>bcpkix-jdk18on</artifactId>
+    </dependency>
     <!-- The client for the clusters: each user's own certificate, one client per session and cluster. -->
     <dependency>
       <groupId>com.ratchetrelay</groupId>

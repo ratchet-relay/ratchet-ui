@@ -178,6 +178,7 @@ public class SetupFlowTest {
                         "auth_provider",
                         "cluster",
                         "cluster_address_map",
+                        "cluster_issuer",
                         "cluster_node",
                         "email_token",
                         "flyway_schema_history",

@@ -98,7 +98,18 @@ public final class RefusedException extends RuntimeException {
         /** The change removes data and was not confirmed (409). */
         CONFIRM_REDUCTION,
         /** The stored certificate has expired: replace it (409). */
-        CERTIFICATE_EXPIRED;
+        CERTIFICATE_EXPIRED,
+        /** A signed issuer chain does not check: what is wrong is in the message (400). */
+        ISSUER_INVALID,
+        /** A signed issuer chain was made for another key than the one waiting (400). */
+        ISSUER_KEY_MISMATCH,
+        /**
+         * The cluster is pending: only its creator acts on it, and no one uses it until it is
+         * active (409).
+         */
+        CLUSTER_PENDING,
+        /** The cluster has no signed issuer yet: a key waits for the operator's chain (409). */
+        NO_ISSUER;
 
         /**
          * @return the form in problem details, lower case

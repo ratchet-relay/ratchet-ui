@@ -6,6 +6,7 @@ import com.ratchetrelay.ui.service.AuditService;
 import com.ratchetrelay.ui.service.CertificateUploadService;
 import com.ratchetrelay.ui.service.ClientKeyService;
 import com.ratchetrelay.ui.service.ClusterService;
+import com.ratchetrelay.ui.service.IssuerService;
 import com.ratchetrelay.ui.service.RightsService;
 import com.ratchetrelay.ui.service.UnlockMethodService;
 import com.ratchetrelay.ui.service.UserCertificateService;
@@ -31,6 +32,7 @@ public class ClusterConfiguration {
             ClientPool pool,
             RightsService rights,
             UnlockMethodService unlockMethods,
+            IssuerService issuers,
             AuditService audit,
             Clock clock,
             ApplicationEventPublisher events) {
@@ -45,6 +47,7 @@ public class ClusterConfiguration {
                 pool,
                 rights,
                 unlockMethods,
+                issuers,
                 audit,
                 clock,
                 events);
