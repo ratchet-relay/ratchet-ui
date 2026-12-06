@@ -128,21 +128,36 @@ public class IssuerApiTest {
                     409, "cluster-pending", carol.get("/api/clusters/" + id + "/issuer"));
             expect(200, ui.get("/api/clusters/" + id + "/issuer"));
 
-            // Without a trust domain: no --domain, no identity yet.
+            // Without a trust domain: refused, so every intermediate asked for is constrained.
+            JsonNode bare =
+                    ClusterReadApiTest.reason(
+                            400,
+                            "invalid",
+                            ui.post(
+                                    "/api/clusters",
+                                    issuedBody("open", NODES, SERVER_CA_PEM, null)));
+            assertTrue(bare.get("detail").asString().contains("trustDomain"));
+            // A server identity alone gives the trust domain.
             JsonNode open =
                     expect(
                                     201,
                                     ui.post(
                                             "/api/clusters",
-                                            issuedBody("open", NODES, SERVER_CA_PEM, null)))
+                                            issuedBody("open", NODES, SERVER_CA_PEM, null)
+                                                    .replace(
+                                                            "}",
+                                                            ",\"serverIdentity\":"
+                                                                    + "\"spiffe://other.example/node/n1\"}")))
                             .json();
-            assertTrue(open.get("cluster").get("serverIdentity").isNull());
-            assertFalse(
+            assertEquals(
+                    "spiffe://other.example/node/n1",
+                    open.get("cluster").get("serverIdentity").asString());
+            assertTrue(
                     open.get("issuer")
                             .get("waiting")
                             .get("command")
                             .asString()
-                            .contains("--domain"));
+                            .endsWith("--domain=other.example"));
 
             List<AuditEvent> creates = find(ui, "cluster.create");
             assertEquals(2, creates.size());
@@ -165,16 +180,12 @@ public class IssuerApiTest {
             assertFalse(ui.logText().contains(sealed));
             assertFalse(ui.logText().contains("PRIVATE KEY"));
 
-            // The database keeps an active cluster's identity.
+            // The database keeps every cluster's identity.
             try (Connection c = RunningUi.connect(data);
                     Statement s = c.createStatement()) {
-                long openId = open.get("cluster").get("id").asLong();
                 assertThrows(
                         SQLException.class,
-                        () ->
-                                s.executeUpdate(
-                                        "UPDATE cluster SET state = 'active' WHERE id = "
-                                                + openId));
+                        () -> s.executeUpdate("UPDATE cluster SET server_identity = NULL"));
             }
         }
     }

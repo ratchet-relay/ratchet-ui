@@ -2,11 +2,7 @@
 -- intermediate CA.
 
 -- state: active, or pending (mode issued only) until its creator enrols and is proven admin on *.
--- A pending cluster may have no server identity yet: it is set when the cluster becomes active.
 ALTER TABLE cluster ADD COLUMN state VARCHAR(16) NOT NULL DEFAULT 'active';
-ALTER TABLE cluster ALTER COLUMN server_identity DROP NOT NULL;
-ALTER TABLE cluster ADD CONSTRAINT cluster_identity_when_active
-    CHECK (state = 'pending' OR server_identity IS NOT NULL);
 
 -- The UI's intermediate CA per cluster: at most one active and one waiting (a CSR not signed yet).
 -- key_store: database (private_key: the PKCS#8 key sealed with the master key, base64, context

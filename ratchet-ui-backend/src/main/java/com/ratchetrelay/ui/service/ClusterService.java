@@ -90,10 +90,10 @@ public interface ClusterService {
      *
      * @param userId the adder, a UI admin
      * @param sessionId the adder's session, unlocked
-     * @param definition the definition (no server identity nor trust domain: set when it becomes
-     *     active)
+     * @param definition the definition, with a trust domain or a server identity (the CSR's command
+     *     constrains the intermediate to its trust domain)
      * @return the cluster, pending
-     * @throws RefusedException INVALID, EXISTS, NO_UNLOCK_METHOD
+     * @throws RefusedException INVALID (also when neither is given), EXISTS, NO_UNLOCK_METHOD
      * @throws LockedException when the session is locked
      */
     Cluster createIssued(long userId, String sessionId, ClusterDefinition definition);
