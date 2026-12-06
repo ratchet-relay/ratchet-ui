@@ -10,6 +10,7 @@ import java.net.URISyntaxException;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -475,6 +476,9 @@ public final class RunningUi implements AutoCloseable {
                 return http.send(
                         request.timeout(Duration.ofSeconds(30)).build(),
                         HttpResponse.BodyHandlers.ofString());
+            } catch (HttpTimeoutException e) {
+                throw new UncheckedIOException(
+                        new HttpTimeoutException(e.getMessage() + "; the threads:\n" + threads()));
             } catch (IOException e) {
                 throw new UncheckedIOException(e);
             } catch (InterruptedException e) {
@@ -482,6 +486,25 @@ public final class RunningUi implements AutoCloseable {
                 throw new IllegalStateException(e);
             }
         }
+    }
+
+    /** Every thread's stack, so a request that hangs shows where the UI waited. */
+    private static String threads() {
+        StringBuilder dump = new StringBuilder();
+
+        for (Map.Entry<Thread, StackTraceElement[]> t : Thread.getAllStackTraces().entrySet()) {
+            dump.append('"')
+                    .append(t.getKey().getName())
+                    .append("\" ")
+                    .append(t.getKey().getState())
+                    .append('\n');
+
+            for (StackTraceElement frame : t.getValue()) {
+                dump.append("    at ").append(frame).append('\n');
+            }
+        }
+
+        return dump.toString();
     }
 
     private static Reply reply(HttpResponse<String> r) {

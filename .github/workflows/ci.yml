@@ -1,0 +1,151 @@
+# Every pull request and the merge queue run the whole build: the format and Checkstyle checks,
+# the frontend, the tests and the integration tests (*IT) against an rrd built from the server
+# commit in .github/ratchet-server.ref. A new push to a pull request cancels its run in progress.
+#
+# The tests run on PostgreSQL 14, the oldest the UI supports, in a service container (local
+# builds use the embedded PostgreSQL 18). They run in Debian trixie because the server needs
+# OpenSSL 3.5, and as root there, where the embedded PostgreSQL cannot start.
+#
+# Make only "CI result" a required check: it passes when every job passed or was skipped.
+name: CI
+
+on:
+  pull_request:
+  merge_group:
+    types: [checks_requested]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  rrd:
+    name: build rrd
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container: debian:trixie-slim
+    steps:
+      - name: Install packages
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build libssl-dev openssl ca-certificates git
+
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/ratchet-server.ref
+          sparse-checkout-cone-mode: false
+
+      - name: Read the server commit
+        id: ref
+        run: echo "sha=$(tr -d '[:space:]' < .github/ratchet-server.ref)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore a build of this commit
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: rrd.tar
+          key: rrd-trixie-${{ steps.ref.outputs.sha }}
+
+      - name: Check out ratchet-server
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: ratchet-relay/ratchet-server
+          ref: ${{ steps.ref.outputs.sha }}
+          path: ratchet-server
+
+      # rr_certgen is a script that configure writes. The extension is named by its file: in
+      # Ninja, "rr_protobuf" is the CLI tool of the same output name. RR_WERROR off: the server's
+      # CI owns its warnings, and a compiler warning must not stop the UI's tests.
+      - name: Build rrd, rr_certgen and rr_protobuf
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          cmake -S ratchet-server -B ratchet-server/build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DRR_WERROR=OFF
+          cmake --build ratchet-server/build --target rrd \
+            src/extension/rr_protobuf/rr_protobuf.so
+          tar -cf rrd.tar \
+            ratchet-server/build/rrd \
+            ratchet-server/build/tools/rr_certgen \
+            ratchet-server/build/src/extension/rr_protobuf/rr_protobuf.so
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rrd
+          path: rrd.tar
+          retention-days: 1
+
+  build:
+    name: build and test
+    needs: rrd
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # Same image as the rrd build, so the binaries find the OpenSSL they were linked against.
+    container: debian:trixie-slim
+    services:
+      postgres:
+        image: postgres:14
+        env:
+          POSTGRES_PASSWORD: postgres
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      # openssl: LocalRrd makes its certificate authorities with it. curl and unzip: the Maven
+      # wrapper.
+      - name: Install packages
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends openssl ca-certificates curl unzip git
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: maven
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: rrd
+
+      # A missing binary would skip the integration tests rather than fail them: check first.
+      - name: Unpack rrd
+        run: |
+          tar -xf rrd.tar
+          test -x ratchet-server/build/rrd
+          test -x ratchet-server/build/tools/rr_certgen
+          test -f ratchet-server/build/src/extension/rr_protobuf/rr_protobuf.so
+
+      - name: Build and run every test
+        run: >-
+          ./mvnw -B -ntp verify
+          -Dratchet.server="$GITHUB_WORKSPACE/ratchet-server"
+          -Dratchet.ui.test.postgres.url=jdbc:postgresql://postgres:5432/postgres
+          -Dratchet.ui.test.postgres.username=postgres
+          -Dratchet.ui.test.postgres.password=postgres
+
+      - name: Keep the test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: |
+            **/target/surefire-reports/
+            **/target/failsafe-reports/
+          retention-days: 7
+
+  result:
+    name: CI result
+    if: always()
+    needs: [rrd, build]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail when a job failed or was cancelled
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
