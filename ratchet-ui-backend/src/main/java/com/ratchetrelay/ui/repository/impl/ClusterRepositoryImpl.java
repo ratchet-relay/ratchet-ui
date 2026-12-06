@@ -87,6 +87,20 @@ public final class ClusterRepositoryImpl implements ClusterRepository {
     }
 
     @Override
+    public boolean activate(long id, Instant at) {
+        return database.jdbc()
+                        .sql(
+                                "UPDATE cluster SET state = :active, updated_at = :at "
+                                        + "WHERE id = :id AND state = :pending")
+                        .param("active", ClusterState.ACTIVE.id())
+                        .param("pending", ClusterState.PENDING.id())
+                        .param("at", at.toEpochMilli())
+                        .param("id", id)
+                        .update()
+                > 0;
+    }
+
+    @Override
     public boolean delete(long id) {
         return database.jdbc().sql("DELETE FROM cluster WHERE id = :id").param("id", id).update()
                 > 0;

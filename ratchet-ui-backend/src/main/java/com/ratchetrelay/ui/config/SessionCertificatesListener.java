@@ -14,28 +14,35 @@ import org.springframework.context.event.EventListener;
  * Drops session certificates when what they stand on ends, as {@link ClientPoolListener} closes the
  * clients built over them: a session destroyed or given a new id, a user's sessions ended, a
  * session locked, an enrollment replaced or deleted, a cluster changed or removed, a cluster's
- * issuer changed. A bean: Spring Boot registers it with the servlet container.
+ * issuer changed. Also forgets the open enrollment challenges of a session that ends, changes id or
+ * locks. A bean: Spring Boot registers it with the servlet container.
  */
 public final class SessionCertificatesListener
         implements HttpSessionListener, HttpSessionIdListener {
 
     private final SessionCertificates certificates;
+    private final EnrollmentChallenges challenges;
 
     /**
      * @param certificates the session certificates
+     * @param challenges the open enrollment challenges
      */
-    public SessionCertificatesListener(SessionCertificates certificates) {
+    public SessionCertificatesListener(
+            SessionCertificates certificates, EnrollmentChallenges challenges) {
         this.certificates = certificates;
+        this.challenges = challenges;
     }
 
     @Override
     public void sessionDestroyed(HttpSessionEvent se) {
         certificates.drop(se.getSession().getId());
+        challenges.drop(se.getSession().getId());
     }
 
     @Override
     public void sessionIdChanged(HttpSessionEvent event, String oldSessionId) {
         certificates.drop(oldSessionId);
+        challenges.drop(oldSessionId);
     }
 
     /**
@@ -44,6 +51,7 @@ public final class SessionCertificatesListener
     @EventListener
     public void userSessionsEnded(UserSessionsEndedEvent event) {
         certificates.dropUser(event.userId(), event.keepSessionId().orElse(null));
+        challenges.dropUser(event.userId(), event.keepSessionId().orElse(null));
     }
 
     /**
@@ -52,6 +60,7 @@ public final class SessionCertificatesListener
     @EventListener
     public void sessionLocked(SessionLockedEvent event) {
         certificates.drop(event.sessionId());
+        challenges.drop(event.sessionId());
     }
 
     /**

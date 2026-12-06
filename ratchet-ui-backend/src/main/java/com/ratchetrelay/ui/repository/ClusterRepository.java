@@ -1,6 +1,7 @@
 package com.ratchetrelay.ui.repository;
 
 import com.ratchetrelay.ui.model.cluster.Cluster;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -57,4 +58,14 @@ public interface ClusterRepository {
      * @return true when another cluster has it
      */
     boolean nameTaken(String name, Long except);
+
+    /**
+     * Makes a pending cluster active (its creator enrolled, proven admin on {@code *}), in the
+     * caller's transaction.
+     *
+     * @param id the cluster
+     * @param at when
+     * @return false when it is not there or not pending
+     */
+    boolean activate(long id, Instant at);
 }

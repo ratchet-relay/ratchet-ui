@@ -70,8 +70,12 @@ public class RightsConfiguration {
     /** Runs at every unlock; the unlock waits for it 10 s at most. */
     @Bean(destroyMethod = "close")
     AdminRecheckServiceImpl adminRecheck(
-            UserCertificateService certificates, RightsService rights, Clock clock) {
-        return new AdminRecheckServiceImpl(certificates, rights, clock, Duration.ofSeconds(10));
+            UserCertificateService certificates,
+            RightsService rights,
+            IssuerRepository issuers,
+            Clock clock) {
+        return new AdminRecheckServiceImpl(
+                certificates, rights, issuers, clock, Duration.ofSeconds(10));
     }
 
     /** The pending indicator ({@code GET /api/pending}). */

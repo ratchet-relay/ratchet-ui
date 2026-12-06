@@ -262,7 +262,10 @@ public final class IssuerChains {
         }
     }
 
-    /** 4. Each signed by the next; every one above the intermediate a CA. */
+    /**
+     * 4. Each signed by the next; every one above the intermediate a CA whose path length leaves
+     * room for the CAs below it (owner, U5b-2: a client CA with pathlen:0 is refused).
+     */
     private static void checkSignatures(List<X509Certificate> chain) {
         for (int i = 0; i < chain.size() - 1; i++) {
             X509Certificate c = chain.get(i);
@@ -270,6 +273,26 @@ public final class IssuerChains {
 
             if (issuer.getBasicConstraints() < 0) {
                 throw invalid("certificate " + (i + 2) + " is not a CA (basicConstraints CA:TRUE)");
+            }
+
+            // Every certificate below it is a CA (the intermediate and those between): a path
+            // length under their count leaves no leaf of the intermediate valid.
+            if (issuer.getBasicConstraints() < i + 1) {
+                throw invalid(
+                        (i == 0 ? "the client CA" : "certificate " + (i + 2))
+                                + " allows "
+                                + (issuer.getBasicConstraints() == 0
+                                        ? "no intermediate below it (pathlen:0)"
+                                        : "only "
+                                                + issuer.getBasicConstraints()
+                                                + " CA below it (pathlen:"
+                                                + issuer.getBasicConstraints()
+                                                + ")")
+                                + ": no certificate this issuer signs could connect; the"
+                                + " operator must sign with CAs made without a path length,"
+                                + " or with one that leaves room for the CAs below (pathlen:"
+                                + (i + 1)
+                                + " or more here)");
             }
 
             if (!c.getIssuerX500Principal().equals(issuer.getSubjectX500Principal())) {

@@ -441,7 +441,13 @@ public final class ClusterServiceImpl implements ClusterService {
         return proof;
     }
 
-    private static RefusedException notAdmin(Rights proof) {
+    /**
+     * The refusal of a certificate not proven admin on {@code *}, with what to run.
+     *
+     * @param proof the rights read
+     * @return 403 {@code not-admin}
+     */
+    public static RefusedException notAdmin(Rights proof) {
         String message =
                 proof.principal()
                         + " is not admin on * on this cluster"

@@ -179,6 +179,10 @@ public final class FakeCluster
 
     @Override
     public RatchetClient connect(Cluster cluster, X509KeyManager keys) {
+        synchronized (this) {
+            maybeFail("connect");
+        }
+
         connects.incrementAndGet();
         lastKeys.set(keys);
         return (RatchetClient)

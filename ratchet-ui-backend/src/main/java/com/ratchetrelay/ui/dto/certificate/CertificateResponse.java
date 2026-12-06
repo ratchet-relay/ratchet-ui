@@ -19,6 +19,7 @@ import java.time.Instant;
  * @param uploadedAt when it was uploaded
  * @param adminAll whether the last proof found admin on {@code *}
  * @param rightsCheckedAt when the rights were last read
+ * @param enrolled whether it is an enrollment (mode {@code issued}: no key is stored)
  */
 public record CertificateResponse(
         String spiffeId,
@@ -32,7 +33,8 @@ public record CertificateResponse(
         String keyAlgorithm,
         Instant uploadedAt,
         boolean adminAll,
-        Instant rightsCheckedAt) {
+        Instant rightsCheckedAt,
+        boolean enrolled) {
 
     /**
      * @param c the stored certificate
@@ -52,6 +54,7 @@ public record CertificateResponse(
                 i.keyAlgorithm(),
                 c.createdAt(),
                 c.adminAll(),
-                c.rightsCheckedAt().orElse(null));
+                c.rightsCheckedAt().orElse(null),
+                c.privateKey().isEmpty());
     }
 }

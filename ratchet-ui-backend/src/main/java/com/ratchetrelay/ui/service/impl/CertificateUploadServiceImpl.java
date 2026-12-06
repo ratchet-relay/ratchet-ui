@@ -157,7 +157,7 @@ public final class CertificateUploadServiceImpl implements CertificateUploadServ
      * @return {@code EC P-256}, {@code EC P-384}, {@code RSA <bits>} or {@code Ed25519}
      * @throws RefusedException CERTIFICATE_INVALID for another type
      */
-    static String keyAlgorithm(PublicKey key) {
+    public static String keyAlgorithm(PublicKey key) {
         if (key instanceof ECKey ec) {
             String curve = curve(ec);
 
