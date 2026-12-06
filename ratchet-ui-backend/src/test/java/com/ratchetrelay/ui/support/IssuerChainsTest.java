@@ -178,11 +178,9 @@ class IssuerChainsTest {
                 IssuerChains.command(prod));
         assertTrue(IssuerChains.notice(prod).contains("trust domain example.org"));
 
-        Cluster unknown = cluster("x".repeat(100), null);
-        assertEquals(64, IssuerChains.fileBase(unknown).length());
-        assertFalse(IssuerChains.command(unknown).contains("--domain"));
-        assertTrue(IssuerChains.notice(unknown).contains("any trust domain"));
-        assertEquals("ratchet-ui-cluster-7", IssuerChains.fileBase(cluster("???", null)));
+        String other = "spiffe://other.example/node/*";
+        assertEquals(64, IssuerChains.fileBase(cluster("x".repeat(100), other)).length());
+        assertEquals("ratchet-ui-cluster-7", IssuerChains.fileBase(cluster("???", other)));
     }
 
     private void refused(String expected, String pem) {

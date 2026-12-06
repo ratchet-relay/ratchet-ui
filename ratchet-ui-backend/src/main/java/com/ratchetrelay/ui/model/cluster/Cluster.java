@@ -33,8 +33,8 @@ public final class Cluster {
         this.serverCa = Objects.requireNonNull(b.serverCa, "serverCa");
         this.serverIdentity = b.serverIdentity;
 
-        if (state == ClusterState.ACTIVE && serverIdentity == null) {
-            throw new IllegalArgumentException("an active cluster needs its server identity");
+        if (serverIdentity == null) {
+            throw new IllegalArgumentException("a cluster needs its server identity");
         }
 
         this.addressMap = List.copyOf(b.addressMap);
@@ -118,11 +118,10 @@ public final class Cluster {
     }
 
     /**
-     * @return the identity a node must present, a SPIFFE pattern; always there on an active
-     *     cluster, empty on a pending one whose trust domain is not known yet
+     * @return the identity a node must present, a SPIFFE pattern
      */
-    public Optional<String> serverIdentity() {
-        return Optional.ofNullable(serverIdentity);
+    public String serverIdentity() {
+        return serverIdentity;
     }
 
     /**

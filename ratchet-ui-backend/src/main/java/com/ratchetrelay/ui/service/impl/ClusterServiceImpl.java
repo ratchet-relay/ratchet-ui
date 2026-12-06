@@ -139,6 +139,16 @@ public final class ClusterServiceImpl implements ClusterService {
     @Override
     public Cluster createIssued(long userId, String sessionId, ClusterDefinition definition) {
         ClusterDefinition d = ClusterChecks.check(definition);
+        // The trust domain goes in the CSR's command (--domain), so the intermediate is
+        // constrained to it.
+        String identity =
+                ClusterChecks.identity(d)
+                        .orElseThrow(() ->
+                                new RefusedException(
+                                        RefusedException.Reason.INVALID,
+                                        "mode issued: give trustDomain (or serverIdentity),"
+                                                + " so the intermediate is signed for that"
+                                                + " trust domain only"));
 
         if (clusters.nameTaken(d.name(), null)) {
             throw new RefusedException(
@@ -154,7 +164,7 @@ public final class ClusterServiceImpl implements ClusterService {
                         .state(ClusterState.PENDING)
                         .nodes(d.nodes())
                         .serverCa(d.serverCa())
-                        .serverIdentity(ClusterChecks.identity(d).orElse(null))
+                        .serverIdentity(identity)
                         .addressMap(d.addressMap())
                         .createdBy(userId)
                         .createdAt(now)
@@ -384,7 +394,7 @@ public final class ClusterServiceImpl implements ClusterService {
                 .name(d.name())
                 .nodes(d.nodes())
                 .serverCa(d.serverCa())
-                .serverIdentity(ClusterChecks.identity(d).or(current::serverIdentity).orElse(null))
+                .serverIdentity(ClusterChecks.identity(d).orElse(current.serverIdentity()))
                 .addressMap(d.addressMap())
                 .updatedAt(clock.instant())
                 .build();
@@ -450,7 +460,7 @@ public final class ClusterServiceImpl implements ClusterService {
                 .detail("mode", c.mode().id())
                 .detail("state", c.state().id())
                 .detail("nodes", String.join(",", c.nodes()))
-                .detail("identity", c.serverIdentity().orElse(null))
+                .detail("identity", c.serverIdentity())
                 .detail("ca-fingerprints", ClusterChecks.caFingerprints(c.serverCa()))
                 .detail("map-size", Integer.toString(c.addressMap().size()));
     }

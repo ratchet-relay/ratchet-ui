@@ -15,7 +15,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
-import java.util.Optional;
 import org.bouncycastle.asn1.ASN1Primitive;
 import org.bouncycastle.asn1.x509.Extension;
 import org.bouncycastle.asn1.x509.GeneralName;
@@ -145,18 +144,17 @@ public final class IssuerChains {
      * The trust domain the UI knows for a cluster: that of its server identity.
      *
      * @param cluster the cluster
-     * @return the domain, empty when the identity is not set yet
+     * @return the domain
      */
-    public static Optional<String> trustDomain(Cluster cluster) {
-        return cluster.serverIdentity().map(SpiffeIds::trustDomain);
+    public static String trustDomain(Cluster cluster) {
+        return SpiffeIds.trustDomain(cluster.serverIdentity());
     }
 
     /**
      * The command the operator runs on a node to sign a cluster's CSR (u5.md section 2.1).
      *
      * @param cluster the cluster
-     * @return {@code rr_certgen intermediate --csr=NAME.csr --name=NAME}, with {@code
-     *     --domain=DOMAIN} when the trust domain is known
+     * @return {@code rr_certgen intermediate --csr=NAME.csr --name=NAME --domain=DOMAIN}
      */
     public static String command(Cluster cluster) {
         String name = fileBase(cluster);
@@ -164,7 +162,8 @@ public final class IssuerChains {
                 + name
                 + ".csr --name="
                 + name
-                + trustDomain(cluster).map(d -> " --domain=" + d).orElse("");
+                + " --domain="
+                + trustDomain(cluster);
     }
 
     /**
@@ -174,18 +173,13 @@ public final class IssuerChains {
      * @return the notice
      */
     public static String notice(Cluster cluster) {
-        String where =
-                trustDomain(cluster)
-                        .map(d -> "any client ID in the trust domain " + d)
-                        .orElse(
-                                "any client ID (without --domain, in any trust domain the client"
-                                        + " CA's chain allows)");
         return "Save the CSR as "
                 + fileBase(cluster)
                 + ".csr, run the command on a node of the cluster and upload "
                 + fileBase(cluster)
                 + "-chain.pem. The holder of this key can make "
-                + where
+                + "any client ID in the trust domain "
+                + trustDomain(cluster)
                 + ", admin IDs included, until the intermediate expires: the server has no"
                 + " revocation, so keep --days short.";
     }
