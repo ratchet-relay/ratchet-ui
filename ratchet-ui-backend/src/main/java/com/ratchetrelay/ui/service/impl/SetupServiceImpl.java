@@ -11,6 +11,8 @@ import com.ratchetrelay.ui.model.audit.AuditEvent;
 import com.ratchetrelay.ui.model.audit.AuditOutcome;
 import com.ratchetrelay.ui.model.auth.LoginMethod;
 import com.ratchetrelay.ui.model.auth.LoginMethodKind;
+import com.ratchetrelay.ui.model.cluster.Cluster;
+import com.ratchetrelay.ui.model.cluster.ClusterMode;
 import com.ratchetrelay.ui.model.setup.DatabaseServer;
 import com.ratchetrelay.ui.model.setup.Install;
 import com.ratchetrelay.ui.model.setup.InstallState;
@@ -20,7 +22,10 @@ import com.ratchetrelay.ui.model.setup.SetupStatus;
 import com.ratchetrelay.ui.model.setup.SetupStep;
 import com.ratchetrelay.ui.model.setup.StepState;
 import com.ratchetrelay.ui.model.setup.TokenCheck;
+import com.ratchetrelay.ui.model.user.AppUser;
 import com.ratchetrelay.ui.model.user.Registration;
+import com.ratchetrelay.ui.model.user.UserState;
+import com.ratchetrelay.ui.repository.ClusterRepository;
 import com.ratchetrelay.ui.repository.InstallRepository;
 import com.ratchetrelay.ui.repository.UnlockMethodRepository;
 import com.ratchetrelay.ui.repository.UserRepository;
@@ -76,6 +81,7 @@ public final class SetupServiceImpl implements SetupService, SmartInitializingSi
     private final UserRepository users;
     private final UnlockMethodRepository unlockMethods;
     private final MailSettingService mail;
+    private final ClusterRepository clusters;
     private final ReentrantLock lock = new ReentrantLock();
 
     private volatile SetupToken token;
@@ -96,6 +102,7 @@ public final class SetupServiceImpl implements SetupService, SmartInitializingSi
      * @param users the users (step 9)
      * @param mail the mail settings (step 8)
      * @param unlockMethods the unlock methods (step 9)
+     * @param clusters the clusters (step 10's pending one)
      */
     public SetupServiceImpl(
             RatchetUiConfiguration ui,
@@ -111,7 +118,8 @@ public final class SetupServiceImpl implements SetupService, SmartInitializingSi
             AuditService audit,
             UserRepository users,
             MailSettingService mail,
-            UnlockMethodRepository unlockMethods) {
+            UnlockMethodRepository unlockMethods,
+            ClusterRepository clusters) {
         this.ui = ui;
         this.database = database;
         this.installs = installs;
@@ -127,6 +135,7 @@ public final class SetupServiceImpl implements SetupService, SmartInitializingSi
         this.users = users;
         this.mail = mail;
         this.unlockMethods = unlockMethods;
+        this.clusters = clusters;
     }
 
     /** Runs at start, before the web server opens: a failure stops the start. */
@@ -380,6 +389,24 @@ public final class SetupServiceImpl implements SetupService, SmartInitializingSi
                         .clusterId(clusterId)
                         .build());
         LOG.info("Setup is finished: the setup token is void");
+    }
+
+    @Override
+    public Optional<Cluster> pendingFirstCluster() {
+        if (isDone()) {
+            return Optional.empty();
+        }
+
+        // Before setup finishes the first account is the only user (step 9 refuses others).
+        List<AppUser> first = users.list(UserState.ACTIVE, null, 1);
+
+        if (first.isEmpty()) {
+            return Optional.empty();
+        }
+
+        return clusters.pendingCreatedBy(first.get(0).id()).stream()
+                .filter(c -> c.mode() == ClusterMode.ISSUED)
+                .findFirst();
     }
 
     private StepState loginMethodsState() {

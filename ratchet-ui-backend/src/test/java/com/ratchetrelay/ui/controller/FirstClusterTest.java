@@ -14,7 +14,8 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Wizard step 10 without a server: its order, who may take it, and a locked session. The step done
- * against a server is in {@code FirstClusterIT}.
+ * against a server is in {@code FirstClusterIT}; mode {@code issued} is in {@code
+ * FirstClusterIssuedTest}.
  */
 public class FirstClusterTest {
 
@@ -66,17 +67,6 @@ public class FirstClusterTest {
                             "{\"method\":\"passphrase\",\"passphrase\":\""
                                     + RunningUi.PASSPHRASE
                                     + "\"}"));
-            RunningUi.Reply issued =
-                    ui.post(
-                            "/api/setup/first-cluster",
-                            ClusterFixture.issuedBody(
-                                    "prod",
-                                    List.of("127.0.0.1:1"),
-                                    TestCertificates.pem(List.of(CERT.chain().get(1))),
-                                    "example.org"));
-            assertEquals(400, issued.status(), "mode issued comes to step 10 with U5c");
-            assertEquals("invalid", issued.json().get("reason").asString());
-
             RunningUi.Reply down = ui.post("/api/setup/first-cluster", BODY);
             assertEquals(502, down.status(), down.body());
             assertEquals("connection-failed", down.json().get("reason").asString());
