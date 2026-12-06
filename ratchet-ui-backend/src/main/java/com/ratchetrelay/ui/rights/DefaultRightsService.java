@@ -16,10 +16,19 @@ import jakarta.servlet.http.HttpSessionEvent;
 import jakarta.servlet.http.HttpSessionIdListener;
 import jakarta.servlet.http.HttpSessionListener;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.event.EventListener;
 
 /**
@@ -28,14 +37,19 @@ import org.springframework.context.event.EventListener;
  * changes. A bean: Spring Boot registers it with the servlet container as a session listener.
  */
 public final class DefaultRightsService
-        implements RightsService, HttpSessionListener, HttpSessionIdListener {
+        implements RightsService, HttpSessionListener, HttpSessionIdListener, AutoCloseable {
+
+    private static final Logger LOG = LoggerFactory.getLogger(DefaultRightsService.class);
 
     private final ClusterRepository clusters;
     private final UserCertificates certificates;
     private final ClusterConnections connections;
     private final Clock clock;
     private final AccessSettings settings;
+    private final AclGateway acls;
+    private final Duration deniedWait;
     private final Map<Key, Cached> cache = new ConcurrentHashMap<>();
+    private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
 
     /**
      * @param clusters the cluster entries
@@ -43,18 +57,24 @@ public final class DefaultRightsService
      * @param connections calls to the clusters
      * @param clock the clock
      * @param settings the settings (how long rights are cached)
+     * @param acls reads the ACL table through a client
+     * @param deniedWait how long a refresh after a denial is waited for
      */
     public DefaultRightsService(
             ClusterRepository clusters,
             UserCertificates certificates,
             ClusterConnections connections,
             Clock clock,
-            AccessSettings settings) {
+            AccessSettings settings,
+            AclGateway acls,
+            Duration deniedWait) {
         this.clusters = clusters;
         this.certificates = certificates;
         this.connections = connections;
         this.clock = clock;
         this.settings = settings;
+        this.acls = acls;
+        this.deniedWait = deniedWait;
     }
 
     @Override
@@ -92,10 +112,7 @@ public final class DefaultRightsService
                         client -> {
                             try {
                                 return Rights.from(
-                                        clusterId,
-                                        principal,
-                                        client.admin().acls().list(),
-                                        clock.instant());
+                                        clusterId, principal, acls.list(client), clock.instant());
                             } catch (ServerException e) {
                                 if (e.errorCode() == ErrorCode.DENIED) {
                                     return Rights.unknown(clusterId, principal, clock.instant());
@@ -107,6 +124,48 @@ public final class DefaultRightsService
         certificates.recordProof(userId, rights);
         cache.put(key, new Cached(userId, rights));
         return rights;
+    }
+
+    @Override
+    public boolean refreshAfterDenied(long userId, String sessionId, long clusterId) {
+        Cached before = cache.remove(new Key(sessionId, clusterId));
+        Future<Rights> refresh = executor.submit(() -> me(userId, sessionId, clusterId, true));
+        Rights after;
+
+        try {
+            after = refresh.get(deniedWait.toNanos(), TimeUnit.NANOSECONDS);
+        } catch (TimeoutException e) {
+            // Left running: when it answers it still records the proof and fills the cache.
+            LOG.info(
+                    "Rights of user {} on cluster {} after a denial: no answer within {} ms",
+                    userId,
+                    clusterId,
+                    deniedWait.toMillis());
+            return true;
+        } catch (ExecutionException e) {
+            LOG.info(
+                    "Rights of user {} on cluster {} after a denial could not be read ({})",
+                    userId,
+                    clusterId,
+                    why(e.getCause()));
+            return true;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return true;
+        }
+
+        return before == null || before.userId != userId || !before.rights.sameRightsAs(after);
+    }
+
+    /** Stops refreshes still running (at shutdown). */
+    @Override
+    public void close() {
+        executor.shutdownNow();
+    }
+
+    // The reason or the class only: an exception's text is not logged here.
+    private static String why(Throwable t) {
+        return t instanceof RefusedException r ? r.reason().id() : t.getClass().getSimpleName();
     }
 
     @Override

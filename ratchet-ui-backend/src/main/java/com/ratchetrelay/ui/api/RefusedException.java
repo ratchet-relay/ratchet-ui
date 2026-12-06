@@ -1,7 +1,10 @@
 package com.ratchetrelay.ui.api;
 
 import java.io.Serial;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * A request the application refuses: bad input, nothing there, a clash, a value set by a preset, a
@@ -75,7 +78,27 @@ public final class RefusedException extends RuntimeException {
         /** No node of the cluster could be reached (502). */
         CONNECTION_FAILED,
         /** The cluster did not answer in time (504). */
-        TIMEOUT;
+        TIMEOUT,
+        /** The cluster refused: the certificate has no right to this (403). */
+        DENIED,
+        /** The thing changed since the version the caller read (409). */
+        STALE_VERSION,
+        /** The cluster's state does not allow this: it exists, it is done, a floor (409). */
+        CONFLICT,
+        /** The cluster is busy or between leaders: try again shortly (503). */
+        RETRY,
+        /** The cluster failed inside (502). */
+        SERVER_ERROR,
+        /** An extension on the cluster refused the message (422). */
+        REJECTED,
+        /** The node still holds the cluster's member list and cannot leave yet (409). */
+        NODE_HOLDS_MEMBER_LIST,
+        /** The topic was created but gone again before it could be read (409). */
+        GONE_AFTER_CREATE,
+        /** The change removes data and was not confirmed (409). */
+        CONFIRM_REDUCTION,
+        /** The stored certificate has expired: replace it (409). */
+        CERTIFICATE_EXPIRED;
 
         /**
          * @return the form in problem details, lower case
@@ -86,14 +109,48 @@ public final class RefusedException extends RuntimeException {
     }
 
     private final Reason reason;
+    private final transient Map<String, Object> properties;
 
     /**
      * @param reason why
      * @param message what to tell the caller; never a secret
      */
     public RefusedException(Reason reason, String message) {
+        this(reason, message, Map.of());
+    }
+
+    /**
+     * @param reason why
+     * @param message what to tell the caller; never a secret
+     * @param properties more members of the problem, in order (null values are written as null);
+     *     never a secret or a message value
+     */
+    public RefusedException(Reason reason, String message, Map<String, Object> properties) {
         super(message);
         this.reason = reason;
+        this.properties = Collections.unmodifiableMap(new LinkedHashMap<>(properties));
+    }
+
+    /**
+     * The same refusal with one more property.
+     *
+     * @param name the property
+     * @param value its value
+     * @return a new exception
+     */
+    public RefusedException with(String name, Object value) {
+        Map<String, Object> more = new LinkedHashMap<>(properties);
+        more.put(name, value);
+        RefusedException e = new RefusedException(reason, getMessage(), more);
+        e.setStackTrace(getStackTrace());
+        return e;
+    }
+
+    /**
+     * @return more members of the problem, in order
+     */
+    public Map<String, Object> properties() {
+        return properties;
     }
 
     /**

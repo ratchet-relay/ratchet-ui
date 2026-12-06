@@ -5,8 +5,11 @@ import com.ratchetrelay.ui.setup.SetupException;
 import com.ratchetrelay.ui.user.LockedException;
 import com.ratchetrelay.ui.user.SignInRefusedException;
 import java.util.Locale;
+import java.util.Map;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -26,7 +29,7 @@ public class ApiExceptionHandler {
     }
 
     @ExceptionHandler(RefusedException.class)
-    ProblemDetail refused(RefusedException e) {
+    ResponseEntity<ProblemDetail> refused(RefusedException e) {
         HttpStatus status =
                 switch (e.reason()) {
                     case INVALID,
@@ -40,6 +43,17 @@ public class ApiExceptionHandler {
                             EXPIRED,
                             NOT_YET_VALID ->
                             HttpStatus.BAD_REQUEST;
+                    case DENIED -> HttpStatus.FORBIDDEN;
+                    case STALE_VERSION,
+                            CONFLICT,
+                            NODE_HOLDS_MEMBER_LIST,
+                            GONE_AFTER_CREATE,
+                            CONFIRM_REDUCTION,
+                            CERTIFICATE_EXPIRED ->
+                            HttpStatus.CONFLICT;
+                    case RETRY -> HttpStatus.SERVICE_UNAVAILABLE;
+                    case SERVER_ERROR -> HttpStatus.BAD_GATEWAY;
+                    case REJECTED -> HttpStatus.UNPROCESSABLE_CONTENT;
                     case NOT_FOUND -> HttpStatus.NOT_FOUND;
                     case EXISTS,
                             PRESET,
@@ -61,7 +75,18 @@ public class ApiExceptionHandler {
                 };
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, e.getMessage());
         problem.setProperty("reason", e.reason().id());
-        return problem;
+
+        for (Map.Entry<String, Object> p : e.properties().entrySet()) {
+            problem.setProperty(p.getKey(), p.getValue());
+        }
+
+        ResponseEntity.BodyBuilder reply = ResponseEntity.status(status);
+
+        if (e.reason() == RefusedException.Reason.RETRY) {
+            reply.header(HttpHeaders.RETRY_AFTER, "1");
+        }
+
+        return reply.body(problem);
     }
 
     /** The session holds no unlocked key: 423, with what the user can unlock with. */

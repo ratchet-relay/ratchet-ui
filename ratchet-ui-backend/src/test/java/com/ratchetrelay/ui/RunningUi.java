@@ -66,6 +66,20 @@ public final class RunningUi implements AutoCloseable {
      * @return the running application
      */
     public static RunningUi start(Path dataDirectory, Map<String, String> properties) {
+        return start(dataDirectory, properties, new Class<?>[0]);
+    }
+
+    /**
+     * Starts the application with more bean sources (fakes put in place of real beans, as
+     * {@code @Primary}).
+     *
+     * @param dataDirectory the data directory
+     * @param properties more properties (presets)
+     * @param sources more sources
+     * @return the running application
+     */
+    public static RunningUi start(
+            Path dataDirectory, Map<String, String> properties, Class<?>... sources) {
         Path log =
                 dataDirectory
                         .toAbsolutePath()
@@ -88,11 +102,15 @@ public final class RunningUi implements AutoCloseable {
             args.add("--" + e.getKey() + "=" + e.getValue());
         }
 
-        ConfigurableApplicationContext context =
-                new SpringApplicationBuilder(
+        List<Class<?>> beans =
+                new ArrayList<>(
+                        List.of(
                                 RatchetUiApplication.class,
                                 TestAdminsSource.class,
-                                TestSmtpTlsSource.class)
+                                TestSmtpTlsSource.class));
+        beans.addAll(List.of(sources));
+        ConfigurableApplicationContext context =
+                new SpringApplicationBuilder(beans.toArray(new Class<?>[0]))
                         .run(args.toArray(new String[0]));
         return new RunningUi(context, log);
     }
@@ -415,7 +433,8 @@ public final class RunningUi implements AutoCloseable {
                 r.statusCode(),
                 r.body(),
                 r.headers().firstValue("Content-Type").orElse(""),
-                r.headers().allValues("Set-Cookie"));
+                r.headers().allValues("Set-Cookie"),
+                r.headers().firstValue("Retry-After").orElse(null));
     }
 
     /**
@@ -453,7 +472,12 @@ public final class RunningUi implements AutoCloseable {
     public record Visit(URI at, List<URI> path, Reply reply) {}
 
     /** An HTTP answer. */
-    public record Reply(int status, String body, String contentType, List<String> setCookies) {
+    public record Reply(
+            int status,
+            String body,
+            String contentType,
+            List<String> setCookies,
+            String retryAfter) {
 
         /**
          * The {@code Set-Cookie} header of one cookie in this answer.

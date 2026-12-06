@@ -15,6 +15,7 @@ import com.ratchetrelay.ui.connect.ClientKey;
 import com.ratchetrelay.ui.connect.ClientPool;
 import com.ratchetrelay.ui.connect.ConnectErrors;
 import com.ratchetrelay.ui.crypto.KeyWrap;
+import com.ratchetrelay.ui.rights.AclGateway;
 import com.ratchetrelay.ui.rights.Rights;
 import com.ratchetrelay.ui.store.ClusterRepository;
 import com.ratchetrelay.ui.store.Database;
@@ -50,6 +51,7 @@ public final class DefaultUserCertificates implements UserCertificates {
     private final AuditLog audit;
     private final Clock clock;
     private final ApplicationEventPublisher events;
+    private final AclGateway acls;
 
     /**
      * @param database the database (transactions)
@@ -64,6 +66,7 @@ public final class DefaultUserCertificates implements UserCertificates {
      * @param audit the audit log
      * @param clock the clock
      * @param events publishes {@link CertificateChanged} and {@link AdminProofChanged}
+     * @param acls reads the ACL table through a client
      */
     public DefaultUserCertificates(
             Database database,
@@ -77,7 +80,8 @@ public final class DefaultUserCertificates implements UserCertificates {
             PrivateKeySeal seal,
             AuditLog audit,
             Clock clock,
-            ApplicationEventPublisher events) {
+            ApplicationEventPublisher events,
+            AclGateway acls) {
         this.database = database;
         this.certificates = certificates;
         this.clusters = clusters;
@@ -90,6 +94,7 @@ public final class DefaultUserCertificates implements UserCertificates {
         this.audit = audit;
         this.clock = clock;
         this.events = events;
+        this.acls = acls;
     }
 
     @Override
@@ -123,7 +128,7 @@ public final class DefaultUserCertificates implements UserCertificates {
                         Rights.from(
                                 cluster.id(),
                                 certificate.spiffeId(),
-                                client.admin().acls().list(),
+                                acls.list(client),
                                 clock.instant());
             } catch (ServerException e) {
                 if (e.errorCode() != ErrorCode.DENIED) {

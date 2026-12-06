@@ -15,15 +15,32 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 public class RightsConfiguration {
 
-    /** Also a session listener (Spring Boot registers it with the servlet container). */
-    @Bean
+    /**
+     * Also a session listener (Spring Boot registers it with the servlet container). A refresh
+     * after a denial is waited for 5 s.
+     */
+    @Bean(destroyMethod = "close")
     DefaultRightsService rightsService(
             ClusterRepository clusters,
             UserCertificates certificates,
             ClusterConnections connections,
             Clock clock,
-            AccessSettings settings) {
-        return new DefaultRightsService(clusters, certificates, connections, clock, settings);
+            AccessSettings settings,
+            AclGateway acls) {
+        return new DefaultRightsService(
+                clusters, certificates, connections, clock, settings, acls, Duration.ofSeconds(5));
+    }
+
+    /** ACL reads through the SDK (tests put a fake in its place). */
+    @Bean
+    AclGateway aclGateway() {
+        return new SdkAclGateway();
+    }
+
+    /** Cluster calls: the mapping of the SDK's exceptions and the refresh after a denial. */
+    @Bean
+    ClusterCalls clusterCalls(ClusterConnections connections, RightsService rights) {
+        return new DefaultClusterCalls(connections, rights);
     }
 
     /** The real check of UI admins (it replaced the U2 placeholder that named nobody). */

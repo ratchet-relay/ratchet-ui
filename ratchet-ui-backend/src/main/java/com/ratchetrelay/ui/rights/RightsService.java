@@ -26,6 +26,21 @@ public interface RightsService {
     Rights me(long userId, String sessionId, long clusterId, boolean refresh);
 
     /**
+     * After the cluster said {@code DENIED} to a call: drops the cached rights for the session and
+     * cluster and reads them again at once (one {@code ACL_LIST}, waited for a few seconds; a
+     * refresh still running after that finishes in the background). A refresh that flips the proof
+     * of admin on {@code *} records it, as {@link #me} does.
+     *
+     * @param userId the user
+     * @param sessionId the session
+     * @param clusterId the cluster
+     * @return true when the rights now differ from those cached before, when none were cached, or
+     *     when the refresh did not answer in time or failed (the browser then reads {@code /me}
+     *     again)
+     */
+    boolean refreshAfterDenied(long userId, String sessionId, long clusterId);
+
+    /**
      * Caches rights just read another way (an upload's check).
      *
      * @param userId the user

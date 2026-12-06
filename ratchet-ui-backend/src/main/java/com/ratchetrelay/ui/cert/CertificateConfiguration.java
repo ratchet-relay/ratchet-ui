@@ -5,6 +5,7 @@ import com.ratchetrelay.ui.connect.ClientFactory;
 import com.ratchetrelay.ui.connect.ClientKeys;
 import com.ratchetrelay.ui.connect.ClientPool;
 import com.ratchetrelay.ui.crypto.Keyring;
+import com.ratchetrelay.ui.rights.AclGateway;
 import com.ratchetrelay.ui.store.ClusterRepository;
 import com.ratchetrelay.ui.store.Database;
 import com.ratchetrelay.ui.store.UserCertRepository;
@@ -35,8 +36,9 @@ public class CertificateConfiguration {
             UserCertRepository certificates,
             UnlockMethods unlockMethods,
             UnlockedKeys unlocked,
-            PrivateKeySeal seal) {
-        return new StoredClientKeys(certificates, unlockMethods, unlocked, seal);
+            PrivateKeySeal seal,
+            Clock clock) {
+        return new StoredClientKeys(certificates, unlockMethods, unlocked, seal, clock);
     }
 
     @Bean
@@ -52,7 +54,8 @@ public class CertificateConfiguration {
             PrivateKeySeal seal,
             AuditLog audit,
             Clock clock,
-            ApplicationEventPublisher events) {
+            ApplicationEventPublisher events,
+            AclGateway acls) {
         return new DefaultUserCertificates(
                 database,
                 certificates,
@@ -65,6 +68,7 @@ public class CertificateConfiguration {
                 seal,
                 audit,
                 clock,
-                events);
+                events,
+                acls);
     }
 }

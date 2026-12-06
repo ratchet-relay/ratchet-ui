@@ -1,12 +1,8 @@
 package com.ratchetrelay.ui.rights;
 
-import com.ratchetrelay.client.admin.AclAction;
-import com.ratchetrelay.client.admin.AclRule;
-import com.ratchetrelay.client.admin.AclTable;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.SortedSet;
@@ -16,8 +12,9 @@ import java.util.TreeSet;
  * A user's rights on a cluster, worked out from an {@code ACL_LIST} as the user (backend.md section
  * 7): own rules are those whose principal pattern matches the SPIFFE ID. {@code admin}: an own rule
  * with {@code admin} on {@code *}. {@code monitor}: {@code monitor} or {@code admin} on {@code *}.
- * Topic admin, publish and consume: the topic patterns of own rules with that action ({@code ["*"]}
- * for an admin). Only table rules count, never the server's bootstrap {@code admin_principal}.
+ * Topic admin, publish and consume: the topic patterns of own rules with that action (topic admin
+ * {@code ["*"]} for an admin; publish and consume are never implied by admin, as on the server).
+ * Only table rules count, never the server's bootstrap {@code admin_principal}.
  */
 public final class Rights {
 
@@ -71,18 +68,12 @@ public final class Rights {
      *
      * @param clusterId the cluster
      * @param principal the user's SPIFFE ID
-     * @param table what {@code acls().list()} gave
+     * @param table what {@code ACL_LIST} showed the user
      * @param at when
      * @return the rights
      */
-    public static Rights from(long clusterId, String principal, AclTable table, Instant at) {
-        List<RuleView> rules = new ArrayList<>();
-
-        for (AclRule r : table.rules()) {
-            rules.add(new RuleView(r.principalPattern(), r.topicPattern(), actions(r)));
-        }
-
-        return fromRules(clusterId, principal, table.version(), rules, at);
+    public static Rights from(long clusterId, String principal, AclTableView table, Instant at) {
+        return fromRules(clusterId, principal, table.version(), table.rules(), at);
     }
 
     /**
@@ -142,11 +133,13 @@ public final class Rights {
                         .tableVersion(version)
                         .bootstrapOnly(bootstrapOnly);
 
+        // Admin on * covers every topic's admin actions. Publish and consume are separate actions
+        // on the server (an admin-only rule gives neither), so they come from the rules.
         if (admin) {
             return b.admin(true)
                     .topicAdmin(List.of(AclPatterns.ALL))
-                    .publish(List.of(AclPatterns.ALL))
-                    .consume(List.of(AclPatterns.ALL))
+                    .publish(new ArrayList<>(publish))
+                    .consume(new ArrayList<>(consume))
                     .build();
         }
 
@@ -198,16 +191,74 @@ public final class Rights {
         return false;
     }
 
-    private static List<String> actions(AclRule r) {
-        List<String> out = new ArrayList<>();
+    /**
+     * What the rights allow on the cluster ({@code /me}'s {@code can}).
+     *
+     * @return the capabilities; all false with rights unknown
+     */
+    public Capabilities can() {
+        if (!rightsKnown) {
+            return Capabilities.builder().build();
+        }
 
-        for (AclAction a : AclAction.values()) {
-            if (r.actions().contains(a)) {
-                out.add(a.name().toLowerCase(Locale.ROOT));
+        AclsView acls;
+
+        if (admin) {
+            acls = AclsView.ALL;
+        } else if (!topicAdmin.isEmpty()) {
+            acls = AclsView.SCOPED;
+        } else {
+            acls = AclsView.OWN;
+        }
+
+        return Capabilities.builder()
+                .monitorReads(monitor)
+                .clusterWrites(admin)
+                .acls(acls)
+                .topicAdmin(topicAdmin)
+                .publish(publish)
+                .consume(consume)
+                .build();
+    }
+
+    /**
+     * What the rights allow on one topic, with the server's pattern match.
+     *
+     * @param topic the topic name
+     * @return admin, publish and consume on it; all false with rights unknown
+     */
+    public TopicCan canOn(String topic) {
+        return new TopicCan(
+                anyMatches(topicAdmin, topic),
+                anyMatches(publish, topic),
+                anyMatches(consume, topic));
+    }
+
+    /**
+     * Whether two readings give the same rights: the same principal, known or not, admin, monitor
+     * and patterns (when read and the table version do not count).
+     *
+     * @param other the other reading
+     * @return true when they allow the same
+     */
+    public boolean sameRightsAs(Rights other) {
+        return other.principal.equals(principal)
+                && other.rightsKnown == rightsKnown
+                && other.admin == admin
+                && other.monitor == monitor
+                && other.topicAdmin.equals(topicAdmin)
+                && other.publish.equals(publish)
+                && other.consume.equals(consume);
+    }
+
+    private static boolean anyMatches(List<String> patterns, String topic) {
+        for (String p : patterns) {
+            if (AclPatterns.matches(p, topic)) {
+                return true;
             }
         }
 
-        return out;
+        return false;
     }
 
     /**
