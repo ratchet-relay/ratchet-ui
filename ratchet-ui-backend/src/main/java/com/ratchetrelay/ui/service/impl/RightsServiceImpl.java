@@ -9,6 +9,7 @@ import com.ratchetrelay.ui.event.SessionLockedEvent;
 import com.ratchetrelay.ui.event.UserSessionsEndedEvent;
 import com.ratchetrelay.ui.exception.RefusedException;
 import com.ratchetrelay.ui.model.acl.Rights;
+import com.ratchetrelay.ui.model.acl.RightsChange;
 import com.ratchetrelay.ui.model.certificate.UserCertificate;
 import com.ratchetrelay.ui.repository.AclRepository;
 import com.ratchetrelay.ui.repository.ClusterRepository;
@@ -21,6 +22,9 @@ import jakarta.servlet.http.HttpSessionListener;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
@@ -37,7 +41,9 @@ import org.springframework.context.event.EventListener;
 /**
  * The {@link RightsService}. Its cache entries go when the session ends, locks or changes id, when
  * the user's sessions end, when the certificate is replaced or deleted, and when the cluster
- * changes. A bean: Spring Boot registers it with the servlet container as a session listener.
+ * changes. The rights {@code /me} answered and the marks go at the same times, but for a lock (the
+ * recheck at unlock compares with them) and a cluster changed but not removed. A bean: Spring Boot
+ * registers it with the servlet container as a session listener.
  */
 public final class RightsServiceImpl
         implements RightsService, HttpSessionListener, HttpSessionIdListener, AutoCloseable {
@@ -52,6 +58,8 @@ public final class RightsServiceImpl
     private final AclRepository acls;
     private final Duration deniedWait;
     private final Map<Key, Cached> cache = new ConcurrentHashMap<>();
+    private final Map<Key, Cached> shown = new ConcurrentHashMap<>();
+    private final Map<Key, Mark> marks = new ConcurrentHashMap<>();
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
 
     /**
@@ -126,7 +134,36 @@ public final class RightsServiceImpl
                         });
         certificates.recordProof(userId, rights);
         cache.put(key, new Cached(userId, rights));
+        Cached before = shown.get(key);
+
+        if (before != null && before.userId == userId && rights.lostAgainst(before.rights)) {
+            marks.putIfAbsent(key, new Mark(userId, new RightsChange(clusterId, clock.instant())));
+        }
+
         return rights;
+    }
+
+    @Override
+    public Rights meForBrowser(long userId, String sessionId, long clusterId, boolean refresh) {
+        Rights rights = me(userId, sessionId, clusterId, refresh);
+        Key key = new Key(sessionId, clusterId);
+        shown.put(key, new Cached(userId, rights));
+        marks.remove(key);
+        return rights;
+    }
+
+    @Override
+    public List<RightsChange> rightsChanged(long userId, String sessionId) {
+        List<RightsChange> out = new ArrayList<>();
+
+        for (Map.Entry<Key, Mark> e : marks.entrySet()) {
+            if (e.getKey().sessionId.equals(sessionId) && e.getValue().userId == userId) {
+                out.add(e.getValue().change);
+            }
+        }
+
+        out.sort(Comparator.comparingLong(RightsChange::clusterId));
+        return out;
     }
 
     @Override
@@ -184,11 +221,13 @@ public final class RightsServiceImpl
     @Override
     public void sessionDestroyed(HttpSessionEvent se) {
         dropSession(se.getSession().getId());
+        dropShown(se.getSession().getId());
     }
 
     @Override
     public void sessionIdChanged(HttpSessionEvent event, String oldSessionId) {
         dropSession(oldSessionId);
+        dropShown(oldSessionId);
     }
 
     /**
@@ -209,6 +248,14 @@ public final class RightsServiceImpl
                 .removeIf(e ->
                         e.getValue().userId == event.userId()
                                 && !e.getKey().sessionId.equals(keep));
+        shown.entrySet()
+                .removeIf(e ->
+                        e.getValue().userId == event.userId()
+                                && !e.getKey().sessionId.equals(keep));
+        marks.entrySet()
+                .removeIf(e ->
+                        e.getValue().userId == event.userId()
+                                && !e.getKey().sessionId.equals(keep));
     }
 
     /**
@@ -220,6 +267,14 @@ public final class RightsServiceImpl
                 .removeIf(e ->
                         e.getValue().userId == event.userId()
                                 && e.getKey().clusterId == event.clusterId());
+        shown.entrySet()
+                .removeIf(e ->
+                        e.getValue().userId == event.userId()
+                                && e.getKey().clusterId == event.clusterId());
+        marks.entrySet()
+                .removeIf(e ->
+                        e.getValue().userId == event.userId()
+                                && e.getKey().clusterId == event.clusterId());
     }
 
     /**
@@ -228,6 +283,11 @@ public final class RightsServiceImpl
     @EventListener
     public void clusterChanged(ClusterChangedEvent event) {
         cache.keySet().removeIf(k -> k.clusterId == event.clusterId());
+
+        if (event.removed()) {
+            shown.keySet().removeIf(k -> k.clusterId == event.clusterId());
+            marks.keySet().removeIf(k -> k.clusterId == event.clusterId());
+        }
     }
 
     /**
@@ -239,6 +299,11 @@ public final class RightsServiceImpl
 
     private void dropSession(String sessionId) {
         cache.keySet().removeIf(k -> k.sessionId.equals(sessionId));
+    }
+
+    private void dropShown(String sessionId) {
+        shown.keySet().removeIf(k -> k.sessionId.equals(sessionId));
+        marks.keySet().removeIf(k -> k.sessionId.equals(sessionId));
     }
 
     private static final class Key {
@@ -259,6 +324,17 @@ public final class RightsServiceImpl
         @Override
         public int hashCode() {
             return sessionId.hashCode() * 31 + Long.hashCode(clusterId);
+        }
+    }
+
+    private static final class Mark {
+
+        private final long userId;
+        private final RightsChange change;
+
+        private Mark(long userId, RightsChange change) {
+            this.userId = userId;
+            this.change = change;
         }
     }
 

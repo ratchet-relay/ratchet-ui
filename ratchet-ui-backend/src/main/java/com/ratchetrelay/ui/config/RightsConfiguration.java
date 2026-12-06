@@ -8,9 +8,12 @@ import com.ratchetrelay.ui.repository.UserCertRepository;
 import com.ratchetrelay.ui.repository.impl.AclRepositoryImpl;
 import com.ratchetrelay.ui.service.AccessSettingService;
 import com.ratchetrelay.ui.service.AuditService;
+import com.ratchetrelay.ui.service.PendingService;
 import com.ratchetrelay.ui.service.RightsService;
+import com.ratchetrelay.ui.service.UserAdminService;
 import com.ratchetrelay.ui.service.UserCertificateService;
 import com.ratchetrelay.ui.service.impl.AdminRecheckServiceImpl;
+import com.ratchetrelay.ui.service.impl.PendingServiceImpl;
 import com.ratchetrelay.ui.service.impl.RightsServiceImpl;
 import com.ratchetrelay.ui.service.impl.UiAdminServiceImpl;
 import java.time.Clock;
@@ -18,7 +21,7 @@ import java.time.Duration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-/** Users' rights on clusters. */
+/** Users' rights on clusters, and the pending indicator. */
 @Configuration(proxyBeanMethods = false)
 public class RightsConfiguration {
 
@@ -71,5 +74,17 @@ public class RightsConfiguration {
     AdminRecheckServiceImpl adminRecheck(
             UserCertificateService certificates, RightsService rights, Clock clock) {
         return new AdminRecheckServiceImpl(certificates, rights, clock, Duration.ofSeconds(10));
+    }
+
+    /** The pending indicator ({@code GET /api/pending}). */
+    @Bean
+    PendingService pendingService(
+            UserAdminService users,
+            UserCertRepository certificates,
+            ClusterRepository clusters,
+            RightsService rights,
+            AccessSettingService settings,
+            Clock clock) {
+        return new PendingServiceImpl(users, certificates, clusters, rights, settings, clock);
     }
 }

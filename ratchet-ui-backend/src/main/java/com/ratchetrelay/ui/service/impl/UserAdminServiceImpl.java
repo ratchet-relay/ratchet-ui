@@ -55,6 +55,11 @@ public final class UserAdminServiceImpl implements UserAdminService {
     }
 
     @Override
+    public int pendingCount() {
+        return users.count(UserState.PENDING);
+    }
+
+    @Override
     public List<AppUser> list(UserState state, Long afterId) {
         return users.list(state, afterId, PAGE);
     }

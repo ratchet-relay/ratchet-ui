@@ -35,6 +35,7 @@ public class MeController {
                                         RefusedException.Reason.STATE,
                                         "a signed-in user is needed"))
                         .id();
-        return MeResponse.of(rights.me(userId, request.getSession().getId(), id, refresh));
+        return MeResponse.of(
+                rights.meForBrowser(userId, request.getSession().getId(), id, refresh));
     }
 }

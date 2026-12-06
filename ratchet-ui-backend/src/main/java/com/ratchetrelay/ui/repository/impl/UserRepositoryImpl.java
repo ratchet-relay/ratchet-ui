@@ -112,6 +112,16 @@ public final class UserRepositoryImpl implements UserRepository {
     }
 
     @Override
+    public int count(UserState state) {
+        return database.jdbc()
+                .sql("SELECT COUNT(*) FROM app_user WHERE state = :state")
+                .param("state", state.id())
+                .query(Long.class)
+                .single()
+                .intValue();
+    }
+
+    @Override
     public Map<Long, String> displayNames(Collection<Long> ids) {
         Map<Long, String> out = new HashMap<>();
 

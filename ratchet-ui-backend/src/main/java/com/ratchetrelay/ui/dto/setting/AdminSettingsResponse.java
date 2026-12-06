@@ -10,4 +10,5 @@ public record AdminSettingsResponse(
         long clusterIdleCloseSeconds,
         long rightsCacheSeconds,
         long adminProofHours,
+        long certExpiryWarningDays,
         List<String> presets) {}

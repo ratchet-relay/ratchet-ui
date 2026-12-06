@@ -25,6 +25,11 @@ public interface UserAdminService {
     List<AppUser> pending();
 
     /**
+     * @return how many users wait for approval (the pending indicator)
+     */
+    int pendingCount();
+
+    /**
      * Users in id order, a page at a time.
      *
      * @param state only this state, or null for all

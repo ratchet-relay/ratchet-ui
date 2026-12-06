@@ -66,6 +66,13 @@ public final class AccessTimes {
         return duration(AccessSetting.ADMIN_PROOF);
     }
 
+    /**
+     * @return how long before its end a certificate shows as expiring
+     */
+    public Duration expiryWarning() {
+        return duration(AccessSetting.CERT_EXPIRY_WARNING_DAYS);
+    }
+
     private Duration duration(AccessSetting setting) {
         return setting.duration(value(setting));
     }

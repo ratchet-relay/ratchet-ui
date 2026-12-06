@@ -69,6 +69,12 @@ public interface UserRepository {
     List<AppUser> list(UserState state, Long afterId, int limit);
 
     /**
+     * @param state a state
+     * @return how many users are in it
+     */
+    int count(UserState state);
+
+    /**
      * The names shown of some users.
      *
      * @param ids the users

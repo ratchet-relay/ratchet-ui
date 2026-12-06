@@ -111,4 +111,53 @@ public class RightsTest {
         assertTrue(r.tableVersion().isEmpty());
         assertEquals(5, r.forCluster(5).clusterId());
     }
+
+    private static Rights of(String principal, AclRuleEntry... rules) {
+        return Rights.fromRules(1, principal, 1, List.of(rules), NOW);
+    }
+
+    @Test
+    void lostAgainstAnEarlierReading() {
+        Rights full =
+                of(
+                        ANN,
+                        rule(ANN, "*", "monitor"),
+                        rule(ANN, "orders.*", "admin", "publish", "consume"));
+        assertFalse(full.lostAgainst(full), "the same");
+        assertFalse(
+                of(
+                                ANN,
+                                rule(ANN, "*", "monitor"),
+                                rule(ANN, "orders.*", "admin", "publish", "consume"),
+                                rule(ANN, "audit", "publish"))
+                        .lostAgainst(full),
+                "a gain is no loss");
+        assertTrue(
+                of(ANN, rule(ANN, "orders.*", "admin", "publish", "consume")).lostAgainst(full),
+                "monitor gone");
+        assertTrue(
+                of(ANN, rule(ANN, "*", "monitor"), rule(ANN, "orders.*", "publish", "consume"))
+                        .lostAgainst(full),
+                "topic admin gone");
+        assertTrue(
+                of(
+                                ANN,
+                                rule(ANN, "*", "monitor"),
+                                rule(ANN, "orders.*", "admin", "consume"),
+                                rule(ANN, "orders.eu.*", "publish"))
+                        .lostAgainst(full),
+                "publish narrowed");
+        assertTrue(
+                of(ANN, rule(ANN, "*", "monitor"), rule(ANN, "orders.*", "admin", "publish"))
+                        .lostAgainst(full),
+                "consume gone");
+        assertTrue(Rights.unknown(1, ANN, NOW).lostAgainst(full), "rights no longer known");
+        assertFalse(full.lostAgainst(Rights.unknown(1, ANN, NOW)), "known again");
+
+        Rights admin = of(ANN, rule(ANN, "*", "admin"));
+        assertTrue(of(ANN, rule(ANN, "orders.*", "admin")).lostAgainst(admin), "admin on * gone");
+        assertFalse(
+                of("spiffe://example.org/user/bob").lostAgainst(full),
+                "another principal is not compared");
+    }
 }

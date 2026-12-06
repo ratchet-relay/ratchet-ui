@@ -254,6 +254,27 @@ public final class Rights {
     }
 
     /**
+     * Whether these rights lost something an earlier reading of the same principal had: rights
+     * known, admin or monitor gone, or a topic-admin, publish or consume pattern gone (a narrowed
+     * pattern counts: the wider one is gone). Gains do not count.
+     *
+     * @param before the earlier reading
+     * @return true when something was lost; false for readings of different principals
+     */
+    public boolean lostAgainst(Rights before) {
+        if (!before.principal.equals(principal)) {
+            return false;
+        }
+
+        return (before.rightsKnown && !rightsKnown)
+                || (before.admin && !admin)
+                || (before.monitor && !monitor)
+                || !topicAdmin.containsAll(before.topicAdmin)
+                || !publish.containsAll(before.publish)
+                || !consume.containsAll(before.consume);
+    }
+
+    /**
      * The first row of an ACL change these rights do not cover, for the problem of a topic admin's
      * {@code DENIED} (the server's refusal of the batch names no row). A grant or revoke is covered
      * when a topic admin pattern covers its topic pattern ({@link AclPatterns#covers}). A principal
