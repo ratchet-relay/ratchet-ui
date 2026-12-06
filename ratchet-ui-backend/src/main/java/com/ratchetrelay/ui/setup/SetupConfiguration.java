@@ -10,6 +10,7 @@ import com.ratchetrelay.ui.crypto.Keyring;
 import com.ratchetrelay.ui.store.Database;
 import com.ratchetrelay.ui.store.InstallRepository;
 import com.ratchetrelay.ui.store.SettingRepository;
+import com.ratchetrelay.ui.store.UserRepository;
 import com.ratchetrelay.ui.user.RegistrationSettings;
 import java.security.SecureRandom;
 import java.time.Clock;
@@ -26,9 +27,10 @@ public class SetupConfiguration {
                                      InstallRepository installs, Keyring keyring,
                                      EnvironmentMasterKeySource environmentKey, FileMasterKeySource fileKey,
                                      Clock clock, SecureRandom random, LoginMethods loginMethods,
-                                     RegistrationSettings registration, RecoverySettings recovery, AuditLog audit) {
+                                     RegistrationSettings registration, RecoverySettings recovery, AuditLog audit,
+                                     UserRepository users) {
         return new DefaultSetupService(settings, dataDirectory, database, installs, keyring, environmentKey, fileKey,
-            clock, random, loginMethods, registration, recovery, audit);
+            clock, random, loginMethods, registration, recovery, audit, users);
     }
 
     @Bean

@@ -1,0 +1,105 @@
+package com.ratchetrelay.ui.auth;
+
+import com.ratchetrelay.ui.user.AppUser;
+import com.ratchetrelay.ui.user.UserState;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.util.ArrayList;
+import java.util.List;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.context.SecurityContextRepository;
+
+/** Signing a session in: the authorities a user's state gives, and the session's new security context. */
+public final class Sessions {
+
+    private Sessions() {
+    }
+
+    /**
+     * Whether an authentication holds the setup authority.
+     *
+     * @param authentication the authentication, or null
+     * @return true for a setup session
+     */
+    public static boolean hasSetup(Authentication authentication) {
+        if (authentication == null) {
+            return false;
+        }
+        for (GrantedAuthority a : authentication.getAuthorities()) {
+            if (Authorities.SETUP.equals(a.getAuthority())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The authorities of a signed-in user.
+     *
+     * @param state the user's state
+     * @param setup whether the session keeps the setup authority
+     * @return the authorities; none for a disabled user
+     */
+    public static List<GrantedAuthority> authorities(UserState state, boolean setup) {
+        List<GrantedAuthority> out = new ArrayList<>();
+        if (state == UserState.ACTIVE) {
+            out.add(new SimpleGrantedAuthority(Authorities.USER));
+        } else if (state == UserState.PENDING) {
+            out.add(new SimpleGrantedAuthority(Authorities.PENDING));
+        }
+        if (setup) {
+            out.add(new SimpleGrantedAuthority(Authorities.SETUP));
+        }
+        return out;
+    }
+
+    /**
+     * The authentication of a signed-in user.
+     *
+     * @param user  the user, not disabled
+     * @param setup whether the session keeps the setup authority
+     * @return the authentication
+     */
+    public static Authentication authentication(AppUser user, boolean setup) {
+        return UsernamePasswordAuthenticationToken.authenticated(new SessionUser(user.id()), null,
+            authorities(user.state(), setup));
+    }
+
+    /**
+     * Signs the request's session in as a user: a new session id, the user's authorities, and the setup
+     * authority kept when the session had it.
+     *
+     * @param user     the user, not disabled
+     * @param request  the request
+     * @param response the response
+     * @param contexts where security contexts are kept
+     */
+    public static void signIn(AppUser user, HttpServletRequest request, HttpServletResponse response,
+                              SecurityContextRepository contexts) {
+        boolean setup = hasSetup(SecurityContextHolder.getContext().getAuthentication());
+        request.getSession(true);
+        request.changeSessionId();
+        save(authentication(user, setup), request, response, contexts);
+    }
+
+    /**
+     * Puts an authentication in the current and the stored security context.
+     *
+     * @param authentication the authentication
+     * @param request        the request
+     * @param response       the response
+     * @param contexts       where security contexts are kept
+     */
+    static void save(Authentication authentication, HttpServletRequest request, HttpServletResponse response,
+                     SecurityContextRepository contexts) {
+        SecurityContext context = SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(authentication);
+        SecurityContextHolder.setContext(context);
+        contexts.saveContext(context, request, response);
+    }
+}

@@ -1,5 +1,6 @@
 package com.ratchetrelay.ui.audit;
 
+import com.ratchetrelay.ui.auth.SessionUser;
 import com.ratchetrelay.ui.store.Database;
 import jakarta.servlet.http.HttpServletRequest;
 import java.sql.ResultSet;
@@ -50,7 +51,7 @@ public final class DatabaseAuditLog implements AuditLog {
 
     @Override
     public void record(AuditEvent event) {
-        AuditEvent complete = event.completed(null, clock.instant(), currentClient());
+        AuditEvent complete = event.completed(null, clock.instant(), currentClient(), currentUser());
         lock.lock();
         try {
             if (!database.isOpen()) {
@@ -170,7 +171,12 @@ public final class DatabaseAuditLog implements AuditLog {
                 b.detail(d.getKey(), d.getValue());
             }
         }
-        return b.build().completed(rs.getLong("id"), Instant.ofEpochMilli(rs.getLong("occurred_at")), null);
+        return b.build().completed(rs.getLong("id"), Instant.ofEpochMilli(rs.getLong("occurred_at")), null, null);
+    }
+
+    /** The signed-in user of the current request, for events that name none. */
+    private static Long currentUser() {
+        return SessionUser.current().map(SessionUser::id).orElse(null);
     }
 
     private static String currentClient() {

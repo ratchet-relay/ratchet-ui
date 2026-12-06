@@ -1,0 +1,65 @@
+package com.ratchetrelay.ui.auth;
+
+import java.io.Serial;
+import java.io.Serializable;
+import java.security.Principal;
+import java.util.Optional;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+
+/** The principal of a signed-in session: the user's id. Everything else is read from the database. */
+public final class SessionUser implements Principal, Serializable {
+
+    @Serial
+    private static final long serialVersionUID = 1L;
+
+    private final long id;
+
+    /**
+     * @param id the user's id
+     */
+    public SessionUser(long id) {
+        this.id = id;
+    }
+
+    /**
+     * The signed-in user of an authentication.
+     *
+     * @param authentication the authentication, or null
+     * @return the user, empty for none (no session, or a setup session only)
+     */
+    public static Optional<SessionUser> of(Authentication authentication) {
+        return authentication != null && authentication.getPrincipal() instanceof SessionUser u
+            ? Optional.of(u) : Optional.empty();
+    }
+
+    /** @return the signed-in user of the current request, if any */
+    public static Optional<SessionUser> current() {
+        return of(SecurityContextHolder.getContext().getAuthentication());
+    }
+
+    /** @return the user's id */
+    public long id() {
+        return id;
+    }
+
+    @Override
+    public String getName() {
+        return "user-" + id;
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        return o instanceof SessionUser other && other.id == id;
+    }
+
+    @Override
+    public int hashCode() {
+        return Long.hashCode(id);
+    }
+
+    @Override
+    public String toString() {
+        return getName();
+    }
+}

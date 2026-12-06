@@ -1,0 +1,305 @@
+package com.ratchetrelay.ui.user;
+
+import com.ratchetrelay.ui.api.RefusedException;
+import com.ratchetrelay.ui.audit.AuditEvent;
+import com.ratchetrelay.ui.audit.AuditLog;
+import com.ratchetrelay.ui.audit.AuditOutcome;
+import com.ratchetrelay.ui.setup.FailureLimiter;
+import com.ratchetrelay.ui.store.Database;
+import com.ratchetrelay.ui.store.UserRepository;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Supplier;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.security.crypto.password.PasswordEncoder;
+
+/** The {@link SignIns}. Making and linking users runs under one lock, each in a transaction with its events. */
+public final class DefaultSignIns implements SignIns {
+
+    /** Failures allowed a minute, per user name and per client address. */
+    static final int FAILURES_PER_MINUTE = 5;
+
+    private static final String SIGN_IN = "auth.sign-in";
+    private static final String LOCAL = "local";
+
+    private final Database database;
+    private final UserRepository users;
+    private final RegistrationSettings registration;
+    private final PasswordEncoder encoder;
+    private final AuditLog audit;
+    private final Clock clock;
+    private final FailureLimiter byName;
+    private final FailureLimiter byClient;
+    private final ReentrantLock lock = new ReentrantLock();
+    private volatile String dummyHash;
+
+    /**
+     * @param database     the database
+     * @param users        the users
+     * @param registration open or approval, the allowed domains
+     * @param encoder      the password encoder
+     * @param audit        the audit log
+     * @param clock        the clock
+     */
+    public DefaultSignIns(Database database, UserRepository users, RegistrationSettings registration,
+                          PasswordEncoder encoder, AuditLog audit, Clock clock) {
+        this.database = database;
+        this.users = users;
+        this.registration = registration;
+        this.encoder = encoder;
+        this.audit = audit;
+        this.clock = clock;
+        this.byName = new FailureLimiter(clock, FAILURES_PER_MINUTE, Duration.ofMinutes(1));
+        this.byClient = new FailureLimiter(clock, FAILURES_PER_MINUTE, Duration.ofMinutes(1));
+    }
+
+    @Override
+    public AppUser external(ExternalIdentity identity, SignInMode mode) {
+        Registration rules = registration.current();
+        AllowedDomains domains = rules.allowedDomains();
+        if (!domains.allowsAny()) {
+            if (!identity.emailVerified()) {
+                throw refuse(identity, null, SignInRefusedException.Reason.EMAIL_NOT_VERIFIED,
+                    "only a verified e-mail address may sign in here, and the provider gave none");
+            }
+            if (!domains.admits(identity.email().orElseThrow())) {
+                throw refuse(identity, null, SignInRefusedException.Reason.DOMAIN,
+                    "the e-mail address's domain may not sign in here");
+            }
+        }
+        try {
+            try {
+                return locked(() -> database.inTransaction(() -> externalLocked(identity, mode, rules)));
+            } catch (DuplicateKeyException e) {
+                // Another instance made the same login or e-mail just now: what it made is there to find.
+                return locked(() -> database.inTransaction(() -> externalLocked(identity, mode, rules)));
+            }
+        } catch (SignInRefusedException e) {
+            // Refused inside the transaction, which rolled back: the event is recorded after it.
+            throw refuse(identity, e.userId().orElse(null), e.reason(), e.getMessage());
+        }
+    }
+
+    private AppUser externalLocked(ExternalIdentity identity, SignInMode mode, Registration rules) {
+        Instant now = clock.instant();
+        Optional<AppUser> known = users.findByLogin(identity.provider(), identity.subject());
+        if (known.isPresent()) {
+            AppUser user = requireNotDisabled(known.get(), identity);
+            users.loginUsed(identity.provider(), identity.subject(), now);
+            return signedIn(updateProfile(user, identity), identity.method(), now);
+        }
+        Optional<AppUser> holder = identity.emailVerified()
+            ? users.findByVerifiedEmail(identity.email().orElseThrow()) : Optional.empty();
+        if (holder.isPresent()) {
+            AppUser user = requireNotDisabled(holder.get(), identity);
+            users.addLogin(user.id(), identity.method(), identity.provider(), identity.subject(), now);
+            audit.record(AuditEvent.builder("user.login-linked", AuditOutcome.OK)
+                .userId(user.id())
+                .target(Long.toString(user.id()))
+                .detail("method", identity.method())
+                .detail("by", "verified-email")
+                .build());
+            return signedIn(updateProfile(user, identity), identity.method(), now);
+        }
+        UserState state = newUserState(mode, rules);
+        String name = LocalAccountRules.displayName(identity.displayName().orElse(null),
+            identity.email().orElse(identity.subject()));
+        AppUser user = users.create(name, identity.email().orElse(null), identity.emailVerified(), state, now);
+        users.addLogin(user.id(), identity.method(), identity.provider(), identity.subject(), now);
+        registered(user, identity.method(), mode);
+        return signedIn(user, identity.method(), now);
+    }
+
+    @Override
+    public AppUser registerLocal(String userName, String password, String displayName, SignInMode mode) {
+        String name;
+        try {
+            name = LocalAccountRules.userName(userName);
+            LocalAccountRules.password(password, name);
+        } catch (IllegalArgumentException e) {
+            throw new RefusedException(RefusedException.Reason.INVALID, e.getMessage());
+        }
+        String shown = LocalAccountRules.displayName(displayName, userName.strip());
+        String hash = encoder.encode(password);
+        Registration rules = registration.current();
+        try {
+            return locked(() -> database.inTransaction(() -> {
+                if (users.findCredential(name).isPresent()) {
+                    throw taken();
+                }
+                UserState state = newUserState(mode, rules);
+                Instant now = clock.instant();
+                AppUser user = users.create(shown, null, false, state, now);
+                users.addCredential(user.id(), name, hash, now);
+                registered(user, LOCAL, mode);
+                return signedIn(user, LOCAL, now);
+            }));
+        } catch (DuplicateKeyException e) {
+            throw taken();
+        } catch (SignInRefusedException e) {
+            audit.record(AuditEvent.builder(SIGN_IN, AuditOutcome.DENIED).target(LOCAL).error(e.getMessage())
+                .detail("reason", e.reason().id()).build());
+            throw e;
+        }
+    }
+
+    @Override
+    public AppUser local(String userName, String password, String client) {
+        String key = userName == null ? "" : userName.strip().toLowerCase(Locale.ROOT);
+        if (key.length() > 64) {
+            key = key.substring(0, 64);
+        }
+        if (!byName.allowed(key) || !byClient.allowed(client)) {
+            audit.record(AuditEvent.builder(SIGN_IN, AuditOutcome.DENIED).target(LOCAL).client(client)
+                .error("too many failed sign-ins; wait a minute").build());
+            throw new SignInRefusedException(SignInRefusedException.Reason.LIMITED,
+                "too many failed sign-ins; wait a minute");
+        }
+        Optional<LocalCredential> credential = LocalAccountRules.userNameIfValid(userName)
+            .flatMap(users::findCredential);
+        boolean matches = password != null && LocalAccountRules.fits(password)
+            && encoder.matches(password, credential.map(LocalCredential::passwordHash).orElseGet(this::dummyHash));
+        if (credential.isEmpty() || !matches) {
+            byName.failed(key);
+            byClient.failed(client);
+            audit.record(AuditEvent.builder(SIGN_IN, AuditOutcome.FAILED)
+                .userId(credential.map(LocalCredential::userId).orElse(null))
+                .target(LOCAL)
+                .client(client)
+                .error(credential.isEmpty() ? "unknown user name" : "wrong password")
+                .build());
+            throw new SignInRefusedException(SignInRefusedException.Reason.WRONG_CREDENTIALS,
+                "wrong user name or password");
+        }
+        LocalCredential found = credential.get();
+        AppUser user = users.find(found.userId()).orElseThrow();
+        if (user.state() == UserState.DISABLED) {
+            audit.record(AuditEvent.builder(SIGN_IN, AuditOutcome.DENIED).userId(user.id()).target(LOCAL)
+                .client(client).error("the user is disabled").build());
+            throw new SignInRefusedException(SignInRefusedException.Reason.DISABLED, "this account is disabled");
+        }
+        return database.inTransaction(() -> {
+            Instant now = clock.instant();
+            if (encoder.upgradeEncoding(found.passwordHash())) {
+                users.setPasswordHash(user.id(), encoder.encode(password), now);
+            }
+            return signedIn(user, LOCAL, now);
+        });
+    }
+
+    private UserState newUserState(SignInMode mode, Registration rules) {
+        if (mode == SignInMode.FIRST_ACCOUNT) {
+            if (users.any()) {
+                throw new SignInRefusedException(SignInRefusedException.Reason.SETUP,
+                    "setup is not finished: the first account exists, others come after setup");
+            }
+            return UserState.ACTIVE;
+        }
+        return rules.mode().orElse(RegistrationMode.APPROVAL) == RegistrationMode.OPEN
+            ? UserState.ACTIVE : UserState.PENDING;
+    }
+
+    private void registered(AppUser user, String method, SignInMode mode) {
+        audit.record(AuditEvent.builder("user.register", AuditOutcome.OK)
+            .userId(user.id())
+            .target(Long.toString(user.id()))
+            .detail("method", method)
+            .detail("state", user.state().id())
+            .build());
+        if (mode == SignInMode.FIRST_ACCOUNT) {
+            audit.record(AuditEvent.builder("setup.first-account", AuditOutcome.OK)
+                .userId(user.id())
+                .target(Long.toString(user.id()))
+                .detail("method", method)
+                .build());
+        }
+    }
+
+    private AppUser signedIn(AppUser user, String method, Instant now) {
+        users.signedIn(user.id(), now);
+        audit.record(AuditEvent.builder(SIGN_IN, AuditOutcome.OK)
+            .userId(user.id())
+            .target(method)
+            .detail("state", user.state() == UserState.ACTIVE ? null : user.state().id())
+            .build());
+        return users.find(user.id()).orElseThrow();
+    }
+
+    /**
+     * Display name and e-mail from the provider. A verified address replaces the stored one unless another
+     * user holds it; an unverified one replaces only an unverified one (a verified address is not lost to
+     * a method that does not vouch for it).
+     */
+    private AppUser updateProfile(AppUser user, ExternalIdentity identity) {
+        String name = LocalAccountRules.displayName(identity.displayName().orElse(null), user.displayName());
+        String email = user.email().orElse(null);
+        boolean verified = user.emailVerified();
+        Optional<String> given = identity.email();
+        if (given.isPresent() && identity.emailVerified()) {
+            if (!given.get().equals(email) || !verified) {
+                Optional<AppUser> holder = users.findByVerifiedEmail(given.get());
+                if (holder.isEmpty() || holder.get().id() == user.id()) {
+                    email = given.get();
+                    verified = true;
+                }
+            }
+        } else if (given.isPresent() && !verified) {
+            email = given.get();
+        }
+        if (!name.equals(user.displayName()) || !Objects.equals(email, user.email().orElse(null))
+            || verified != user.emailVerified()) {
+            users.updateProfile(user.id(), name, email, verified);
+            return users.find(user.id()).orElseThrow();
+        }
+        return user;
+    }
+
+    private AppUser requireNotDisabled(AppUser user, ExternalIdentity identity) {
+        if (user.state() == UserState.DISABLED) {
+            throw new SignInRefusedException(SignInRefusedException.Reason.DISABLED, "this account is disabled",
+                user.id());
+        }
+        return user;
+    }
+
+    private SignInRefusedException refuse(ExternalIdentity identity, Long userId, SignInRefusedException.Reason reason,
+                                          String message) {
+        audit.record(AuditEvent.builder(SIGN_IN, AuditOutcome.DENIED)
+            .userId(userId)
+            .target(identity.method())
+            .error(message)
+            .detail("reason", reason.id())
+            .detail("email-domain", identity.email().flatMap(AllowedDomains::domainOf).orElse(null))
+            .detail("email-verified", identity.email().isPresent() ? Boolean.toString(identity.emailVerified()) : null)
+            .build());
+        return new SignInRefusedException(reason, message);
+    }
+
+    private <T> T locked(Supplier<T> work) {
+        lock.lock();
+        try {
+            return work.get();
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /** A hash checked when the user name is unknown, so both answers take as long. */
+    private String dummyHash() {
+        String h = dummyHash;
+        if (h == null) {
+            h = encoder.encode("not a password of any account");
+            dummyHash = h;
+        }
+        return h;
+    }
+
+    private static RefusedException taken() {
+        return new RefusedException(RefusedException.Reason.EXISTS, "this user name is taken");
+    }
+}

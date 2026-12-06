@@ -1,24 +1,39 @@
 package com.ratchetrelay.ui.auth;
 
 import com.ratchetrelay.ui.api.Problems;
+import com.ratchetrelay.ui.audit.AuditEvent;
+import com.ratchetrelay.ui.audit.AuditLog;
+import com.ratchetrelay.ui.audit.AuditOutcome;
 import com.ratchetrelay.ui.setup.SetupModeFilter;
 import com.ratchetrelay.ui.setup.SetupService;
+import com.ratchetrelay.ui.store.UserRepository;
+import com.ratchetrelay.ui.user.SignIns;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.util.Optional;
 import org.springframework.boot.security.autoconfigure.actuate.web.servlet.EndpointRequest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.config.ObjectPostProcessor;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.oauth2.client.OAuth2AuthorizedClient;
+import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestRedirectFilter;
+import org.springframework.security.oauth2.client.web.OAuth2AuthorizedClientRepository;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 
 /**
- * Who may call what. U1: the setup API with a setup session; every other {@code /api} path is closed
- * until sign-in exists (U2). CSRF: Spring Security's single-page-app pattern (the token in the
- * {@code XSRF-TOKEN} cookie, echoed in the {@code X-XSRF-TOKEN} header).
+ * Who may call what. The setup API needs a setup session; {@code /api/auth/*} is open (sign-in);
+ * {@code /api/session} needs a session; every other {@code /api} path an active user (and, before setup
+ * is finished, answers 503). OIDC and GitHub sign in through Spring Security's OAuth2 login, over client
+ * registrations made from the login methods. CSRF: Spring Security's single-page-app pattern (the token
+ * in the {@code XSRF-TOKEN} cookie, echoed in the {@code X-XSRF-TOKEN} header).
  */
 @Configuration(proxyBeanMethods = false)
 public class SecurityConfiguration {
@@ -42,23 +57,83 @@ public class SecurityConfiguration {
 
     @Bean
     @Order(2)
-    SecurityFilterChain appChain(HttpSecurity http, SetupService setup, SecurityContextRepository contexts)
+    SecurityFilterChain appChain(HttpSecurity http, SetupService setup, SecurityContextRepository contexts,
+                                 LoginMethods methods, OidcDiscovery discovery, GitHubEndpoints github,
+                                 SignIns signIns, SignInGate gate, UserRepository users, AuditLog audit)
         throws Exception {
+        LoginMethodRegistrations registrations = new LoginMethodRegistrations(methods, discovery, setup, github);
+        OAuth2SignInResult result = new OAuth2SignInResult(contexts, audit);
         http.authorizeHttpRequests(a -> a
                 .requestMatchers(HttpMethod.GET, "/api/setup").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/setup/session").permitAll()
                 .requestMatchers("/api/setup/**").hasAuthority(Authorities.SETUP)
-                .requestMatchers("/api", "/api/**").denyAll()
+                .requestMatchers(HttpMethod.GET, "/api/auth/methods").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/register").permitAll()
+                .requestMatchers("/api/session", "/api/session/**").authenticated()
+                .requestMatchers("/api", "/api/**").hasAuthority(Authorities.USER)
                 .anyRequest().permitAll())
             .csrf(c -> c.spa())
             .securityContext(s -> s.securityContextRepository(contexts))
             .requestCache(r -> r.disable())
+            .oauth2Login(o -> o
+                .clientRegistrationRepository(registrations)
+                .authorizedClientRepository(new NoAuthorizedClients())
+                .loginPage("/")
+                .userInfoEndpoint(u -> u
+                    .oidcUserService(new OidcSignInService(methods, signIns, gate))
+                    .userService(new GitHubSignInService(github, signIns, gate)))
+                .successHandler(result)
+                .failureHandler(result)
+                .withObjectPostProcessor(new ObjectPostProcessor<OAuth2AuthorizationRequestRedirectFilter>() {
+                    @Override
+                    public <O extends OAuth2AuthorizationRequestRedirectFilter> O postProcess(O filter) {
+                        filter.setAuthenticationFailureHandler(result);
+                        return filter;
+                    }
+                }))
+            .logout(l -> l
+                .logoutUrl("/api/session/logout")
+                .addLogoutHandler((request, response, authentication) -> signedOut(audit, authentication))
+                .logoutSuccessHandler((request, response, authentication) ->
+                    response.setStatus(HttpStatus.NO_CONTENT.value())))
             .exceptionHandling(e -> e
                 .authenticationEntryPoint((request, response, ex) ->
                     Problems.write(response, HttpStatus.UNAUTHORIZED, "a session is needed"))
                 .accessDeniedHandler((request, response, ex) ->
                     Problems.write(response, HttpStatus.FORBIDDEN, "not allowed, or the CSRF token is missing")))
-            .addFilterBefore(new SetupModeFilter(setup), AuthorizationFilter.class);
+            .addFilterBefore(new SetupModeFilter(setup), AuthorizationFilter.class)
+            .addFilterBefore(new SessionUserFilter(users, contexts), AuthorizationFilter.class);
         return http.build();
+    }
+
+    private static void signedOut(AuditLog audit, Authentication authentication) {
+        Optional<SessionUser> user = SessionUser.of(authentication);
+        if (user.isPresent()) {
+            audit.record(AuditEvent.builder("auth.sign-out", AuditOutcome.OK).userId(user.get().id()).build());
+        }
+    }
+
+    /**
+     * Keeps no authorized clients: the UI uses a provider's tokens only to learn who signed in, then
+     * drops them (Spring's default would keep every access token in memory).
+     */
+    private static final class NoAuthorizedClients implements OAuth2AuthorizedClientRepository {
+
+        @Override
+        public <T extends OAuth2AuthorizedClient> T loadAuthorizedClient(String clientRegistrationId,
+                                                                         Authentication principal,
+                                                                         HttpServletRequest request) {
+            return null;
+        }
+
+        @Override
+        public void saveAuthorizedClient(OAuth2AuthorizedClient authorizedClient, Authentication principal,
+                                         HttpServletRequest request, HttpServletResponse response) {
+        }
+
+        @Override
+        public void removeAuthorizedClient(String clientRegistrationId, Authentication principal,
+                                           HttpServletRequest request, HttpServletResponse response) {
+        }
     }
 }

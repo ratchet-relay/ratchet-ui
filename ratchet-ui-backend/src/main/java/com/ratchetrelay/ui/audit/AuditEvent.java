@@ -56,7 +56,10 @@ public final class AuditEvent {
         return Optional.ofNullable(at);
     }
 
-    /** @return the user who acted, empty for none known (a setup session, an unknown account) */
+    /**
+     * @return the user who acted, or whose sign-in this was; empty for none known (a setup session, an
+     *     unknown account). The log fills in the signed-in user of the current request when left out.
+     */
     public Optional<Long> userId() {
         return Optional.ofNullable(userId);
     }
@@ -97,11 +100,15 @@ public final class AuditEvent {
      * @param newId     the stored id
      * @param newAt     the time, when not set
      * @param newClient the client address, when not set
+     * @param newUserId the user, when not set
      * @return the copy
      */
-    AuditEvent completed(Long newId, Instant newAt, String newClient) {
+    AuditEvent completed(Long newId, Instant newAt, String newClient, Long newUserId) {
         Builder b = toBuilder();
         b.id = newId;
+        if (b.userId == null) {
+            b.userId = newUserId;
+        }
         if (b.at == null) {
             b.at = newAt;
         }

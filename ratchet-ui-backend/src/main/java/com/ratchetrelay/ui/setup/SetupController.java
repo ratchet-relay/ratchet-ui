@@ -7,6 +7,11 @@ import com.ratchetrelay.ui.auth.LoginMethodChange;
 import com.ratchetrelay.ui.auth.LoginMethodCheck;
 import com.ratchetrelay.ui.auth.LoginMethodKind;
 import com.ratchetrelay.ui.auth.LoginMethods;
+import com.ratchetrelay.ui.auth.Sessions;
+import com.ratchetrelay.ui.store.UserRepository;
+import com.ratchetrelay.ui.user.AppUser;
+import com.ratchetrelay.ui.user.SignInMode;
+import com.ratchetrelay.ui.user.SignIns;
 import com.ratchetrelay.ui.store.DatabaseConfig;
 import com.ratchetrelay.ui.store.DatabaseKind;
 import com.ratchetrelay.ui.store.DatabaseProbe;
@@ -37,7 +42,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** The wizard's REST API, steps 1 to 7 (setup mode only). */
+/** The wizard's REST API, steps 1 to 8 (setup mode only). */
 @RestController
 @RequestMapping("/api/setup")
 public class SetupController {
@@ -47,14 +52,19 @@ public class SetupController {
     private final LoginMethods loginMethods;
     private final RegistrationSettings registration;
     private final RecoverySettings recovery;
+    private final SignIns signIns;
+    private final UserRepository users;
 
     SetupController(SetupService setup, SecurityContextRepository contexts, LoginMethods loginMethods,
-                    RegistrationSettings registration, RecoverySettings recovery) {
+                    RegistrationSettings registration, RecoverySettings recovery, SignIns signIns,
+                    UserRepository users) {
         this.setup = setup;
         this.contexts = contexts;
         this.loginMethods = loginMethods;
         this.registration = registration;
         this.recovery = recovery;
+        this.signIns = signIns;
+        this.users = users;
     }
 
     /** Where setup stands; open to anyone (no values, no secrets). */
@@ -212,6 +222,27 @@ public class SetupController {
         return recovery();
     }
 
+    /**
+     * Step 8 with a local account: makes the first user, active whatever the registration mode, and signs
+     * this setup session in as it (the session keeps its setup authority). The other way is to sign in
+     * through a method from this session.
+     */
+    @PostMapping("/first-account")
+    ResponseEntity<SetupResponse> firstAccount(@RequestBody FirstAccountRequest body, HttpServletRequest request,
+                                               HttpServletResponse response) {
+        setup.requireStepOpen(SetupStep.FIRST_ACCOUNT);
+        if (users.any()) {
+            throw new SetupException(SetupException.Reason.ALREADY_DONE, "the first account exists");
+        }
+        if (loginMethods.find(LoginMethod.LOCAL_SLUG).filter(LoginMethod::enabled).isEmpty()) {
+            throw new SetupException(SetupException.Reason.INVALID,
+                "local accounts are off: turn them on in step 5, or sign in through a login method");
+        }
+        AppUser user = signIns.registerLocal(body.userName(), body.password(), body.name(), SignInMode.FIRST_ACCOUNT);
+        Sessions.signIn(user, request, response, contexts);
+        return ResponseEntity.status(HttpStatus.CREATED).body(SetupResponse.of(setup.status()));
+    }
+
     private LoginMethodView view(LoginMethod m) {
         String redirect = m.kind() == LoginMethodKind.LOCAL ? null
             : setup.publicUrl().map(u -> u.value() + "/login/oauth2/code/" + m.slug()).orElse(null);
@@ -340,6 +371,15 @@ public class SetupController {
         static RegistrationResponse of(Registration r) {
             return new RegistrationResponse(r.mode().map(RegistrationMode::id).orElse(null),
                 r.allowedDomains().domains(), r.modePreset(), r.domainsPreset());
+        }
+    }
+
+    /** Step 8 input: a local account; {@code name} is the name shown, the user name when left out. */
+    record FirstAccountRequest(String userName, String password, String name) {
+
+        @Override
+        public String toString() {
+            return "FirstAccountRequest{userName=" + userName + ", password=(hidden)}";
         }
     }
 

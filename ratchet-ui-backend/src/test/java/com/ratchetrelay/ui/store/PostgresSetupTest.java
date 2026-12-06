@@ -115,7 +115,8 @@ class PostgresSetupTest {
             assertEquals(1, ui.bean(AuditLog.class).find(AuditQuery.builder().action("setup.session")
                 .outcome(AuditOutcome.OK).build()).size());
         }
-        assertEquals(List.of("audit_event", "auth_provider", "flyway_schema_history", "install", "setting"), tables(url));
+        assertEquals(List.of("app_user", "audit_event", "auth_provider", "flyway_schema_history", "install",
+            "local_credential", "setting", "user_login"), tables(url));
         try (RunningUi ui = RunningUi.start(data)) {
             RunningUi.Reply status = ui.get("/api/setup");
             assertEquals("done", status.step("DATABASE"));
@@ -126,6 +127,57 @@ class PostgresSetupTest {
             ui.openSetupSession();
             assertEquals("[\"example.com\"]", ui.get("/api/setup/registration").json().get("allowedDomains").toString());
             assertTrue(ui.get("/api/setup/login-methods").json().get(0).get("verifiesEmail").asBoolean());
+        }
+    }
+
+    @Test
+    void theUserTablesKeepTheirRules() throws SQLException {
+        String url = newDatabase();
+        try (RunningUi ui = RunningUi.start(temp.resolve("data"))) {
+            ui.openSetupSession();
+            ui.put("/api/setup/public-url", "{\"url\":\"https://ui.example.com\"}");
+            RunningUi.expect(200, ui.put("/api/setup/database", body(url, password)));
+            UserStorageChecks.run(ui.bean(UserRepository.class));
+        }
+    }
+
+    @Test
+    void signInsOnPostgresql() throws SQLException {
+        String url = newDatabase();
+        try (FakeOidcProvider idp = FakeOidcProvider.start();
+             RunningUi ui = RunningUi.start(temp.resolve("data"))) {
+            idp.client("ratchet-ui", "s3cret-value");
+            ui.openSetupSession();
+            RunningUi.expect(200, ui.put("/api/setup/public-url", "{\"url\":\"" + ui.baseUrl() + "\"}"));
+            RunningUi.expect(200, ui.put("/api/setup/database", body(url, password)));
+            RunningUi.expect(200, ui.put("/api/setup/master-key", "{\"source\":\"file\"}"));
+            RunningUi.expect(201, ui.post("/api/setup/login-methods", "{\"kind\":\"oidc\",\"slug\":\"corp\","
+                + "\"issuer\":\"" + idp.issuer() + "\",\"clientId\":\"ratchet-ui\",\"clientSecret\":\"s3cret-value\"}"));
+            RunningUi.expect(201, ui.post("/api/setup/login-methods", "{\"kind\":\"local\"}"));
+            RunningUi.expect(200, ui.put("/api/setup/registration", "{\"mode\":\"approval\"}"));
+            RunningUi.expect(200, ui.put("/api/setup/recovery", "{\"clearAdminsByDefault\":false}"));
+            idp.nextUser(FakeOidcProvider.User.of("root", "root@example.com", true));
+            assertEquals("/", ui.browser().signIn("corp"));
+            assertEquals("done", ui.get("/api/setup").step("FIRST_ACCOUNT"));
+            assertEquals("active", ui.get("/api/session").json().get("state").asString());
+            ui.bean(Database.class).jdbc().sql("UPDATE install SET state = 'DONE' WHERE id = 1").update();
+
+            RunningUi.Browser other = ui.freshClient();
+            RunningUi.expect(201, other.post("/api/auth/register",
+                "{\"userName\":\"Grace\",\"password\":\"a long password here\"}"));
+            RunningUi.expect(204, other.post("/api/session/logout", ""));
+            assertEquals(401, other.post("/api/auth/login", "{\"userName\":\"grace\",\"password\":\"nope-nope-nope\"}")
+                .status());
+            assertEquals("pending", RunningUi.expect(200, other.post("/api/auth/login",
+                "{\"userName\":\"GRACE\",\"password\":\"a long password here\"}")).json().get("state").asString());
+
+            idp.nextUser(FakeOidcProvider.User.of("root-2", "ROOT@example.com", true));
+            RunningUi.Browser linked = ui.freshClient();
+            assertEquals("/", linked.signIn("corp"));
+            assertEquals(ui.get("/api/session").json().get("id").asLong(),
+                linked.get("/api/session").json().get("id").asLong(), "linked by the verified e-mail");
+            assertEquals(1, ui.bean(AuditLog.class).find(AuditQuery.builder().action("user.login-linked").build())
+                .size());
         }
     }
 

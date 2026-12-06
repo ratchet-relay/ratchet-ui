@@ -15,6 +15,7 @@ import java.util.Properties;
 import java.util.function.Supplier;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.FlywayException;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -72,7 +73,11 @@ public final class PooledDatabase implements Database, AutoCloseable {
             throw new StoreException("cannot open " + config, e);
         }
         this.kind = config.kind();
-        this.jdbc = JdbcClient.create(dataSource);
+        JdbcTemplate template = new JdbcTemplate(dataSource);
+        if (config.kind() == DatabaseKind.SQLITE) {
+            template.setExceptionTranslator(new SqliteExceptionTranslator(template.getExceptionTranslator()));
+        }
+        this.jdbc = JdbcClient.create(template);
         this.transactions = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
         this.pool = dataSource;
     }

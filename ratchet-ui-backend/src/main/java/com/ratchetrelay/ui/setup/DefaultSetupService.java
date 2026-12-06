@@ -20,6 +20,7 @@ import com.ratchetrelay.ui.store.DatabaseProbe;
 import com.ratchetrelay.ui.store.Install;
 import com.ratchetrelay.ui.store.InstallRepository;
 import com.ratchetrelay.ui.store.InstallState;
+import com.ratchetrelay.ui.store.UserRepository;
 import com.ratchetrelay.ui.user.Registration;
 import com.ratchetrelay.ui.user.RegistrationSettings;
 import java.nio.charset.StandardCharsets;
@@ -68,6 +69,7 @@ public final class DefaultSetupService implements SetupService, SmartInitializin
     private final RegistrationSettings registration;
     private final RecoverySettings recovery;
     private final AuditLog audit;
+    private final UserRepository users;
     private final ReentrantLock lock = new ReentrantLock();
 
     private volatile SetupToken token;
@@ -87,11 +89,13 @@ public final class DefaultSetupService implements SetupService, SmartInitializin
      * @param registration   the registration settings (step 6)
      * @param recovery       the recovery setting (step 7)
      * @param audit          the audit log
+     * @param users          the users (step 8)
      */
     public DefaultSetupService(BootstrapSettings settings, DataDirectory dataDirectory, Database database,
                                InstallRepository installs, Keyring keyring, EnvironmentMasterKeySource environmentKey,
                                FileMasterKeySource fileKey, Clock clock, SecureRandom random, LoginMethods loginMethods,
-                               RegistrationSettings registration, RecoverySettings recovery, AuditLog audit) {
+                               RegistrationSettings registration, RecoverySettings recovery, AuditLog audit,
+                               UserRepository users) {
         this.settings = settings;
         this.dataDirectory = dataDirectory;
         this.database = database;
@@ -106,6 +110,7 @@ public final class DefaultSetupService implements SetupService, SmartInitializin
         this.registration = registration;
         this.recovery = recovery;
         this.audit = audit;
+        this.users = users;
     }
 
     /** Runs at start, before the web server opens: a failure stops the start. */
@@ -144,6 +149,7 @@ public final class DefaultSetupService implements SetupService, SmartInitializin
             : r.mode().isPresent() ? StepState.DONE : StepState.TODO);
         steps.put(SetupStep.RECOVERY, recovery.isPreset() ? StepState.PRESET
             : recovery.clearAdminsByDefault().isPresent() ? StepState.DONE : StepState.TODO);
+        steps.put(SetupStep.FIRST_ACCOUNT, install.isPresent() && users.any() ? StepState.DONE : StepState.TODO);
         return new SetupStatus(isDone(), steps);
     }
 
@@ -273,16 +279,17 @@ public final class DefaultSetupService implements SetupService, SmartInitializin
 
     @Override
     public void requireStepOpen(SetupStep step) {
-        if (!step.atOrBefore(SetupStep.RECOVERY) || step.atOrBefore(SetupStep.MASTER_KEY)) {
-            throw new IllegalArgumentException("only steps 5 to 7 are checked here");
+        if (!step.atOrBefore(SetupStep.FIRST_ACCOUNT) || step.atOrBefore(SetupStep.MASTER_KEY)) {
+            throw new IllegalArgumentException("only steps 5 to 8 are checked here");
         }
         requireNotFinished();
         SetupStatus status = status();
-        if (status.state(SetupStep.FIRST_ACCOUNT) != StepState.TODO) {
+        if (step != SetupStep.FIRST_ACCOUNT && status.state(SetupStep.FIRST_ACCOUNT) != StepState.TODO) {
             throw new SetupException(SetupException.Reason.ALREADY_DONE,
                 "the first account exists: admins change this in the admin pages");
         }
-        for (SetupStep before : List.of(SetupStep.MASTER_KEY, SetupStep.LOGIN_METHODS, SetupStep.REGISTRATION)) {
+        for (SetupStep before : List.of(SetupStep.MASTER_KEY, SetupStep.LOGIN_METHODS, SetupStep.REGISTRATION,
+            SetupStep.RECOVERY)) {
             if (before.ordinal() < step.ordinal() && status.state(before) == StepState.TODO) {
                 throw new SetupException(SetupException.Reason.OUT_OF_ORDER, "do step " + before.number()
                     + " first (" + before.name().toLowerCase(Locale.ROOT).replace('_', ' ') + ")");

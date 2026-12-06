@@ -3,9 +3,13 @@ package com.ratchetrelay.ui.user;
 import com.ratchetrelay.ui.audit.AuditLog;
 import com.ratchetrelay.ui.store.Database;
 import com.ratchetrelay.ui.store.SettingRepository;
+import com.ratchetrelay.ui.store.UserRepository;
+import java.time.Clock;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
+import org.springframework.security.crypto.factory.PasswordEncoderFactories;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 /** Users and registration. */
 @Configuration(proxyBeanMethods = false)
@@ -15,5 +19,17 @@ public class UserConfiguration {
     RegistrationSettings registrationSettings(Environment environment, Database database, SettingRepository settings,
                                               AuditLog audit) {
         return new StoredRegistrationSettings(environment, database, settings, audit);
+    }
+
+    /** bcrypt, with the encoder's id stored as a prefix, so a later default rehashes at sign-in. */
+    @Bean
+    PasswordEncoder passwordEncoder() {
+        return PasswordEncoderFactories.createDelegatingPasswordEncoder();
+    }
+
+    @Bean
+    SignIns signIns(Database database, UserRepository users, RegistrationSettings registration,
+                    PasswordEncoder encoder, AuditLog audit, Clock clock) {
+        return new DefaultSignIns(database, users, registration, encoder, audit, clock);
     }
 }
