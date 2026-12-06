@@ -5,6 +5,9 @@ import com.ratchetrelay.ui.crypto.Keyring;
 import com.ratchetrelay.ui.setup.SetupService;
 import com.ratchetrelay.ui.store.Database;
 import java.time.Clock;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.tomcat.servlet.TomcatServletWebServerFactory;
+import org.springframework.boot.web.server.WebServerFactoryCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
@@ -39,6 +42,18 @@ public class AuthConfiguration {
     @Bean
     SignInGate signInGate(SetupService setup, AuditLog audit) {
         return new SignInGate(setup, audit);
+    }
+
+    @Bean
+    SecureCookies secureCookies(ObjectProvider<SetupService> setup) {
+        return new SecureCookies(setup);
+    }
+
+    /** The session cookie gets {@code Secure} whenever the public URL is https (see {@link SecureCookies}). */
+    @Bean
+    WebServerFactoryCustomizer<TomcatServletWebServerFactory> secureSessionCookie(SecureCookies secure) {
+        return factory -> factory.addContextCustomizers(context ->
+            context.setCookieProcessor(secure.wrap(context.getCookieProcessor())));
     }
 
     /** Picked up by Spring Security's OAuth2 login for ID tokens. */

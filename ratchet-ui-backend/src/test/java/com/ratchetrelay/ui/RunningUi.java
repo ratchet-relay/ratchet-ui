@@ -5,14 +5,17 @@ import java.io.UncheckedIOException;
 import java.net.CookieManager;
 import java.net.HttpCookie;
 import java.net.URI;
+import java.net.URISyntaxException;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -204,8 +207,10 @@ public final class RunningUi implements AutoCloseable {
     public final class Browser {
 
         private final String host;
-        private final CookieManager cookies = new CookieManager();
-        private final HttpClient http = HttpClient.newBuilder().cookieHandler(cookies).build();
+        private final CookieManager cookies = new BehindTls();
+        private final Map<String, String> headers = new LinkedHashMap<>();
+        private final HttpClient http = HttpClient.newBuilder().cookieHandler(cookies)
+            .version(HttpClient.Version.HTTP_1_1).connectTimeout(Duration.ofSeconds(10)).build();
 
         private Browser(String host) {
             this.host = host;
@@ -213,6 +218,18 @@ public final class RunningUi implements AutoCloseable {
 
         private URI here(String path) {
             return URI.create("http://" + host + ":" + port + path);
+        }
+
+        /**
+         * Sends a header with every later request (such as {@code X-Forwarded-For}).
+         *
+         * @param name  the name
+         * @param value the value
+         * @return this browser
+         */
+        public Browser header(String name, String value) {
+            headers.put(name, value);
+            return this;
         }
 
         /** Opens a setup session with this run's token. */
@@ -254,11 +271,10 @@ public final class RunningUi implements AutoCloseable {
             List<URI> path = new ArrayList<>();
             for (int hop = 0; hop < 10; hop++) {
                 path.add(at);
-                HttpResponse<String> r = raw(HttpRequest.newBuilder(at).GET().build());
+                HttpResponse<String> r = raw(HttpRequest.newBuilder(at).GET());
                 String location = r.headers().firstValue("Location").orElse(null);
                 if (r.statusCode() / 100 != 3 || location == null) {
-                    return new Visit(at, path, new Reply(r.statusCode(), r.body(),
-                        r.headers().firstValue("Content-Type").orElse("")));
+                    return new Visit(at, path, reply(r));
                 }
                 at = at.resolve(location);
             }
@@ -300,21 +316,22 @@ public final class RunningUi implements AutoCloseable {
         private Reply send(HttpRequest.Builder request, boolean csrf) {
             if (csrf) {
                 if (cookie("XSRF-TOKEN") == null) {
-                    raw(HttpRequest.newBuilder(here("/api/setup")).GET().build());
+                    raw(HttpRequest.newBuilder(here("/api/setup")).GET());
                 }
                 String value = cookie("XSRF-TOKEN");
                 if (value != null) {
                     request.header("X-XSRF-TOKEN", value);
                 }
             }
-            HttpResponse<String> response = raw(request.build());
-            return new Reply(response.statusCode(), response.body(),
-                response.headers().firstValue("Content-Type").orElse(""));
+            return reply(raw(request));
         }
 
-        private HttpResponse<String> raw(HttpRequest request) {
+        private HttpResponse<String> raw(HttpRequest.Builder request) {
+            for (Map.Entry<String, String> h : headers.entrySet()) {
+                request.header(h.getKey(), h.getValue());
+            }
             try {
-                return http.send(request, HttpResponse.BodyHandlers.ofString());
+                return http.send(request.timeout(Duration.ofSeconds(30)).build(), HttpResponse.BodyHandlers.ofString());
             } catch (IOException e) {
                 throw new UncheckedIOException(e);
             } catch (InterruptedException e) {
@@ -324,12 +341,52 @@ public final class RunningUi implements AutoCloseable {
         }
     }
 
+    private static Reply reply(HttpResponse<String> r) {
+        return new Reply(r.statusCode(), r.body(), r.headers().firstValue("Content-Type").orElse(""),
+            r.headers().allValues("Set-Cookie"));
+    }
+
+    /**
+     * A cookie jar that sends {@code Secure} cookies over plain http too, as a browser does when a proxy in
+     * front of the UI ends TLS: the UI marks its cookies {@code Secure} once its public URL is https.
+     */
+    private static final class BehindTls extends CookieManager {
+
+        @Override
+        public Map<String, List<String>> get(URI uri, Map<String, List<String>> requestHeaders) throws IOException {
+            if (!"http".equals(uri.getScheme())) {
+                return super.get(uri, requestHeaders);
+            }
+            try {
+                return super.get(new URI("https", uri.getUserInfo(), uri.getHost(), uri.getPort(), uri.getPath(),
+                    uri.getQuery(), null), requestHeaders);
+            } catch (URISyntaxException e) {
+                throw new IllegalArgumentException(e);
+            }
+        }
+    }
+
     /** Where a browse ended: the last address, every address on the way, and the last answer. */
     public record Visit(URI at, List<URI> path, Reply reply) {
     }
 
     /** An HTTP answer. */
-    public record Reply(int status, String body, String contentType) {
+    public record Reply(int status, String body, String contentType, List<String> setCookies) {
+
+        /**
+         * The {@code Set-Cookie} header of one cookie in this answer.
+         *
+         * @param name the cookie's name
+         * @return the header, or null when this answer sets no such cookie
+         */
+        public String setCookie(String name) {
+            for (String c : setCookies) {
+                if (c.startsWith(name + "=")) {
+                    return c;
+                }
+            }
+            return null;
+        }
 
         public JsonNode json() {
             return JSON.readTree(body);

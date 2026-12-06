@@ -27,6 +27,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 
 /**
  * Who may call what. The setup API needs a setup session; {@code /api/auth/*} is open (sign-in);
@@ -59,10 +60,13 @@ public class SecurityConfiguration {
     @Order(2)
     SecurityFilterChain appChain(HttpSecurity http, SetupService setup, SecurityContextRepository contexts,
                                  LoginMethods methods, OidcDiscovery discovery, GitHubEndpoints github,
-                                 SignIns signIns, SignInGate gate, UserRepository users, AuditLog audit)
+                                 SignIns signIns, SignInGate gate, UserRepository users, AuditLog audit,
+                                 SecureCookies secureCookies)
         throws Exception {
         LoginMethodRegistrations registrations = new LoginMethodRegistrations(methods, discovery, setup, github);
         OAuth2SignInResult result = new OAuth2SignInResult(contexts, audit);
+        CookieCsrfTokenRepository csrfTokens = CookieCsrfTokenRepository.withHttpOnlyFalse();
+        csrfTokens.setCookieCustomizer(secureCookies::customize);
         http.authorizeHttpRequests(a -> a
                 .requestMatchers(HttpMethod.GET, "/api/setup").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/setup/session").permitAll()
@@ -72,7 +76,7 @@ public class SecurityConfiguration {
                 .requestMatchers("/api/session", "/api/session/**").authenticated()
                 .requestMatchers("/api", "/api/**").hasAuthority(Authorities.USER)
                 .anyRequest().permitAll())
-            .csrf(c -> c.spa())
+            .csrf(c -> c.spa().csrfTokenRepository(csrfTokens))
             .securityContext(s -> s.securityContextRepository(contexts))
             .requestCache(r -> r.disable())
             .oauth2Login(o -> o
