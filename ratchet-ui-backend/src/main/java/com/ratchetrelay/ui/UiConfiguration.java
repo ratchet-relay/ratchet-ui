@@ -8,7 +8,10 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 
-/** The application's own beans that are not services: the data directory, the bootstrap values, time and randomness. */
+/**
+ * The application's own beans that are not services: the data directory, the bootstrap values, time
+ * and randomness.
+ */
 @Configuration(proxyBeanMethods = false)
 public class UiConfiguration {
 

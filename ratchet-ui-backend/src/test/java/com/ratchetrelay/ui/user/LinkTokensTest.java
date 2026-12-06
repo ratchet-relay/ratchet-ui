@@ -24,11 +24,15 @@ class LinkTokensTest {
 
     @Test
     void mailAddresses() {
-        assertEquals("alice@example.com", LocalAccountRules.mailAddress(" Alice@Example.COM ").orElseThrow());
+        assertEquals(
+                "alice@example.com",
+                LocalAccountRules.mailAddress(" Alice@Example.COM ").orElseThrow());
         assertTrue(LocalAccountRules.mailAddress(null).isEmpty());
         assertTrue(LocalAccountRules.mailAddress("alice").isEmpty());
-        assertTrue(LocalAccountRules.mailAddress("alice@localhost").isEmpty(), "a domain with a dot");
-        assertTrue(LocalAccountRules.mailAddress("Alice <alice@example.com>").isEmpty(), "no names");
+        assertTrue(
+                LocalAccountRules.mailAddress("alice@localhost").isEmpty(), "a domain with a dot");
+        assertTrue(
+                LocalAccountRules.mailAddress("Alice <alice@example.com>").isEmpty(), "no names");
         assertTrue(LocalAccountRules.mailAddress("a b@example.com").isEmpty());
         assertTrue(LocalAccountRules.mailAddress("a@example.com, b@example.com").isEmpty());
     }

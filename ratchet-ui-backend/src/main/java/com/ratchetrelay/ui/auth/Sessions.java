@@ -14,11 +14,13 @@ import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.context.SecurityContextRepository;
 
-/** Signing a session in: the authorities a user's state gives, and the session's new security context. */
+/**
+ * Signing a session in: the authorities a user's state gives, and the session's new security
+ * context.
+ */
 public final class Sessions {
 
-    private Sessions() {
-    }
+    private Sessions() {}
 
     /**
      * Whether an authentication holds the setup authority.
@@ -30,17 +32,19 @@ public final class Sessions {
         if (authentication == null) {
             return false;
         }
+
         for (GrantedAuthority a : authentication.getAuthorities()) {
             if (Authorities.SETUP.equals(a.getAuthority())) {
                 return true;
             }
         }
+
         return false;
     }
 
     /**
-     * The authorities of a signed-in user at sign-in. The admin and password-change authorities are worked
-     * out at each request after it ({@link SessionUserFilter}).
+     * The authorities of a signed-in user at sign-in. The admin and password-change authorities are
+     * worked out at each request after it ({@link SessionUserFilter}).
      *
      * @param state the user's state
      * @param setup whether the session keeps the setup authority
@@ -53,56 +57,66 @@ public final class Sessions {
     /**
      * The authorities of a signed-in user.
      *
-     * @param state      the user's state
-     * @param mustChange whether an admin set the password and the user has not changed it: an active user
-     *                   then holds {@link Authorities#PASSWORD_CHANGE} instead of {@link Authorities#USER}
-     * @param admin      whether {@link UiAdmins} names the user: an active user then also holds
-     *                   {@link Authorities#ADMIN}
-     * @param setup      whether the session keeps the setup authority
+     * @param state the user's state
+     * @param mustChange whether an admin set the password and the user has not changed it: an
+     *     active user then holds {@link Authorities#PASSWORD_CHANGE} instead of {@link
+     *     Authorities#USER}
+     * @param admin whether {@link UiAdmins} names the user: an active user then also holds {@link
+     *     Authorities#ADMIN}
+     * @param setup whether the session keeps the setup authority
      * @return the authorities; none for a disabled user
      */
-    public static List<GrantedAuthority> authorities(UserState state, boolean mustChange, boolean admin,
-                                                     boolean setup) {
+    public static List<GrantedAuthority> authorities(
+            UserState state, boolean mustChange, boolean admin, boolean setup) {
         List<GrantedAuthority> out = new ArrayList<>();
+
         if (state == UserState.ACTIVE && mustChange) {
             out.add(new SimpleGrantedAuthority(Authorities.PASSWORD_CHANGE));
         } else if (state == UserState.ACTIVE) {
             out.add(new SimpleGrantedAuthority(Authorities.USER));
+
             if (admin) {
                 out.add(new SimpleGrantedAuthority(Authorities.ADMIN));
             }
         } else if (state == UserState.PENDING) {
             out.add(new SimpleGrantedAuthority(Authorities.PENDING));
         }
+
         if (setup) {
             out.add(new SimpleGrantedAuthority(Authorities.SETUP));
         }
+
         return out;
     }
 
     /**
      * The authentication of a signed-in user.
      *
-     * @param user  the user, not disabled
+     * @param user the user, not disabled
      * @param setup whether the session keeps the setup authority
      * @return the authentication
      */
     public static Authentication authentication(AppUser user, boolean setup) {
-        return UsernamePasswordAuthenticationToken.authenticated(new SessionUser(user.id(), user.sessionVersion()), null,
-            authorities(user.state(), setup));
+        return UsernamePasswordAuthenticationToken.authenticated(
+                new SessionUser(user.id(), user.sessionVersion()),
+                null,
+                authorities(user.state(), setup));
     }
 
     /**
-     * Signs the request's session in as a user: a new session id, the user's authorities, and the setup
-     * authority kept when the session had it.
+     * Signs the request's session in as a user: a new session id, the user's authorities, and the
+     * setup authority kept when the session had it.
      *
-     * @param user     the user, not disabled
-     * @param request  the request
+     * @param user the user, not disabled
+     * @param request the request
      * @param response the response
      * @param contexts where security contexts are kept
      */
-    public static void signIn(AppUser user, HttpServletRequest request, HttpServletResponse response,
-                              SecurityContextRepository contexts) {
+    public static void signIn(
+            AppUser user,
+            HttpServletRequest request,
+            HttpServletResponse response,
+            SecurityContextRepository contexts) {
         boolean setup = hasSetup(SecurityContextHolder.getContext().getAuthentication());
         request.getSession(true);
         request.changeSessionId();
@@ -113,28 +127,42 @@ public final class Sessions {
      * Keeps the request's session signed in as a user whose session version was just raised (an own
      * password change), so this session stays while the user's other sessions end.
      *
-     * @param user     the user as it is now
-     * @param request  the request
+     * @param user the user as it is now
+     * @param request the request
      * @param response the response
      * @param contexts where security contexts are kept
      */
-    public static void keep(AppUser user, HttpServletRequest request, HttpServletResponse response,
-                            SecurityContextRepository contexts) {
+    public static void keep(
+            AppUser user,
+            HttpServletRequest request,
+            HttpServletResponse response,
+            SecurityContextRepository contexts) {
         Authentication current = SecurityContextHolder.getContext().getAuthentication();
-        save(UsernamePasswordAuthenticationToken.authenticated(new SessionUser(user.id(), user.sessionVersion()), null,
-            current == null ? authorities(user.state(), false) : current.getAuthorities()), request, response, contexts);
+        save(
+                UsernamePasswordAuthenticationToken.authenticated(
+                        new SessionUser(user.id(), user.sessionVersion()),
+                        null,
+                        current == null
+                                ? authorities(user.state(), false)
+                                : current.getAuthorities()),
+                request,
+                response,
+                contexts);
     }
 
     /**
      * Puts an authentication in the current and the stored security context.
      *
      * @param authentication the authentication
-     * @param request        the request
-     * @param response       the response
-     * @param contexts       where security contexts are kept
+     * @param request the request
+     * @param response the response
+     * @param contexts where security contexts are kept
      */
-    static void save(Authentication authentication, HttpServletRequest request, HttpServletResponse response,
-                     SecurityContextRepository contexts) {
+    static void save(
+            Authentication authentication,
+            HttpServletRequest request,
+            HttpServletResponse response,
+            SecurityContextRepository contexts) {
         SecurityContext context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(authentication);
         SecurityContextHolder.setContext(context);

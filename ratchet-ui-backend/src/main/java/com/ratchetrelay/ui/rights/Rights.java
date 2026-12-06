@@ -13,11 +13,11 @@ import java.util.SortedSet;
 import java.util.TreeSet;
 
 /**
- * A user's rights on a cluster, worked out from an {@code ACL_LIST} as the user (backend.md section 7): own
- * rules are those whose principal pattern matches the SPIFFE ID. {@code admin}: an own rule with
- * {@code admin} on {@code *}. {@code monitor}: {@code monitor} or {@code admin} on {@code *}. Topic admin,
- * publish and consume: the topic patterns of own rules with that action ({@code ["*"]} for an admin). Only
- * table rules count, never the server's bootstrap {@code admin_principal}.
+ * A user's rights on a cluster, worked out from an {@code ACL_LIST} as the user (backend.md section
+ * 7): own rules are those whose principal pattern matches the SPIFFE ID. {@code admin}: an own rule
+ * with {@code admin} on {@code *}. {@code monitor}: {@code monitor} or {@code admin} on {@code *}.
+ * Topic admin, publish and consume: the topic patterns of own rules with that action ({@code ["*"]}
+ * for an admin). Only table rules count, never the server's bootstrap {@code admin_principal}.
  */
 public final class Rights {
 
@@ -71,15 +71,17 @@ public final class Rights {
      *
      * @param clusterId the cluster
      * @param principal the user's SPIFFE ID
-     * @param table     what {@code acls().list()} gave
-     * @param at        when
+     * @param table what {@code acls().list()} gave
+     * @param at when
      * @return the rights
      */
     public static Rights from(long clusterId, String principal, AclTable table, Instant at) {
         List<RuleView> rules = new ArrayList<>();
+
         for (AclRule r : table.rules()) {
             rules.add(new RuleView(r.principalPattern(), r.topicPattern(), actions(r)));
         }
+
         return fromRules(clusterId, principal, table.version(), rules, at);
     }
 
@@ -88,58 +90,79 @@ public final class Rights {
      *
      * @param clusterId the cluster
      * @param principal the user's SPIFFE ID
-     * @param version   the table's version
-     * @param table     the rules the user read
-     * @param at        when
+     * @param version the table's version
+     * @param table the rules the user read
+     * @param at when
      * @return the rights
      */
-    public static Rights fromRules(long clusterId, String principal, long version, List<RuleView> table, Instant at) {
+    public static Rights fromRules(
+            long clusterId, String principal, long version, List<RuleView> table, Instant at) {
         SortedSet<String> topicAdmin = new TreeSet<>();
         SortedSet<String> publish = new TreeSet<>();
         SortedSet<String> consume = new TreeSet<>();
         List<RuleView> own = new ArrayList<>();
         boolean admin = false;
         boolean monitor = false;
+
         for (RuleView r : table) {
             if (!AclPatterns.matches(r.principal(), principal)) {
                 continue;
             }
+
             own.add(r);
             boolean everyTopic = AclPatterns.matches(r.topic(), AclPatterns.ALL);
+
             if (r.has(ADMIN)) {
                 topicAdmin.add(r.topic());
+
                 if (everyTopic) {
                     admin = true;
                 }
             }
+
             if (everyTopic && (r.has(MONITOR) || r.has(ADMIN))) {
                 monitor = true;
             }
+
             if (r.has(PUBLISH)) {
                 publish.add(r.topic());
             }
+
             if (r.has(CONSUME)) {
                 consume.add(r.topic());
             }
         }
+
         boolean bootstrapOnly = !admin && seesOthersOutsideScope(table, principal, topicAdmin);
-        Builder b = builder(clusterId, principal, at).rightsKnown(true).monitor(monitor).rules(own)
-            .tableVersion(version).bootstrapOnly(bootstrapOnly);
+        Builder b =
+                builder(clusterId, principal, at)
+                        .rightsKnown(true)
+                        .monitor(monitor)
+                        .rules(own)
+                        .tableVersion(version)
+                        .bootstrapOnly(bootstrapOnly);
+
         if (admin) {
-            return b.admin(true).topicAdmin(List.of(AclPatterns.ALL)).publish(List.of(AclPatterns.ALL))
-                .consume(List.of(AclPatterns.ALL)).build();
+            return b.admin(true)
+                    .topicAdmin(List.of(AclPatterns.ALL))
+                    .publish(List.of(AclPatterns.ALL))
+                    .consume(List.of(AclPatterns.ALL))
+                    .build();
         }
-        return b.topicAdmin(new ArrayList<>(topicAdmin)).publish(new ArrayList<>(publish))
-            .consume(new ArrayList<>(consume)).build();
+
+        return b.topicAdmin(new ArrayList<>(topicAdmin))
+                .publish(new ArrayList<>(publish))
+                .consume(new ArrayList<>(consume))
+                .build();
     }
 
     /**
-     * The rights of a user whose {@code ACL_LIST} was {@code DENIED} (a server older than the one that lets
-     * every certificate read its own rules): unknown.
+     * The rights of a user whose {@code ACL_LIST} was {@code DENIED} (a server older than the one
+     * that lets every certificate read its own rules): unknown.
      *
      * @param clusterId the cluster
      * @param principal the user's SPIFFE ID
-     * @param at        when
+     * @param at when
      * @return rights unknown, everything false and empty
      */
     public static Rights unknown(long clusterId, String principal, Instant at) {
@@ -147,36 +170,43 @@ public final class Rights {
     }
 
     /**
-     * Only an admin on {@code *} reads rules of other principals outside its own topic-admin scope. A list
-     * holding such rules, while no own rule gives admin on {@code *}, means the server's bootstrap
-     * {@code admin_principal} let the call through.
+     * Only an admin on {@code *} reads rules of other principals outside its own topic-admin scope.
+     * A list holding such rules, while no own rule gives admin on {@code *}, means the server's
+     * bootstrap {@code admin_principal} let the call through.
      */
-    private static boolean seesOthersOutsideScope(List<RuleView> table, String principal, SortedSet<String> topicAdmin) {
+    private static boolean seesOthersOutsideScope(
+            List<RuleView> table, String principal, SortedSet<String> topicAdmin) {
         for (RuleView r : table) {
             if (AclPatterns.matches(r.principal(), principal)) {
                 continue;
             }
+
             boolean covered = false;
+
             for (String scope : topicAdmin) {
                 if (AclPatterns.covers(scope, r.topic())) {
                     covered = true;
                     break;
                 }
             }
+
             if (!covered) {
                 return true;
             }
         }
+
         return false;
     }
 
     private static List<String> actions(AclRule r) {
         List<String> out = new ArrayList<>();
+
         for (AclAction a : AclAction.values()) {
             if (r.actions().contains(a)) {
                 out.add(a.name().toLowerCase(Locale.ROOT));
             }
         }
+
         return out;
     }
 
@@ -187,57 +217,85 @@ public final class Rights {
      * @return the copy
      */
     public Rights forCluster(long id) {
-        return builder(id, principal, checkedAt).rightsKnown(rightsKnown).admin(admin).monitor(monitor)
-            .topicAdmin(topicAdmin).publish(publish).consume(consume).rules(rules).tableVersion(tableVersion)
-            .bootstrapOnly(bootstrapOnly).build();
+        return builder(id, principal, checkedAt)
+                .rightsKnown(rightsKnown)
+                .admin(admin)
+                .monitor(monitor)
+                .topicAdmin(topicAdmin)
+                .publish(publish)
+                .consume(consume)
+                .rules(rules)
+                .tableVersion(tableVersion)
+                .bootstrapOnly(bootstrapOnly)
+                .build();
     }
 
-    /** @return the cluster */
+    /**
+     * @return the cluster
+     */
     public long clusterId() {
         return clusterId;
     }
 
-    /** @return the user's SPIFFE ID there */
+    /**
+     * @return the user's SPIFFE ID there
+     */
     public String principal() {
         return principal;
     }
 
-    /** @return false when the server refused the list (an old server) */
+    /**
+     * @return false when the server refused the list (an old server)
+     */
     public boolean rightsKnown() {
         return rightsKnown;
     }
 
-    /** @return whether an own rule gives {@code admin} on {@code *} */
+    /**
+     * @return whether an own rule gives {@code admin} on {@code *}
+     */
     public boolean admin() {
         return admin;
     }
 
-    /** @return whether an own rule gives {@code monitor} or {@code admin} on {@code *} */
+    /**
+     * @return whether an own rule gives {@code monitor} or {@code admin} on {@code *}
+     */
     public boolean monitor() {
         return monitor;
     }
 
-    /** @return the topic patterns the user is admin on, sorted */
+    /**
+     * @return the topic patterns the user is admin on, sorted
+     */
     public List<String> topicAdmin() {
         return topicAdmin;
     }
 
-    /** @return the topic patterns the user may publish to, sorted */
+    /**
+     * @return the topic patterns the user may publish to, sorted
+     */
     public List<String> publish() {
         return publish;
     }
 
-    /** @return the topic patterns the user may consume, sorted */
+    /**
+     * @return the topic patterns the user may consume, sorted
+     */
     public List<String> consume() {
         return consume;
     }
 
-    /** @return the user's own rules, in table order */
+    /**
+     * @return the user's own rules, in table order
+     */
     public List<RuleView> rules() {
         return rules;
     }
 
-    /** @return the ACL table's version, empty when the rights are unknown */
+    /**
+     * @return the ACL table's version, empty when the rights are unknown
+     */
     public Optional<Long> tableVersion() {
         return Optional.ofNullable(tableVersion);
     }
@@ -250,16 +308,29 @@ public final class Rights {
         return bootstrapOnly;
     }
 
-    /** @return when the list was read */
+    /**
+     * @return when the list was read
+     */
     public Instant checkedAt() {
         return checkedAt;
     }
 
     @Override
     public String toString() {
-        return "Rights{cluster " + clusterId + ", " + principal + (rightsKnown ? "" : ", unknown")
-            + (admin ? ", admin" : "") + (monitor ? ", monitor" : "") + ", topic admin " + topicAdmin
-            + ", publish " + publish + ", consume " + consume + "}";
+        return "Rights{cluster "
+                + clusterId
+                + ", "
+                + principal
+                + (rightsKnown ? "" : ", unknown")
+                + (admin ? ", admin" : "")
+                + (monitor ? ", monitor" : "")
+                + ", topic admin "
+                + topicAdmin
+                + ", publish "
+                + publish
+                + ", consume "
+                + consume
+                + "}";
     }
 
     /** Builds {@link Rights}. */
@@ -365,7 +436,9 @@ public final class Rights {
             return this;
         }
 
-        /** @return the rights */
+        /**
+         * @return the rights
+         */
         public Rights build() {
             return new Rights(this);
         }

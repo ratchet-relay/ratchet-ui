@@ -3,14 +3,17 @@ package com.ratchetrelay.ui.cluster;
 import com.ratchetrelay.ui.cert.StoredUpload;
 import java.util.Objects;
 
-/** A cluster just added, with the adder's certificate for it and the rights that proved admin on {@code *}. */
+/**
+ * A cluster just added, with the adder's certificate for it and the rights that proved admin on
+ * {@code *}.
+ */
 public final class ClusterCreated {
 
     private final Cluster cluster;
     private final StoredUpload certificate;
 
     /**
-     * @param cluster     the cluster, saved
+     * @param cluster the cluster, saved
      * @param certificate the adder's certificate and rights
      */
     public ClusterCreated(Cluster cluster, StoredUpload certificate) {
@@ -18,12 +21,16 @@ public final class ClusterCreated {
         this.certificate = Objects.requireNonNull(certificate, "certificate");
     }
 
-    /** @return the cluster */
+    /**
+     * @return the cluster
+     */
     public Cluster cluster() {
         return cluster;
     }
 
-    /** @return the adder's certificate and rights */
+    /**
+     * @return the adder's certificate and rights
+     */
     public StoredUpload certificate() {
         return certificate;
     }

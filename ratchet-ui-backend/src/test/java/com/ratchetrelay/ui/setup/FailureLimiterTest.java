@@ -21,6 +21,7 @@ class FailureLimiterTest {
             limiter.failed("a");
             assertTrue(limiter.allowed("a"));
         }
+
         limiter.failed("a");
         assertFalse(limiter.allowed("a"));
         assertTrue(limiter.allowed("b"));
@@ -32,6 +33,7 @@ class FailureLimiterTest {
             limiter.failed("a");
             clock.advance(Duration.ofSeconds(10));
         }
+
         assertFalse(limiter.allowed("a"));
         clock.advance(Duration.ofSeconds(11));
         assertTrue(limiter.allowed("a"));

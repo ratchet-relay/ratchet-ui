@@ -6,11 +6,13 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 
-/** An OIDC sign-in that found its user. Replaced by {@link #session()} as soon as the sign-in succeeds. */
+/**
+ * An OIDC sign-in that found its user. Replaced by {@link #session()} as soon as the sign-in
+ * succeeds.
+ */
 final class SignedInOidcUser extends DefaultOidcUser implements SignedIn {
 
-    @Serial
-    private static final long serialVersionUID = 1L;
+    @Serial private static final long serialVersionUID = 1L;
 
     private final Authentication session;
 
@@ -26,7 +28,9 @@ final class SignedInOidcUser extends DefaultOidcUser implements SignedIn {
 
     @Override
     public boolean equals(Object o) {
-        return o instanceof SignedInOidcUser other && super.equals(o) && session.equals(other.session);
+        return o instanceof SignedInOidcUser other
+                && super.equals(o)
+                && session.equals(other.session);
     }
 
     @Override

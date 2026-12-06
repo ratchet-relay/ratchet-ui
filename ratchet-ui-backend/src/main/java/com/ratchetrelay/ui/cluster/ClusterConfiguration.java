@@ -21,11 +21,33 @@ import org.springframework.context.annotation.Configuration;
 public class ClusterConfiguration {
 
     @Bean
-    Clusters clusters(Database database, ClusterRepository clusters, UserCertRepository certificateRows,
-                      UserCertificates certificates, CertificateUploads uploads, ClientKeys keys,
-                      ClientFactory factory, ClientPool pool, RightsService rights, UnlockMethods unlockMethods,
-                      AuditLog audit, Clock clock, ApplicationEventPublisher events) {
-        return new DefaultClusters(database, clusters, certificateRows, certificates, uploads, keys, factory, pool,
-            rights, unlockMethods, audit, clock, events);
+    Clusters clusters(
+            Database database,
+            ClusterRepository clusters,
+            UserCertRepository certificateRows,
+            UserCertificates certificates,
+            CertificateUploads uploads,
+            ClientKeys keys,
+            ClientFactory factory,
+            ClientPool pool,
+            RightsService rights,
+            UnlockMethods unlockMethods,
+            AuditLog audit,
+            Clock clock,
+            ApplicationEventPublisher events) {
+        return new DefaultClusters(
+                database,
+                clusters,
+                certificateRows,
+                certificates,
+                uploads,
+                keys,
+                factory,
+                pool,
+                rights,
+                unlockMethods,
+                audit,
+                clock,
+                events);
     }
 }

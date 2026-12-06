@@ -17,8 +17,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * The {@link ClientPool} in a map. Every change to an entry runs inside the map's {@code compute} for its
- * key, so a use and a close of the same entry never cross; building and closing clients run outside it.
+ * The {@link ClientPool} in a map. Every change to an entry runs inside the map's {@code compute}
+ * for its key, so a use and a close of the same entry never cross; building and closing clients run
+ * outside it.
  */
 public final class MemoryClientPool implements ClientPool {
 
@@ -35,29 +36,41 @@ public final class MemoryClientPool implements ClientPool {
     }
 
     @Override
-    public <T> T use(String sessionId, long userId, long clusterId, Supplier<RatchetClient> build,
-                     Function<RatchetClient, T> work) {
+    public <T> T use(
+            String sessionId,
+            long userId,
+            long clusterId,
+            Supplier<RatchetClient> build,
+            Function<RatchetClient, T> work) {
         Key key = new Key(sessionId, clusterId);
         List<Entry> replaced = new ArrayList<>(1);
         Entry[] built = new Entry[1];
-        Entry entry = entries.compute(key, (k, old) -> {
-            if (old != null && old.userId == userId) {
-                old.inUse++;
-                return old;
-            }
-            if (old != null) {
-                replaced.add(old);
-            }
-            Entry fresh = new Entry(userId, clock.instant());
-            fresh.inUse = 1;
-            built[0] = fresh;
-            return fresh;
-        });
+        Entry entry =
+                entries.compute(
+                        key,
+                        (k, old) -> {
+                            if (old != null && old.userId == userId) {
+                                old.inUse++;
+                                return old;
+                            }
+
+                            if (old != null) {
+                                replaced.add(old);
+                            }
+
+                            Entry fresh = new Entry(userId, clock.instant());
+                            fresh.inUse = 1;
+                            built[0] = fresh;
+                            return fresh;
+                        });
+
         for (Entry old : replaced) {
             old.close();
         }
+
         try {
             RatchetClient client;
+
             if (built[0] != null) {
                 try {
                     client = build.get();
@@ -66,20 +79,25 @@ public final class MemoryClientPool implements ClientPool {
                     entry.client.completeExceptionally(e);
                     throw e;
                 }
+
                 entry.client.complete(client);
             } else {
                 client = await(entry);
             }
+
             return work.apply(client);
         } finally {
             Instant now = clock.instant();
-            entries.computeIfPresent(key, (k, e) -> {
-                if (e == entry) {
-                    e.inUse--;
-                    e.lastUsed = now;
-                }
-                return e;
-            });
+            entries.computeIfPresent(
+                    key,
+                    (k, e) -> {
+                        if (e == entry) {
+                            e.inUse--;
+                            e.lastUsed = now;
+                        }
+
+                        return e;
+                    });
         }
     }
 
@@ -88,6 +106,7 @@ public final class MemoryClientPool implements ClientPool {
         Entry fresh = new Entry(userId, clock.instant());
         fresh.client.complete(client);
         Entry old = entries.put(new Key(sessionId, clusterId), fresh);
+
         if (old != null) {
             old.close();
         }
@@ -117,21 +136,28 @@ public final class MemoryClientPool implements ClientPool {
     public int closeIdle(Duration idle) {
         Instant cut = clock.instant().minus(idle);
         List<Entry> closed = new ArrayList<>();
+
         for (Key k : new ArrayList<>(entries.keySet())) {
-            entries.computeIfPresent(k, (key, e) -> {
-                if (e.inUse == 0 && e.client.isDone() && !e.lastUsed.isAfter(cut)) {
-                    closed.add(e);
-                    return null;
-                }
-                return e;
-            });
+            entries.computeIfPresent(
+                    k,
+                    (key, e) -> {
+                        if (e.inUse == 0 && e.client.isDone() && !e.lastUsed.isAfter(cut)) {
+                            closed.add(e);
+                            return null;
+                        }
+
+                        return e;
+                    });
         }
+
         for (Entry e : closed) {
             e.close();
         }
+
         if (!closed.isEmpty()) {
             LOG.debug("Closed {} idle cluster clients", closed.size());
         }
+
         return closed.size();
     }
 
@@ -147,14 +173,18 @@ public final class MemoryClientPool implements ClientPool {
 
     private int closeWhere(Matcher matcher) {
         List<Entry> closed = new ArrayList<>();
+
         for (Map.Entry<Key, Entry> e : new ArrayList<>(entries.entrySet())) {
-            if (matcher.test(e.getKey(), e.getValue()) && entries.remove(e.getKey(), e.getValue())) {
+            if (matcher.test(e.getKey(), e.getValue())
+                    && entries.remove(e.getKey(), e.getValue())) {
                 closed.add(e.getValue());
             }
         }
+
         for (Entry e : closed) {
             e.close();
         }
+
         return closed.size();
     }
 
@@ -165,9 +195,11 @@ public final class MemoryClientPool implements ClientPool {
             if (e.getCause() instanceof RuntimeException r) {
                 throw r;
             }
+
             if (e.getCause() instanceof Error err) {
                 throw err;
             }
+
             throw e;
         }
     }
@@ -202,8 +234,10 @@ public final class MemoryClientPool implements ClientPool {
 
         private final long userId;
         private final CompletableFuture<RatchetClient> client = new CompletableFuture<>();
+
         /** Changed only inside the map's compute for the entry's key. */
         private int inUse;
+
         private volatile Instant lastUsed;
 
         private Entry(long userId, Instant now) {
@@ -218,7 +252,9 @@ public final class MemoryClientPool implements ClientPool {
                     try {
                         c.close();
                     } catch (RuntimeException e) {
-                        LOG.debug("Closing a cluster client failed: {}", e.getClass().getSimpleName());
+                        LOG.debug(
+                                "Closing a cluster client failed: {}",
+                                e.getClass().getSimpleName());
                     }
                 }
             });

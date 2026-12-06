@@ -14,6 +14,7 @@ public final class MemoryUnlockedKeys implements UnlockedKeys {
     @Override
     public void put(String sessionId, long userId, byte[] dataKey) {
         Entry old = entries.put(sessionId, new Entry(userId, dataKey.clone()));
+
         if (old != null) {
             KeyWrap.wipe(old.key);
         }
@@ -34,6 +35,7 @@ public final class MemoryUnlockedKeys implements UnlockedKeys {
     @Override
     public void drop(String sessionId) {
         Entry e = entries.remove(sessionId);
+
         if (e != null) {
             KeyWrap.wipe(e.key);
         }
@@ -42,8 +44,10 @@ public final class MemoryUnlockedKeys implements UnlockedKeys {
     @Override
     public void dropUser(long userId, String keep) {
         Iterator<Map.Entry<String, Entry>> it = entries.entrySet().iterator();
+
         while (it.hasNext()) {
             Map.Entry<String, Entry> e = it.next();
+
             if (e.getValue().userId == userId && !e.getKey().equals(keep)) {
                 it.remove();
                 KeyWrap.wipe(e.getValue().key);

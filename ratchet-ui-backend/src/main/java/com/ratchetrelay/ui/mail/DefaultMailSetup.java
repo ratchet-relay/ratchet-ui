@@ -38,8 +38,13 @@ final class DefaultMailSetup implements MailSetup {
     private final ReentrantLock lock = new ReentrantLock();
     private Pending pending;
 
-    DefaultMailSetup(MailSettings settings, SmtpClient smtp, SetupService setup, AuditLog audit, Clock clock,
-                     SecureRandom random) {
+    DefaultMailSetup(
+            MailSettings settings,
+            SmtpClient smtp,
+            SetupService setup,
+            AuditLog audit,
+            Clock clock,
+            SecureRandom random) {
         this.settings = settings;
         this.smtp = smtp;
         this.setup = setup;
@@ -52,39 +57,51 @@ final class DefaultMailSetup implements MailSetup {
     @Override
     public Instant start(SmtpSettings smtpSettings, String to, String owner, String client) {
         requireNotPreset();
-        String address = LocalAccountRules.mailAddress(to)
-            .orElseThrow(() -> new RefusedException(RefusedException.Reason.INVALID,
-                "testTo is needed: the address the check code goes to"));
+        String address =
+                LocalAccountRules.mailAddress(to)
+                        .orElseThrow(() ->
+                                new RefusedException(
+                                        RefusedException.Reason.INVALID,
+                                        "testTo is needed: the address the check code goes to"));
+
         if (!sends.allowed(client)) {
-            throw new SignInRefusedException(SignInRefusedException.Reason.LIMITED, "too many check mails; wait a minute");
+            throw new SignInRefusedException(
+                    SignInRefusedException.Reason.LIMITED, "too many check mails; wait a minute");
         }
+
         sends.failed(client);
         String code = code();
         String publicUrl = setup.publicUrl().map(PublicUrl::value).orElse("(no public URL yet)");
+
         try {
             smtp.send(smtpSettings, MailTexts.smtpCheck(publicUrl, address, code));
         } catch (SmtpFailedException e) {
-            audit.record(AuditEvent.builder("smtp.check", AuditOutcome.FAILED)
-                .target("smtp")
-                .error(e.getMessage())
-                .detail("host", smtpSettings.host())
-                .detail("to-domain", AllowedDomains.domainOf(address).orElse(null))
-                .detail("smtp-code", e.code().orElse(null))
-                .build());
+            audit.record(
+                    AuditEvent.builder("smtp.check", AuditOutcome.FAILED)
+                            .target("smtp")
+                            .error(e.getMessage())
+                            .detail("host", smtpSettings.host())
+                            .detail("to-domain", AllowedDomains.domainOf(address).orElse(null))
+                            .detail("smtp-code", e.code().orElse(null))
+                            .build());
             throw e;
         }
+
         Instant expires = clock.instant().plus(LIFETIME);
         lock.lock();
+
         try {
             pending = new Pending(smtpSettings, address, hash(code), expires, owner);
         } finally {
             lock.unlock();
         }
-        audit.record(AuditEvent.builder("smtp.check", AuditOutcome.OK)
-            .target("smtp")
-            .detail("host", smtpSettings.host())
-            .detail("to-domain", AllowedDomains.domainOf(address).orElse(null))
-            .build());
+
+        audit.record(
+                AuditEvent.builder("smtp.check", AuditOutcome.OK)
+                        .target("smtp")
+                        .detail("host", smtpSettings.host())
+                        .detail("to-domain", AllowedDomains.domainOf(address).orElse(null))
+                        .build());
         return expires;
     }
 
@@ -93,54 +110,74 @@ final class DefaultMailSetup implements MailSetup {
         requireNotPreset();
         SmtpSettings confirmed;
         lock.lock();
+
         try {
             Pending p = pending;
+
             if (p == null || !p.owner.equals(owner) || !clock.instant().isBefore(p.expires)) {
                 if (p != null && p.owner.equals(owner)) {
                     pending = null;
                 }
-                throw new RefusedException(RefusedException.Reason.STATE,
-                    "no mail check waits: save the settings to get a code");
+
+                throw new RefusedException(
+                        RefusedException.Reason.STATE,
+                        "no mail check waits: save the settings to get a code");
             }
+
             String typed = code == null ? "" : code.replaceAll("[\\s-]", "");
+
             if (!MessageDigest.isEqual(p.codeHash, hash(typed))) {
                 p.wrong++;
                 boolean over = p.wrong >= WRONG_CODES;
+
                 if (over) {
                     pending = null;
                 }
-                audit.record(AuditEvent.builder("smtp.check-confirm", AuditOutcome.FAILED)
-                    .target("smtp").error("wrong code").detail("ended", over ? "true" : null).build());
-                throw new RefusedException(RefusedException.Reason.CODE_WRONG, over
-                    ? "wrong code, five times: save the settings again for a new code"
-                    : "wrong code");
+
+                audit.record(
+                        AuditEvent.builder("smtp.check-confirm", AuditOutcome.FAILED)
+                                .target("smtp")
+                                .error("wrong code")
+                                .detail("ended", over ? "true" : null)
+                                .build());
+                throw new RefusedException(
+                        RefusedException.Reason.CODE_WRONG,
+                        over
+                                ? "wrong code, five times: save the settings again for a new code"
+                                : "wrong code");
             }
+
             confirmed = p.settings;
             pending = null;
         } finally {
             lock.unlock();
         }
+
         settings.save(confirmed);
     }
 
     @Override
     public void turnOff() {
         lock.lock();
+
         try {
             pending = null;
         } finally {
             lock.unlock();
         }
+
         settings.turnOff();
     }
 
     @Override
     public Optional<String> pendingTo(String owner) {
         lock.lock();
+
         try {
             Pending p = pending;
             return p != null && p.owner.equals(owner) && clock.instant().isBefore(p.expires)
-                ? Optional.of(p.to) : Optional.empty();
+                    ? Optional.of(p.to)
+                    : Optional.empty();
         } finally {
             lock.unlock();
         }
@@ -148,7 +185,8 @@ final class DefaultMailSetup implements MailSetup {
 
     private void requireNotPreset() {
         if (settings.isPreset()) {
-            throw new RefusedException(RefusedException.Reason.PRESET, "set by " + StoredMailSettings.PREFIX + ".*");
+            throw new RefusedException(
+                    RefusedException.Reason.PRESET, "set by " + StoredMailSettings.PREFIX + ".*");
         }
     }
 
@@ -159,7 +197,8 @@ final class DefaultMailSetup implements MailSetup {
 
     private static byte[] hash(String code) {
         try {
-            return MessageDigest.getInstance("SHA-256").digest(code.getBytes(StandardCharsets.UTF_8));
+            return MessageDigest.getInstance("SHA-256")
+                    .digest(code.getBytes(StandardCharsets.UTF_8));
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }
@@ -175,7 +214,8 @@ final class DefaultMailSetup implements MailSetup {
         private final String owner;
         private int wrong;
 
-        private Pending(SmtpSettings settings, String to, byte[] codeHash, Instant expires, String owner) {
+        private Pending(
+                SmtpSettings settings, String to, byte[] codeHash, Instant expires, String owner) {
             this.settings = settings;
             this.to = to;
             this.codeHash = codeHash;

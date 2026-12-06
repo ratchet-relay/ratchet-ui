@@ -17,14 +17,16 @@ import org.springframework.security.web.authentication.AuthenticationSuccessHand
 import org.springframework.security.web.context.SecurityContextRepository;
 
 /**
- * How an OIDC or GitHub sign-in ends. Success: the session keeps a {@link SessionUser} (not the provider's
- * tokens or claims) and the browser goes to {@code /}. Refused by the rules: {@code /?signin=refused&reason=...}
- * (already audited). Any other failure (the provider refused, a bad ID token, an unknown method):
- * {@code /?signin=failed}, audited with the OAuth2 error code only.
+ * How an OIDC or GitHub sign-in ends. Success: the session keeps a {@link SessionUser} (not the
+ * provider's tokens or claims) and the browser goes to {@code /}. Refused by the rules: {@code
+ * /?signin=refused&reason=...} (already audited). Any other failure (the provider refused, a bad ID
+ * token, an unknown method): {@code /?signin=failed}, audited with the OAuth2 error code only.
  */
-final class OAuth2SignInResult implements AuthenticationSuccessHandler, AuthenticationFailureHandler {
+final class OAuth2SignInResult
+        implements AuthenticationSuccessHandler, AuthenticationFailureHandler {
 
-    private static final Pattern METHOD = Pattern.compile("^/(?:login/oauth2/code|oauth2/authorization)/([a-z0-9-]{1,40})$");
+    private static final Pattern METHOD =
+            Pattern.compile("^/(?:login/oauth2/code|oauth2/authorization)/([a-z0-9-]{1,40})$");
     private static final int MAX_CODE = 100;
 
     private final SecurityContextRepository contexts;
@@ -36,29 +38,40 @@ final class OAuth2SignInResult implements AuthenticationSuccessHandler, Authenti
     }
 
     @Override
-    public void onAuthenticationSuccess(HttpServletRequest request, HttpServletResponse response,
-                                        Authentication authentication) throws IOException {
+    public void onAuthenticationSuccess(
+            HttpServletRequest request, HttpServletResponse response, Authentication authentication)
+            throws IOException {
         if (!(authentication.getPrincipal() instanceof SignedIn signedIn)) {
             throw new IllegalStateException("an OAuth2 sign-in ended without a user");
         }
+
         Sessions.save(signedIn.session(), request, response, contexts);
         response.sendRedirect(request.getContextPath() + "/");
     }
 
     @Override
-    public void onAuthenticationFailure(HttpServletRequest request, HttpServletResponse response,
-                                        AuthenticationException exception) throws IOException {
+    public void onAuthenticationFailure(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            AuthenticationException exception)
+            throws IOException {
         SignInRefusedException refused = refusal(exception);
+
         if (refused != null) {
-            response.sendRedirect(request.getContextPath() + "/?signin=refused&reason=" + refused.reason().id());
+            response.sendRedirect(
+                    request.getContextPath() + "/?signin=refused&reason=" + refused.reason().id());
             return;
         }
-        String code = exception instanceof OAuth2AuthenticationException o ? o.getError().getErrorCode()
-            : exception.getClass().getSimpleName();
-        audit.record(AuditEvent.builder("auth.sign-in", AuditOutcome.FAILED)
-            .target(method(request))
-            .error(code.length() > MAX_CODE ? code.substring(0, MAX_CODE) : code)
-            .build());
+
+        String code =
+                exception instanceof OAuth2AuthenticationException o
+                        ? o.getError().getErrorCode()
+                        : exception.getClass().getSimpleName();
+        audit.record(
+                AuditEvent.builder("auth.sign-in", AuditOutcome.FAILED)
+                        .target(method(request))
+                        .error(code.length() > MAX_CODE ? code.substring(0, MAX_CODE) : code)
+                        .build());
         response.sendRedirect(request.getContextPath() + "/?signin=failed");
     }
 
@@ -68,11 +81,14 @@ final class OAuth2SignInResult implements AuthenticationSuccessHandler, Authenti
                 return r;
             }
         }
+
         return null;
     }
 
     private static String method(HttpServletRequest request) {
-        Matcher m = METHOD.matcher(request.getRequestURI().substring(request.getContextPath().length()));
+        Matcher m =
+                METHOD.matcher(
+                        request.getRequestURI().substring(request.getContextPath().length()));
         return m.matches() ? m.group(1) : null;
     }
 }

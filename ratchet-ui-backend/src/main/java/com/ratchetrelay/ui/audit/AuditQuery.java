@@ -29,47 +29,65 @@ public final class AuditQuery {
         this.clusterId = b.clusterId;
     }
 
-    /** @return only events touching this cluster */
+    /**
+     * @return only events touching this cluster
+     */
     public Optional<Long> clusterId() {
         return Optional.ofNullable(clusterId);
     }
 
-    /** @return a builder: every event, the newest page */
+    /**
+     * @return a builder: every event, the newest page
+     */
     public static Builder builder() {
         return new Builder();
     }
 
-    /** @return only this user's events */
+    /**
+     * @return only this user's events
+     */
     public Optional<Long> userId() {
         return Optional.ofNullable(userId);
     }
 
-    /** @return only this action, or the actions under it when it ends with {@code .} */
+    /**
+     * @return only this action, or the actions under it when it ends with {@code .}
+     */
     public Optional<String> action() {
         return Optional.ofNullable(action);
     }
 
-    /** @return only this outcome */
+    /**
+     * @return only this outcome
+     */
     public Optional<AuditOutcome> outcome() {
         return Optional.ofNullable(outcome);
     }
 
-    /** @return only events at or after this time */
+    /**
+     * @return only events at or after this time
+     */
     public Optional<Instant> from() {
         return Optional.ofNullable(from);
     }
 
-    /** @return only events before this time */
+    /**
+     * @return only events before this time
+     */
     public Optional<Instant> to() {
         return Optional.ofNullable(to);
     }
 
-    /** @return only events with a smaller id (the next page) */
+    /**
+     * @return only events with a smaller id (the next page)
+     */
     public Optional<Long> beforeId() {
         return Optional.ofNullable(beforeId);
     }
 
-    /** @return the page size, 1 to {@link #MAX_LIMIT} */
+    /**
+     * @return the page size, 1 to {@link #MAX_LIMIT}
+     */
     public int limit() {
         return limit;
     }
@@ -96,8 +114,7 @@ public final class AuditQuery {
         private Long beforeId;
         private int limit = MAX_LIMIT;
 
-        private Builder() {
-        }
+        private Builder() {}
 
         /**
          * @param value only this user's events
@@ -162,7 +179,9 @@ public final class AuditQuery {
             return this;
         }
 
-        /** @return the query */
+        /**
+         * @return the query
+         */
         public AuditQuery build() {
             return new AuditQuery(this);
         }

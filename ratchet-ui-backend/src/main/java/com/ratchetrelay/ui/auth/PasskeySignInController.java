@@ -20,9 +20,9 @@ import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Passkey sign-in (U3a), when the installer turned the {@code passkey} login method on: one ceremony signs
- * in, and with the PRF output also unlocks the new session. Open; the same setup rule as every method (during
- * setup only the setup session signs in, as the first user).
+ * Passkey sign-in (U3a), when the installer turned the {@code passkey} login method on: one
+ * ceremony signs in, and with the PRF output also unlocks the new session. Open; the same setup
+ * rule as every method (during setup only the setup session signs in, as the first user).
  */
 @RestController
 @RequestMapping("/api/auth/passkey")
@@ -38,9 +38,16 @@ public class PasskeySignInController {
     private final SecurityContextRepository contexts;
     private final JsonMapper json;
 
-    PasskeySignInController(LoginMethods loginMethods, SignInGate gate, UnlockMethods unlockMethods, SignIns signIns,
-                            UserRepository users, UiAdmins admins, EmailAddresses addresses,
-                            SecurityContextRepository contexts, JsonMapper json) {
+    PasskeySignInController(
+            LoginMethods loginMethods,
+            SignInGate gate,
+            UnlockMethods unlockMethods,
+            SignIns signIns,
+            UserRepository users,
+            UiAdmins admins,
+            EmailAddresses addresses,
+            SecurityContextRepository contexts,
+            JsonMapper json) {
         this.loginMethods = loginMethods;
         this.gate = gate;
         this.unlockMethods = unlockMethods;
@@ -52,7 +59,9 @@ public class PasskeySignInController {
         this.json = json;
     }
 
-    /** Request options for any discoverable passkey, with the PRF extension. 403 {@code method-off}. */
+    /**
+     * Request options for any discoverable passkey, with the PRF extension. 403 {@code method-off}.
+     */
     @PostMapping("/options")
     UnlockController.OptionsResponse options(Authentication current, HttpServletRequest request) {
         gate.mode(current, LoginMethod.PASSKEY_SLUG);
@@ -63,12 +72,16 @@ public class PasskeySignInController {
     }
 
     /**
-     * Signs in with a passkey: 200 with the session (and {@code unlock}); 401 {@code wrong-credentials}, 429
-     * {@code limited}, 403 {@code disabled}, {@code method-off}, {@code setup}.
+     * Signs in with a passkey: 200 with the session (and {@code unlock}); 401 {@code
+     * wrong-credentials}, 429 {@code limited}, 403 {@code disabled}, {@code method-off}, {@code
+     * setup}.
      */
     @PostMapping
-    SessionResponse signIn(@RequestBody UnlockController.CredentialRequest body, Authentication current,
-                           HttpServletRequest request, HttpServletResponse response) {
+    SessionResponse signIn(
+            @RequestBody UnlockController.CredentialRequest body,
+            Authentication current,
+            HttpServletRequest request,
+            HttpServletResponse response) {
         gate.mode(current, LoginMethod.PASSKEY_SLUG);
         requireOn();
         PasskeyCeremony c = UnlockController.take(PasskeyCeremony.Kind.SIGN_IN, request);
@@ -78,16 +91,25 @@ public class PasskeySignInController {
         AppUser user = signIns.passkey(passkey.userId(), passkey.id(), client);
         Sessions.signIn(user, request, response, contexts);
         String session = request.getSession().getId();
+
         if (user.state() == UserState.ACTIVE) {
             unlockMethods.unlockAtSignIn(passkey, session, prf, client);
         }
-        return SessionResponse.of(user, current, users, loginMethods, admins,
-            addresses.pending(user.id()).orElse(null), unlockMethods.state(user.id(), session));
+
+        return SessionResponse.of(
+                user,
+                current,
+                users,
+                loginMethods,
+                admins,
+                addresses.pending(user.id()).orElse(null),
+                unlockMethods.state(user.id(), session));
     }
 
     private void requireOn() {
         if (loginMethods.find(LoginMethod.PASSKEY_SLUG).filter(LoginMethod::enabled).isEmpty()) {
-            throw new SignInRefusedException(SignInRefusedException.Reason.METHOD_OFF, "passkey sign-in is off");
+            throw new SignInRefusedException(
+                    SignInRefusedException.Reason.METHOD_OFF, "passkey sign-in is off");
         }
     }
 }

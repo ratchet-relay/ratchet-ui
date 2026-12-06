@@ -23,11 +23,11 @@ import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 
 /**
- * ID token decoders, one per method as it stands. Spring's factory keeps a decoder per registration id
- * forever; a method whose issuer, keys or client id changed under the same slug would keep checking
- * against the old ones. Here the key holds all four. Each decoder is what Spring's factory makes (RS256,
- * the OIDC ID token checks, the standard claim types), but reads the JWKS through {@link ProviderHttp}
- * (timeouts and a size limit; Spring's factory offers no way to set them).
+ * ID token decoders, one per method as it stands. Spring's factory keeps a decoder per registration
+ * id forever; a method whose issuer, keys or client id changed under the same slug would keep
+ * checking against the old ones. Here the key holds all four. Each decoder is what Spring's factory
+ * makes (RS256, the OIDC ID token checks, the standard claim types), but reads the JWKS through
+ * {@link ProviderHttp} (timeouts and a size limit; Spring's factory offers no way to set them).
  */
 final class IdTokenDecoders implements JwtDecoderFactory<ClientRegistration> {
 
@@ -35,33 +35,57 @@ final class IdTokenDecoders implements JwtDecoderFactory<ClientRegistration> {
 
     @Override
     public JwtDecoder createDecoder(ClientRegistration registration) {
-        String key = registration.getRegistrationId() + "\n" + registration.getProviderDetails().getIssuerUri() + "\n"
-            + registration.getProviderDetails().getJwkSetUri() + "\n" + registration.getClientId();
+        String key =
+                registration.getRegistrationId()
+                        + "\n"
+                        + registration.getProviderDetails().getIssuerUri()
+                        + "\n"
+                        + registration.getProviderDetails().getJwkSetUri()
+                        + "\n"
+                        + registration.getClientId();
         return decoders.computeIfAbsent(key, k -> decoder(registration));
     }
 
     private static JwtDecoder decoder(ClientRegistration registration) {
         String jwkSetUri = registration.getProviderDetails().getJwkSetUri();
+
         if (jwkSetUri == null || jwkSetUri.isBlank()) {
-            throw new OAuth2AuthenticationException(new OAuth2Error("missing_signature_verifier",
-                "no JWK set URI for the login method \"" + registration.getRegistrationId() + "\"", null));
+            throw new OAuth2AuthenticationException(
+                    new OAuth2Error(
+                            "missing_signature_verifier",
+                            "no JWK set URI for the login method \""
+                                    + registration.getRegistrationId()
+                                    + "\"",
+                            null));
         }
+
         JWKSource<SecurityContext> keys;
+
         try {
-            keys = JWKSourceBuilder.create(URI.create(jwkSetUri).toURL(), ProviderHttp.jwks()).build();
+            keys =
+                    JWKSourceBuilder.create(URI.create(jwkSetUri).toURL(), ProviderHttp.jwks())
+                            .build();
         } catch (MalformedURLException | IllegalArgumentException e) {
-            throw new OAuth2AuthenticationException(new OAuth2Error("missing_signature_verifier",
-                "the JWK set URI of the login method \"" + registration.getRegistrationId() + "\" is not a URL", null));
+            throw new OAuth2AuthenticationException(
+                    new OAuth2Error(
+                            "missing_signature_verifier",
+                            "the JWK set URI of the login method \""
+                                    + registration.getRegistrationId()
+                                    + "\" is not a URL",
+                            null));
         }
+
         DefaultJWTProcessor<SecurityContext> processor = new DefaultJWTProcessor<>();
         processor.setJWSKeySelector(new JWSVerificationKeySelector<>(JWSAlgorithm.RS256, keys));
         // The claims are checked by Spring's validators below, as Spring's own builder does.
-        processor.setJWTClaimsSetVerifier((claims, context) -> {
-        });
+        processor.setJWTClaimsSetVerifier((claims, context) -> {});
         NimbusJwtDecoder decoder = new NimbusJwtDecoder(processor);
-        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(new JwtTimestampValidator(),
-            new OidcIdTokenValidator(registration)));
-        decoder.setClaimSetConverter(new ClaimTypeConverter(OidcIdTokenDecoderFactory.createDefaultClaimTypeConverters()));
+        decoder.setJwtValidator(
+                new DelegatingOAuth2TokenValidator<>(
+                        new JwtTimestampValidator(), new OidcIdTokenValidator(registration)));
+        decoder.setClaimSetConverter(
+                new ClaimTypeConverter(
+                        OidcIdTokenDecoderFactory.createDefaultClaimTypeConverters()));
         return decoder;
     }
 }

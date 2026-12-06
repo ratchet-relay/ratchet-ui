@@ -8,8 +8,8 @@ public final class UnlockState {
     private final boolean passphrase;
 
     /**
-     * @param unlocked   the session holds the user's data key
-     * @param passkeys   the user's passkeys that unlock
+     * @param unlocked the session holds the user's data key
+     * @param passkeys the user's passkeys that unlock
      * @param passphrase whether the user has a passphrase
      */
     public UnlockState(boolean unlocked, int passkeys, boolean passphrase) {
@@ -18,29 +18,42 @@ public final class UnlockState {
         this.passphrase = passphrase;
     }
 
-    /** @return whether the session holds the user's data key */
+    /**
+     * @return whether the session holds the user's data key
+     */
     public boolean unlocked() {
         return unlocked;
     }
 
-    /** @return the user's passkeys that unlock */
+    /**
+     * @return the user's passkeys that unlock
+     */
     public int passkeys() {
         return passkeys;
     }
 
-    /** @return whether the user has a passphrase */
+    /**
+     * @return whether the user has a passphrase
+     */
     public boolean passphrase() {
         return passphrase;
     }
 
-    /** @return whether the user has any method that unlocks */
+    /**
+     * @return whether the user has any method that unlocks
+     */
     public boolean hasMethod() {
         return passkeys > 0 || passphrase;
     }
 
     @Override
     public String toString() {
-        return "UnlockState{" + (unlocked ? "unlocked" : "locked") + ", " + passkeys + " passkeys"
-            + (passphrase ? ", passphrase" : "") + "}";
+        return "UnlockState{"
+                + (unlocked ? "unlocked" : "locked")
+                + ", "
+                + passkeys
+                + " passkeys"
+                + (passphrase ? ", passphrase" : "")
+                + "}";
     }
 }

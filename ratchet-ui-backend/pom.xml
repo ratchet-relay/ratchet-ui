@@ -155,6 +155,10 @@
   <build>
     <plugins>
       <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-checkstyle-plugin</artifactId>
+      </plugin>
+      <plugin>
         <!-- The SQLite driver loads a native library: allowed up front, so Java 25 neither warns nor
              (in a later release) refuses. The boot jar keeps this manifest entry. -->
         <groupId>org.apache.maven.plugins</groupId>

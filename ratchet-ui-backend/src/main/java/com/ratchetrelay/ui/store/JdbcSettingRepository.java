@@ -19,30 +19,32 @@ public final class JdbcSettingRepository implements SettingRepository {
     @Override
     public Optional<String> get(String name) {
         return database.jdbc()
-            .sql("SELECT setting_value FROM setting WHERE name = :name")
-            .param("name", name)
-            .query(String.class)
-            .optional();
+                .sql("SELECT setting_value FROM setting WHERE name = :name")
+                .param("name", name)
+                .query(String.class)
+                .optional();
     }
 
     @Override
     public Map<String, String> all() {
         Map<String, String> out = new TreeMap<>();
-        database.jdbc().sql("SELECT name, setting_value FROM setting")
-            .query(rs -> {
-                out.put(rs.getString("name"), rs.getString("setting_value"));
-            });
+        database.jdbc()
+                .sql("SELECT name, setting_value FROM setting")
+                .query(rs -> {
+                    out.put(rs.getString("name"), rs.getString("setting_value"));
+                });
         return out;
     }
 
     @Override
     public void put(String name, String value) {
         database.jdbc()
-            .sql("INSERT INTO setting (name, setting_value) VALUES (:name, :value) "
-                + "ON CONFLICT (name) DO UPDATE SET setting_value = excluded.setting_value")
-            .param("name", name)
-            .param("value", value)
-            .update();
+                .sql(
+                        "INSERT INTO setting (name, setting_value) VALUES (:name, :value) "
+                                + "ON CONFLICT (name) DO UPDATE SET setting_value = excluded.setting_value")
+                .param("name", name)
+                .param("value", value)
+                .update();
     }
 
     @Override

@@ -16,8 +16,12 @@ import org.springframework.core.env.Environment;
 public class MailConfiguration {
 
     @Bean
-    MailSettings mailSettings(Environment environment, Database database, SettingRepository settings, Keyring keyring,
-                              AuditLog audit) {
+    MailSettings mailSettings(
+            Environment environment,
+            Database database,
+            SettingRepository settings,
+            Keyring keyring,
+            AuditLog audit) {
         return new StoredMailSettings(environment, database, settings, keyring, audit);
     }
 
@@ -37,8 +41,13 @@ public class MailConfiguration {
     }
 
     @Bean
-    MailSetup mailSetup(MailSettings settings, SmtpClient smtp, SetupService setup, AuditLog audit, Clock clock,
-                        SecureRandom random) {
+    MailSetup mailSetup(
+            MailSettings settings,
+            SmtpClient smtp,
+            SetupService setup,
+            AuditLog audit,
+            Clock clock,
+            SecureRandom random) {
         return new DefaultMailSetup(settings, smtp, setup, audit, clock, random);
     }
 }

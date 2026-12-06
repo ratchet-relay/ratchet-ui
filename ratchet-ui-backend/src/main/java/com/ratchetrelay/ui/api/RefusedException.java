@@ -3,11 +3,13 @@ package com.ratchetrelay.ui.api;
 import java.io.Serial;
 import java.util.Locale;
 
-/** A request the application refuses: bad input, nothing there, a clash, a value set by a preset, a wrong state. */
+/**
+ * A request the application refuses: bad input, nothing there, a clash, a value set by a preset, a
+ * wrong state.
+ */
 public final class RefusedException extends RuntimeException {
 
-    @Serial
-    private static final long serialVersionUID = 1L;
+    @Serial private static final long serialVersionUID = 1L;
 
     /** Why; each maps to an HTTP status. */
     public enum Reason {
@@ -19,7 +21,10 @@ public final class RefusedException extends RuntimeException {
         EXISTS,
         /** A property or environment variable sets this; the UI does not change it (409). */
         PRESET,
-        /** The target is not in a state that allows this, such as approving a user who is not pending (409). */
+        /**
+         * The target is not in a state that allows this, such as approving a user who is not
+         * pending (409).
+         */
         STATE,
         /** An admin may not do this to their own account (409). */
         SELF,
@@ -43,7 +48,10 @@ public final class RefusedException extends RuntimeException {
         LAST_UNLOCK_METHOD,
         /** The PRF output or passphrase does not unlock: one answer for both (400). */
         UNLOCK_FAILED,
-        /** A passkey's answer does not check out: challenge, origin, signature, flags, or another user's (400). */
+        /**
+         * A passkey's answer does not check out: challenge, origin, signature, flags, or another
+         * user's (400).
+         */
         WEBAUTHN_FAILED,
         /** An uploaded certificate or key cannot be used (400). */
         CERTIFICATE_INVALID,
@@ -59,14 +67,19 @@ public final class RefusedException extends RuntimeException {
         NO_CERTIFICATE,
         /** The user's certificate is not proven admin on {@code *} on the cluster (403). */
         NOT_ADMIN,
-        /** The TLS handshake with the cluster failed: it refused the certificate, or its own did not check (422). */
+        /**
+         * The TLS handshake with the cluster failed: it refused the certificate, or its own did not
+         * check (422).
+         */
         TLS_REFUSED,
         /** No node of the cluster could be reached (502). */
         CONNECTION_FAILED,
         /** The cluster did not answer in time (504). */
         TIMEOUT;
 
-        /** @return the form in problem details, lower case */
+        /**
+         * @return the form in problem details, lower case
+         */
         public String id() {
             return name().toLowerCase(Locale.ROOT).replace('_', '-');
         }
@@ -75,7 +88,7 @@ public final class RefusedException extends RuntimeException {
     private final Reason reason;
 
     /**
-     * @param reason  why
+     * @param reason why
      * @param message what to tell the caller; never a secret
      */
     public RefusedException(Reason reason, String message) {
@@ -83,7 +96,9 @@ public final class RefusedException extends RuntimeException {
         this.reason = reason;
     }
 
-    /** @return why */
+    /**
+     * @return why
+     */
     public Reason reason() {
         return reason;
     }

@@ -1,12 +1,12 @@
 package com.ratchetrelay.ui.user;
 
 import com.ratchetrelay.ui.audit.AuditLog;
+import com.ratchetrelay.ui.crypto.Keyring;
+import com.ratchetrelay.ui.crypto.PassphraseKdf;
 import com.ratchetrelay.ui.mail.Mailer;
 import com.ratchetrelay.ui.setup.SetupService;
 import com.ratchetrelay.ui.store.Database;
 import com.ratchetrelay.ui.store.EmailTokenRepository;
-import com.ratchetrelay.ui.crypto.Keyring;
-import com.ratchetrelay.ui.crypto.PassphraseKdf;
 import com.ratchetrelay.ui.store.SettingRepository;
 import com.ratchetrelay.ui.store.UnlockMethodRepository;
 import com.ratchetrelay.ui.store.UserCertRepository;
@@ -25,8 +25,11 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 public class UserConfiguration {
 
     @Bean
-    RegistrationSettings registrationSettings(Environment environment, Database database, SettingRepository settings,
-                                              AuditLog audit) {
+    RegistrationSettings registrationSettings(
+            Environment environment,
+            Database database,
+            SettingRepository settings,
+            AuditLog audit) {
         return new StoredRegistrationSettings(environment, database, settings, audit);
     }
 
@@ -37,40 +40,71 @@ public class UserConfiguration {
     }
 
     @Bean
-    SignIns signIns(Database database, UserRepository users, RegistrationSettings registration,
-                    PasswordEncoder encoder, AuditLog audit, Clock clock) {
+    SignIns signIns(
+            Database database,
+            UserRepository users,
+            RegistrationSettings registration,
+            PasswordEncoder encoder,
+            AuditLog audit,
+            Clock clock) {
         return new DefaultSignIns(database, users, registration, encoder, audit, clock);
     }
 
     @Bean
-    EmailAddresses emailAddresses(Database database, UserRepository users, EmailTokenRepository tokens,
-                                  SignIns signIns, Mailer mailer, SetupService setup, AuditLog audit, Clock clock,
-                                  SecureRandom random) {
-        return new DefaultEmailAddresses(database, users, tokens, signIns, mailer, setup, audit, clock, random);
+    EmailAddresses emailAddresses(
+            Database database,
+            UserRepository users,
+            EmailTokenRepository tokens,
+            SignIns signIns,
+            Mailer mailer,
+            SetupService setup,
+            AuditLog audit,
+            Clock clock,
+            SecureRandom random) {
+        return new DefaultEmailAddresses(
+                database, users, tokens, signIns, mailer, setup, audit, clock, random);
     }
 
     @Bean
-    PasswordResets passwordResets(Database database, UserRepository users, EmailTokenRepository tokens,
-                                  PasswordEncoder encoder, Mailer mailer, SetupService setup, AuditLog audit,
-                                  Clock clock, SecureRandom random, ApplicationEventPublisher events) {
-        return new DefaultPasswordResets(database, users, tokens, encoder, mailer, setup, audit, clock, random, events);
+    PasswordResets passwordResets(
+            Database database,
+            UserRepository users,
+            EmailTokenRepository tokens,
+            PasswordEncoder encoder,
+            Mailer mailer,
+            SetupService setup,
+            AuditLog audit,
+            Clock clock,
+            SecureRandom random,
+            ApplicationEventPublisher events) {
+        return new DefaultPasswordResets(
+                database, users, tokens, encoder, mailer, setup, audit, clock, random, events);
     }
 
     @Bean
-    EmailTokenCleanup emailTokenCleanup(EmailTokenRepository tokens, Database database, SetupService setup,
-                                        Clock clock) {
+    EmailTokenCleanup emailTokenCleanup(
+            EmailTokenRepository tokens, Database database, SetupService setup, Clock clock) {
         return new EmailTokenCleanup(tokens, database, setup, clock);
     }
 
     @Bean
-    UserAdmin userAdmin(Database database, UserRepository users, PasswordEncoder encoder, AuditLog audit, Clock clock,
-                        ApplicationEventPublisher events) {
+    UserAdmin userAdmin(
+            Database database,
+            UserRepository users,
+            PasswordEncoder encoder,
+            AuditLog audit,
+            Clock clock,
+            ApplicationEventPublisher events) {
         return new DefaultUserAdmin(database, users, encoder, audit, clock, events);
     }
 
     @Bean
-    PasskeyRelyingParty passkeyRelyingParty(SetupService setup, UnlockMethodRepository methods,
-                                            SettingRepository settings, Clock clock, SecureRandom random) {
+    PasskeyRelyingParty passkeyRelyingParty(
+            SetupService setup,
+            UnlockMethodRepository methods,
+            SettingRepository settings,
+            Clock clock,
+            SecureRandom random) {
         return new SpringPasskeyRelyingParty(setup, methods, settings, clock, random);
     }
 
@@ -86,18 +120,39 @@ public class UserConfiguration {
     }
 
     @Bean
-    UnlockMethods unlockMethods(Database database, UnlockMethodRepository methods, UserRepository users,
-                                PasskeyRelyingParty relyingParty, UnlockedKeys keys, Keyring keyring,
-                                PassphraseKdf kdf, PasswordEncoder encoder, AuditLog audit, Clock clock,
-                                SecureRandom random, UserCertRepository certificates,
-                                ApplicationEventPublisher events) {
-        return new DefaultUnlockMethods(database, methods, users, relyingParty, keys, keyring, kdf, encoder, audit,
-            clock, random, certificates, events);
+    UnlockMethods unlockMethods(
+            Database database,
+            UnlockMethodRepository methods,
+            UserRepository users,
+            PasskeyRelyingParty relyingParty,
+            UnlockedKeys keys,
+            Keyring keyring,
+            PassphraseKdf kdf,
+            PasswordEncoder encoder,
+            AuditLog audit,
+            Clock clock,
+            SecureRandom random,
+            UserCertRepository certificates,
+            ApplicationEventPublisher events) {
+        return new DefaultUnlockMethods(
+                database,
+                methods,
+                users,
+                relyingParty,
+                keys,
+                keyring,
+                kdf,
+                encoder,
+                audit,
+                clock,
+                random,
+                certificates,
+                events);
     }
 
     @Bean
-    PendingPasskeyCleanup pendingPasskeyCleanup(UnlockMethodRepository methods, Database database,
-                                                SetupService setup, Clock clock) {
+    PendingPasskeyCleanup pendingPasskeyCleanup(
+            UnlockMethodRepository methods, Database database, SetupService setup, Clock clock) {
         return new PendingPasskeyCleanup(methods, database, setup, clock);
     }
 }

@@ -3,8 +3,8 @@ package com.ratchetrelay.ui.setup;
 import java.util.Optional;
 
 /**
- * Whether recovery offers to clear the UI admins by default (wizard step 7). The property
- * {@code ratchet.ui.recovery.clear-admins-default} wins. Changes are audited.
+ * Whether recovery offers to clear the UI admins by default (wizard step 7). The property {@code
+ * ratchet.ui.recovery.clear-admins-default} wins. Changes are audited.
  */
 public interface RecoverySettings {
 

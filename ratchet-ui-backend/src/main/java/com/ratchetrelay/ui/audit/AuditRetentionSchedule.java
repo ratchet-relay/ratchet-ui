@@ -6,7 +6,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 
-/** Runs {@link AuditRetention#deleteExpired()} a minute after start, then once a day, once setup is finished. */
+/**
+ * Runs {@link AuditRetention#deleteExpired()} a minute after start, then once a day, once setup is
+ * finished.
+ */
 final class AuditRetentionSchedule {
 
     private static final Logger LOG = LoggerFactory.getLogger(AuditRetentionSchedule.class);
@@ -24,10 +27,15 @@ final class AuditRetentionSchedule {
         if (!setup.isDone()) {
             return;
         }
+
         try {
             int deleted = retention.deleteExpired();
+
             if (deleted > 0) {
-                LOG.info("Audit retention: {} events older than {} days deleted", deleted, retention.days());
+                LOG.info(
+                        "Audit retention: {} events older than {} days deleted",
+                        deleted,
+                        retention.days());
             }
         } catch (RuntimeException e) {
             LOG.warn("Audit retention: the delete failed; it runs again tomorrow", e);

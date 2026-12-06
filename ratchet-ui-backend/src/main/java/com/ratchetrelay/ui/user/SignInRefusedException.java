@@ -7,8 +7,7 @@ import java.util.Optional;
 /** A sign-in or registration refused. The message is for the user; never a secret. */
 public final class SignInRefusedException extends RuntimeException {
 
-    @Serial
-    private static final long serialVersionUID = 1L;
+    @Serial private static final long serialVersionUID = 1L;
 
     /** Why; the web layer maps each to an HTTP status or a redirect reason. */
     public enum Reason {
@@ -27,7 +26,9 @@ public final class SignInRefusedException extends RuntimeException {
         /** The login method is off (403). */
         METHOD_OFF;
 
-        /** @return the form in problem details and redirects, lower case with {@code -} */
+        /**
+         * @return the form in problem details and redirects, lower case with {@code -}
+         */
         public String id() {
             return name().toLowerCase(Locale.ROOT).replace('_', '-');
         }
@@ -37,7 +38,7 @@ public final class SignInRefusedException extends RuntimeException {
     private final Long userId;
 
     /**
-     * @param reason  why
+     * @param reason why
      * @param message what to tell the user; never a secret
      */
     public SignInRefusedException(Reason reason, String message) {
@@ -50,12 +51,16 @@ public final class SignInRefusedException extends RuntimeException {
         this.userId = userId;
     }
 
-    /** @return the user refused, when known */
+    /**
+     * @return the user refused, when known
+     */
     Optional<Long> userId() {
         return Optional.ofNullable(userId);
     }
 
-    /** @return why */
+    /**
+     * @return why
+     */
     public Reason reason() {
         return reason;
     }

@@ -6,7 +6,10 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
-/** A cluster entry as stored: its id, mode, the checked definition (identity always set), and who and when. */
+/**
+ * A cluster entry as stored: its id, mode, the checked definition (identity always set), and who
+ * and when.
+ */
 public final class Cluster {
 
     private final long id;
@@ -33,64 +36,96 @@ public final class Cluster {
         this.updatedAt = Objects.requireNonNull(b.updatedAt, "updatedAt");
     }
 
-    /** @return a builder */
+    /**
+     * @return a builder
+     */
     public static Builder builder() {
         return new Builder();
     }
 
-    /** @return a builder holding this cluster's values */
+    /**
+     * @return a builder holding this cluster's values
+     */
     public Builder toBuilder() {
-        return new Builder().id(id).name(name).mode(mode).nodes(nodes).serverCa(serverCa)
-            .serverIdentity(serverIdentity).addressMap(addressMap).createdBy(createdBy).createdAt(createdAt)
-            .updatedAt(updatedAt);
+        return new Builder()
+                .id(id)
+                .name(name)
+                .mode(mode)
+                .nodes(nodes)
+                .serverCa(serverCa)
+                .serverIdentity(serverIdentity)
+                .addressMap(addressMap)
+                .createdBy(createdBy)
+                .createdAt(createdAt)
+                .updatedAt(updatedAt);
     }
 
-    /** @return the id; 0 before it is stored */
+    /**
+     * @return the id; 0 before it is stored
+     */
     public long id() {
         return id;
     }
 
-    /** @return the name */
+    /**
+     * @return the name
+     */
     public String name() {
         return name;
     }
 
-    /** @return the mode */
+    /**
+     * @return the mode
+     */
     public ClusterMode mode() {
         return mode;
     }
 
-    /** @return the nodes, {@code host:port}, in order */
+    /**
+     * @return the nodes, {@code host:port}, in order
+     */
     public List<String> nodes() {
         return nodes;
     }
 
-    /** @return the server CA, PEM */
+    /**
+     * @return the server CA, PEM
+     */
     public String serverCa() {
         return serverCa;
     }
 
-    /** @return the identity a node must present, a SPIFFE pattern */
+    /**
+     * @return the identity a node must present, a SPIFFE pattern
+     */
     public String serverIdentity() {
         return serverIdentity;
     }
 
-    /** @return the address map */
+    /**
+     * @return the address map
+     */
     public List<AddressMapping> addressMap() {
         return addressMap;
     }
 
-    /** @return the user who added it, empty once that user is gone */
+    /**
+     * @return the user who added it, empty once that user is gone
+     */
     public Optional<Long> createdBy() {
         return Optional.ofNullable(createdBy);
     }
 
-    /** @return when it was added */
+    /**
+     * @return when it was added
+     */
     public Instant createdAt() {
         return createdAt;
     }
 
-    /** @return when it last changed */
+    /**
+     * @return when it last changed
+     */
     public Instant updatedAt() {
         return updatedAt;
     }
@@ -114,8 +149,7 @@ public final class Cluster {
         private Instant createdAt;
         private Instant updatedAt;
 
-        private Builder() {
-        }
+        private Builder() {}
 
         /**
          * @param value the id
@@ -207,7 +241,9 @@ public final class Cluster {
             return this;
         }
 
-        /** @return the cluster */
+        /**
+         * @return the cluster
+         */
         public Cluster build() {
             return new Cluster(this);
         }

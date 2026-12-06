@@ -21,8 +21,9 @@ class KeyWrapTest {
     void hkdfMatchesTheRfc() {
         byte[] ikm = new byte[22];
         Arrays.fill(ikm, (byte) 0x0b);
-        assertEquals("8da4e775a563c18f715f802a063c5a31b8a11f5c5ee1879ec3454e5f3c738d2d9d201395faa4b61a96c8",
-            HEX.formatHex(KeyWrap.hkdf(ikm, new byte[0], 42)));
+        assertEquals(
+                "8da4e775a563c18f715f802a063c5a31b8a11f5c5ee1879ec3454e5f3c738d2d9d201395faa4b61a96c8",
+                HEX.formatHex(KeyWrap.hkdf(ikm, new byte[0], 42)));
     }
 
     /** RFC 5869, test case 1: with a salt and info. */
@@ -30,9 +31,14 @@ class KeyWrapTest {
     void hkdfWithSaltMatchesTheRfc() {
         byte[] ikm = new byte[22];
         Arrays.fill(ikm, (byte) 0x0b);
-        assertEquals("3cb25f25faacd57a90434f64d0362f2a2d2d0a90cf1a5a4c5db02d56ecc4c5bf34007208d5b887185865",
-            HEX.formatHex(KeyWrap.hkdf(HEX.parseHex("000102030405060708090a0b0c"), ikm,
-                HEX.parseHex("f0f1f2f3f4f5f6f7f8f9"), 42)));
+        assertEquals(
+                "3cb25f25faacd57a90434f64d0362f2a2d2d0a90cf1a5a4c5db02d56ecc4c5bf34007208d5b887185865",
+                HEX.formatHex(
+                        KeyWrap.hkdf(
+                                HEX.parseHex("000102030405060708090a0b0c"),
+                                ikm,
+                                HEX.parseHex("f0f1f2f3f4f5f6f7f8f9"),
+                                42)));
     }
 
     @Test
@@ -53,17 +59,31 @@ class KeyWrapTest {
         byte[] unlockKey = KeyWrap.newDataKey(RANDOM);
         byte[] wrapped = KeyWrap.wrap(unlockKey, dataKey, "data-key|user:1|passphrase", RANDOM);
         assertEquals(12 + 32 + 16, wrapped.length);
-        assertArrayEquals(dataKey, KeyWrap.unwrap(unlockKey, wrapped, "data-key|user:1|passphrase"));
-        assertFalse(Arrays.equals(wrapped, KeyWrap.wrap(unlockKey, dataKey, "data-key|user:1|passphrase", RANDOM)),
-            "a new nonce each time");
+        assertArrayEquals(
+                dataKey, KeyWrap.unwrap(unlockKey, wrapped, "data-key|user:1|passphrase"));
+        assertFalse(
+                Arrays.equals(
+                        wrapped,
+                        KeyWrap.wrap(unlockKey, dataKey, "data-key|user:1|passphrase", RANDOM)),
+                "a new nonce each time");
 
-        CryptoException wrongKey = assertThrows(CryptoException.class,
-            () -> KeyWrap.unwrap(KeyWrap.newDataKey(RANDOM), wrapped, "data-key|user:1|passphrase"));
+        CryptoException wrongKey =
+                assertThrows(
+                        CryptoException.class,
+                        () ->
+                                KeyWrap.unwrap(
+                                        KeyWrap.newDataKey(RANDOM),
+                                        wrapped,
+                                        "data-key|user:1|passphrase"));
         assertEquals("the wrapped value does not open with this key", wrongKey.getMessage());
-        assertThrows(CryptoException.class, () -> KeyWrap.unwrap(unlockKey, wrapped, "data-key|user:2|passphrase"));
+        assertThrows(
+                CryptoException.class,
+                () -> KeyWrap.unwrap(unlockKey, wrapped, "data-key|user:2|passphrase"));
         byte[] changed = wrapped.clone();
         changed[20] ^= 1;
-        assertThrows(CryptoException.class, () -> KeyWrap.unwrap(unlockKey, changed, "data-key|user:1|passphrase"));
+        assertThrows(
+                CryptoException.class,
+                () -> KeyWrap.unwrap(unlockKey, changed, "data-key|user:1|passphrase"));
         assertThrows(CryptoException.class, () -> KeyWrap.unwrap(unlockKey, new byte[10], "x"));
         assertThrows(CryptoException.class, () -> KeyWrap.wrap(new byte[16], dataKey, "x", RANDOM));
     }

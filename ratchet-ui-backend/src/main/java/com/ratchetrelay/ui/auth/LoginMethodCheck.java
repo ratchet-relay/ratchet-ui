@@ -29,17 +29,23 @@ public final class LoginMethodCheck {
         return new LoginMethodCheck(problem, null);
     }
 
-    /** @return true when it passed */
+    /**
+     * @return true when it passed
+     */
     public boolean isOk() {
         return problem == null;
     }
 
-    /** @return what is wrong */
+    /**
+     * @return what is wrong
+     */
     public Optional<String> problem() {
         return Optional.ofNullable(problem);
     }
 
-    /** @return the OIDC provider, for OIDC methods that passed */
+    /**
+     * @return the OIDC provider, for OIDC methods that passed
+     */
     public Optional<OidcProvider> provider() {
         return Optional.ofNullable(provider);
     }

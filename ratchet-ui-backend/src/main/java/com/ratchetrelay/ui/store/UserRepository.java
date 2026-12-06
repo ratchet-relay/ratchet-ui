@@ -11,9 +11,10 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * The {@code app_user}, {@code user_login} and {@code local_credential} tables. E-mail addresses and
- * user names come in their stored form (lower case). Writes that break a unique rule (a second user with
- * the same e-mail, a login or user name taken) throw Spring's {@code DuplicateKeyException}.
+ * The {@code app_user}, {@code user_login} and {@code local_credential} tables. E-mail addresses
+ * and user names come in their stored form (lower case). Writes that break a unique rule (a second
+ * user with the same e-mail, a login or user name taken) throw Spring's {@code
+ * DuplicateKeyException}.
  */
 public interface UserRepository {
 
@@ -36,7 +37,7 @@ public interface UserRepository {
      * The user a login leads to.
      *
      * @param provider the identity's namespace
-     * @param subject  the provider's id of the user
+     * @param subject the provider's id of the user
      * @return the user
      */
     Optional<AppUser> findByLogin(String provider, String subject);
@@ -60,9 +61,9 @@ public interface UserRepository {
     /**
      * Users in id order, a page at a time.
      *
-     * @param state   only users in this state, or null for all
+     * @param state only users in this state, or null for all
      * @param afterId only ids above this one, or null from the start
-     * @param limit   at most this many
+     * @param limit at most this many
      * @return the users
      */
     List<AppUser> list(UserState state, Long afterId, int limit);
@@ -102,52 +103,53 @@ public interface UserRepository {
     /**
      * Makes a user.
      *
-     * @param displayName   the name shown
-     * @param email         the e-mail, stored form, or null
+     * @param displayName the name shown
+     * @param email the e-mail, stored form, or null
      * @param emailVerified whether it is verified
-     * @param state         the state
-     * @param at            now
+     * @param state the state
+     * @param at now
      * @return the user
      */
-    AppUser create(String displayName, String email, boolean emailVerified, UserState state, Instant at);
+    AppUser create(
+            String displayName, String email, boolean emailVerified, UserState state, Instant at);
 
     /**
      * Adds a login to a user.
      *
-     * @param userId   the user
-     * @param method   the login method's slug
+     * @param userId the user
+     * @param method the login method's slug
      * @param provider the identity's namespace
-     * @param subject  the provider's id of the user
-     * @param at       now
+     * @param subject the provider's id of the user
+     * @param at now
      */
     void addLogin(long userId, String method, String provider, String subject, Instant at);
 
     /**
      * Adds a local account to a user.
      *
-     * @param userId       the user
-     * @param userName     the user name, stored form
+     * @param userId the user
+     * @param userName the user name, stored form
      * @param passwordHash the hash
-     * @param at           now
+     * @param at now
      */
     void addCredential(long userId, String userName, String passwordHash, Instant at);
 
     /**
      * Replaces a password hash (a rehash at sign-in, or a new password).
      *
-     * @param userId       the user
+     * @param userId the user
      * @param passwordHash the hash
-     * @param at           now
+     * @param at now
      */
     void setPasswordHash(long userId, String passwordHash, Instant at);
 
     /**
      * Sets a new password, and deletes the user's password reset links (a new password ends them).
      *
-     * @param userId       the user
+     * @param userId the user
      * @param passwordHash the hash
-     * @param mustChange   whether the user must set another at the next sign-in
-     * @param at           now
+     * @param mustChange whether the user must set another at the next sign-in
+     * @param at now
      * @return false when the user has no local account
      */
     boolean setPassword(long userId, String passwordHash, boolean mustChange, Instant at);
@@ -171,10 +173,10 @@ public interface UserRepository {
     /**
      * Makes a user active, recording who approved it when nobody had.
      *
-     * @param id   the user
+     * @param id the user
      * @param from the state it must be in
-     * @param by   the admin
-     * @param at   now
+     * @param by the admin
+     * @param at now
      * @return false when the user is gone or not in {@code from}
      */
     boolean activate(long id, UserState from, long by, Instant at);
@@ -198,9 +200,9 @@ public interface UserRepository {
     /**
      * Updates what the provider says about a user.
      *
-     * @param id            the user
-     * @param displayName   the name shown
-     * @param email         the e-mail, stored form, or null
+     * @param id the user
+     * @param displayName the name shown
+     * @param email the e-mail, stored form, or null
      * @param emailVerified whether it is verified
      */
     void updateProfile(long id, String displayName, String email, boolean emailVerified);
@@ -217,8 +219,8 @@ public interface UserRepository {
      * Records a login's use.
      *
      * @param provider the identity's namespace
-     * @param subject  the provider's id of the user
-     * @param at       now
+     * @param subject the provider's id of the user
+     * @param at now
      */
     void loginUsed(String provider, String subject, Instant at);
 }

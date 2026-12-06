@@ -10,10 +10,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * While setup is not finished, every {@code /api} path but {@code /api/setup}, {@code /api/auth} and
- * {@code /api/session} (signing in, for step 9) answers 503. The app's static files are served, so the
- * browser can show the wizard. Part of the security filter chain, not a
- * bean (a bean would also be registered as a plain servlet filter).
+ * While setup is not finished, every {@code /api} path but {@code /api/setup}, {@code /api/auth}
+ * and {@code /api/session} (signing in, for step 9) answers 503. The app's static files are served,
+ * so the browser can show the wizard. Part of the security filter chain, not a bean (a bean would
+ * also be registered as a plain servlet filter).
  */
 public final class SetupModeFilter extends OncePerRequestFilter {
 
@@ -27,15 +27,21 @@ public final class SetupModeFilter extends OncePerRequestFilter {
     }
 
     @Override
-    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
-        throws ServletException, IOException {
+    protected void doFilterInternal(
+            HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+            throws ServletException, IOException {
         String path = request.getRequestURI().substring(request.getContextPath().length());
         boolean api = path.equals("/api") || path.startsWith("/api/");
-        boolean open = under(path, "/api/setup") || under(path, "/api/auth") || under(path, "/api/session");
+        boolean open =
+                under(path, "/api/setup")
+                        || under(path, "/api/auth")
+                        || under(path, "/api/session");
+
         if (api && !open && !setup.isDone()) {
             Problems.write(response, HttpStatus.SERVICE_UNAVAILABLE, "setup is not finished");
             return;
         }
+
         chain.doFilter(request, response);
     }
 

@@ -6,6 +6,7 @@ A web UI to manage Ratchet Server (`~/projects/ratchet-relay/ratchet-server`), u
 
 A Maven multi-module build. The root `pom.xml` is `ratchet-ui-parent` (plugin versions, Java release, shared rules). Modules, in build order:
 
+- `ratchet-ui-build/`: the project's own Checkstyle checks and their configuration (`checks.xml`), used by the backend's build; never deployed. A build of one module needs `-am` (for example `-pl ratchet-ui-backend -am`), or the checks come from the local Maven repository: missing on a fresh machine, out of date after a check changes.
 - `ratchet-ui-frontend/`: the single-page app, built with Vite and npm through the Maven build; packaged as a jar holding the built files under `META-INF/resources/`.
 - `ratchet-ui-backend/`: the Spring Boot application (package `com.ratchetrelay.ui`). Depends on the frontend jar, so the one boot jar serves the app.
 - `ratchet-ui-e2e/`: browser tests against the packaged jar; never deployed.
@@ -22,7 +23,10 @@ The backend talks to Ratchet servers only through the Java SDK (`com.ratchetrela
 ## Code rules
 
 - Java 25 (`maven.compiler.release` 25), Spring Boot 4.2, Maven.
-- Never use `var`. Write every type.
+- Never use `var`. Write every type. Checkstyle enforces it.
+- Format: Google Java format with 4-space indents (google-java-format, AOSP style, through Spotless). `./mvnw spotless:apply` fixes; `verify` fails on unformatted code.
+- No blank line between a comment (Javadoc, block or `//`) and the code it describes.
+- A control structure statement (`if`, `switch`, `for`, `while`, `do`, `try`, `synchronized`) has a blank line before and after it, unless it starts or ends its block. An `if`/`else` chain, `try`/`catch`/`finally` and `do`/`while` count as one; a comment above a structure goes with it, so the blank line goes above the comment. These two rules are checked by Checkstyle (`ratchet-ui-build`); nothing fixes them for you.
 - Services are interfaces; values are final classes. Builders are nested final classes. The one exception: REST request and response bodies are records.
 - Unchecked exceptions only.
 - Storage through JDBC (`JdbcClient`) and Flyway; no JPA. SQL must run on both SQLite and PostgreSQL; a database-specific migration only where unavoidable.

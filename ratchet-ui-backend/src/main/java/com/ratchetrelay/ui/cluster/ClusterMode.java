@@ -6,10 +6,14 @@ import java.util.Locale;
 public enum ClusterMode {
     /** Each user uploads a certificate and key; the key is wrapped by the user's unlock. */
     UPLOADED,
-    /** The UI issues short-lived session certificates under an intermediate CA (a later version). */
+    /**
+     * The UI issues short-lived session certificates under an intermediate CA (a later version).
+     */
     ISSUED;
 
-    /** @return the stored and sent form, lower case */
+    /**
+     * @return the stored and sent form, lower case
+     */
     public String id() {
         return name().toLowerCase(Locale.ROOT);
     }
@@ -27,6 +31,7 @@ public enum ClusterMode {
                 return m;
             }
         }
+
         throw new IllegalArgumentException("no cluster mode " + id);
     }
 }

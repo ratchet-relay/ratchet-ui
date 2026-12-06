@@ -20,8 +20,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Registrations and users, for UI admins ({@code /api/admin} needs {@link Authorities#ADMIN}). Errors:
- * {@code not-found} 404; {@code state}, {@code self}, {@code no-local-account} 409; {@code invalid} 400.
+ * Registrations and users, for UI admins ({@code /api/admin} needs {@link Authorities#ADMIN}).
+ * Errors: {@code not-found} 404; {@code state}, {@code self}, {@code no-local-account} 409; {@code
+ * invalid} 400.
  */
 @RestController
 @RequestMapping("/api/admin")
@@ -63,16 +64,21 @@ public class AdminUserController {
      * @param after ids above this one
      */
     @GetMapping("/users")
-    Page<UserView> users(@RequestParam(required = false) String state, @RequestParam(required = false) String after) {
+    Page<UserView> users(
+            @RequestParam(required = false) String state,
+            @RequestParam(required = false) String after) {
         UserState wanted;
         Long afterId;
+
         try {
             wanted = state == null || state.isBlank() ? null : UserState.fromId(state.strip());
             afterId = after == null || after.isBlank() ? null : Long.valueOf(after.strip());
         } catch (IllegalArgumentException e) {
-            throw new RefusedException(RefusedException.Reason.INVALID,
-                "state is pending, active or disabled; after is a user id");
+            throw new RefusedException(
+                    RefusedException.Reason.INVALID,
+                    "state is pending, active or disabled; after is a user id");
         }
+
         List<AppUser> page = admin.list(wanted, afterId);
         Long next = page.size() == UserAdmin.PAGE ? page.get(page.size() - 1).id() : null;
         return new Page<>(views(page), next);
@@ -92,8 +98,10 @@ public class AdminUserController {
 
     /** Sets a user's local password; the user must change it before anything else. */
     @PutMapping("/users/{id}/password")
-    ResponseEntity<Void> setPassword(@PathVariable long id, @RequestBody PasswordSetRequest body,
-                                     Authentication authentication) {
+    ResponseEntity<Void> setPassword(
+            @PathVariable long id,
+            @RequestBody PasswordSetRequest body,
+            Authentication authentication) {
         admin.setPassword(id, body.password(), adminId(authentication));
         return ResponseEntity.noContent().build();
     }
@@ -104,9 +112,11 @@ public class AdminUserController {
 
     private List<UserView> views(List<AppUser> list) {
         List<UserView> out = new ArrayList<>();
+
         for (AppUser u : list) {
             out.add(view(u));
         }
+
         return out;
     }
 

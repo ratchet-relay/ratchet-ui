@@ -17,7 +17,9 @@ public final class SessionLocked {
         this.sessionId = Objects.requireNonNull(sessionId, "sessionId");
     }
 
-    /** @return the session */
+    /**
+     * @return the session
+     */
     public String sessionId() {
         return sessionId;
     }

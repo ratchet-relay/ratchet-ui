@@ -38,17 +38,25 @@ public final class DefaultEmailAddresses implements EmailAddresses {
 
     /**
      * @param database the database
-     * @param users    the users
-     * @param tokens   the links sent
-     * @param signIns  checks current passwords
-     * @param mailer   sends the mails
-     * @param setup    the public URL
-     * @param audit    the audit log
-     * @param clock    the clock
-     * @param random   the source of tokens
+     * @param users the users
+     * @param tokens the links sent
+     * @param signIns checks current passwords
+     * @param mailer sends the mails
+     * @param setup the public URL
+     * @param audit the audit log
+     * @param clock the clock
+     * @param random the source of tokens
      */
-    public DefaultEmailAddresses(Database database, UserRepository users, EmailTokenRepository tokens, SignIns signIns,
-                                 Mailer mailer, SetupService setup, AuditLog audit, Clock clock, SecureRandom random) {
+    public DefaultEmailAddresses(
+            Database database,
+            UserRepository users,
+            EmailTokenRepository tokens,
+            SignIns signIns,
+            Mailer mailer,
+            SetupService setup,
+            AuditLog audit,
+            Clock clock,
+            SecureRandom random) {
         this.database = database;
         this.users = users;
         this.tokens = tokens;
@@ -64,16 +72,22 @@ public final class DefaultEmailAddresses implements EmailAddresses {
     @Override
     public Optional<String> forNewAccount(String email) {
         boolean on = mailer.isOn();
+
         if (email == null || email.isBlank()) {
             if (on) {
-                throw new RefusedException(RefusedException.Reason.INVALID,
-                    "email is needed: password resets go to it");
+                throw new RefusedException(
+                        RefusedException.Reason.INVALID,
+                        "email is needed: password resets go to it");
             }
+
             return Optional.empty();
         }
+
         if (!on) {
-            throw new RefusedException(RefusedException.Reason.INVALID, "mail is off: leave email out");
+            throw new RefusedException(
+                    RefusedException.Reason.INVALID, "mail is off: leave email out");
         }
+
         String address = address(email);
         requireFree(address, null);
         return Optional.of(address);
@@ -81,17 +95,28 @@ public final class DefaultEmailAddresses implements EmailAddresses {
 
     @Override
     public void sendConfirmation(long userId, String email) {
-        String userName = users.localUserName(userId).orElseThrow(() -> new RefusedException(
-            RefusedException.Reason.NO_LOCAL_ACCOUNT, "only local accounts give an e-mail address"));
+        String userName =
+                users.localUserName(userId)
+                        .orElseThrow(() ->
+                                new RefusedException(
+                                        RefusedException.Reason.NO_LOCAL_ACCOUNT,
+                                        "only local accounts give an e-mail address"));
         String token = LinkTokens.newToken(random);
         Instant now = clock.instant();
         database.inTransaction(() -> {
-            tokens.replace(userId, EmailTokenPurpose.CONFIRM, LinkTokens.hash(token), email, now, now.plus(LIFETIME));
-            audit.record(AuditEvent.builder("user.email-confirm-sent", AuditOutcome.OK)
-                .userId(userId)
-                .target(Long.toString(userId))
-                .detail("email-domain", AllowedDomains.domainOf(email).orElse(null))
-                .build());
+            tokens.replace(
+                    userId,
+                    EmailTokenPurpose.CONFIRM,
+                    LinkTokens.hash(token),
+                    email,
+                    now,
+                    now.plus(LIFETIME));
+            audit.record(
+                    AuditEvent.builder("user.email-confirm-sent", AuditOutcome.OK)
+                            .userId(userId)
+                            .target(Long.toString(userId))
+                            .detail("email-domain", AllowedDomains.domainOf(email).orElse(null))
+                            .build());
             return null;
         });
         mailer.queue(MailTexts.confirmEmail(publicUrl(), userId, userName, email, token));
@@ -102,12 +127,16 @@ public final class DefaultEmailAddresses implements EmailAddresses {
         if (!mailer.isOn()) {
             throw new RefusedException(RefusedException.Reason.NOT_AVAILABLE, "mail is off");
         }
+
         signIns.checkPassword(userId, currentPassword, client, CHANGE);
         String address = address(email);
         AppUser user = users.find(userId).orElseThrow();
+
         if (user.emailVerified() && user.email().filter(address::equals).isPresent()) {
-            throw new RefusedException(RefusedException.Reason.INVALID, "this is the account's address already");
+            throw new RefusedException(
+                    RefusedException.Reason.INVALID, "this is the account's address already");
         }
+
         requireFree(address, userId);
         sendConfirmation(userId, address);
         return address;
@@ -116,64 +145,91 @@ public final class DefaultEmailAddresses implements EmailAddresses {
     @Override
     public void confirm(String token, String client) {
         if (!badTokens.allowed(client)) {
-            throw new SignInRefusedException(SignInRefusedException.Reason.LIMITED, "too many bad links; wait a minute");
+            throw new SignInRefusedException(
+                    SignInRefusedException.Reason.LIMITED, "too many bad links; wait a minute");
         }
+
         Instant now = clock.instant();
-        Optional<EmailToken> found = tokens.find(LinkTokens.hash(token), EmailTokenPurpose.CONFIRM, now);
-        Optional<AppUser> user = found.flatMap(t -> users.find(t.userId()))
-            .filter(u -> u.state() != UserState.DISABLED);
+        Optional<EmailToken> found =
+                tokens.find(LinkTokens.hash(token), EmailTokenPurpose.CONFIRM, now);
+        Optional<AppUser> user =
+                found.flatMap(t -> users.find(t.userId()))
+                        .filter(u -> u.state() != UserState.DISABLED);
         Optional<String> userName = user.flatMap(u -> users.localUserName(u.id()));
+
         if (found.isEmpty() || userName.isEmpty()) {
             badTokens.failed(client);
-            audit.record(AuditEvent.builder("user.email-confirm", AuditOutcome.FAILED)
-                .userId(found.map(EmailToken::userId).orElse(null))
-                .client(client)
-                .error("unknown, used or expired link")
-                .detail("reason", RefusedException.Reason.TOKEN_INVALID.id())
-                .build());
+            audit.record(
+                    AuditEvent.builder("user.email-confirm", AuditOutcome.FAILED)
+                            .userId(found.map(EmailToken::userId).orElse(null))
+                            .client(client)
+                            .error("unknown, used or expired link")
+                            .detail("reason", RefusedException.Reason.TOKEN_INVALID.id())
+                            .build());
             throw tokenInvalid();
         }
+
         EmailToken t = found.get();
         AppUser u = user.get();
         Optional<String> old;
+
         try {
-            old = database.inTransaction(() -> {
-                if (!tokens.delete(t.id())) {
-                    throw tokenInvalid();
-                }
-                Optional<AppUser> holder = users.findByEmail(t.email()).filter(h -> h.id() != u.id());
-                if (holder.isPresent()) {
-                    AppUser other = holder.get();
-                    if (other.emailVerified()) {
-                        throw new RefusedException(RefusedException.Reason.EMAIL_TAKEN,
-                            "another account holds this address now");
-                    }
-                    users.updateProfile(other.id(), other.displayName(), null, false);
-                    audit.record(AuditEvent.builder("user.email-released", AuditOutcome.OK)
-                        .userId(other.id())
-                        .target(Long.toString(other.id()))
-                        .detail("reason", "confirmed-elsewhere")
-                        .build());
-                }
-                Optional<String> before = u.email().filter(e -> !e.equals(t.email()));
-                users.updateProfile(u.id(), u.displayName(), t.email(), true);
-                audit.record(AuditEvent.builder("user.email-confirmed", AuditOutcome.OK)
-                    .userId(u.id())
-                    .target(Long.toString(u.id()))
-                    .client(client)
-                    .detail("email-domain", AllowedDomains.domainOf(t.email()).orElse(null))
-                    .detail("replaced", Boolean.toString(before.isPresent()))
-                    .build());
-                return before;
-            });
+            old =
+                    database.inTransaction(() -> {
+                        if (!tokens.delete(t.id())) {
+                            throw tokenInvalid();
+                        }
+
+                        Optional<AppUser> holder =
+                                users.findByEmail(t.email()).filter(h -> h.id() != u.id());
+
+                        if (holder.isPresent()) {
+                            AppUser other = holder.get();
+
+                            if (other.emailVerified()) {
+                                throw new RefusedException(
+                                        RefusedException.Reason.EMAIL_TAKEN,
+                                        "another account holds this address now");
+                            }
+
+                            users.updateProfile(other.id(), other.displayName(), null, false);
+                            audit.record(
+                                    AuditEvent.builder("user.email-released", AuditOutcome.OK)
+                                            .userId(other.id())
+                                            .target(Long.toString(other.id()))
+                                            .detail("reason", "confirmed-elsewhere")
+                                            .build());
+                        }
+
+                        Optional<String> before = u.email().filter(e -> !e.equals(t.email()));
+                        users.updateProfile(u.id(), u.displayName(), t.email(), true);
+                        audit.record(
+                                AuditEvent.builder("user.email-confirmed", AuditOutcome.OK)
+                                        .userId(u.id())
+                                        .target(Long.toString(u.id()))
+                                        .client(client)
+                                        .detail(
+                                                "email-domain",
+                                                AllowedDomains.domainOf(t.email()).orElse(null))
+                                        .detail("replaced", Boolean.toString(before.isPresent()))
+                                        .build());
+                        return before;
+                    });
         } catch (DuplicateKeyException e) {
-            throw new RefusedException(RefusedException.Reason.EMAIL_TAKEN, "another account holds this address now");
+            throw new RefusedException(
+                    RefusedException.Reason.EMAIL_TAKEN, "another account holds this address now");
         } catch (RefusedException e) {
-            audit.record(AuditEvent.builder("user.email-confirm", AuditOutcome.FAILED)
-                .userId(u.id()).target(Long.toString(u.id())).client(client).error(e.getMessage())
-                .detail("reason", e.reason().id()).build());
+            audit.record(
+                    AuditEvent.builder("user.email-confirm", AuditOutcome.FAILED)
+                            .userId(u.id())
+                            .target(Long.toString(u.id()))
+                            .client(client)
+                            .error(e.getMessage())
+                            .detail("reason", e.reason().id())
+                            .build());
             throw e;
         }
+
         if (old.isPresent()) {
             mailer.queue(MailTexts.emailChanged(publicUrl(), u.id(), userName.get(), old.get()));
         }
@@ -181,19 +237,30 @@ public final class DefaultEmailAddresses implements EmailAddresses {
 
     @Override
     public Optional<String> pending(long userId) {
-        return tokens.latest(userId, EmailTokenPurpose.CONFIRM, clock.instant()).map(EmailToken::email);
+        return tokens.latest(userId, EmailTokenPurpose.CONFIRM, clock.instant())
+                .map(EmailToken::email);
     }
 
     private static String address(String email) {
-        return LocalAccountRules.mailAddress(email).orElseThrow(() -> new RefusedException(
-            RefusedException.Reason.INVALID, "email is not an address, such as alice@example.com"));
+        return LocalAccountRules.mailAddress(email)
+                .orElseThrow(() ->
+                        new RefusedException(
+                                RefusedException.Reason.INVALID,
+                                "email is not an address, such as alice@example.com"));
     }
 
-    /** Refuses an address that another user holds verified (an unverified holder gives it up at confirmation). */
+    /**
+     * Refuses an address that another user holds verified (an unverified holder gives it up at
+     * confirmation).
+     */
     private void requireFree(String address, Long userId) {
         Optional<AppUser> holder = users.findByEmail(address);
-        if (holder.isPresent() && holder.get().emailVerified() && (userId == null || holder.get().id() != userId)) {
-            throw new RefusedException(RefusedException.Reason.EMAIL_TAKEN, "another account holds this address");
+
+        if (holder.isPresent()
+                && holder.get().emailVerified()
+                && (userId == null || holder.get().id() != userId)) {
+            throw new RefusedException(
+                    RefusedException.Reason.EMAIL_TAKEN, "another account holds this address");
         }
     }
 
@@ -202,7 +269,8 @@ public final class DefaultEmailAddresses implements EmailAddresses {
     }
 
     private static RefusedException tokenInvalid() {
-        return new RefusedException(RefusedException.Reason.TOKEN_INVALID,
-            "this link does not work: it was used, replaced or is too old");
+        return new RefusedException(
+                RefusedException.Reason.TOKEN_INVALID,
+                "this link does not work: it was used, replaced or is too old");
     }
 }

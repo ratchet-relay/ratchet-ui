@@ -21,7 +21,10 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
 
-/** The client pool, with fake clients: builds, idle close, and the closes that follow sessions and changes. */
+/**
+ * The client pool, with fake clients: builds, idle close, and the closes that follow sessions and
+ * changes.
+ */
 class MemoryClientPoolTest {
 
     private final MutableClock clock = new MutableClock();
@@ -33,36 +36,50 @@ class MemoryClientPoolTest {
     void oneBuildForConcurrentCallers() throws Exception {
         CountDownLatch building = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);
-        Supplier<RatchetClient> slow = () -> {
-            building.countDown();
-            await(release);
-            return client();
-        };
+        Supplier<RatchetClient> slow =
+                () -> {
+                    building.countDown();
+                    await(release);
+                    return client();
+                };
         ExecutorService threads = Executors.newFixedThreadPool(4);
+
         try {
             List<Future<RatchetClient>> results = new ArrayList<>();
+
             for (int i = 0; i < 4; i++) {
                 results.add(threads.submit(() -> pool.use("s1", 7, 1, slow, c -> c)));
             }
+
             building.await(5, TimeUnit.SECONDS);
             Thread.sleep(50);
             release.countDown();
             RatchetClient first = results.get(0).get(5, TimeUnit.SECONDS);
+
             for (Future<RatchetClient> f : results) {
                 assertSame(first, f.get(5, TimeUnit.SECONDS));
             }
         } finally {
             threads.shutdownNow();
         }
+
         assertEquals(1, builds.get());
         assertEquals(1, pool.size());
     }
 
     @Test
     void aFailedBuildLeavesNothing() {
-        assertThrows(IllegalStateException.class, () -> pool.use("s1", 7, 1, () -> {
-            throw new IllegalStateException("cannot connect");
-        }, c -> c));
+        assertThrows(
+                IllegalStateException.class,
+                () ->
+                        pool.use(
+                                "s1",
+                                7,
+                                1,
+                                () -> {
+                                    throw new IllegalStateException("cannot connect");
+                                },
+                                c -> c));
         assertEquals(0, pool.size());
         pool.use("s1", 7, 1, this::client, c -> c);
         assertEquals(1, pool.size());
@@ -83,11 +100,16 @@ class MemoryClientPoolTest {
 
     @Test
     void notClosedWhileInUse() {
-        pool.use("s1", 7, 1, this::client, c -> {
-            clock.advance(Duration.ofMinutes(10));
-            assertEquals(0, pool.closeIdle(Duration.ofMinutes(5)));
-            return c;
-        });
+        pool.use(
+                "s1",
+                7,
+                1,
+                this::client,
+                c -> {
+                    clock.advance(Duration.ofMinutes(10));
+                    assertEquals(0, pool.closeIdle(Duration.ofMinutes(5)));
+                    return c;
+                });
         assertEquals(0, pool.closeIdle(Duration.ofMinutes(5)), "just used");
     }
 
@@ -122,20 +144,26 @@ class MemoryClientPoolTest {
 
     private RatchetClient client() {
         builds.incrementAndGet();
-        return (RatchetClient) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] {RatchetClient.class},
-            (proxy, method, args) -> {
-                if (method.getName().equals("close")) {
-                    closes.incrementAndGet();
-                    return null;
-                }
-                if (method.getName().equals("hashCode")) {
-                    return System.identityHashCode(proxy);
-                }
-                if (method.getName().equals("equals")) {
-                    return proxy == args[0];
-                }
-                return null;
-            });
+        return (RatchetClient)
+                Proxy.newProxyInstance(
+                        getClass().getClassLoader(),
+                        new Class<?>[] {RatchetClient.class},
+                        (proxy, method, args) -> {
+                            if (method.getName().equals("close")) {
+                                closes.incrementAndGet();
+                                return null;
+                            }
+
+                            if (method.getName().equals("hashCode")) {
+                                return System.identityHashCode(proxy);
+                            }
+
+                            if (method.getName().equals("equals")) {
+                                return proxy == args[0];
+                            }
+
+                            return null;
+                        });
     }
 
     private static void await(CountDownLatch latch) {

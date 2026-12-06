@@ -19,12 +19,16 @@ public final class CheckedConnection implements AutoCloseable {
         this.rights = Objects.requireNonNull(rights, "rights");
     }
 
-    /** @return the client */
+    /**
+     * @return the client
+     */
     public RatchetClient client() {
         return client;
     }
 
-    /** @return the rights */
+    /**
+     * @return the rights
+     */
     public Rights rights() {
         return rights;
     }

@@ -3,16 +3,22 @@ package com.ratchetrelay.ui.mail;
 /**
  * The {@code ratchet.ui.smtp.*} properties as bound. A record only for Spring's binder.
  *
- * @param enabled  false presets "no mail"
- * @param host     the host
- * @param port     the port
+ * @param enabled false presets "no mail"
+ * @param host the host
+ * @param port the port
  * @param security starttls, tls or none
  * @param userName the user name
  * @param password the password
- * @param from     the from address
+ * @param from the from address
  */
-record SmtpPreset(Boolean enabled, String host, Integer port, String security, String userName, String password,
-                  String from) {
+record SmtpPreset(
+        Boolean enabled,
+        String host,
+        Integer port,
+        String security,
+        String userName,
+        String password,
+        String from) {
 
     @Override
     public String toString() {

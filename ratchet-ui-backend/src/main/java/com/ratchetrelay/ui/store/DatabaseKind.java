@@ -32,6 +32,8 @@ public enum DatabaseKind {
                 return kind;
             }
         }
-        throw new IllegalArgumentException("unknown database kind \"" + id + "\": sqlite or postgresql");
+
+        throw new IllegalArgumentException(
+                "unknown database kind \"" + id + "\": sqlite or postgresql");
     }
 }

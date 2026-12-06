@@ -24,7 +24,7 @@ public interface SettingRepository {
     /**
      * Sets a setting, replacing any value.
      *
-     * @param name  the name
+     * @param name the name
      * @param value the value
      */
     void put(String name, String value);

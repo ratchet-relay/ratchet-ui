@@ -28,60 +28,87 @@ public final class CertificateInfo {
         this.keyAlgorithm = Objects.requireNonNull(b.keyAlgorithm, "keyAlgorithm");
     }
 
-    /** @return a builder */
+    /**
+     * @return a builder
+     */
     public static Builder builder() {
         return new Builder();
     }
 
-    /** @return the principal */
+    /**
+     * @return the principal
+     */
     public String spiffeId() {
         return spiffeId;
     }
 
-    /** @return the leaf's subject (RFC 2253) */
+    /**
+     * @return the leaf's subject (RFC 2253)
+     */
     public String subject() {
         return subject;
     }
 
-    /** @return the leaf's issuer (RFC 2253) */
+    /**
+     * @return the leaf's issuer (RFC 2253)
+     */
     public String issuer() {
         return issuer;
     }
 
-    /** @return the leaf's serial number, hex */
+    /**
+     * @return the leaf's serial number, hex
+     */
     public String serialNumber() {
         return serialNumber;
     }
 
-    /** @return the start of validity */
+    /**
+     * @return the start of validity
+     */
     public Instant notBefore() {
         return notBefore;
     }
 
-    /** @return the end of validity */
+    /**
+     * @return the end of validity
+     */
     public Instant notAfter() {
         return notAfter;
     }
 
-    /** @return SHA-256 of the leaf's DER, lower-case hex */
+    /**
+     * @return SHA-256 of the leaf's DER, lower-case hex
+     */
     public String fingerprintSha256() {
         return fingerprintSha256;
     }
 
-    /** @return certificates in the chain, the leaf included */
+    /**
+     * @return certificates in the chain, the leaf included
+     */
     public int chainLength() {
         return chainLength;
     }
 
-    /** @return the key type, such as {@code EC P-256}, {@code RSA 2048}, {@code Ed25519} */
+    /**
+     * @return the key type, such as {@code EC P-256}, {@code RSA 2048}, {@code Ed25519}
+     */
     public String keyAlgorithm() {
         return keyAlgorithm;
     }
 
     @Override
     public String toString() {
-        return "CertificateInfo{" + spiffeId + ", " + keyAlgorithm + ", until " + notAfter + ", " + fingerprintSha256
-            + "}";
+        return "CertificateInfo{"
+                + spiffeId
+                + ", "
+                + keyAlgorithm
+                + ", until "
+                + notAfter
+                + ", "
+                + fingerprintSha256
+                + "}";
     }
 
     /** Builds a {@link CertificateInfo}. */
@@ -97,8 +124,7 @@ public final class CertificateInfo {
         private int chainLength;
         private String keyAlgorithm;
 
-        private Builder() {
-        }
+        private Builder() {}
 
         /**
          * @param value the principal
@@ -181,7 +207,9 @@ public final class CertificateInfo {
             return this;
         }
 
-        /** @return the info */
+        /**
+         * @return the info
+         */
         public CertificateInfo build() {
             return new CertificateInfo(this);
         }

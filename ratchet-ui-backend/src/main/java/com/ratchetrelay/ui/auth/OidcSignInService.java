@@ -16,9 +16,10 @@ import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 
 /**
- * An OIDC sign-in, after Spring checked the ID token (and read the user info endpoint): the identity is
- * the issuer and {@code sub}; the e-mail counts as verified with {@code email_verified} true, or with no
- * such claim when the method's "verifies e-mail" switch is on. Then {@link SignIns#external} decides.
+ * An OIDC sign-in, after Spring checked the ID token (and read the user info endpoint): the
+ * identity is the issuer and {@code sub}; the e-mail counts as verified with {@code email_verified}
+ * true, or with no such claim when the method's "verifies e-mail" switch is on. Then {@link
+ * SignIns#external} decides.
  */
 final class OidcSignInService implements OAuth2UserService<OidcUserRequest, OidcUser> {
 
@@ -40,17 +41,30 @@ final class OidcSignInService implements OAuth2UserService<OidcUserRequest, Oidc
     public OidcUser loadUser(OidcUserRequest request) {
         String slug = request.getClientRegistration().getRegistrationId();
         Authentication before = SecurityContextHolder.getContext().getAuthentication();
+
         try {
             SignInMode mode = gate.mode(before, slug);
             OidcUser oidc = delegate.loadUser(request);
             boolean switchOn = methods.find(slug).map(LoginMethod::verifiesEmail).orElse(false);
-            ExternalIdentity identity = ExternalIdentity.builder(slug,
-                    request.getClientRegistration().getProviderDetails().getIssuerUri(), oidc.getSubject())
-                .email(oidc.getEmail(), emailVerified(oidc.getEmail(), oidc.getEmailVerified(), switchOn))
-                .displayName(oidc.getFullName() != null ? oidc.getFullName() : oidc.getPreferredUsername())
-                .build();
+            ExternalIdentity identity =
+                    ExternalIdentity.builder(
+                                    slug,
+                                    request.getClientRegistration()
+                                            .getProviderDetails()
+                                            .getIssuerUri(),
+                                    oidc.getSubject())
+                            .email(
+                                    oidc.getEmail(),
+                                    emailVerified(
+                                            oidc.getEmail(), oidc.getEmailVerified(), switchOn))
+                            .displayName(
+                                    oidc.getFullName() != null
+                                            ? oidc.getFullName()
+                                            : oidc.getPreferredUsername())
+                            .build();
             AppUser user = signIns.external(identity, mode);
-            return new SignedInOidcUser(oidc, Sessions.authentication(user, Sessions.hasSetup(before)));
+            return new SignedInOidcUser(
+                    oidc, Sessions.authentication(user, Sessions.hasSetup(before)));
         } catch (SignInRefusedException e) {
             throw refused(e);
         }
@@ -59,8 +73,8 @@ final class OidcSignInService implements OAuth2UserService<OidcUserRequest, Oidc
     /**
      * Whether an OIDC e-mail counts as verified.
      *
-     * @param email    the {@code email} claim, or null
-     * @param claim    the {@code email_verified} claim, or null when absent
+     * @param email the {@code email} claim, or null
+     * @param claim the {@code email_verified} claim, or null when absent
      * @param switchOn the method's "verifies e-mail" switch
      * @return true when the claim says so, or the claim is absent and the switch is on
      */
@@ -68,11 +82,12 @@ final class OidcSignInService implements OAuth2UserService<OidcUserRequest, Oidc
         if (email == null || email.isBlank()) {
             return false;
         }
+
         return claim != null ? claim : switchOn;
     }
 
     static OAuth2AuthenticationException refused(SignInRefusedException e) {
-        return new OAuth2AuthenticationException(new OAuth2Error(e.reason().id(), e.getMessage(), null),
-            e.getMessage(), e);
+        return new OAuth2AuthenticationException(
+                new OAuth2Error(e.reason().id(), e.getMessage(), null), e.getMessage(), e);
     }
 }

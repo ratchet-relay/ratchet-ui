@@ -1,10 +1,10 @@
 package com.ratchetrelay.ui.crypto;
 
 /**
- * Seals and opens secrets with the master key (AES-256-GCM). A sealed value is: version (1 byte, 1),
- * key id (8), nonce (12), ciphertext with the 16-byte tag. The context (for example
- * {@code auth_provider.client_secret:3}) is bound in as associated data, so a value moved to another
- * row or column does not open.
+ * Seals and opens secrets with the master key (AES-256-GCM). A sealed value is: version (1 byte,
+ * 1), key id (8), nonce (12), ciphertext with the 16-byte tag. The context (for example {@code
+ * auth_provider.client_secret:3}) is bound in as associated data, so a value moved to another row
+ * or column does not open.
  */
 public interface Keyring {
 
@@ -33,7 +33,7 @@ public interface Keyring {
     /**
      * Seals a secret.
      *
-     * @param plain   the secret
+     * @param plain the secret
      * @param context where it will be stored
      * @return the sealed value
      * @throws IllegalStateException when no key is in use
@@ -43,7 +43,7 @@ public interface Keyring {
     /**
      * Opens a sealed value.
      *
-     * @param sealed  the sealed value
+     * @param sealed the sealed value
      * @param context the context it was sealed with
      * @return the secret
      * @throws CryptoException when it does not open (another key, another context, changed bytes)

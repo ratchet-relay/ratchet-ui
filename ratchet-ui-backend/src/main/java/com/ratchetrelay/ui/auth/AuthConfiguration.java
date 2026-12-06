@@ -29,8 +29,13 @@ public class AuthConfiguration {
     }
 
     @Bean
-    LoginMethods loginMethods(LoginPresets presets, Database database, Keyring keyring, OidcDiscovery discovery,
-                              AuditLog audit, Clock clock) {
+    LoginMethods loginMethods(
+            LoginPresets presets,
+            Database database,
+            Keyring keyring,
+            OidcDiscovery discovery,
+            AuditLog audit,
+            Clock clock) {
         return new StoredLoginMethods(presets, database, keyring, discovery, audit, clock);
     }
 
@@ -49,11 +54,16 @@ public class AuthConfiguration {
         return new SecureCookies(setup);
     }
 
-    /** The session cookie gets {@code Secure} whenever the public URL is https (see {@link SecureCookies}). */
+    /**
+     * The session cookie gets {@code Secure} whenever the public URL is https (see {@link
+     * SecureCookies}).
+     */
     @Bean
-    WebServerFactoryCustomizer<TomcatServletWebServerFactory> secureSessionCookie(SecureCookies secure) {
-        return factory -> factory.addContextCustomizers(context ->
-            context.setCookieProcessor(secure.wrap(context.getCookieProcessor())));
+    WebServerFactoryCustomizer<TomcatServletWebServerFactory> secureSessionCookie(
+            SecureCookies secure) {
+        return factory ->
+                factory.addContextCustomizers(context ->
+                        context.setCookieProcessor(secure.wrap(context.getCookieProcessor())));
     }
 
     /** Picked up by Spring Security's OAuth2 login for ID tokens. */

@@ -10,19 +10,23 @@ public final class AddressMapping {
 
     /**
      * @param from the advertised address
-     * @param to   the address dialled
+     * @param to the address dialled
      */
     public AddressMapping(String from, String to) {
         this.from = Objects.requireNonNull(from, "from");
         this.to = Objects.requireNonNull(to, "to");
     }
 
-    /** @return the advertised address */
+    /**
+     * @return the advertised address
+     */
     public String from() {
         return from;
     }
 
-    /** @return the address dialled */
+    /**
+     * @return the address dialled
+     */
     public String to() {
         return to;
     }

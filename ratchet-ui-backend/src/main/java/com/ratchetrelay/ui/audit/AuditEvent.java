@@ -8,8 +8,8 @@ import java.util.Optional;
 import java.util.TreeMap;
 
 /**
- * One audited action. Never holds a secret: callers put names, ids and outcomes in it, not values. The
- * time and the client address are filled in by the {@link AuditLog} when left out.
+ * One audited action. Never holds a secret: callers put names, ids and outcomes in it, not values.
+ * The time and the client address are filled in by the {@link AuditLog} when left out.
  */
 public final class AuditEvent {
 
@@ -42,7 +42,7 @@ public final class AuditEvent {
     /**
      * Starts an event.
      *
-     * @param action  what was done, such as {@code setup.database} or {@code login-method.create}
+     * @param action what was done, such as {@code setup.database} or {@code login-method.create}
      * @param outcome how it ended
      * @return a builder
      */
@@ -50,60 +50,81 @@ public final class AuditEvent {
         return new Builder(action, outcome);
     }
 
-    /** @return the stored id, empty before it is stored */
+    /**
+     * @return the stored id, empty before it is stored
+     */
     public Optional<Long> id() {
         return Optional.ofNullable(id);
     }
 
-    /** @return when, empty until the log fills it in */
+    /**
+     * @return when, empty until the log fills it in
+     */
     public Optional<Instant> at() {
         return Optional.ofNullable(at);
     }
 
     /**
-     * @return the user who acted, or whose sign-in this was; empty for none known (a setup session, an
-     *     unknown account). The log fills in the signed-in user of the current request when left out.
+     * @return the user who acted, or whose sign-in this was; empty for none known (a setup session,
+     *     an unknown account). The log fills in the signed-in user of the current request when left
+     *     out.
      */
     public Optional<Long> userId() {
         return Optional.ofNullable(userId);
     }
 
-    /** @return the client address */
+    /**
+     * @return the client address
+     */
     public Optional<String> client() {
         return Optional.ofNullable(client);
     }
 
-    /** @return what was done */
+    /**
+     * @return what was done
+     */
     public String action() {
         return action;
     }
 
-    /** @return what it was done to: a slug, a user id, a setting name */
+    /**
+     * @return what it was done to: a slug, a user id, a setting name
+     */
     public Optional<String> target() {
         return Optional.ofNullable(target);
     }
 
-    /** @return how it ended */
+    /**
+     * @return how it ended
+     */
     public AuditOutcome outcome() {
         return outcome;
     }
 
-    /** @return why it failed or was refused */
+    /**
+     * @return why it failed or was refused
+     */
     public Optional<String> error() {
         return Optional.ofNullable(error);
     }
 
-    /** @return more facts, sorted by name; never secrets */
+    /**
+     * @return more facts, sorted by name; never secrets
+     */
     public Map<String, String> details() {
         return details;
     }
 
-    /** @return the cluster the event touches, if any */
+    /**
+     * @return the cluster the event touches, if any
+     */
     public Optional<Long> clusterId() {
         return Optional.ofNullable(clusterId);
     }
 
-    /** @return the principal (SPIFFE ID) used on that cluster, if any */
+    /**
+     * @return the principal (SPIFFE ID) used on that cluster, if any
+     */
     public Optional<String> principal() {
         return Optional.ofNullable(principal);
     }
@@ -111,8 +132,8 @@ public final class AuditEvent {
     /**
      * A copy with the fields the log fills in.
      *
-     * @param newId     the stored id
-     * @param newAt     the time, when not set
+     * @param newId the stored id
+     * @param newAt the time, when not set
      * @param newClient the client address, when not set
      * @param newUserId the user, when not set
      * @return the copy
@@ -120,15 +141,19 @@ public final class AuditEvent {
     AuditEvent completed(Long newId, Instant newAt, String newClient, Long newUserId) {
         Builder b = toBuilder();
         b.id = newId;
+
         if (b.userId == null) {
             b.userId = newUserId;
         }
+
         if (b.at == null) {
             b.at = newAt;
         }
+
         if (b.client == null) {
             b.client = newClient;
         }
+
         return b.build();
     }
 
@@ -148,8 +173,14 @@ public final class AuditEvent {
 
     @Override
     public String toString() {
-        return "AuditEvent{" + action + " " + outcome.id() + (target == null ? "" : " " + target)
-            + (userId == null ? "" : " user " + userId) + (error == null ? "" : " error " + error) + "}";
+        return "AuditEvent{"
+                + action
+                + " "
+                + outcome.id()
+                + (target == null ? "" : " " + target)
+                + (userId == null ? "" : " user " + userId)
+                + (error == null ? "" : " error " + error)
+                + "}";
     }
 
     /** Builds an {@link AuditEvent}. */
@@ -218,7 +249,7 @@ public final class AuditEvent {
         }
 
         /**
-         * @param name  a fact's name
+         * @param name a fact's name
          * @param value its value; never a secret; null leaves it out
          * @return this builder
          */
@@ -226,6 +257,7 @@ public final class AuditEvent {
             if (value != null) {
                 details.put(name, value);
             }
+
             return this;
         }
 
@@ -247,7 +279,9 @@ public final class AuditEvent {
             return this;
         }
 
-        /** @return the event */
+        /**
+         * @return the event
+         */
         public AuditEvent build() {
             return new AuditEvent(this);
         }

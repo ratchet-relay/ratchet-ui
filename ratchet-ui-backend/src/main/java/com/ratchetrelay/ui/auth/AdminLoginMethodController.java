@@ -17,8 +17,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * The login methods after setup, for UI admins: the same bodies and rules as wizard step 5, and one more:
- * the last enabled method cannot be disabled or deleted ({@code last-method} 409), as nobody could sign in.
+ * The login methods after setup, for UI admins: the same bodies and rules as wizard step 5, and one
+ * more: the last enabled method cannot be disabled or deleted ({@code last-method} 409), as nobody
+ * could sign in.
  */
 @RestController
 @RequestMapping("/api/admin/providers")
@@ -36,9 +37,11 @@ public class AdminLoginMethodController {
     @GetMapping
     List<LoginMethodView> list() {
         List<LoginMethodView> out = new ArrayList<>();
+
         for (LoginMethod m : loginMethods.list()) {
             out.add(view(m));
         }
+
         return out;
     }
 
@@ -46,9 +49,13 @@ public class AdminLoginMethodController {
     @PostMapping
     ResponseEntity<LoginMethodView> add(@RequestBody LoginMethodRequest body) {
         if (body.kind() == null) {
-            throw new RefusedException(RefusedException.Reason.INVALID, "kind is needed: oidc, github or local");
+            throw new RefusedException(
+                    RefusedException.Reason.INVALID, "kind is needed: oidc, github or local");
         }
-        LoginMethod created = loginMethods.create(body.change().kind(kind(body.kind())).slug(body.slug()).build());
+
+        LoginMethod created =
+                loginMethods.create(
+                        body.change().kind(kind(body.kind())).slug(body.slug()).build());
         return ResponseEntity.status(HttpStatus.CREATED).body(view(created));
     }
 
@@ -56,12 +63,15 @@ public class AdminLoginMethodController {
     @PutMapping("/{slug}")
     LoginMethodView update(@PathVariable String slug, @RequestBody LoginMethodRequest body) {
         LoginMethodChange.Builder change = body.change().slug(body.slug());
+
         if (body.kind() != null) {
             change.kind(kind(body.kind()));
         }
+
         if (Boolean.FALSE.equals(body.enabled())) {
             requireAnotherEnabled(slug);
         }
+
         return view(loginMethods.update(slug, change.build()));
     }
 
@@ -80,12 +90,13 @@ public class AdminLoginMethodController {
     }
 
     /**
-     * Refuses when the method is enabled and no other enabled method would be left. Passkey sign-in does not
-     * count as another: a new account cannot be made through it.
+     * Refuses when the method is enabled and no other enabled method would be left. Passkey sign-in
+     * does not count as another: a new account cannot be made through it.
      */
     private void requireAnotherEnabled(String slug) {
         boolean enabled = false;
         boolean other = false;
+
         for (LoginMethod m : loginMethods.list()) {
             if (m.slug().equals(slug)) {
                 enabled = m.enabled() && m.kind() != LoginMethodKind.PASSKEY;
@@ -93,9 +104,11 @@ public class AdminLoginMethodController {
                 other = true;
             }
         }
+
         if (enabled && !other) {
-            throw new RefusedException(RefusedException.Reason.LAST_METHOD,
-                "this is the last enabled login method: nobody could sign in; enable another first");
+            throw new RefusedException(
+                    RefusedException.Reason.LAST_METHOD,
+                    "this is the last enabled login method: nobody could sign in; enable another first");
         }
     }
 

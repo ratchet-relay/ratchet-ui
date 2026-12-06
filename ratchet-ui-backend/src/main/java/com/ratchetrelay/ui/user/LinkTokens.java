@@ -7,11 +7,13 @@ import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.HexFormat;
 
-/** The tokens of links sent by mail: 128 random bits, base64url in the link, SHA-256 (hex) when stored. */
+/**
+ * The tokens of links sent by mail: 128 random bits, base64url in the link, SHA-256 (hex) when
+ * stored.
+ */
 public final class LinkTokens {
 
-    private LinkTokens() {
-    }
+    private LinkTokens() {}
 
     /**
      * A new token.
@@ -33,8 +35,12 @@ public final class LinkTokens {
      */
     public static String hash(String token) {
         String t = token == null ? "" : token.strip();
+
         try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(t.getBytes(StandardCharsets.UTF_8)));
+            return HexFormat.of()
+                    .formatHex(
+                            MessageDigest.getInstance("SHA-256")
+                                    .digest(t.getBytes(StandardCharsets.UTF_8)));
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }

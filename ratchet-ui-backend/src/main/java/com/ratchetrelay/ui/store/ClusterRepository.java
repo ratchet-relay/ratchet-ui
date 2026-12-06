@@ -37,13 +37,15 @@ public interface ClusterRepository {
      */
     Optional<Cluster> find(long id);
 
-    /** @return every cluster, by name */
+    /**
+     * @return every cluster, by name
+     */
     List<Cluster> list();
 
     /**
      * Whether a name is taken, ignoring case.
      *
-     * @param name   the name
+     * @param name the name
      * @param except a cluster to leave out (its own name), or null
      * @return true when another cluster has it
      */

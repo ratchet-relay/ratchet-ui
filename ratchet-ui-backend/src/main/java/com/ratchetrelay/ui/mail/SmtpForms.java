@@ -13,7 +13,7 @@ public final class SmtpForms {
 
     /**
      * @param settings the mail settings
-     * @param setup    turning mail on and off
+     * @param setup turning mail on and off
      */
     public SmtpForms(MailSettings settings, MailSetup setup) {
         this.settings = settings;
@@ -31,24 +31,29 @@ public final class SmtpForms {
     }
 
     /**
-     * Off: at once (200). On: a code goes to {@code testTo} with the new settings (202); they count once
-     * the code comes back.
+     * Off: at once (200). On: a code goes to {@code testTo} with the new settings (202); they count
+     * once the code comes back.
      *
-     * @param body    the request
+     * @param body the request
      * @param request the request
      * @return the view
      */
     public ResponseEntity<SmtpView> put(SmtpRequest body, HttpServletRequest request) {
         if (body.enabled() == null) {
-            throw new RefusedException(RefusedException.Reason.INVALID, "enabled is needed: true or false");
+            throw new RefusedException(
+                    RefusedException.Reason.INVALID, "enabled is needed: true or false");
         }
+
         if (!body.enabled()) {
             setup.turnOff();
             return ResponseEntity.ok(view(request));
         }
+
         if (settings.isPreset()) {
-            throw new RefusedException(RefusedException.Reason.PRESET, "set by " + StoredMailSettings.PREFIX + ".*");
+            throw new RefusedException(
+                    RefusedException.Reason.PRESET, "set by " + StoredMailSettings.PREFIX + ".*");
         }
+
         SmtpSettings wanted = body.settings(settings.stored());
         setup.start(wanted, body.testTo(), owner(request), request.getRemoteAddr());
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(view(request));
@@ -57,7 +62,7 @@ public final class SmtpForms {
     /**
      * The code from the check mail: the settings it went out with are turned on.
      *
-     * @param body    the code
+     * @param body the code
      * @param request the request
      * @return the view
      */
@@ -75,6 +80,5 @@ public final class SmtpForms {
      *
      * @param code the code from the check mail
      */
-    public record SmtpCodeRequest(String code) {
-    }
+    public record SmtpCodeRequest(String code) {}
 }

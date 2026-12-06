@@ -23,11 +23,12 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.context.event.EventListener;
 
 /**
- * The {@link RightsService}. Its cache entries go when the session ends, locks or changes id, when the user's
- * sessions end, when the certificate is replaced or deleted, and when the cluster changes. A bean: Spring Boot
- * registers it with the servlet container as a session listener.
+ * The {@link RightsService}. Its cache entries go when the session ends, locks or changes id, when
+ * the user's sessions end, when the certificate is replaced or deleted, and when the cluster
+ * changes. A bean: Spring Boot registers it with the servlet container as a session listener.
  */
-public final class DefaultRightsService implements RightsService, HttpSessionListener, HttpSessionIdListener {
+public final class DefaultRightsService
+        implements RightsService, HttpSessionListener, HttpSessionIdListener {
 
     private final ClusterRepository clusters;
     private final UserCertificates certificates;
@@ -37,14 +38,18 @@ public final class DefaultRightsService implements RightsService, HttpSessionLis
     private final Map<Key, Cached> cache = new ConcurrentHashMap<>();
 
     /**
-     * @param clusters     the cluster entries
+     * @param clusters the cluster entries
      * @param certificates the users' certificates (the stored proof)
-     * @param connections  calls to the clusters
-     * @param clock        the clock
-     * @param ttl          how long rights are cached
+     * @param connections calls to the clusters
+     * @param clock the clock
+     * @param ttl how long rights are cached
      */
-    public DefaultRightsService(ClusterRepository clusters, UserCertificates certificates,
-                                ClusterConnections connections, Clock clock, Duration ttl) {
+    public DefaultRightsService(
+            ClusterRepository clusters,
+            UserCertificates certificates,
+            ClusterConnections connections,
+            Clock clock,
+            Duration ttl) {
         this.clusters = clusters;
         this.certificates = certificates;
         this.connections = connections;
@@ -55,29 +60,50 @@ public final class DefaultRightsService implements RightsService, HttpSessionLis
     @Override
     public Rights me(long userId, String sessionId, long clusterId, boolean refresh) {
         if (clusters.find(clusterId).isEmpty()) {
-            throw new RefusedException(RefusedException.Reason.NOT_FOUND, "no cluster " + clusterId);
+            throw new RefusedException(
+                    RefusedException.Reason.NOT_FOUND, "no cluster " + clusterId);
         }
-        UserCertificate certificate = certificates.find(userId, clusterId).orElseThrow(() -> new RefusedException(
-            RefusedException.Reason.NO_CERTIFICATE, "you have no certificate for cluster " + clusterId));
+
+        UserCertificate certificate =
+                certificates
+                        .find(userId, clusterId)
+                        .orElseThrow(() ->
+                                new RefusedException(
+                                        RefusedException.Reason.NO_CERTIFICATE,
+                                        "you have no certificate for cluster " + clusterId));
         Key key = new Key(sessionId, clusterId);
         Cached hit = cache.get(key);
         Instant now = clock.instant();
-        if (!refresh && hit != null && hit.userId == userId
-            && hit.rights.principal().equals(certificate.info().spiffeId())
-            && hit.rights.checkedAt().plus(ttl).isAfter(now)) {
+
+        if (!refresh
+                && hit != null
+                && hit.userId == userId
+                && hit.rights.principal().equals(certificate.info().spiffeId())
+                && hit.rights.checkedAt().plus(ttl).isAfter(now)) {
             return hit.rights;
         }
+
         String principal = certificate.info().spiffeId();
-        Rights rights = connections.call(userId, sessionId, clusterId, client -> {
-            try {
-                return Rights.from(clusterId, principal, client.admin().acls().list(), clock.instant());
-            } catch (ServerException e) {
-                if (e.errorCode() == ErrorCode.DENIED) {
-                    return Rights.unknown(clusterId, principal, clock.instant());
-                }
-                throw e;
-            }
-        });
+        Rights rights =
+                connections.call(
+                        userId,
+                        sessionId,
+                        clusterId,
+                        client -> {
+                            try {
+                                return Rights.from(
+                                        clusterId,
+                                        principal,
+                                        client.admin().acls().list(),
+                                        clock.instant());
+                            } catch (ServerException e) {
+                                if (e.errorCode() == ErrorCode.DENIED) {
+                                    return Rights.unknown(clusterId, principal, clock.instant());
+                                }
+
+                                throw e;
+                            }
+                        });
         certificates.recordProof(userId, rights);
         cache.put(key, new Cached(userId, rights));
         return rights;
@@ -112,7 +138,10 @@ public final class DefaultRightsService implements RightsService, HttpSessionLis
     @EventListener
     public void userSessionsEnded(UserSessionsEnded event) {
         String keep = event.keepSessionId().orElse(null);
-        cache.entrySet().removeIf(e -> e.getValue().userId == event.userId() && !e.getKey().sessionId.equals(keep));
+        cache.entrySet()
+                .removeIf(e ->
+                        e.getValue().userId == event.userId()
+                                && !e.getKey().sessionId.equals(keep));
     }
 
     /**
@@ -120,7 +149,10 @@ public final class DefaultRightsService implements RightsService, HttpSessionLis
      */
     @EventListener
     public void certificateChanged(CertificateChanged event) {
-        cache.entrySet().removeIf(e -> e.getValue().userId == event.userId() && e.getKey().clusterId == event.clusterId());
+        cache.entrySet()
+                .removeIf(e ->
+                        e.getValue().userId == event.userId()
+                                && e.getKey().clusterId == event.clusterId());
     }
 
     /**
@@ -131,7 +163,9 @@ public final class DefaultRightsService implements RightsService, HttpSessionLis
         cache.keySet().removeIf(k -> k.clusterId == event.clusterId());
     }
 
-    /** @return how many entries are cached (for tests) */
+    /**
+     * @return how many entries are cached (for tests)
+     */
     public int size() {
         return cache.size();
     }

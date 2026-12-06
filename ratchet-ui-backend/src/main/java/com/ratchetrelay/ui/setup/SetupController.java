@@ -15,18 +15,18 @@ import com.ratchetrelay.ui.mail.MailSetup;
 import com.ratchetrelay.ui.mail.SmtpForms;
 import com.ratchetrelay.ui.mail.SmtpRequest;
 import com.ratchetrelay.ui.mail.SmtpView;
-import com.ratchetrelay.ui.user.EmailAddresses;
-import com.ratchetrelay.ui.store.UserRepository;
-import com.ratchetrelay.ui.user.AppUser;
-import com.ratchetrelay.ui.user.SignInMode;
-import com.ratchetrelay.ui.user.SignIns;
 import com.ratchetrelay.ui.store.DatabaseConfig;
 import com.ratchetrelay.ui.store.DatabaseKind;
 import com.ratchetrelay.ui.store.DatabaseProbe;
+import com.ratchetrelay.ui.store.UserRepository;
 import com.ratchetrelay.ui.user.AllowedDomains;
+import com.ratchetrelay.ui.user.AppUser;
+import com.ratchetrelay.ui.user.EmailAddresses;
 import com.ratchetrelay.ui.user.Registration;
 import com.ratchetrelay.ui.user.RegistrationMode;
 import com.ratchetrelay.ui.user.RegistrationSettings;
+import com.ratchetrelay.ui.user.SignInMode;
+import com.ratchetrelay.ui.user.SignIns;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.ArrayList;
@@ -66,9 +66,17 @@ public class SetupController {
     private final SmtpForms smtp;
     private final EmailAddresses addresses;
 
-    SetupController(SetupService setup, SecurityContextRepository contexts, LoginMethods loginMethods,
-                    RegistrationSettings registration, RecoverySettings recovery, SignIns signIns,
-                    UserRepository users, MailSettings mailSettings, MailSetup mailSetup, EmailAddresses addresses) {
+    SetupController(
+            SetupService setup,
+            SecurityContextRepository contexts,
+            LoginMethods loginMethods,
+            RegistrationSettings registration,
+            RecoverySettings recovery,
+            SignIns signIns,
+            UserRepository users,
+            MailSettings mailSettings,
+            MailSetup mailSetup,
+            EmailAddresses addresses) {
         this.smtp = new SmtpForms(mailSettings, mailSetup);
         this.addresses = addresses;
         this.setup = setup;
@@ -88,25 +96,34 @@ public class SetupController {
 
     /** Step 1: the token from the log opens a setup session. */
     @PostMapping("/session")
-    ResponseEntity<?> openSession(@RequestBody TokenRequest body, HttpServletRequest request,
-                                  HttpServletResponse response) {
+    ResponseEntity<?> openSession(
+            @RequestBody TokenRequest body,
+            HttpServletRequest request,
+            HttpServletResponse response) {
         TokenCheck check = setup.checkToken(body.token(), request.getRemoteAddr());
+
         switch (check) {
             case ACCEPTED -> {
                 request.getSession(true);
                 request.changeSessionId();
                 SecurityContext context = SecurityContextHolder.createEmptyContext();
-                context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated("setup", null,
-                    List.of(new SimpleGrantedAuthority(Authorities.SETUP))));
+                context.setAuthentication(
+                        UsernamePasswordAuthenticationToken.authenticated(
+                                "setup",
+                                null,
+                                List.of(new SimpleGrantedAuthority(Authorities.SETUP))));
                 SecurityContextHolder.setContext(context);
                 contexts.saveContext(context, request, response);
                 return ResponseEntity.noContent().build();
             }
             case REFUSED -> {
-                return problem(HttpStatus.UNAUTHORIZED, "the setup token is wrong; it is in the server log");
+                return problem(
+                        HttpStatus.UNAUTHORIZED,
+                        "the setup token is wrong; it is in the server log");
             }
             case LIMITED -> {
-                return problem(HttpStatus.TOO_MANY_REQUESTS, "too many wrong setup tokens; wait a minute");
+                return problem(
+                        HttpStatus.TOO_MANY_REQUESTS, "too many wrong setup tokens; wait a minute");
             }
             default -> {
                 return problem(HttpStatus.CONFLICT, "setup is finished");
@@ -117,7 +134,9 @@ public class SetupController {
     /** Step 2, read. */
     @GetMapping("/public-url")
     PublicUrlResponse publicUrl() {
-        return setup.publicUrl().map(PublicUrlResponse::of).orElse(new PublicUrlResponse(null, null, null));
+        return setup.publicUrl()
+                .map(PublicUrlResponse::of)
+                .orElse(new PublicUrlResponse(null, null, null));
     }
 
     /** Step 2. */
@@ -143,8 +162,10 @@ public class SetupController {
     @PutMapping("/master-key")
     SetupResponse setMasterKey(@RequestBody MasterKeyRequest body) {
         if (body.source() == null) {
-            throw new SetupException(SetupException.Reason.INVALID, "source is needed: environment or file");
+            throw new SetupException(
+                    SetupException.Reason.INVALID, "source is needed: environment or file");
         }
+
         setup.setMasterKey(MasterKeyChoice.fromId(body.source()));
         return SetupResponse.of(setup.status());
     }
@@ -153,9 +174,11 @@ public class SetupController {
     @GetMapping("/login-methods")
     List<LoginMethodView> loginMethods() {
         List<LoginMethodView> out = new ArrayList<>();
+
         for (LoginMethod m : loginMethods.list()) {
             out.add(view(m));
         }
+
         return out;
     }
 
@@ -163,21 +186,29 @@ public class SetupController {
     @PostMapping("/login-methods")
     ResponseEntity<LoginMethodView> addLoginMethod(@RequestBody LoginMethodRequest body) {
         setup.requireStepOpen(SetupStep.LOGIN_METHODS);
+
         if (body.kind() == null) {
-            throw new RefusedException(RefusedException.Reason.INVALID, "kind is needed: oidc, github or local");
+            throw new RefusedException(
+                    RefusedException.Reason.INVALID, "kind is needed: oidc, github or local");
         }
-        LoginMethod created = loginMethods.create(body.change().kind(kind(body.kind())).slug(body.slug()).build());
+
+        LoginMethod created =
+                loginMethods.create(
+                        body.change().kind(kind(body.kind())).slug(body.slug()).build());
         return ResponseEntity.status(HttpStatus.CREATED).body(view(created));
     }
 
     /** Step 5: changes a stored method; a client secret left out stays. */
     @PutMapping("/login-methods/{slug}")
-    LoginMethodView updateLoginMethod(@PathVariable String slug, @RequestBody LoginMethodRequest body) {
+    LoginMethodView updateLoginMethod(
+            @PathVariable String slug, @RequestBody LoginMethodRequest body) {
         setup.requireStepOpen(SetupStep.LOGIN_METHODS);
         LoginMethodChange.Builder change = body.change().slug(body.slug());
+
         if (body.kind() != null) {
             change.kind(kind(body.kind()));
         }
+
         return view(loginMethods.update(slug, change.build()));
     }
 
@@ -207,28 +238,36 @@ public class SetupController {
         setup.requireStepOpen(SetupStep.REGISTRATION);
         RegistrationMode mode;
         AllowedDomains domains;
+
         try {
             mode = body.mode() == null ? null : RegistrationMode.fromId(body.mode());
-            domains = body.allowedDomains() == null ? null : AllowedDomains.of(body.allowedDomains());
+            domains =
+                    body.allowedDomains() == null ? null : AllowedDomains.of(body.allowedDomains());
         } catch (IllegalArgumentException e) {
             throw new RefusedException(RefusedException.Reason.INVALID, e.getMessage());
         }
+
         return RegistrationResponse.of(registration.set(mode, domains));
     }
 
     /** Step 7, read. */
     @GetMapping("/recovery")
     RecoveryResponse recovery() {
-        return new RecoveryResponse(recovery.clearAdminsByDefault().orElse(null), recovery.isPreset());
+        return new RecoveryResponse(
+                recovery.clearAdminsByDefault().orElse(null), recovery.isPreset());
     }
 
     /** Step 7: whether recovery offers to clear the admins by default. */
     @PutMapping("/recovery")
     RecoveryResponse setRecovery(@RequestBody RecoveryRequest body) {
         setup.requireStepOpen(SetupStep.RECOVERY);
+
         if (body.clearAdminsByDefault() == null) {
-            throw new RefusedException(RefusedException.Reason.INVALID, "clearAdminsByDefault is needed: true or false");
+            throw new RefusedException(
+                    RefusedException.Reason.INVALID,
+                    "clearAdminsByDefault is needed: true or false");
         }
+
         recovery.setClearAdminsByDefault(body.clearAdminsByDefault());
         return recovery();
     }
@@ -240,8 +279,8 @@ public class SetupController {
     }
 
     /**
-     * Step 8: mail off (200, the step is done), or new settings (202): a code goes to {@code testTo}, and
-     * the step is done when it comes back ({@code POST /api/setup/smtp/confirm}).
+     * Step 8: mail off (200, the step is done), or new settings (202): a code goes to {@code
+     * testTo}, and the step is done when it comes back ({@code POST /api/setup/smtp/confirm}).
      */
     @PutMapping("/smtp")
     ResponseEntity<SmtpView> setSmtp(@RequestBody SmtpRequest body, HttpServletRequest request) {
@@ -257,23 +296,32 @@ public class SetupController {
     }
 
     /**
-     * Step 9 with a local account: makes the first user, active whatever the registration mode, and signs
-     * this setup session in as it (the session keeps its setup authority). The other way is to sign in
-     * through a method from this session.
+     * Step 9 with a local account: makes the first user, active whatever the registration mode, and
+     * signs this setup session in as it (the session keeps its setup authority). The other way is
+     * to sign in through a method from this session.
      */
     @PostMapping("/first-account")
-    ResponseEntity<SetupResponse> firstAccount(@RequestBody FirstAccountRequest body, HttpServletRequest request,
-                                               HttpServletResponse response) {
+    ResponseEntity<SetupResponse> firstAccount(
+            @RequestBody FirstAccountRequest body,
+            HttpServletRequest request,
+            HttpServletResponse response) {
         setup.requireStepOpen(SetupStep.FIRST_ACCOUNT);
+
         if (users.any()) {
-            throw new SetupException(SetupException.Reason.ALREADY_DONE, "the first account exists");
+            throw new SetupException(
+                    SetupException.Reason.ALREADY_DONE, "the first account exists");
         }
+
         if (loginMethods.find(LoginMethod.LOCAL_SLUG).filter(LoginMethod::enabled).isEmpty()) {
-            throw new SetupException(SetupException.Reason.INVALID,
-                "local accounts are off: turn them on in step 5, or sign in through a login method");
+            throw new SetupException(
+                    SetupException.Reason.INVALID,
+                    "local accounts are off: turn them on in step 5, or sign in through a login method");
         }
+
         Optional<String> email = addresses.forNewAccount(body.email());
-        AppUser user = signIns.registerLocal(body.userName(), body.password(), body.name(), SignInMode.FIRST_ACCOUNT);
+        AppUser user =
+                signIns.registerLocal(
+                        body.userName(), body.password(), body.name(), SignInMode.FIRST_ACCOUNT);
         email.ifPresent(e -> addresses.sendConfirmation(user.id(), e));
         Sessions.signIn(user, request, response, contexts);
         return ResponseEntity.status(HttpStatus.CREATED).body(SetupResponse.of(setup.status()));
@@ -293,12 +341,15 @@ public class SetupController {
 
     private DatabaseConfig config(DatabaseRequest body) {
         if (body.kind() == null) {
-            throw new SetupException(SetupException.Reason.INVALID, "kind is needed: sqlite or postgresql");
+            throw new SetupException(
+                    SetupException.Reason.INVALID, "kind is needed: sqlite or postgresql");
         }
+
         try {
             DatabaseKind kind = DatabaseKind.fromId(body.kind());
-            return kind == DatabaseKind.SQLITE ? setup.sqliteInDataDirectory()
-                : DatabaseConfig.postgresql(body.url(), body.username(), body.password());
+            return kind == DatabaseKind.SQLITE
+                    ? setup.sqliteInDataDirectory()
+                    : DatabaseConfig.postgresql(body.url(), body.username(), body.password());
         } catch (IllegalArgumentException e) {
             throw new SetupException(SetupException.Reason.INVALID, e.getMessage());
         }
@@ -313,69 +364,81 @@ public class SetupController {
 
         static SetupResponse of(SetupStatus status) {
             List<StepView> steps = new ArrayList<>();
+
             for (Map.Entry<SetupStep, StepState> e : status.steps().entrySet()) {
-                steps.add(new StepView(e.getKey().number(), e.getKey().name(),
-                    e.getValue().name().toLowerCase(Locale.ROOT)));
+                steps.add(
+                        new StepView(
+                                e.getKey().number(),
+                                e.getKey().name(),
+                                e.getValue().name().toLowerCase(Locale.ROOT)));
             }
-            return new SetupResponse(status.isDone() ? "done" : "setup", steps,
-                status.next().map(Enum::name).orElse(null));
+
+            return new SetupResponse(
+                    status.isDone() ? "done" : "setup",
+                    steps,
+                    status.next().map(Enum::name).orElse(null));
         }
     }
 
     /** One step. */
-    record StepView(int number, String step, String state) {
-    }
+    record StepView(int number, String step, String state) {}
 
     /** Step 1 input. */
-    record TokenRequest(String token) {
-    }
+    record TokenRequest(String token) {}
 
     /** Step 2 input. */
-    record PublicUrlRequest(String url) {
-    }
+    record PublicUrlRequest(String url) {}
 
     /** Step 2 output: the URL and what follows from it. */
     record PublicUrlResponse(String url, String redirectUriTemplate, String relyingPartyId) {
 
         static PublicUrlResponse of(PublicUrl url) {
-            return new PublicUrlResponse(url.value(), url.redirectUriTemplate(), url.relyingPartyId());
+            return new PublicUrlResponse(
+                    url.value(), url.redirectUriTemplate(), url.relyingPartyId());
         }
     }
 
     /** Step 3 input: {@code kind} sqlite (nothing else) or postgresql (url, username, password). */
-    record DatabaseRequest(String kind, String url, String username, String password) {
-    }
+    record DatabaseRequest(String kind, String url, String username, String password) {}
 
     /** Step 3 test result. */
     record ProbeResponse(boolean ok, String product, String version, String problem) {
 
         static ProbeResponse of(DatabaseProbe probe) {
-            return new ProbeResponse(probe.isOk(), probe.product().orElse(null), probe.version().orElse(null),
-                probe.problem().orElse(null));
+            return new ProbeResponse(
+                    probe.isOk(),
+                    probe.product().orElse(null),
+                    probe.version().orElse(null),
+                    probe.problem().orElse(null));
         }
     }
 
     /** Step 4 input: {@code environment} or {@code file}. */
-    record MasterKeyRequest(String source) {
-    }
+    record MasterKeyRequest(String source) {}
 
     /** Step 6 input: {@code mode} open or approval; {@code allowedDomains}, empty for any. */
-    record RegistrationRequest(String mode, List<String> allowedDomains) {
-    }
+    record RegistrationRequest(String mode, List<String> allowedDomains) {}
 
     /** Step 6 output. */
-    record RegistrationResponse(String mode, List<String> allowedDomains, boolean modePreset,
-                                boolean allowedDomainsPreset) {
+    record RegistrationResponse(
+            String mode,
+            List<String> allowedDomains,
+            boolean modePreset,
+            boolean allowedDomainsPreset) {
 
         static RegistrationResponse of(Registration r) {
-            return new RegistrationResponse(r.mode().map(RegistrationMode::id).orElse(null),
-                r.allowedDomains().domains(), r.modePreset(), r.domainsPreset());
+            return new RegistrationResponse(
+                    r.mode().map(RegistrationMode::id).orElse(null),
+                    r.allowedDomains().domains(),
+                    r.modePreset(),
+                    r.domainsPreset());
         }
     }
 
     /**
      * Step 9 input: a local account; {@code name} is the name shown, the user name when left out;
-     * {@code email} needed while mail is on (a confirmation link goes to it), refused while it is off.
+     * {@code email} needed while mail is on (a confirmation link goes to it), refused while it is
+     * off.
      */
     record FirstAccountRequest(String userName, String password, String name, String email) {
 
@@ -386,10 +449,8 @@ public class SetupController {
     }
 
     /** Step 7 input. */
-    record RecoveryRequest(Boolean clearAdminsByDefault) {
-    }
+    record RecoveryRequest(Boolean clearAdminsByDefault) {}
 
     /** Step 7 output. */
-    record RecoveryResponse(Boolean clearAdminsByDefault, boolean preset) {
-    }
+    record RecoveryResponse(Boolean clearAdminsByDefault, boolean preset) {}
 }

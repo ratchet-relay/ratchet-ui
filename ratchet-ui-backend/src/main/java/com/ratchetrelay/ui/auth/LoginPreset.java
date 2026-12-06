@@ -1,9 +1,9 @@
 package com.ratchetrelay.ui.auth;
 
 /**
- * One login method as a property or environment variable sets it, before checks:
- * {@code ratchet.ui.login.oidc[N].*} ({@code RATCHET_UI_LOGIN_OIDC_N_CLIENTID}) or
- * {@code ratchet.ui.login.github.*}. Bound by Spring through this constructor.
+ * One login method as a property or environment variable sets it, before checks: {@code
+ * ratchet.ui.login.oidc[N].*} ({@code RATCHET_UI_LOGIN_OIDC_N_CLIENTID}) or {@code
+ * ratchet.ui.login.github.*}. Bound by Spring through this constructor.
  */
 public final class LoginPreset {
 
@@ -16,16 +16,22 @@ public final class LoginPreset {
     private final Boolean enabled;
 
     /**
-     * @param slug          the slug
-     * @param name          the display name
-     * @param issuer        the issuer (OIDC)
-     * @param clientId      the client id
-     * @param clientSecret  the client secret
+     * @param slug the slug
+     * @param name the display name
+     * @param issuer the issuer (OIDC)
+     * @param clientId the client id
+     * @param clientSecret the client secret
      * @param verifiesEmail the "verifies e-mail" switch (OIDC)
-     * @param enabled       whether enabled; default true
+     * @param enabled whether enabled; default true
      */
-    public LoginPreset(String slug, String name, String issuer, String clientId, String clientSecret,
-                       Boolean verifiesEmail, Boolean enabled) {
+    public LoginPreset(
+            String slug,
+            String name,
+            String issuer,
+            String clientId,
+            String clientSecret,
+            Boolean verifiesEmail,
+            Boolean enabled) {
         this.slug = slug;
         this.name = name;
         this.issuer = issuer;
@@ -65,7 +71,12 @@ public final class LoginPreset {
 
     @Override
     public String toString() {
-        return "LoginPreset{slug=" + slug + ", issuer=" + issuer + ", clientSecret="
-            + (clientSecret == null ? "none" : "(hidden)") + "}";
+        return "LoginPreset{slug="
+                + slug
+                + ", issuer="
+                + issuer
+                + ", clientSecret="
+                + (clientSecret == null ? "none" : "(hidden)")
+                + "}";
     }
 }

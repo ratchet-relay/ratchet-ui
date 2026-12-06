@@ -23,44 +23,54 @@ import org.springframework.web.client.RestOperations;
 import org.springframework.web.client.RestTemplate;
 
 /**
- * HTTP to OIDC providers through Spring Security's clients (the token request, the user info endpoint,
- * the JWKS): 5 s to connect, 10 s to read, at most 1 MiB; no redirects for the token request and user info. The same limits as the discovery
- * read and the GitHub API client, so a hung provider cannot hold a request thread. Spring's defaults set
- * none.
+ * HTTP to OIDC providers through Spring Security's clients (the token request, the user info
+ * endpoint, the JWKS): 5 s to connect, 10 s to read, at most 1 MiB; no redirects for the token
+ * request and user info. The same limits as the discovery read and the GitHub API client, so a hung
+ * provider cannot hold a request thread. Spring's defaults set none.
  */
 final class ProviderHttp {
 
     /** Time to connect. */
     static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(5);
+
     /** Time to read the answer. */
     static final Duration READ_TIMEOUT = Duration.ofSeconds(10);
+
     /** The largest answer read. */
     static final long MAX_BYTES = 1024 * 1024;
 
-    private static final OAuth2ErrorResponseErrorHandler ERRORS = new OAuth2ErrorResponseErrorHandler();
+    private static final OAuth2ErrorResponseErrorHandler ERRORS =
+            new OAuth2ErrorResponseErrorHandler();
 
-    private ProviderHttp() {
-    }
+    private ProviderHttp() {}
 
-    /** @return the authorization code exchange, with Spring's converters and error handling */
+    /**
+     * @return the authorization code exchange, with Spring's converters and error handling
+     */
     static OAuth2AccessTokenResponseClient<OAuth2AuthorizationCodeGrantRequest> tokenClient() {
-        RestClientAuthorizationCodeTokenResponseClient client = new RestClientAuthorizationCodeTokenResponseClient();
-        client.setRestClient(RestClient.builder()
-            .requestFactory(requestFactory())
-            .requestInterceptor(limited())
-            .configureMessageConverters(c -> c
-                .addCustomConverter(new FormHttpMessageConverter())
-                .addCustomConverter(new OAuth2AccessTokenResponseHttpMessageConverter()))
-            .defaultStatusHandler(HttpStatusCode::isError, (request, response) ->
-                ERRORS.handleError(request.getURI(), request.getMethod(), response))
-            .build());
+        RestClientAuthorizationCodeTokenResponseClient client =
+                new RestClientAuthorizationCodeTokenResponseClient();
+        client.setRestClient(
+                RestClient.builder()
+                        .requestFactory(requestFactory())
+                        .requestInterceptor(limited())
+                        .configureMessageConverters(c ->
+                                c.addCustomConverter(new FormHttpMessageConverter())
+                                        .addCustomConverter(
+                                                new OAuth2AccessTokenResponseHttpMessageConverter()))
+                        .defaultStatusHandler(
+                                HttpStatusCode::isError,
+                                (request, response) ->
+                                        ERRORS.handleError(
+                                                request.getURI(), request.getMethod(), response))
+                        .build());
         return client;
     }
 
     /**
-     * The user info endpoint's client, with Spring's OAuth2 error handling. Spring's user service takes
-     * only a {@code RestOperations}, and {@code RestTemplate} is marked for removal in Spring Framework 7.1:
-     * to replace when Spring Security takes a {@code RestClient} there.
+     * The user info endpoint's client, with Spring's OAuth2 error handling. Spring's user service
+     * takes only a {@code RestOperations}, and {@code RestTemplate} is marked for removal in Spring
+     * Framework 7.1: to replace when Spring Security takes a {@code RestClient} there.
      *
      * @return the client
      */
@@ -78,15 +88,16 @@ final class ProviderHttp {
      * @return the retriever
      */
     static ResourceRetriever jwks() {
-        return new DefaultResourceRetriever((int) CONNECT_TIMEOUT.toMillis(), (int) READ_TIMEOUT.toMillis(),
-            (int) MAX_BYTES);
+        return new DefaultResourceRetriever(
+                (int) CONNECT_TIMEOUT.toMillis(), (int) READ_TIMEOUT.toMillis(), (int) MAX_BYTES);
     }
 
     private static JdkClientHttpRequestFactory requestFactory() {
-        HttpClient http = HttpClient.newBuilder()
-            .connectTimeout(CONNECT_TIMEOUT)
-            .followRedirects(HttpClient.Redirect.NEVER)
-            .build();
+        HttpClient http =
+                HttpClient.newBuilder()
+                        .connectTimeout(CONNECT_TIMEOUT)
+                        .followRedirects(HttpClient.Redirect.NEVER)
+                        .build();
         JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(http);
         factory.setReadTimeout(READ_TIMEOUT);
         return factory;
@@ -142,25 +153,31 @@ final class ProviderHttp {
         @Override
         public int read() throws IOException {
             int b = super.read();
+
             if (b >= 0) {
                 count(1);
             }
+
             return b;
         }
 
         @Override
         public int read(byte[] buffer, int offset, int length) throws IOException {
             int n = super.read(buffer, offset, length);
+
             if (n > 0) {
                 count(n);
             }
+
             return n;
         }
 
         private void count(long n) throws IOException {
             read += n;
+
             if (read > MAX_BYTES) {
-                throw new IOException("the provider's answer is larger than " + MAX_BYTES + " bytes");
+                throw new IOException(
+                        "the provider's answer is larger than " + MAX_BYTES + " bytes");
             }
         }
     }

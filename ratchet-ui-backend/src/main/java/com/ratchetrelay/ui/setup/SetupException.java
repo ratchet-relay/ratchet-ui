@@ -5,8 +5,7 @@ import java.io.Serial;
 /** A setup call that cannot be done: bad input, or a step that is not open. */
 public final class SetupException extends RuntimeException {
 
-    @Serial
-    private static final long serialVersionUID = 1L;
+    @Serial private static final long serialVersionUID = 1L;
 
     /** Why. */
     public enum Reason {
@@ -23,7 +22,7 @@ public final class SetupException extends RuntimeException {
     private final Reason reason;
 
     /**
-     * @param reason  why
+     * @param reason why
      * @param message what to tell the installer; never a secret
      */
     public SetupException(Reason reason, String message) {
@@ -31,7 +30,9 @@ public final class SetupException extends RuntimeException {
         this.reason = reason;
     }
 
-    /** @return why */
+    /**
+     * @return why
+     */
     public Reason reason() {
         return reason;
     }

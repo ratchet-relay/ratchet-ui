@@ -21,9 +21,10 @@ import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Keeps a signed-in session in step with its user, at each request: a user disabled or gone, or a session
- * version raised since the sign-in (a password reset or change), ends the session (the request goes on signed out); otherwise the session gets the authorities of the user as it
- * is now: its state, whether it must change its password (an admin set it), and whether {@link UiAdmins}
+ * Keeps a signed-in session in step with its user, at each request: a user disabled or gone, or a
+ * session version raised since the sign-in (a password reset or change), ends the session (the
+ * request goes on signed out); otherwise the session gets the authorities of the user as it is now:
+ * its state, whether it must change its password (an admin set it), and whether {@link UiAdmins}
  * names it. Part of the security filter chain, not a bean.
  */
 final class SessionUserFilter extends OncePerRequestFilter {
@@ -39,16 +40,21 @@ final class SessionUserFilter extends OncePerRequestFilter {
     }
 
     @Override
-    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
-        throws ServletException, IOException {
+    protected void doFilterInternal(
+            HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+            throws ServletException, IOException {
         Authentication current = SecurityContextHolder.getContext().getAuthentication();
         Optional<SessionUser> signedIn = SessionUser.of(current);
+
         if (signedIn.isPresent()) {
             Optional<AppUser> user = users.find(signedIn.get().id());
-            if (user.isEmpty() || user.get().state() == UserState.DISABLED
-                || user.get().sessionVersion() != signedIn.get().version()) {
+
+            if (user.isEmpty()
+                    || user.get().state() == UserState.DISABLED
+                    || user.get().sessionVersion() != signedIn.get().version()) {
                 SecurityContextHolder.clearContext();
                 HttpSession session = request.getSession(false);
+
                 if (session != null) {
                     session.invalidate();
                 }
@@ -58,21 +64,30 @@ final class SessionUserFilter extends OncePerRequestFilter {
                 boolean active = user.get().state() == UserState.ACTIVE;
                 boolean mustChange = active && users.mustChangePassword(id);
                 boolean admin = active && !mustChange && admins.isAdmin(id);
-                List<GrantedAuthority> expected = Sessions.authorities(user.get().state(), mustChange, admin, setup);
+                List<GrantedAuthority> expected =
+                        Sessions.authorities(user.get().state(), mustChange, admin, setup);
+
                 if (!names(expected).equals(names(current.getAuthorities()))) {
-                    Sessions.save(UsernamePasswordAuthenticationToken.authenticated(signedIn.get(), null,
-                        expected), request, response, contexts);
+                    Sessions.save(
+                            UsernamePasswordAuthenticationToken.authenticated(
+                                    signedIn.get(), null, expected),
+                            request,
+                            response,
+                            contexts);
                 }
             }
         }
+
         chain.doFilter(request, response);
     }
 
     private static Set<String> names(Iterable<? extends GrantedAuthority> authorities) {
         Set<String> out = new HashSet<>();
+
         for (GrantedAuthority a : authorities) {
             out.add(a.getAuthority());
         }
+
         return out;
     }
 }

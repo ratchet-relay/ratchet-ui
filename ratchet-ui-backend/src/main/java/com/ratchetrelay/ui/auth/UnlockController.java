@@ -25,9 +25,9 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The B unlock of the signed-in user (U3a): passkeys (two ceremonies to enrol: create, then the PRF), the
- * passphrase, unlocking and locking the session. An active user (wizard step 9: the setup session signed in as
- * the first user). A ceremony's options wait in the session and are used once.
+ * The B unlock of the signed-in user (U3a): passkeys (two ceremonies to enrol: create, then the
+ * PRF), the passphrase, unlocking and locking the session. An active user (wizard step 9: the setup
+ * session signed in as the first user). A ceremony's options wait in the session and are used once.
  */
 @RestController
 @RequestMapping("/api/session")
@@ -45,13 +45,18 @@ public class UnlockController {
     @GetMapping("/passkeys")
     List<PasskeyView> passkeys() {
         List<PasskeyView> out = new ArrayList<>();
+
         for (Passkey p : methods.passkeys(userId())) {
             out.add(PasskeyView.of(p));
         }
+
         return out;
     }
 
-    /** Enrolment, first ceremony: creation options. 423 when the user has a method and the session is locked. */
+    /**
+     * Enrolment, first ceremony: creation options. 423 when the user has a method and the session
+     * is locked.
+     */
     @PostMapping("/passkeys/options")
     OptionsResponse enrolOptions(@RequestBody LabelRequest body, HttpServletRequest request) {
         PasskeyCeremony c = methods.enrolOptions(userId(), sessionId(request), body.label());
@@ -67,16 +72,30 @@ public class UnlockController {
         return new RegisteredResponse(prf.passkeyId().orElseThrow(), options.publicKey());
     }
 
-    /** Enrolment, second ceremony: the PRF output wraps the data key; without one the passkey only signs in. */
+    /**
+     * Enrolment, second ceremony: the PRF output wraps the data key; without one the passkey only
+     * signs in.
+     */
     @PostMapping("/passkeys/{id}/prf")
-    ResponseEntity<PasskeyView> finishEnrolment(@PathVariable long id, @RequestBody CredentialRequest body,
-                                                HttpServletRequest request) {
+    ResponseEntity<PasskeyView> finishEnrolment(
+            @PathVariable long id,
+            @RequestBody CredentialRequest body,
+            HttpServletRequest request) {
         PasskeyCeremony c = take(PasskeyCeremony.Kind.ENROL_PRF, request);
+
         if (c.passkeyId().orElse(-1L) != id) {
-            throw new RefusedException(RefusedException.Reason.STATE, "no enrolment of passkey " + id + " waits");
+            throw new RefusedException(
+                    RefusedException.Reason.STATE, "no enrolment of passkey " + id + " waits");
         }
-        Passkey p = methods.finishEnrolment(userId(), sessionId(request), c, credential(body), prf(body.prf()),
-            request.getRemoteAddr());
+
+        Passkey p =
+                methods.finishEnrolment(
+                        userId(),
+                        sessionId(request),
+                        c,
+                        credential(body),
+                        prf(body.prf()),
+                        request.getRemoteAddr());
         return ResponseEntity.status(HttpStatus.CREATED).body(PasskeyView.of(p));
     }
 
@@ -87,10 +106,14 @@ public class UnlockController {
         return ResponseEntity.noContent().build();
     }
 
-    /** Sets or replaces the passphrase. 423 when the user has a method and the session is locked. */
+    /**
+     * Sets or replaces the passphrase. 423 when the user has a method and the session is locked.
+     */
     @PutMapping("/passphrase")
-    ResponseEntity<Void> setPassphrase(@RequestBody PassphraseRequest body, HttpServletRequest request) {
-        methods.setPassphrase(userId(), sessionId(request), chars(body.passphrase()), request.getRemoteAddr());
+    ResponseEntity<Void> setPassphrase(
+            @RequestBody PassphraseRequest body, HttpServletRequest request) {
+        methods.setPassphrase(
+                userId(), sessionId(request), chars(body.passphrase()), request.getRemoteAddr());
         return ResponseEntity.noContent().build();
     }
 
@@ -112,15 +135,24 @@ public class UnlockController {
     UnlockResponse unlock(@RequestBody UnlockRequest body, HttpServletRequest request) {
         long user = userId();
         String session = sessionId(request);
+
         if ("passkey".equals(body.method())) {
             PasskeyCeremony c = take(PasskeyCeremony.Kind.UNLOCK, request);
-            methods.unlockWithPasskey(user, session, c, credential(new CredentialRequest(body.credential(), null)),
-                prf(body.prf()), request.getRemoteAddr());
+            methods.unlockWithPasskey(
+                    user,
+                    session,
+                    c,
+                    credential(new CredentialRequest(body.credential(), null)),
+                    prf(body.prf()),
+                    request.getRemoteAddr());
         } else if ("passphrase".equals(body.method())) {
-            methods.unlockWithPassphrase(user, session, chars(body.passphrase()), request.getRemoteAddr());
+            methods.unlockWithPassphrase(
+                    user, session, chars(body.passphrase()), request.getRemoteAddr());
         } else {
-            throw new RefusedException(RefusedException.Reason.INVALID, "method: passkey or passphrase");
+            throw new RefusedException(
+                    RefusedException.Reason.INVALID, "method: passkey or passphrase");
         }
+
         return UnlockResponse.of(methods.state(user, session));
     }
 
@@ -139,7 +171,7 @@ public class UnlockController {
     /**
      * Takes the ceremony of a kind waiting in the session (once).
      *
-     * @param kind    the kind
+     * @param kind the kind
      * @param request the request
      * @return the ceremony
      * @throws RefusedException STATE when none waits
@@ -147,12 +179,17 @@ public class UnlockController {
     static PasskeyCeremony take(PasskeyCeremony.Kind kind, HttpServletRequest request) {
         HttpSession session = request.getSession(false);
         Object c = session == null ? null : session.getAttribute(PasskeyCeremony.attribute(kind));
+
         if (session != null) {
             session.removeAttribute(PasskeyCeremony.attribute(kind));
         }
+
         if (!(c instanceof PasskeyCeremony ceremony)) {
-            throw new RefusedException(RefusedException.Reason.STATE, "no passkey ceremony waits: ask for its options first");
+            throw new RefusedException(
+                    RefusedException.Reason.STATE,
+                    "no passkey ceremony waits: ask for its options first");
         }
+
         return ceremony;
     }
 
@@ -167,6 +204,7 @@ public class UnlockController {
         if (prf == null || prf.isEmpty()) {
             return null;
         }
+
         try {
             return Base64.getUrlDecoder().decode(prf);
         } catch (IllegalArgumentException e) {
@@ -176,8 +214,10 @@ public class UnlockController {
 
     static JsonNode credential(CredentialRequest body) {
         if (body.credential() == null || !body.credential().isObject()) {
-            throw new RefusedException(RefusedException.Reason.INVALID, "credential: a WebAuthn credential is needed");
+            throw new RefusedException(
+                    RefusedException.Reason.INVALID, "credential: a WebAuthn credential is needed");
         }
+
         return body.credential();
     }
 
@@ -185,12 +225,16 @@ public class UnlockController {
         if (s == null) {
             throw new RefusedException(RefusedException.Reason.INVALID, "passphrase: needed");
         }
+
         return s.toCharArray();
     }
 
     private static long userId() {
-        return SessionUser.current().orElseThrow(() -> new RefusedException(RefusedException.Reason.STATE,
-            "a signed-in user is needed")).id();
+        return SessionUser.current()
+                .orElseThrow(() ->
+                        new RefusedException(
+                                RefusedException.Reason.STATE, "a signed-in user is needed"))
+                .id();
     }
 
     private static String sessionId(HttpServletRequest request) {
@@ -198,22 +242,19 @@ public class UnlockController {
     }
 
     /** WebAuthn options for the browser ({@code navigator.credentials.create/get}, JSON form). */
-    record OptionsResponse(JsonNode publicKey) {
-    }
+    record OptionsResponse(JsonNode publicKey) {}
 
     /** A new passkey, pending, and the options of its PRF ceremony. */
-    record RegisteredResponse(long id, JsonNode publicKey) {
-    }
+    record RegisteredResponse(long id, JsonNode publicKey) {}
 
     /** {@code POST /api/session/passkeys/options} input. */
-    record LabelRequest(String label) {
-    }
+    record LabelRequest(String label) {}
 
     /**
      * A WebAuthn answer, with the PRF output (base64url of {@code results.first}) in its own field.
      *
      * @param credential the credential as JSON ({@code PublicKeyCredential.toJSON()})
-     * @param prf        the PRF output, or null
+     * @param prf the PRF output, or null
      */
     record CredentialRequest(JsonNode credential, String prf) {
 
@@ -232,7 +273,10 @@ public class UnlockController {
         }
     }
 
-    /** {@code POST /api/session/unlock} input: {@code passkey} with credential and prf, or {@code passphrase}. */
+    /**
+     * {@code POST /api/session/unlock} input: {@code passkey} with credential and prf, or {@code
+     * passphrase}.
+     */
     record UnlockRequest(String method, JsonNode credential, String prf, String passphrase) {
 
         @Override
@@ -250,12 +294,26 @@ public class UnlockController {
     }
 
     /** A passkey as listed; {@code unlocks}: it wraps the data key (else it only signs in). */
-    record PasskeyView(long id, String label, Instant createdAt, Instant lastUsedAt, boolean backupEligible,
-                       boolean backedUp, List<String> transports, boolean unlocks) {
+    record PasskeyView(
+            long id,
+            String label,
+            Instant createdAt,
+            Instant lastUsedAt,
+            boolean backupEligible,
+            boolean backedUp,
+            List<String> transports,
+            boolean unlocks) {
 
         static PasskeyView of(Passkey p) {
-            return new PasskeyView(p.id(), p.label(), p.createdAt(), p.lastUsedAt().orElse(null), p.backupEligible(),
-                p.backupState(), List.copyOf(p.transports()), p.unlocks());
+            return new PasskeyView(
+                    p.id(),
+                    p.label(),
+                    p.createdAt(),
+                    p.lastUsedAt().orElse(null),
+                    p.backupEligible(),
+                    p.backupState(),
+                    List.copyOf(p.transports()),
+                    p.unlocks());
         }
     }
 }

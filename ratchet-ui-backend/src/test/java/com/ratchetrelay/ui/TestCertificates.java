@@ -18,8 +18,8 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Client certificates for tests, made by the JDK's {@code keytool} (no other tool): self-signed, or signed by a
- * test CA (a chain of two). Gives PEM (chain and PKCS#8 key) and PKCS#12.
+ * Client certificates for tests, made by the JDK's {@code keytool} (no other tool): self-signed, or
+ * signed by a test CA (a chain of two). Gives PEM (chain and PKCS#8 key) and PKCS#12.
  */
 public final class TestCertificates {
 
@@ -37,8 +37,15 @@ public final class TestCertificates {
     private final int validity;
     private final boolean signed;
 
-    private TestCertificates(String keyalg, String group, int keysize, String san, String eku, String startdate,
-                             int validity, boolean signed) {
+    private TestCertificates(
+            String keyalg,
+            String group,
+            int keysize,
+            String san,
+            String eku,
+            String startdate,
+            int validity,
+            boolean signed) {
         this.keyalg = keyalg;
         this.group = group;
         this.keysize = keysize;
@@ -56,14 +63,21 @@ public final class TestCertificates {
      * @return the spec
      */
     public static TestCertificates ec(String spiffeId) {
-        return new TestCertificates("EC", "secp256r1", 0, spiffeId == null ? null : "uri:" + spiffeId, null, null, 30,
-            false);
+        return new TestCertificates(
+                "EC",
+                "secp256r1",
+                0,
+                spiffeId == null ? null : "uri:" + spiffeId,
+                null,
+                null,
+                30,
+                false);
     }
 
     /**
-     * @param alg   {@code EC}, {@code RSA} or {@code Ed25519}
+     * @param alg {@code EC}, {@code RSA} or {@code Ed25519}
      * @param group the curve (EC), or null
-     * @param size  the RSA size, or 0
+     * @param size the RSA size, or 0
      * @return a copy with that key type
      */
     public TestCertificates key(String alg, String group, int size) {
@@ -75,7 +89,8 @@ public final class TestCertificates {
      * @return a copy
      */
     public TestCertificates san(String value) {
-        return new TestCertificates(keyalg, group, keysize, value, eku, startdate, validity, signed);
+        return new TestCertificates(
+                keyalg, group, keysize, value, eku, startdate, validity, signed);
     }
 
     /**
@@ -83,55 +98,126 @@ public final class TestCertificates {
      * @return a copy
      */
     public TestCertificates eku(String value) {
-        return new TestCertificates(keyalg, group, keysize, san, value, startdate, validity, signed);
+        return new TestCertificates(
+                keyalg, group, keysize, san, value, startdate, validity, signed);
     }
 
     /**
      * @param start keytool's start date ({@code -10d}, {@code +2d})
-     * @param days  validity in days
+     * @param days validity in days
      * @return a copy
      */
     public TestCertificates dates(String start, int days) {
         return new TestCertificates(keyalg, group, keysize, san, eku, start, days, signed);
     }
 
-    /** @return a copy signed by a test CA (a chain of two) */
+    /**
+     * @return a copy signed by a test CA (a chain of two)
+     */
     public TestCertificates signedByCa() {
         return new TestCertificates(keyalg, group, keysize, san, eku, startdate, validity, true);
     }
 
-    /** @return the certificate and key */
+    /**
+     * @return the certificate and key
+     */
     public Made make() {
         try {
             Path dir = Files.createTempDirectory("test-cert-" + RUNS.incrementAndGet());
             Path store = dir.resolve("leaf.p12");
-            List<String> args = new ArrayList<>(List.of("-genkeypair", "-alias", "leaf", "-keyalg", keyalg,
-                "-dname", "CN=test-" + RUNS.get()));
+            List<String> args =
+                    new ArrayList<>(
+                            List.of(
+                                    "-genkeypair",
+                                    "-alias",
+                                    "leaf",
+                                    "-keyalg",
+                                    keyalg,
+                                    "-dname",
+                                    "CN=test-" + RUNS.get()));
+
             if (group != null) {
                 args.addAll(List.of("-groupname", group));
             }
+
             if (keysize > 0) {
                 args.addAll(List.of("-keysize", Integer.toString(keysize)));
             }
+
             if (!signed) {
                 extensions(args);
             }
-            args.addAll(List.of("-validity", Integer.toString(validity), "-storetype", "PKCS12", "-keystore",
-                store.toString(), "-storepass", PASSWORD, "-keypass", PASSWORD));
+
+            args.addAll(
+                    List.of(
+                            "-validity",
+                            Integer.toString(validity),
+                            "-storetype",
+                            "PKCS12",
+                            "-keystore",
+                            store.toString(),
+                            "-storepass",
+                            PASSWORD,
+                            "-keypass",
+                            PASSWORD));
             keytool(args);
             List<X509Certificate> chain = new ArrayList<>();
+
             if (signed) {
                 Path ca = dir.resolve("ca.p12");
-                keytool(List.of("-genkeypair", "-alias", "ca", "-keyalg", "EC", "-groupname", "secp256r1",
-                    "-dname", "CN=Test Clients CA", "-ext", "bc:c", "-validity", "60", "-storetype", "PKCS12",
-                    "-keystore", ca.toString(), "-storepass", PASSWORD, "-keypass", PASSWORD));
+                keytool(
+                        List.of(
+                                "-genkeypair",
+                                "-alias",
+                                "ca",
+                                "-keyalg",
+                                "EC",
+                                "-groupname",
+                                "secp256r1",
+                                "-dname",
+                                "CN=Test Clients CA",
+                                "-ext",
+                                "bc:c",
+                                "-validity",
+                                "60",
+                                "-storetype",
+                                "PKCS12",
+                                "-keystore",
+                                ca.toString(),
+                                "-storepass",
+                                PASSWORD,
+                                "-keypass",
+                                PASSWORD));
                 Path csr = dir.resolve("leaf.csr");
-                keytool(List.of("-certreq", "-alias", "leaf", "-keystore", store.toString(), "-storepass", PASSWORD,
-                    "-file", csr.toString()));
+                keytool(
+                        List.of(
+                                "-certreq",
+                                "-alias",
+                                "leaf",
+                                "-keystore",
+                                store.toString(),
+                                "-storepass",
+                                PASSWORD,
+                                "-file",
+                                csr.toString()));
                 Path crt = dir.resolve("leaf.crt");
-                List<String> sign = new ArrayList<>(List.of("-gencert", "-alias", "ca", "-keystore", ca.toString(),
-                    "-storepass", PASSWORD, "-infile", csr.toString(), "-outfile", crt.toString(), "-rfc",
-                    "-validity", Integer.toString(validity)));
+                List<String> sign =
+                        new ArrayList<>(
+                                List.of(
+                                        "-gencert",
+                                        "-alias",
+                                        "ca",
+                                        "-keystore",
+                                        ca.toString(),
+                                        "-storepass",
+                                        PASSWORD,
+                                        "-infile",
+                                        csr.toString(),
+                                        "-outfile",
+                                        crt.toString(),
+                                        "-rfc",
+                                        "-validity",
+                                        Integer.toString(validity)));
                 extensions(sign);
                 keytool(sign);
                 chain.add(certificate(Files.readAllBytes(crt)));
@@ -139,17 +225,22 @@ public final class TestCertificates {
                 chain.add((X509Certificate) caStore.getCertificate("ca"));
                 KeyStore leaf = load(Files.readAllBytes(store));
                 PrivateKey key = (PrivateKey) leaf.getKey("leaf", PASSWORD.toCharArray());
-                leaf.setKeyEntry("leaf", key, PASSWORD.toCharArray(), chain.toArray(new Certificate[0]));
+                leaf.setKeyEntry(
+                        "leaf", key, PASSWORD.toCharArray(), chain.toArray(new Certificate[0]));
+
                 try (java.io.OutputStream out = Files.newOutputStream(store)) {
                     leaf.store(out, PASSWORD.toCharArray());
                 }
             }
+
             byte[] p12 = Files.readAllBytes(store);
             KeyStore ks = load(p12);
             PrivateKey key = (PrivateKey) ks.getKey("leaf", PASSWORD.toCharArray());
+
             if (chain.isEmpty()) {
                 chain.add((X509Certificate) ks.getCertificate("leaf"));
             }
+
             return new Made(chain, key, p12);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
@@ -162,9 +253,11 @@ public final class TestCertificates {
         if (san != null) {
             args.addAll(List.of("-ext", "san=" + san));
         }
+
         if (eku != null) {
             args.addAll(List.of("-ext", "eku=" + eku));
         }
+
         if (startdate != null) {
             args.addAll(List.of("-startdate", startdate));
         }
@@ -177,17 +270,20 @@ public final class TestCertificates {
     }
 
     private static X509Certificate certificate(byte[] bytes) throws GeneralSecurityException {
-        return (X509Certificate) CertificateFactory.getInstance("X.509")
-            .generateCertificate(new ByteArrayInputStream(bytes));
+        return (X509Certificate)
+                CertificateFactory.getInstance("X.509")
+                        .generateCertificate(new ByteArrayInputStream(bytes));
     }
 
     private static void keytool(List<String> args) {
         List<String> command = new ArrayList<>();
         command.add(Path.of(System.getProperty("java.home"), "bin", "keytool").toString());
         command.addAll(args);
+
         try {
             Process p = new ProcessBuilder(command).redirectErrorStream(true).start();
             String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+
             if (p.waitFor() != 0) {
                 throw new IllegalStateException("keytool " + args.get(0) + " failed: " + out);
             }
@@ -207,6 +303,7 @@ public final class TestCertificates {
      */
     public static String pem(List<X509Certificate> chain) {
         StringBuilder out = new StringBuilder();
+
         for (X509Certificate c : chain) {
             try {
                 out.append(block("CERTIFICATE", c.getEncoded()));
@@ -214,6 +311,7 @@ public final class TestCertificates {
                 throw new IllegalStateException(e);
             }
         }
+
         return out.toString();
     }
 
@@ -221,12 +319,17 @@ public final class TestCertificates {
      * One PEM block.
      *
      * @param label the label
-     * @param der   the bytes
+     * @param der the bytes
      * @return the block
      */
     public static String block(String label, byte[] der) {
-        return "-----BEGIN " + label + "-----\n" + Base64.getMimeEncoder(64, new byte[] {'\n'}).encodeToString(der)
-            + "\n-----END " + label + "-----\n";
+        return "-----BEGIN "
+                + label
+                + "-----\n"
+                + Base64.getMimeEncoder(64, new byte[] {'\n'}).encodeToString(der)
+                + "\n-----END "
+                + label
+                + "-----\n";
     }
 
     /** A certificate made: chain (leaf first), key, and the PKCS#12 file ({@link #PASSWORD}). */
@@ -242,27 +345,37 @@ public final class TestCertificates {
             this.pkcs12 = pkcs12;
         }
 
-        /** @return the chain, leaf first */
+        /**
+         * @return the chain, leaf first
+         */
         public List<X509Certificate> chain() {
             return chain;
         }
 
-        /** @return the key */
+        /**
+         * @return the key
+         */
         public PrivateKey key() {
             return key;
         }
 
-        /** @return the PKCS#12 bytes */
+        /**
+         * @return the PKCS#12 bytes
+         */
         public byte[] pkcs12() {
             return pkcs12.clone();
         }
 
-        /** @return the chain as PEM */
+        /**
+         * @return the chain as PEM
+         */
         public String certificatePem() {
             return pem(chain);
         }
 
-        /** @return the key as unencrypted PKCS#8 PEM */
+        /**
+         * @return the key as unencrypted PKCS#8 PEM
+         */
         public String keyPem() {
             return block("PRIVATE KEY", key.getEncoded());
         }

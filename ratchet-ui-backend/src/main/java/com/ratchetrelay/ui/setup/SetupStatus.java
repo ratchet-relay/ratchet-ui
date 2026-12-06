@@ -16,12 +16,16 @@ public final class SetupStatus {
         this.steps = Collections.unmodifiableMap(new EnumMap<>(steps));
     }
 
-    /** @return true when setup finished */
+    /**
+     * @return true when setup finished
+     */
     public boolean isDone() {
         return done;
     }
 
-    /** @return every step and its state, in wizard order */
+    /**
+     * @return every step and its state, in wizard order
+     */
     public Map<SetupStep, StepState> steps() {
         return steps;
     }
@@ -36,13 +40,16 @@ public final class SetupStatus {
         return steps.get(step);
     }
 
-    /** @return the first step still to do, empty when none */
+    /**
+     * @return the first step still to do, empty when none
+     */
     public Optional<SetupStep> next() {
         for (Map.Entry<SetupStep, StepState> e : steps.entrySet()) {
             if (e.getValue() == StepState.TODO) {
                 return Optional.of(e.getKey());
             }
         }
+
         return Optional.empty();
     }
 

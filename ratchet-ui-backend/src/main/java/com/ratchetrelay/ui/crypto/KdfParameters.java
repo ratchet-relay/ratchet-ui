@@ -3,8 +3,9 @@ package com.ratchetrelay.ui.crypto;
 import java.util.Objects;
 
 /**
- * The parameters of Argon2id for a passphrase: memory in KiB, iterations, parallelism. Stored with each
- * passphrase as {@code m=65536,t=3,p=1}, so they can be raised later without breaking stored ones.
+ * The parameters of Argon2id for a passphrase: memory in KiB, iterations, parallelism. Stored with
+ * each passphrase as {@code m=65536,t=3,p=1}, so they can be raised later without breaking stored
+ * ones.
  */
 public final class KdfParameters {
 
@@ -42,17 +43,22 @@ public final class KdfParameters {
         boolean m = false;
         boolean t = false;
         boolean p = false;
+
         for (String part : Objects.requireNonNull(text, "text").split(",", -1)) {
             int eq = part.indexOf('=');
+
             if (eq != 1) {
                 throw new IllegalArgumentException("not KDF parameters: " + text);
             }
+
             int value;
+
             try {
                 value = Integer.parseInt(part.substring(2));
             } catch (NumberFormatException e) {
                 throw new IllegalArgumentException("not KDF parameters: " + text);
             }
+
             switch (part.charAt(0)) {
                 case 'm' -> {
                     b.memoryKib(value);
@@ -69,36 +75,48 @@ public final class KdfParameters {
                 default -> throw new IllegalArgumentException("not KDF parameters: " + text);
             }
         }
+
         if (!m || !t || !p) {
             throw new IllegalArgumentException("not KDF parameters: " + text);
         }
+
         return b.build();
     }
 
-    /** @return the memory in KiB */
+    /**
+     * @return the memory in KiB
+     */
     public int memoryKib() {
         return memoryKib;
     }
 
-    /** @return the iterations */
+    /**
+     * @return the iterations
+     */
     public int iterations() {
         return iterations;
     }
 
-    /** @return the parallelism */
+    /**
+     * @return the parallelism
+     */
     public int parallelism() {
         return parallelism;
     }
 
-    /** @return the stored form, {@code m=65536,t=3,p=1} */
+    /**
+     * @return the stored form, {@code m=65536,t=3,p=1}
+     */
     public String format() {
         return "m=" + memoryKib + ",t=" + iterations + ",p=" + parallelism;
     }
 
     @Override
     public boolean equals(Object o) {
-        return o instanceof KdfParameters k && k.memoryKib == memoryKib && k.iterations == iterations
-            && k.parallelism == parallelism;
+        return o instanceof KdfParameters k
+                && k.memoryKib == memoryKib
+                && k.iterations == iterations
+                && k.parallelism == parallelism;
     }
 
     @Override
@@ -118,8 +136,7 @@ public final class KdfParameters {
         private int iterations = 3;
         private int parallelism = 1;
 
-        private Builder() {
-        }
+        private Builder() {}
 
         /**
          * @param value memory in KiB, 1024 (1 MiB) to 1048576 (1 GiB)
@@ -127,8 +144,10 @@ public final class KdfParameters {
          */
         public Builder memoryKib(int value) {
             if (value < 1024 || value > 1024 * 1024) {
-                throw new IllegalArgumentException("Argon2id memory is 1024 to 1048576 KiB: " + value);
+                throw new IllegalArgumentException(
+                        "Argon2id memory is 1024 to 1048576 KiB: " + value);
             }
+
             this.memoryKib = value;
             return this;
         }
@@ -141,6 +160,7 @@ public final class KdfParameters {
             if (value < 1 || value > 10) {
                 throw new IllegalArgumentException("Argon2id iterations are 1 to 10: " + value);
             }
+
             this.iterations = value;
             return this;
         }
@@ -153,11 +173,14 @@ public final class KdfParameters {
             if (value < 1 || value > 8) {
                 throw new IllegalArgumentException("Argon2id parallelism is 1 to 8: " + value);
             }
+
             this.parallelism = value;
             return this;
         }
 
-        /** @return the parameters */
+        /**
+         * @return the parameters
+         */
         public KdfParameters build() {
             return new KdfParameters(this);
         }

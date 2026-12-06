@@ -17,6 +17,7 @@ public final class FileMasterKeySource implements MasterKeySource {
 
     /** The kind name. */
     public static final String KIND = "file";
+
     /** The file name in the data directory. */
     public static final String NAME = "master.key";
 
@@ -25,7 +26,7 @@ public final class FileMasterKeySource implements MasterKeySource {
 
     /**
      * @param directory the data directory
-     * @param random    the source of randomness for a new key
+     * @param random the source of randomness for a new key
      */
     public FileMasterKeySource(DataDirectory directory, SecureRandom random) {
         this.path = directory.resolve(NAME);
@@ -47,6 +48,7 @@ public final class FileMasterKeySource implements MasterKeySource {
         if (!Files.exists(path)) {
             throw new CryptoException("the master key file " + path + " is missing");
         }
+
         try {
             return MasterKey.fromBase64(Files.readString(path, StandardCharsets.US_ASCII));
         } catch (IOException e) {
@@ -64,9 +66,11 @@ public final class FileMasterKeySource implements MasterKeySource {
     public MasterKey loadOrCreate() {
         if (!Files.exists(path)) {
             MasterKey key = MasterKey.generate(random);
-            PrivateFiles.createNew(path, (key.toBase64() + "\n").getBytes(StandardCharsets.US_ASCII));
+            PrivateFiles.createNew(
+                    path, (key.toBase64() + "\n").getBytes(StandardCharsets.US_ASCII));
             return key;
         }
+
         return load();
     }
 }

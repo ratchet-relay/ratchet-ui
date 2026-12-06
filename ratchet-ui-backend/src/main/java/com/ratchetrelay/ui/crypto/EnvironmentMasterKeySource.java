@@ -4,9 +4,9 @@ import com.ratchetrelay.ui.BootstrapSettings;
 import java.util.Optional;
 
 /**
- * The master key from the property {@code ratchet.ui.master-key} or the environment variable
- * {@code RATCHET_UI_MASTER_KEY} (base64 of 32 bytes). The production choice, with a secret manager
- * filling the variable.
+ * The master key from the property {@code ratchet.ui.master-key} or the environment variable {@code
+ * RATCHET_UI_MASTER_KEY} (base64 of 32 bytes). The production choice, with a secret manager filling
+ * the variable.
  */
 public final class EnvironmentMasterKeySource implements MasterKeySource {
 
@@ -35,9 +35,12 @@ public final class EnvironmentMasterKeySource implements MasterKeySource {
     @Override
     public MasterKey load() {
         Optional<String> text = settings.preset(BootstrapSettings.MASTER_KEY);
+
         if (text.isEmpty()) {
-            throw new CryptoException("RATCHET_UI_MASTER_KEY (or ratchet.ui.master-key) is not set");
+            throw new CryptoException(
+                    "RATCHET_UI_MASTER_KEY (or ratchet.ui.master-key) is not set");
         }
+
         try {
             return MasterKey.fromBase64(text.get());
         } catch (CryptoException e) {

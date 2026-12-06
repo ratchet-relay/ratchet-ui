@@ -69,15 +69,15 @@ public interface UnlockMethodRepository {
      * Records a use: the new counter and when.
      *
      * @param credentialId the credential id, base64url
-     * @param signCount    the counter
-     * @param at           when
+     * @param signCount the counter
+     * @param at when
      */
     void passkeyUsed(String credentialId, long signCount, Instant at);
 
     /**
      * Ends a passkey's enrolment.
      *
-     * @param id         the passkey
+     * @param id the passkey
      * @param wrappedKey the sealed, wrapped data key (base64), or null for a passkey without PRF
      * @return false when it was not pending
      */
@@ -86,7 +86,7 @@ public interface UnlockMethodRepository {
     /**
      * Deletes a user's passkey.
      *
-     * @param id     the passkey
+     * @param id the passkey
      * @param userId its user
      * @return false when the user has no such passkey
      */
@@ -124,7 +124,8 @@ public interface UnlockMethodRepository {
     boolean deletePassphrase(long userId);
 
     /**
-     * Whether a user has a method that unlocks: a ready passkey with a wrapped key, or a passphrase.
+     * Whether a user has a method that unlocks: a ready passkey with a wrapped key, or a
+     * passphrase.
      *
      * @param userId the user
      * @return true when it has one

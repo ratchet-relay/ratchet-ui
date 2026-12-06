@@ -11,9 +11,9 @@ import java.util.TreeSet;
 import java.util.regex.Pattern;
 
 /**
- * The e-mail domains whose addresses may sign in through OIDC and GitHub. Empty allows every domain.
- * The match is exact and ignores case: {@code example.com} does not admit {@code eu.example.com}.
- * Domains are kept in their ASCII (punycode) form.
+ * The e-mail domains whose addresses may sign in through OIDC and GitHub. Empty allows every
+ * domain. The match is exact and ignores case: {@code example.com} does not admit {@code
+ * eu.example.com}. Domains are kept in their ASCII (punycode) form.
  */
 public final class AllowedDomains {
 
@@ -27,14 +27,16 @@ public final class AllowedDomains {
         this.domains = Collections.unmodifiableList(domains);
     }
 
-    /** @return the list that allows every domain */
+    /**
+     * @return the list that allows every domain
+     */
     public static AllowedDomains any() {
         return ANY;
     }
 
     /**
-     * Checks and normalizes domains: lower case, ASCII form, a leading {@code @} dropped, duplicates
-     * dropped, sorted.
+     * Checks and normalizes domains: lower case, ASCII form, a leading {@code @} dropped,
+     * duplicates dropped, sorted.
      *
      * @param values the domains
      * @return the list
@@ -42,15 +44,19 @@ public final class AllowedDomains {
      */
     public static AllowedDomains of(Collection<String> values) {
         TreeSet<String> out = new TreeSet<>();
+
         for (String v : values) {
             if (v == null || v.isBlank()) {
                 continue;
             }
+
             out.add(normalize(v));
         }
+
         if (out.size() > MAX_DOMAINS) {
             throw new IllegalArgumentException("at most " + MAX_DOMAINS + " allowed domains");
         }
+
         return out.isEmpty() ? ANY : new AllowedDomains(new ArrayList<>(out));
     }
 
@@ -64,17 +70,23 @@ public final class AllowedDomains {
         return text == null || text.isBlank() ? ANY : of(List.of(text.split(",")));
     }
 
-    /** @return the stored form: domains separated by commas */
+    /**
+     * @return the stored form: domains separated by commas
+     */
     public String format() {
         return String.join(",", domains);
     }
 
-    /** @return the domains, sorted */
+    /**
+     * @return the domains, sorted
+     */
     public List<String> domains() {
         return domains;
     }
 
-    /** @return true when every domain is allowed */
+    /**
+     * @return true when every domain is allowed
+     */
     public boolean allowsAny() {
         return domains.isEmpty();
     }
@@ -89,6 +101,7 @@ public final class AllowedDomains {
         if (domains.isEmpty()) {
             return true;
         }
+
         Optional<String> domain = domainOf(email);
         return domain.isPresent() && domains.contains(domain.get());
     }
@@ -103,10 +116,13 @@ public final class AllowedDomains {
         if (email == null) {
             return Optional.empty();
         }
+
         int at = email.lastIndexOf('@');
+
         if (at < 1 || at == email.length() - 1) {
             return Optional.empty();
         }
+
         try {
             return Optional.of(normalize(email.substring(at + 1)));
         } catch (IllegalArgumentException e) {
@@ -116,24 +132,33 @@ public final class AllowedDomains {
 
     private static String normalize(String value) {
         String v = value.strip();
+
         if (v.startsWith("@")) {
             v = v.substring(1);
         }
+
         String ascii;
+
         try {
             ascii = IDN.toASCII(v, IDN.USE_STD3_ASCII_RULES).toLowerCase(Locale.ROOT);
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException("\"" + value.strip() + "\" is not a domain");
         }
+
         String[] labels = ascii.split("\\.", -1);
+
         if (ascii.length() > 253 || labels.length < 2) {
-            throw new IllegalArgumentException("\"" + value.strip() + "\" is not a domain (such as example.com)");
+            throw new IllegalArgumentException(
+                    "\"" + value.strip() + "\" is not a domain (such as example.com)");
         }
+
         for (String label : labels) {
             if (!LABEL.matcher(label).matches()) {
-                throw new IllegalArgumentException("\"" + value.strip() + "\" is not a domain (such as example.com)");
+                throw new IllegalArgumentException(
+                        "\"" + value.strip() + "\" is not a domain (such as example.com)");
             }
         }
+
         return ascii;
     }
 

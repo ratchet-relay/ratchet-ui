@@ -14,42 +14,57 @@ public final class OidcProvider {
     private final URI userInfoEndpoint;
 
     /**
-     * @param issuer                the issuer, exactly as configured and as the document says
+     * @param issuer the issuer, exactly as configured and as the document says
      * @param authorizationEndpoint where the browser signs in
-     * @param tokenEndpoint         where the code is exchanged
-     * @param jwksUri               the keys that sign ID tokens
-     * @param userInfoEndpoint      the user info endpoint, or null
+     * @param tokenEndpoint where the code is exchanged
+     * @param jwksUri the keys that sign ID tokens
+     * @param userInfoEndpoint the user info endpoint, or null
      */
-    public OidcProvider(String issuer, URI authorizationEndpoint, URI tokenEndpoint, URI jwksUri,
-                        URI userInfoEndpoint) {
+    public OidcProvider(
+            String issuer,
+            URI authorizationEndpoint,
+            URI tokenEndpoint,
+            URI jwksUri,
+            URI userInfoEndpoint) {
         this.issuer = Objects.requireNonNull(issuer, "issuer");
-        this.authorizationEndpoint = Objects.requireNonNull(authorizationEndpoint, "authorizationEndpoint");
+        this.authorizationEndpoint =
+                Objects.requireNonNull(authorizationEndpoint, "authorizationEndpoint");
         this.tokenEndpoint = Objects.requireNonNull(tokenEndpoint, "tokenEndpoint");
         this.jwksUri = Objects.requireNonNull(jwksUri, "jwksUri");
         this.userInfoEndpoint = userInfoEndpoint;
     }
 
-    /** @return the issuer */
+    /**
+     * @return the issuer
+     */
     public String issuer() {
         return issuer;
     }
 
-    /** @return where the browser signs in */
+    /**
+     * @return where the browser signs in
+     */
     public URI authorizationEndpoint() {
         return authorizationEndpoint;
     }
 
-    /** @return where the code is exchanged */
+    /**
+     * @return where the code is exchanged
+     */
     public URI tokenEndpoint() {
         return tokenEndpoint;
     }
 
-    /** @return the keys that sign ID tokens */
+    /**
+     * @return the keys that sign ID tokens
+     */
     public URI jwksUri() {
         return jwksUri;
     }
 
-    /** @return the user info endpoint */
+    /**
+     * @return the user info endpoint
+     */
     public Optional<URI> userInfoEndpoint() {
         return Optional.ofNullable(userInfoEndpoint);
     }

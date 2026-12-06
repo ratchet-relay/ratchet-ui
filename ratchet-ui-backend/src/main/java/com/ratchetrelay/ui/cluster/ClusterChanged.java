@@ -1,8 +1,8 @@
 package com.ratchetrelay.ui.cluster;
 
 /**
- * Published (a Spring application event) after a cluster entry was changed or removed, once committed:
- * every client of the cluster closes, and cached rights go.
+ * Published (a Spring application event) after a cluster entry was changed or removed, once
+ * committed: every client of the cluster closes, and cached rights go.
  */
 public final class ClusterChanged {
 
@@ -11,19 +11,23 @@ public final class ClusterChanged {
 
     /**
      * @param clusterId the cluster
-     * @param removed   true when it was removed
+     * @param removed true when it was removed
      */
     public ClusterChanged(long clusterId, boolean removed) {
         this.clusterId = clusterId;
         this.removed = removed;
     }
 
-    /** @return the cluster */
+    /**
+     * @return the cluster
+     */
     public long clusterId() {
         return clusterId;
     }
 
-    /** @return whether it was removed */
+    /**
+     * @return whether it was removed
+     */
     public boolean removed() {
         return removed;
     }

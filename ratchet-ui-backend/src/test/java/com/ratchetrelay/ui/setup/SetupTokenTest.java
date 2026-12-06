@@ -13,25 +13,29 @@ import org.junit.jupiter.api.Test;
 
 class SetupTokenTest {
 
-    private static final String SHAPE = "[0-9A-HJKMNP-TV-Z]{5}-[0-9A-HJKMNP-TV-Z]{5}-[0-9A-HJKMNP-TV-Z]{5}-"
-        + "[0-9A-HJKMNP-TV-Z]{5}-[0-9A-HJKMNP-TV-Z]{6}";
+    private static final String SHAPE =
+            "[0-9A-HJKMNP-TV-Z]{5}-[0-9A-HJKMNP-TV-Z]{5}-[0-9A-HJKMNP-TV-Z]{5}-"
+                    + "[0-9A-HJKMNP-TV-Z]{5}-[0-9A-HJKMNP-TV-Z]{6}";
 
     private final SecureRandom random = new SecureRandom();
 
     @Test
     void textIs26CrockfordCharactersInGroups() {
         Set<String> seen = new HashSet<>();
+
         for (int i = 0; i < 200; i++) {
             String text = SetupToken.newText(random);
             assertTrue(text.matches(SHAPE), text);
             seen.add(text);
         }
+
         assertEquals(200, seen.size());
     }
 
     @Test
     void theLastCharacterCarriesOnlyThreeBitsOfTheToken() {
-        // 128 bits in 26 characters: the last one is 3 token bits and 2 zero bits, so a multiple of 4.
+        // 128 bits in 26 characters: the last one is 3 token bits and 2 zero bits, so a multiple of
+        // 4.
         for (int i = 0; i < 200; i++) {
             String text = SetupToken.newText(random);
             int last = "0123456789ABCDEFGHJKMNPQRSTVWXYZ".indexOf(text.charAt(text.length() - 1));

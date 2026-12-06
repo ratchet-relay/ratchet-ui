@@ -4,8 +4,8 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * One plain-text mail. The text may hold a link with a token: it never reaches a log or an audit record,
- * and {@link #toString()} leaves it out.
+ * One plain-text mail. The text may hold a link with a token: it never reaches a log or an audit
+ * record, and {@link #toString()} leaves it out.
  */
 public final class MailMessage {
 
@@ -17,10 +17,10 @@ public final class MailMessage {
 
     /**
      * @param purpose what it is for, for the log and the audit log ({@code password-reset}, ...)
-     * @param userId  the user it is about, or null
-     * @param to      the address it goes to
+     * @param userId the user it is about, or null
+     * @param to the address it goes to
      * @param subject the subject
-     * @param text    the text
+     * @param text the text
      */
     public MailMessage(String purpose, Long userId, String to, String subject, String text) {
         this.purpose = Objects.requireNonNull(purpose, "purpose");
@@ -30,27 +30,37 @@ public final class MailMessage {
         this.text = Objects.requireNonNull(text, "text");
     }
 
-    /** @return what it is for */
+    /**
+     * @return what it is for
+     */
     public String purpose() {
         return purpose;
     }
 
-    /** @return the user it is about */
+    /**
+     * @return the user it is about
+     */
     public Optional<Long> userId() {
         return Optional.ofNullable(userId);
     }
 
-    /** @return the address it goes to */
+    /**
+     * @return the address it goes to
+     */
     public String to() {
         return to;
     }
 
-    /** @return the subject */
+    /**
+     * @return the subject
+     */
     public String subject() {
         return subject;
     }
 
-    /** @return the text */
+    /**
+     * @return the text
+     */
     public String text() {
         return text;
     }

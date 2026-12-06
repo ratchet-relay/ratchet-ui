@@ -8,7 +8,9 @@ public record LoginMethodTestView(boolean ok, String problem, String authorizati
      * @return the view
      */
     public static LoginMethodTestView of(LoginMethodCheck check) {
-        return new LoginMethodTestView(check.isOk(), check.problem().orElse(null),
-            check.provider().map(o -> o.authorizationEndpoint().toString()).orElse(null));
+        return new LoginMethodTestView(
+                check.isOk(),
+                check.problem().orElse(null),
+                check.provider().map(o -> o.authorizationEndpoint().toString()).orElse(null));
     }
 }

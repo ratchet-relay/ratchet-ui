@@ -4,9 +4,9 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * The audit log (a table). An event recorded inside {@code Database#inTransaction} commits or rolls back
- * with the change it describes. Before the database exists (setup steps 1 and 2), events wait in memory
- * and are written when it opens.
+ * The audit log (a table). An event recorded inside {@code Database#inTransaction} commits or rolls
+ * back with the change it describes. Before the database exists (setup steps 1 and 2), events wait
+ * in memory and are written when it opens.
  */
 public interface AuditLog {
 

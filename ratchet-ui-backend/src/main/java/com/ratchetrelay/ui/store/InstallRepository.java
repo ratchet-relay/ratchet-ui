@@ -16,7 +16,7 @@ public interface InstallRepository {
     /**
      * Makes the row when there is none.
      *
-     * @param stepDone  the step just done
+     * @param stepDone the step just done
      * @param createdAt now
      * @return the row (the existing one when there was one)
      */
@@ -32,9 +32,9 @@ public interface InstallRepository {
     /**
      * Records the master key and its check value, with the step done.
      *
-     * @param stepDone    the step
+     * @param stepDone the step
      * @param masterKeyId the key id
-     * @param keyCheck    the sealed check value, base64
+     * @param keyCheck the sealed check value, base64
      */
     void masterKey(String stepDone, String masterKeyId, String keyCheck);
 }

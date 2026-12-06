@@ -30,20 +30,28 @@ public class CertificateController {
 
     @GetMapping
     CertificateView get(@PathVariable long id) {
-        return CertificateView.of(certificates.find(userId(), id).orElseThrow(() -> new RefusedException(
-            RefusedException.Reason.NOT_FOUND, "you have no certificate for cluster " + id)));
+        return CertificateView.of(
+                certificates
+                        .find(userId(), id)
+                        .orElseThrow(() ->
+                                new RefusedException(
+                                        RefusedException.Reason.NOT_FOUND,
+                                        "you have no certificate for cluster " + id)));
     }
 
     /** 201 for a first upload, 200 for a replace. */
     @PutMapping
-    ResponseEntity<UploadResponse> put(@PathVariable long id, @RequestBody CertificateBody body,
-                                       HttpServletRequest request) {
+    ResponseEntity<UploadResponse> put(
+            @PathVariable long id, @RequestBody CertificateBody body, HttpServletRequest request) {
         long userId = userId();
         String sessionId = request.getSession().getId();
         StoredUpload stored = certificates.upload(userId, sessionId, id, body.toUpload());
         rights.remember(userId, sessionId, stored.rights());
         return ResponseEntity.status(stored.replaced() ? HttpStatus.OK : HttpStatus.CREATED)
-            .body(new UploadResponse(CertificateView.of(stored.certificate()), MeResponse.of(stored.rights())));
+                .body(
+                        new UploadResponse(
+                                CertificateView.of(stored.certificate()),
+                                MeResponse.of(stored.rights())));
     }
 
     @DeleteMapping
@@ -53,16 +61,18 @@ public class CertificateController {
     }
 
     private static long userId() {
-        return SessionUser.current().orElseThrow(() -> new RefusedException(RefusedException.Reason.STATE,
-            "a signed-in user is needed")).id();
+        return SessionUser.current()
+                .orElseThrow(() ->
+                        new RefusedException(
+                                RefusedException.Reason.STATE, "a signed-in user is needed"))
+                .id();
     }
 
     /**
      * An upload's answer.
      *
      * @param certificate the certificate as stored
-     * @param me          the rights read with it
+     * @param me the rights read with it
      */
-    record UploadResponse(CertificateView certificate, MeResponse me) {
-    }
+    record UploadResponse(CertificateView certificate, MeResponse me) {}
 }

@@ -9,7 +9,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 
-/** Deletes the links sent by mail that stopped working: two minutes after start, then once a day. */
+/**
+ * Deletes the links sent by mail that stopped working: two minutes after start, then once a day.
+ */
 final class EmailTokenCleanup {
 
     private static final Logger LOG = LoggerFactory.getLogger(EmailTokenCleanup.class);
@@ -19,7 +21,8 @@ final class EmailTokenCleanup {
     private final SetupService setup;
     private final Clock clock;
 
-    EmailTokenCleanup(EmailTokenRepository tokens, Database database, SetupService setup, Clock clock) {
+    EmailTokenCleanup(
+            EmailTokenRepository tokens, Database database, SetupService setup, Clock clock) {
         this.tokens = tokens;
         this.database = database;
         this.setup = setup;
@@ -31,13 +34,17 @@ final class EmailTokenCleanup {
         if (!database.isOpen() || !setup.isDone()) {
             return;
         }
+
         try {
             int deleted = tokens.deleteExpired(clock.instant());
+
             if (deleted > 0) {
                 LOG.info("{} expired mail links deleted", deleted);
             }
         } catch (RuntimeException e) {
-            LOG.warn("Deleting expired mail links failed; it runs again tomorrow: {}", e.getClass().getName());
+            LOG.warn(
+                    "Deleting expired mail links failed; it runs again tomorrow: {}",
+                    e.getClass().getName());
         }
     }
 }

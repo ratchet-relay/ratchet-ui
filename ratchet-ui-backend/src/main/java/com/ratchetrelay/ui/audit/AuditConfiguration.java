@@ -19,7 +19,8 @@ public class AuditConfiguration {
     }
 
     @Bean
-    AuditRetention auditRetention(Database database, SettingRepository settings, AuditLog audit, Clock clock) {
+    AuditRetention auditRetention(
+            Database database, SettingRepository settings, AuditLog audit, Clock clock) {
         return new StoredAuditRetention(database, settings, audit, clock);
     }
 

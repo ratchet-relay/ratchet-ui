@@ -5,7 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
-/** The server's pattern rule: its own cases ({@code tests/format/test_acl_payload.c}), one for one. */
+/**
+ * The server's pattern rule: its own cases ({@code tests/format/test_acl_payload.c}), one for one.
+ */
 class AclPatternsTest {
 
     @Test

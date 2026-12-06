@@ -6,11 +6,13 @@ import java.util.Objects;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.core.user.DefaultOAuth2User;
 
-/** A GitHub sign-in that found its user. Replaced by {@link #session()} as soon as the sign-in succeeds. */
+/**
+ * A GitHub sign-in that found its user. Replaced by {@link #session()} as soon as the sign-in
+ * succeeds.
+ */
 final class SignedInOAuth2User extends DefaultOAuth2User implements SignedIn {
 
-    @Serial
-    private static final long serialVersionUID = 1L;
+    @Serial private static final long serialVersionUID = 1L;
 
     private final Authentication session;
 
@@ -26,7 +28,9 @@ final class SignedInOAuth2User extends DefaultOAuth2User implements SignedIn {
 
     @Override
     public boolean equals(Object o) {
-        return o instanceof SignedInOAuth2User other && super.equals(o) && session.equals(other.session);
+        return o instanceof SignedInOAuth2User other
+                && super.equals(o)
+                && session.equals(other.session);
     }
 
     @Override

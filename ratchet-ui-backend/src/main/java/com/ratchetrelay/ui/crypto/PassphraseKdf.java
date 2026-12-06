@@ -14,7 +14,7 @@ public interface PassphraseKdf {
      * Derives an unlock key. Slow on purpose; runs a bounded number at a time.
      *
      * @param passphrase the passphrase; zeroed by the caller after
-     * @param salt       16 random bytes, stored with the passphrase
+     * @param salt 16 random bytes, stored with the passphrase
      * @param parameters the parameters stored with the passphrase
      * @return the 32-byte unlock key; the caller zeroes it when done
      */

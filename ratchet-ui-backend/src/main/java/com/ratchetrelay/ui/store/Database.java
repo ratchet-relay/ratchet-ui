@@ -37,7 +37,7 @@ public interface Database {
      * when it throws.
      *
      * @param work the work
-     * @param <T>  what it returns
+     * @param <T> what it returns
      * @return what the work returned
      * @throws IllegalStateException when not open
      */
@@ -53,8 +53,8 @@ public interface Database {
     void open(DatabaseConfig config);
 
     /**
-     * Connects once and reports what it found; changes nothing. PostgreSQL: the user must be able to
-     * create tables.
+     * Connects once and reports what it found; changes nothing. PostgreSQL: the user must be able
+     * to create tables.
      *
      * @param config where the database is
      * @return the result

@@ -19,7 +19,8 @@ class HttpOidcDiscoveryTest {
             assertEquals(fake.issuer() + "/authorize", p.authorizationEndpoint().toString());
             assertEquals(fake.issuer() + "/token", p.tokenEndpoint().toString());
             assertEquals(fake.issuer() + "/jwks", p.jwksUri().toString());
-            assertEquals(fake.issuer() + "/userinfo", p.userInfoEndpoint().orElseThrow().toString());
+            assertEquals(
+                    fake.issuer() + "/userinfo", p.userInfoEndpoint().orElseThrow().toString());
             discovery.cached(fake.issuer());
             assertEquals(1, fake.discoveryReads(), "cached");
             discovery.discover(fake.issuer());
@@ -31,8 +32,10 @@ class HttpOidcDiscoveryTest {
     void anotherIssuerInTheDocumentIsRefused() {
         try (FakeOidcProvider fake = FakeOidcProvider.start()) {
             fake.claimIssuer("https://evil.example.com");
-            OidcDiscoveryException e = assertThrows(OidcDiscoveryException.class,
-                () -> new HttpOidcDiscovery().discover(fake.issuer()));
+            OidcDiscoveryException e =
+                    assertThrows(
+                            OidcDiscoveryException.class,
+                            () -> new HttpOidcDiscovery().discover(fake.issuer()));
             assertTrue(e.getMessage().contains("https://evil.example.com"), e.getMessage());
         }
     }
@@ -40,7 +43,9 @@ class HttpOidcDiscoveryTest {
     @Test
     void aTrailingSlashMustMatchTheDocument() {
         try (FakeOidcProvider fake = FakeOidcProvider.start()) {
-            assertThrows(OidcDiscoveryException.class, () -> new HttpOidcDiscovery().discover(fake.issuer() + "/"));
+            assertThrows(
+                    OidcDiscoveryException.class,
+                    () -> new HttpOidcDiscovery().discover(fake.issuer() + "/"));
         }
     }
 
@@ -48,8 +53,10 @@ class HttpOidcDiscoveryTest {
     void anErrorAnswerIsRefused() {
         try (FakeOidcProvider fake = FakeOidcProvider.start()) {
             fake.answer(404);
-            OidcDiscoveryException e = assertThrows(OidcDiscoveryException.class,
-                () -> new HttpOidcDiscovery().discover(fake.issuer()));
+            OidcDiscoveryException e =
+                    assertThrows(
+                            OidcDiscoveryException.class,
+                            () -> new HttpOidcDiscovery().discover(fake.issuer()));
             assertTrue(e.getMessage().contains("404"), e.getMessage());
         }
     }
@@ -57,22 +64,39 @@ class HttpOidcDiscoveryTest {
     @Test
     void nothingListeningIsRefused() {
         int port;
+
         try (FakeOidcProvider fake = FakeOidcProvider.start()) {
             port = Integer.parseInt(fake.issuer().substring(fake.issuer().lastIndexOf(':') + 1));
         }
-        assertThrows(OidcDiscoveryException.class, () -> new HttpOidcDiscovery().discover("http://localhost:" + port));
+
+        assertThrows(
+                OidcDiscoveryException.class,
+                () -> new HttpOidcDiscovery().discover("http://localhost:" + port));
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"http://login.example.com", "ftp://login.example.com", "login.example.com",
-        "https://login.example.com?x=1", "https://user@login.example.com", "", "  "})
+    @ValueSource(
+            strings = {
+                "http://login.example.com",
+                "ftp://login.example.com",
+                "login.example.com",
+                "https://login.example.com?x=1",
+                "https://user@login.example.com",
+                "",
+                "  "
+            })
     void issuersMustBeHttpsUrls(String issuer) {
         assertThrows(IllegalArgumentException.class, () -> HttpOidcDiscovery.checkIssuer(issuer));
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"https://accounts.google.com", "https://login.microsoftonline.com/abc/v2.0",
-        "http://localhost:8080/realms/x", "http://127.0.0.1:9000"})
+    @ValueSource(
+            strings = {
+                "https://accounts.google.com",
+                "https://login.microsoftonline.com/abc/v2.0",
+                "http://localhost:8080/realms/x",
+                "http://127.0.0.1:9000"
+            })
     void goodIssuers(String issuer) {
         assertEquals(issuer, HttpOidcDiscovery.checkIssuer(issuer));
     }

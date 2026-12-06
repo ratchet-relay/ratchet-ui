@@ -33,9 +33,11 @@ public final class DefaultClusters implements Clusters {
     private static final String CREATE = "cluster.create";
     private static final String UPDATE = "cluster.update";
     private static final String DELETE = "cluster.delete";
-    private static final String RULE_HINT = ": only an ACL rule with admin on * counts, never the server's "
-        + "bootstrap admin_principal; run rr_acl create-principal --grant='*:all' for this ID first";
-    private static final String BOOTSTRAP = " (the cluster lets it act only through its bootstrap admin_principal)";
+    private static final String RULE_HINT =
+            ": only an ACL rule with admin on * counts, never the server's "
+                    + "bootstrap admin_principal; run rr_acl create-principal --grant='*:all' for this ID first";
+    private static final String BOOTSTRAP =
+            " (the cluster lets it act only through its bootstrap admin_principal)";
 
     private final Database database;
     private final ClusterRepository clusters;
@@ -52,24 +54,34 @@ public final class DefaultClusters implements Clusters {
     private final ApplicationEventPublisher events;
 
     /**
-     * @param database        the database (transactions)
-     * @param clusters        the cluster entries
+     * @param database the database (transactions)
+     * @param clusters the cluster entries
      * @param certificateRows the stored certificates (counts)
-     * @param certificates    the users' certificates
-     * @param uploads         the upload checks
-     * @param keys            the users' keys (a change is tried with the caller's)
-     * @param factory         builds clients
-     * @param pool            the sessions' clients
-     * @param rights          the users' rights (the proof of admin on {@code *})
-     * @param unlockMethods   the unlock
-     * @param audit           the audit log
-     * @param clock           the clock
-     * @param events          publishes {@link ClusterChanged}
+     * @param certificates the users' certificates
+     * @param uploads the upload checks
+     * @param keys the users' keys (a change is tried with the caller's)
+     * @param factory builds clients
+     * @param pool the sessions' clients
+     * @param rights the users' rights (the proof of admin on {@code *})
+     * @param unlockMethods the unlock
+     * @param audit the audit log
+     * @param clock the clock
+     * @param events publishes {@link ClusterChanged}
      */
-    public DefaultClusters(Database database, ClusterRepository clusters, UserCertRepository certificateRows,
-                           UserCertificates certificates, CertificateUploads uploads, ClientKeys keys,
-                           ClientFactory factory, ClientPool pool, RightsService rights, UnlockMethods unlockMethods,
-                           AuditLog audit, Clock clock, ApplicationEventPublisher events) {
+    public DefaultClusters(
+            Database database,
+            ClusterRepository clusters,
+            UserCertRepository certificateRows,
+            UserCertificates certificates,
+            CertificateUploads uploads,
+            ClientKeys keys,
+            ClientFactory factory,
+            ClientPool pool,
+            RightsService rights,
+            UnlockMethods unlockMethods,
+            AuditLog audit,
+            Clock clock,
+            ApplicationEventPublisher events) {
         this.database = database;
         this.clusters = clusters;
         this.certificateRows = certificateRows;
@@ -96,57 +108,96 @@ public final class DefaultClusters implements Clusters {
     }
 
     @Override
-    public ClusterCreated create(long userId, String sessionId, ClusterMode mode, ClusterDefinition definition,
-                                 CertificateUpload upload) {
+    public ClusterCreated create(
+            long userId,
+            String sessionId,
+            ClusterMode mode,
+            ClusterDefinition definition,
+            CertificateUpload upload) {
         UploadedCertificate certificate;
         ClusterDefinition d;
+
         try {
             if (mode != ClusterMode.UPLOADED) {
-                throw new RefusedException(RefusedException.Reason.INVALID,
-                    "mode: only uploaded for now; issued comes in a later version");
+                throw new RefusedException(
+                        RefusedException.Reason.INVALID,
+                        "mode: only uploaded for now; issued comes in a later version");
             }
+
             d = ClusterChecks.check(definition);
+
             if (clusters.nameTaken(d.name(), null)) {
-                throw new RefusedException(RefusedException.Reason.EXISTS, "a cluster named " + d.name() + " exists");
+                throw new RefusedException(
+                        RefusedException.Reason.EXISTS, "a cluster named " + d.name() + " exists");
             }
+
             unlockMethods.requireUnlocked(userId, sessionId);
             certificate = uploads.check(upload);
         } finally {
             upload.wipe();
         }
+
         Instant now = clock.instant();
-        Cluster draft = Cluster.builder().name(d.name()).mode(mode).nodes(d.nodes()).serverCa(d.serverCa())
-            .serverIdentity(d.serverIdentity().orElse(ClusterChecks.identityFor(certificate.spiffeId())))
-            .addressMap(d.addressMap()).createdBy(userId).createdAt(now).updatedAt(now).build();
+        Cluster draft =
+                Cluster.builder()
+                        .name(d.name())
+                        .mode(mode)
+                        .nodes(d.nodes())
+                        .serverCa(d.serverCa())
+                        .serverIdentity(
+                                d.serverIdentity()
+                                        .orElse(ClusterChecks.identityFor(certificate.spiffeId())))
+                        .addressMap(d.addressMap())
+                        .createdBy(userId)
+                        .createdAt(now)
+                        .updatedAt(now)
+                        .build();
         CheckedConnection connection;
+
         try {
             connection = certificates.connect(userId, draft, certificate);
         } catch (RefusedException e) {
-            audit.record(describe(AuditEvent.builder(CREATE, AuditOutcome.FAILED), userId, draft)
-                .principal(certificate.spiffeId()).detail("reason", e.reason().id()).build());
+            audit.record(
+                    describe(AuditEvent.builder(CREATE, AuditOutcome.FAILED), userId, draft)
+                            .principal(certificate.spiffeId())
+                            .detail("reason", e.reason().id())
+                            .build());
             throw e;
         }
+
         Rights proof = connection.rights();
+
         if (!proof.admin()) {
             connection.close();
-            audit.record(describe(AuditEvent.builder(CREATE, AuditOutcome.DENIED), userId, draft)
-                .principal(certificate.spiffeId()).detail("reason", RefusedException.Reason.NOT_ADMIN.id())
-                .detail("rights-known", Boolean.toString(proof.rightsKnown())).build());
+            audit.record(
+                    describe(AuditEvent.builder(CREATE, AuditOutcome.DENIED), userId, draft)
+                            .principal(certificate.spiffeId())
+                            .detail("reason", RefusedException.Reason.NOT_ADMIN.id())
+                            .detail("rights-known", Boolean.toString(proof.rightsKnown()))
+                            .build());
             throw notAdmin(proof);
         }
+
         ClusterCreated created;
+
         try {
-            created = database.inTransaction(() -> {
-                Cluster saved = clusters.insert(draft);
-                StoredUpload stored = certificates.store(userId, sessionId, saved.id(), certificate, proof);
-                audit.record(describe(AuditEvent.builder(CREATE, AuditOutcome.OK), userId, saved)
-                    .principal(certificate.spiffeId()).build());
-                return new ClusterCreated(saved, stored);
-            });
+            created =
+                    database.inTransaction(() -> {
+                        Cluster saved = clusters.insert(draft);
+                        StoredUpload stored =
+                                certificates.store(
+                                        userId, sessionId, saved.id(), certificate, proof);
+                        audit.record(
+                                describe(AuditEvent.builder(CREATE, AuditOutcome.OK), userId, saved)
+                                        .principal(certificate.spiffeId())
+                                        .build());
+                        return new ClusterCreated(saved, stored);
+                    });
         } catch (RuntimeException | Error e) {
             connection.close();
             throw e;
         }
+
         pool.put(sessionId, userId, created.cluster().id(), connection.client());
         rights.remember(userId, sessionId, created.certificate().rights());
         return created;
@@ -157,29 +208,48 @@ public final class DefaultClusters implements Clusters {
         Cluster current = get(id);
         Rights proof = requireAdmin(userId, sessionId, current, UPDATE);
         ClusterDefinition d = ClusterChecks.check(definition);
+
         if (clusters.nameTaken(d.name(), id)) {
-            throw new RefusedException(RefusedException.Reason.EXISTS, "a cluster named " + d.name() + " exists");
+            throw new RefusedException(
+                    RefusedException.Reason.EXISTS, "a cluster named " + d.name() + " exists");
         }
-        Cluster changed = current.toBuilder().name(d.name()).nodes(d.nodes()).serverCa(d.serverCa())
-            .serverIdentity(d.serverIdentity().orElse(current.serverIdentity())).addressMap(d.addressMap())
-            .updatedAt(clock.instant()).build();
+
+        Cluster changed =
+                current.toBuilder()
+                        .name(d.name())
+                        .nodes(d.nodes())
+                        .serverCa(d.serverCa())
+                        .serverIdentity(d.serverIdentity().orElse(current.serverIdentity()))
+                        .addressMap(d.addressMap())
+                        .updatedAt(clock.instant())
+                        .build();
+
         try {
             RatchetClient trial = factory.connect(changed, keys.key(userId, sessionId, id));
             trial.close();
         } catch (RatchetException e) {
             RuntimeException mapped = ConnectErrors.map(e, id, userId);
+
             if (mapped instanceof RefusedException r) {
-                audit.record(describe(AuditEvent.builder(UPDATE, AuditOutcome.FAILED), userId, changed)
-                    .principal(proof.principal()).detail("reason", r.reason().id()).build());
+                audit.record(
+                        describe(AuditEvent.builder(UPDATE, AuditOutcome.FAILED), userId, changed)
+                                .principal(proof.principal())
+                                .detail("reason", r.reason().id())
+                                .build());
             }
+
             throw mapped;
         }
+
         database.inTransaction(() -> {
             if (!clusters.update(changed)) {
                 throw notFound(id);
             }
-            audit.record(describe(AuditEvent.builder(UPDATE, AuditOutcome.OK), userId, changed)
-                .principal(proof.principal()).build());
+
+            audit.record(
+                    describe(AuditEvent.builder(UPDATE, AuditOutcome.OK), userId, changed)
+                            .principal(proof.principal())
+                            .build());
             return null;
         });
         events.publishEvent(new ClusterChanged(id, false));
@@ -192,11 +262,16 @@ public final class DefaultClusters implements Clusters {
         Rights proof = requireAdmin(userId, sessionId, current, DELETE);
         database.inTransaction(() -> {
             int count = certificateRows.countForCluster(id);
+
             if (!clusters.delete(id)) {
                 throw notFound(id);
             }
-            audit.record(describe(AuditEvent.builder(DELETE, AuditOutcome.OK), userId, current)
-                .principal(proof.principal()).detail("certificates-removed", Integer.toString(count)).build());
+
+            audit.record(
+                    describe(AuditEvent.builder(DELETE, AuditOutcome.OK), userId, current)
+                            .principal(proof.principal())
+                            .detail("certificates-removed", Integer.toString(count))
+                            .build());
             return count;
         });
         events.publishEvent(new ClusterChanged(id, true));
@@ -205,29 +280,43 @@ public final class DefaultClusters implements Clusters {
     /** A current proof of admin on {@code *} (cached up to the cache time, else read now). */
     private Rights requireAdmin(long userId, String sessionId, Cluster cluster, String action) {
         Rights proof = rights.me(userId, sessionId, cluster.id(), false);
+
         if (!proof.admin()) {
-            audit.record(AuditEvent.builder(action, AuditOutcome.DENIED).userId(userId)
-                .target(Long.toString(cluster.id())).clusterId(cluster.id()).principal(proof.principal())
-                .detail("reason", RefusedException.Reason.NOT_ADMIN.id()).build());
+            audit.record(
+                    AuditEvent.builder(action, AuditOutcome.DENIED)
+                            .userId(userId)
+                            .target(Long.toString(cluster.id()))
+                            .clusterId(cluster.id())
+                            .principal(proof.principal())
+                            .detail("reason", RefusedException.Reason.NOT_ADMIN.id())
+                            .build());
             throw notAdmin(proof);
         }
+
         return proof;
     }
 
     private static RefusedException notAdmin(Rights proof) {
-        String message = proof.principal() + " is not admin on * on this cluster"
-            + (proof.rightsKnown() ? "" : " (the cluster did not let it read its rules)")
-            + (proof.bootstrapOnly() ? BOOTSTRAP : "") + RULE_HINT;
+        String message =
+                proof.principal()
+                        + " is not admin on * on this cluster"
+                        + (proof.rightsKnown()
+                                ? ""
+                                : " (the cluster did not let it read its rules)")
+                        + (proof.bootstrapOnly() ? BOOTSTRAP : "")
+                        + RULE_HINT;
         return new RefusedException(RefusedException.Reason.NOT_ADMIN, message);
     }
 
     private static AuditEvent.Builder describe(AuditEvent.Builder b, long userId, Cluster c) {
-        return b.userId(userId).target(c.id() == 0 ? null : Long.toString(c.id())).clusterId(c.id() == 0 ? null : c.id())
-            .detail("name", c.name())
-            .detail("nodes", String.join(",", c.nodes()))
-            .detail("identity", c.serverIdentity())
-            .detail("ca-fingerprints", ClusterChecks.caFingerprints(c.serverCa()))
-            .detail("map-size", Integer.toString(c.addressMap().size()));
+        return b.userId(userId)
+                .target(c.id() == 0 ? null : Long.toString(c.id()))
+                .clusterId(c.id() == 0 ? null : c.id())
+                .detail("name", c.name())
+                .detail("nodes", String.join(",", c.nodes()))
+                .detail("identity", c.serverIdentity())
+                .detail("ca-fingerprints", ClusterChecks.caFingerprints(c.serverCa()))
+                .detail("map-size", Integer.toString(c.addressMap().size()));
     }
 
     private static RefusedException notFound(long id) {

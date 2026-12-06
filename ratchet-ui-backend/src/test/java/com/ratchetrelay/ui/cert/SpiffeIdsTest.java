@@ -27,11 +27,22 @@ class SpiffeIdsTest {
 
     @Test
     void firstUriThatPasses() {
-        TestCertificates.Made m = TestCertificates.ec(null)
-            .san("uri:spiffe://example.org/node/n1,dns:ann.example.org,uri:spiffe://example.org/user/ann,"
-                + "uri:spiffe://example.org/user/second").make();
-        assertEquals("spiffe://example.org/user/ann", SpiffeIds.principal(m.chain().get(0)).orElseThrow());
-        assertTrue(SpiffeIds.principal(TestCertificates.ec(null).san("dns:ann.example.org").make().chain().get(0))
-            .isEmpty());
+        TestCertificates.Made m =
+                TestCertificates.ec(null)
+                        .san(
+                                "uri:spiffe://example.org/node/n1,dns:ann.example.org,uri:spiffe://example.org/user/ann,"
+                                        + "uri:spiffe://example.org/user/second")
+                        .make();
+        assertEquals(
+                "spiffe://example.org/user/ann",
+                SpiffeIds.principal(m.chain().get(0)).orElseThrow());
+        assertTrue(
+                SpiffeIds.principal(
+                                TestCertificates.ec(null)
+                                        .san("dns:ann.example.org")
+                                        .make()
+                                        .chain()
+                                        .get(0))
+                        .isEmpty());
     }
 }

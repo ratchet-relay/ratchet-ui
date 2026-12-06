@@ -5,7 +5,10 @@ import java.util.Locale;
 /** How the connection to the SMTP server is protected. */
 public enum SmtpSecurity {
 
-    /** STARTTLS, required: a server that does not offer it is refused (never a plain fallback). Port 587. */
+    /**
+     * STARTTLS, required: a server that does not offer it is refused (never a plain fallback). Port
+     * 587.
+     */
     STARTTLS(587),
     /** TLS from the first byte (implicit TLS). Port 465. */
     TLS(465),
@@ -18,12 +21,16 @@ public enum SmtpSecurity {
         this.defaultPort = defaultPort;
     }
 
-    /** @return the usual port */
+    /**
+     * @return the usual port
+     */
     public int defaultPort() {
         return defaultPort;
     }
 
-    /** @return the form in the API and the settings: {@code starttls}, {@code tls}, {@code none} */
+    /**
+     * @return the form in the API and the settings: {@code starttls}, {@code tls}, {@code none}
+     */
     public String id() {
         return name().toLowerCase(Locale.ROOT);
     }
@@ -41,6 +48,7 @@ public enum SmtpSecurity {
                 return s;
             }
         }
+
         throw new IllegalArgumentException("security must be starttls, tls or none");
     }
 }

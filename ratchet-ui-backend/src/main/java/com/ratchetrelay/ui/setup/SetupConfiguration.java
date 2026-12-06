@@ -25,19 +25,48 @@ import org.springframework.core.env.Environment;
 public class SetupConfiguration {
 
     @Bean
-    DefaultSetupService setupService(BootstrapSettings settings, DataDirectory dataDirectory, Database database,
-                                     InstallRepository installs, Keyring keyring,
-                                     EnvironmentMasterKeySource environmentKey, FileMasterKeySource fileKey,
-                                     Clock clock, SecureRandom random, LoginMethods loginMethods,
-                                     RegistrationSettings registration, RecoverySettings recovery, AuditLog audit,
-                                     UserRepository users, MailSettings mail, UnlockMethodRepository unlockMethods) {
-        return new DefaultSetupService(settings, dataDirectory, database, installs, keyring, environmentKey, fileKey,
-            clock, random, loginMethods, registration, recovery, audit, users, mail, unlockMethods);
+    DefaultSetupService setupService(
+            BootstrapSettings settings,
+            DataDirectory dataDirectory,
+            Database database,
+            InstallRepository installs,
+            Keyring keyring,
+            EnvironmentMasterKeySource environmentKey,
+            FileMasterKeySource fileKey,
+            Clock clock,
+            SecureRandom random,
+            LoginMethods loginMethods,
+            RegistrationSettings registration,
+            RecoverySettings recovery,
+            AuditLog audit,
+            UserRepository users,
+            MailSettings mail,
+            UnlockMethodRepository unlockMethods) {
+        return new DefaultSetupService(
+                settings,
+                dataDirectory,
+                database,
+                installs,
+                keyring,
+                environmentKey,
+                fileKey,
+                clock,
+                random,
+                loginMethods,
+                registration,
+                recovery,
+                audit,
+                users,
+                mail,
+                unlockMethods);
     }
 
     @Bean
-    RecoverySettings recoverySettings(Environment environment, Database database, SettingRepository settings,
-                                      AuditLog audit) {
+    RecoverySettings recoverySettings(
+            Environment environment,
+            Database database,
+            SettingRepository settings,
+            AuditLog audit) {
         return new StoredRecoverySettings(environment, database, settings, audit);
     }
 }

@@ -22,7 +22,8 @@ class MemoryUnlockedKeysTest {
         byte[] copy = keys.dataKey("s1", 7).orElseThrow();
         assertArrayEquals(new byte[] {1, 2, 3, 4}, copy);
         copy[0] = 9;
-        assertArrayEquals(new byte[] {1, 2, 3, 4}, keys.dataKey("s1", 7).orElseThrow(), "a copy each time");
+        assertArrayEquals(
+                new byte[] {1, 2, 3, 4}, keys.dataKey("s1", 7).orElseThrow(), "a copy each time");
         assertTrue(keys.dataKey("s1", 8).isEmpty());
 
         keys.put("s2", 7, new byte[] {5});

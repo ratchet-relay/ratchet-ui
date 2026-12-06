@@ -10,13 +10,15 @@ import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 
 /**
- * The 256-bit key everything secret in the database is sealed under. Its id (the first 8 bytes of its
- * SHA-256, in hex) is stored next to each sealed value, so a rotation knows which key opens what.
+ * The 256-bit key everything secret in the database is sealed under. Its id (the first 8 bytes of
+ * its SHA-256, in hex) is stored next to each sealed value, so a rotation knows which key opens
+ * what.
  */
 public final class MasterKey {
 
     /** The key length in bytes. */
     public static final int LENGTH = 32;
+
     /** The id length in bytes. */
     public static final int ID_LENGTH = 8;
 
@@ -39,6 +41,7 @@ public final class MasterKey {
         if (key.length != LENGTH) {
             throw new CryptoException("a master key is " + LENGTH + " bytes, not " + key.length);
         }
+
         return new MasterKey(key.clone());
     }
 
@@ -47,15 +50,18 @@ public final class MasterKey {
      *
      * @param text base64 of 32 bytes; surrounding white space is ignored
      * @return the key
-     * @throws CryptoException when the text is not base64 of 32 bytes (the message never holds the text)
+     * @throws CryptoException when the text is not base64 of 32 bytes (the message never holds the
+     *     text)
      */
     public static MasterKey fromBase64(String text) {
         byte[] bytes;
+
         try {
             bytes = Base64.getDecoder().decode(text.strip());
         } catch (IllegalArgumentException e) {
             throw new CryptoException("the master key is not valid base64");
         }
+
         return of(bytes);
     }
 

@@ -1,8 +1,9 @@
 package com.ratchetrelay.ui.cert;
 
 /**
- * Published (a Spring application event) after a user's certificate for a cluster was replaced or deleted,
- * once committed: that user's clients for the cluster close in every session, and cached rights go.
+ * Published (a Spring application event) after a user's certificate for a cluster was replaced or
+ * deleted, once committed: that user's clients for the cluster close in every session, and cached
+ * rights go.
  */
 public final class CertificateChanged {
 
@@ -10,7 +11,7 @@ public final class CertificateChanged {
     private final long clusterId;
 
     /**
-     * @param userId    the user
+     * @param userId the user
      * @param clusterId the cluster
      */
     public CertificateChanged(long userId, long clusterId) {
@@ -18,12 +19,16 @@ public final class CertificateChanged {
         this.clusterId = clusterId;
     }
 
-    /** @return the user */
+    /**
+     * @return the user
+     */
     public long userId() {
         return userId;
     }
 
-    /** @return the cluster */
+    /**
+     * @return the cluster
+     */
     public long clusterId() {
         return clusterId;
     }

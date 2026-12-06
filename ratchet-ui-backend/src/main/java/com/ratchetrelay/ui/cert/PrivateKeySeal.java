@@ -7,9 +7,10 @@ import java.security.SecureRandom;
 import java.util.Base64;
 
 /**
- * How a user's private key is stored: its PKCS#8 bytes encrypted with AES-256-GCM under the user's data key
- * (associated data {@code user_cert|user:<uid>|cluster:<cid>}), then sealed with the master key (context
- * {@code user_cert.private_key:<uid>:<cid>}), as base64. Moved to another user or cluster, it does not open.
+ * How a user's private key is stored: its PKCS#8 bytes encrypted with AES-256-GCM under the user's
+ * data key (associated data {@code user_cert|user:<uid>|cluster:<cid>}), then sealed with the
+ * master key (context {@code user_cert.private_key:<uid>:<cid>}), as base64. Moved to another user
+ * or cluster, it does not open.
  */
 public final class PrivateKeySeal {
 
@@ -18,7 +19,7 @@ public final class PrivateKeySeal {
 
     /**
      * @param keyring the master key
-     * @param random  the source of nonces
+     * @param random the source of nonces
      */
     public PrivateKeySeal(Keyring keyring, SecureRandom random) {
         this.keyring = keyring;
@@ -28,17 +29,19 @@ public final class PrivateKeySeal {
     /**
      * Seals a private key.
      *
-     * @param userId    the user
+     * @param userId the user
      * @param clusterId the cluster
-     * @param key       the key
-     * @param dataKey   the user's data key; not wiped here
+     * @param key the key
+     * @param dataKey the user's data key; not wiped here
      * @return the stored form
      */
     public String seal(long userId, long clusterId, PrivateKey key, byte[] dataKey) {
         byte[] der = key.getEncoded();
+
         try {
             byte[] wrapped = KeyWrap.wrap(dataKey, der, associated(userId, clusterId), random);
-            return Base64.getEncoder().encodeToString(keyring.seal(wrapped, context(userId, clusterId)));
+            return Base64.getEncoder()
+                    .encodeToString(keyring.seal(wrapped, context(userId, clusterId)));
         } finally {
             KeyWrap.wipe(der);
         }
@@ -47,16 +50,18 @@ public final class PrivateKeySeal {
     /**
      * Opens a stored private key.
      *
-     * @param userId    the user
+     * @param userId the user
      * @param clusterId the cluster
-     * @param sealed    the stored form
-     * @param dataKey   the user's data key; not wiped here
+     * @param sealed the stored form
+     * @param dataKey the user's data key; not wiped here
      * @return the key
      * @throws com.ratchetrelay.ui.crypto.CryptoException when it does not open
      */
     public PrivateKey open(long userId, long clusterId, String sealed, byte[] dataKey) {
-        byte[] wrapped = keyring.open(Base64.getDecoder().decode(sealed), context(userId, clusterId));
+        byte[] wrapped =
+                keyring.open(Base64.getDecoder().decode(sealed), context(userId, clusterId));
         byte[] der = KeyWrap.unwrap(dataKey, wrapped, associated(userId, clusterId));
+
         try {
             return DefaultCertificateUploads.pkcs8(der);
         } finally {

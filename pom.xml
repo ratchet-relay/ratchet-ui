@@ -21,6 +21,7 @@
   </licenses>
 
   <modules>
+    <module>ratchet-ui-build</module>
     <module>ratchet-ui-frontend</module>
     <module>ratchet-ui-backend</module>
   </modules>
@@ -41,6 +42,9 @@
     <!-- Argon2id for the B unlock passphrases (U3a); U5 adds bcpkix for D. -->
     <bouncycastle.version>1.87</bouncycastle.version>
     <ratchet-sdk.version>0.1.0</ratchet-sdk.version>
+    <!-- The format (Google, 4-space indents) and the project's own layout checks (ratchet-ui-build). -->
+    <google-java-format.version>2.0.0</google-java-format.version>
+    <checkstyle.version>14.5.0</checkstyle.version>
     <!-- The Node the frontend build downloads and uses (the LTS line); bump on purpose. -->
     <node.version>v26.3.1</node.version>
   </properties>
@@ -51,6 +55,11 @@
         <groupId>com.ratchetrelay</groupId>
         <artifactId>ratchet-ui-frontend</artifactId>
         <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.puppycrawl.tools</groupId>
+        <artifactId>checkstyle</artifactId>
+        <version>${checkstyle.version}</version>
       </dependency>
       <dependency>
         <groupId>io.zonky.test</groupId>
@@ -170,6 +179,44 @@
           <version>${spring-boot.version}</version>
         </plugin>
         <plugin>
+          <groupId>com.diffplug.spotless</groupId>
+          <artifactId>spotless-maven-plugin</artifactId>
+          <version>3.12.0</version>
+        </plugin>
+        <plugin>
+          <!-- The layout checks; used by the modules with Java except ratchet-ui-build, which holds them. -->
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-checkstyle-plugin</artifactId>
+          <version>3.6.0</version>
+          <dependencies>
+            <dependency>
+              <groupId>com.puppycrawl.tools</groupId>
+              <artifactId>checkstyle</artifactId>
+              <version>${checkstyle.version}</version>
+            </dependency>
+            <dependency>
+              <groupId>com.ratchetrelay</groupId>
+              <artifactId>ratchet-ui-build</artifactId>
+              <version>${project.version}</version>
+            </dependency>
+          </dependencies>
+          <configuration>
+            <configLocation>com/ratchetrelay/ui/build/checks.xml</configLocation>
+            <includeTestSourceDirectory>true</includeTestSourceDirectory>
+            <consoleOutput>true</consoleOutput>
+            <failOnViolation>true</failOnViolation>
+            <violationSeverity>error</violationSeverity>
+          </configuration>
+          <executions>
+            <execution>
+              <id>layout</id>
+              <goals>
+                <goal>check</goal>
+              </goals>
+            </execution>
+          </executions>
+        </plugin>
+        <plugin>
           <groupId>io.github.git-commit-id</groupId>
           <artifactId>git-commit-id-maven-plugin</artifactId>
           <version>9.2.0</version>
@@ -197,6 +244,27 @@
                 </requireJavaVersion>
               </rules>
             </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <!-- Google format with 4-space indents (google-java-format's AOSP style); spotless:apply fixes. -->
+        <groupId>com.diffplug.spotless</groupId>
+        <artifactId>spotless-maven-plugin</artifactId>
+        <configuration>
+          <java>
+            <googleJavaFormat>
+              <version>${google-java-format.version}</version>
+              <style>AOSP</style>
+            </googleJavaFormat>
+          </java>
+        </configuration>
+        <executions>
+          <execution>
+            <id>format</id>
+            <goals>
+              <goal>check</goal>
+            </goals>
           </execution>
         </executions>
       </plugin>

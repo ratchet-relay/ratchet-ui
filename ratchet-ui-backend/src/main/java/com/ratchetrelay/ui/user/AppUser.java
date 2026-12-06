@@ -34,61 +34,81 @@ public final class AppUser {
     /**
      * Starts a user.
      *
-     * @param id          the stored id
+     * @param id the stored id
      * @param displayName the name shown
-     * @param state       the state
+     * @param state the state
      * @return a builder
      */
     public static Builder builder(long id, String displayName, UserState state) {
         return new Builder(id, displayName, state);
     }
 
-    /** @return the stored id */
+    /**
+     * @return the stored id
+     */
     public long id() {
         return id;
     }
 
-    /** @return the name shown */
+    /**
+     * @return the name shown
+     */
     public String displayName() {
         return displayName;
     }
 
-    /** @return the e-mail, lower case; empty for local accounts and providers that gave none */
+    /**
+     * @return the e-mail, lower case; empty for local accounts and providers that gave none
+     */
     public Optional<String> email() {
         return Optional.ofNullable(email);
     }
 
-    /** @return whether a provider vouched for the e-mail */
+    /**
+     * @return whether a provider vouched for the e-mail
+     */
     public boolean emailVerified() {
         return emailVerified;
     }
 
-    /** @return the state */
+    /**
+     * @return the state
+     */
     public UserState state() {
         return state;
     }
 
-    /** @return when the user was made */
+    /**
+     * @return when the user was made
+     */
     public Instant createdAt() {
         return createdAt;
     }
 
-    /** @return the admin who approved the user */
+    /**
+     * @return the admin who approved the user
+     */
     public Optional<Long> approvedBy() {
         return Optional.ofNullable(approvedBy);
     }
 
-    /** @return when the user was approved */
+    /**
+     * @return when the user was approved
+     */
     public Optional<Instant> approvedAt() {
         return Optional.ofNullable(approvedAt);
     }
 
-    /** @return the last sign-in */
+    /**
+     * @return the last sign-in
+     */
     public Optional<Instant> lastSignInAt() {
         return Optional.ofNullable(lastSignInAt);
     }
 
-    /** @return the version its sessions must have signed in under: raised to end them all */
+    /**
+     * @return the version its sessions must have signed in under: raised to end them all
+     */
     public int sessionVersion() {
         return sessionVersion;
     }
@@ -119,7 +139,7 @@ public final class AppUser {
         }
 
         /**
-         * @param value    the e-mail, lower case, or null
+         * @param value the e-mail, lower case, or null
          * @param verified whether a provider vouched for it
          * @return this builder
          */
@@ -167,7 +187,9 @@ public final class AppUser {
             return this;
         }
 
-        /** @return the user */
+        /**
+         * @return the user
+         */
         public AppUser build() {
             return new AppUser(this);
         }

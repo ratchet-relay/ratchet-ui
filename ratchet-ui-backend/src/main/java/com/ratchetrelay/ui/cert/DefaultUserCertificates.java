@@ -27,7 +27,10 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.context.ApplicationEventPublisher;
 
-/** The {@link UserCertificates}. Audit rows name the certificate (SPIFFE ID, fingerprint), never the key. */
+/**
+ * The {@link UserCertificates}. Audit rows name the certificate (SPIFFE ID, fingerprint), never the
+ * key.
+ */
 public final class DefaultUserCertificates implements UserCertificates {
 
     private static final String UPLOAD = "certificate.upload";
@@ -49,23 +52,32 @@ public final class DefaultUserCertificates implements UserCertificates {
     private final ApplicationEventPublisher events;
 
     /**
-     * @param database      the database (transactions)
-     * @param certificates  the stored certificates
-     * @param clusters      the cluster entries
-     * @param uploads       the upload checks
-     * @param factory       builds clients
-     * @param pool          the sessions' clients
+     * @param database the database (transactions)
+     * @param certificates the stored certificates
+     * @param clusters the cluster entries
+     * @param uploads the upload checks
+     * @param factory builds clients
+     * @param pool the sessions' clients
      * @param unlockMethods the unlock (locked or no method)
-     * @param unlocked      the sessions' data keys
-     * @param seal          how keys are stored
-     * @param audit         the audit log
-     * @param clock         the clock
-     * @param events        publishes {@link CertificateChanged}
+     * @param unlocked the sessions' data keys
+     * @param seal how keys are stored
+     * @param audit the audit log
+     * @param clock the clock
+     * @param events publishes {@link CertificateChanged}
      */
-    public DefaultUserCertificates(Database database, UserCertRepository certificates, ClusterRepository clusters,
-                                   CertificateUploads uploads, ClientFactory factory, ClientPool pool,
-                                   UnlockMethods unlockMethods, UnlockedKeys unlocked, PrivateKeySeal seal,
-                                   AuditLog audit, Clock clock, ApplicationEventPublisher events) {
+    public DefaultUserCertificates(
+            Database database,
+            UserCertRepository certificates,
+            ClusterRepository clusters,
+            CertificateUploads uploads,
+            ClientFactory factory,
+            ClientPool pool,
+            UnlockMethods unlockMethods,
+            UnlockedKeys unlocked,
+            PrivateKeySeal seal,
+            AuditLog audit,
+            Clock clock,
+            ApplicationEventPublisher events) {
         this.database = database;
         this.certificates = certificates;
         this.clusters = clusters;
@@ -91,23 +103,36 @@ public final class DefaultUserCertificates implements UserCertificates {
     }
 
     @Override
-    public CheckedConnection connect(long userId, Cluster cluster, UploadedCertificate certificate) {
+    public CheckedConnection connect(
+            long userId, Cluster cluster, UploadedCertificate certificate) {
         RatchetClient client;
+
         try {
-            client = factory.connect(cluster, new ClientKey(certificate.privateKey(), certificate.chain()));
+            client =
+                    factory.connect(
+                            cluster, new ClientKey(certificate.privateKey(), certificate.chain()));
         } catch (RatchetException e) {
             throw ConnectErrors.map(e, cluster.id(), userId);
         }
+
         try {
             Rights rights;
+
             try {
-                rights = Rights.from(cluster.id(), certificate.spiffeId(), client.admin().acls().list(), clock.instant());
+                rights =
+                        Rights.from(
+                                cluster.id(),
+                                certificate.spiffeId(),
+                                client.admin().acls().list(),
+                                clock.instant());
             } catch (ServerException e) {
                 if (e.errorCode() != ErrorCode.DENIED) {
                     throw e;
                 }
+
                 rights = Rights.unknown(cluster.id(), certificate.spiffeId(), clock.instant());
             }
+
             return new CheckedConnection(client, rights);
         } catch (RatchetException e) {
             client.close();
@@ -119,31 +144,45 @@ public final class DefaultUserCertificates implements UserCertificates {
     }
 
     @Override
-    public StoredUpload store(long userId, String sessionId, long clusterId, UploadedCertificate certificate,
-                              Rights rights) {
+    public StoredUpload store(
+            long userId,
+            String sessionId,
+            long clusterId,
+            UploadedCertificate certificate,
+            Rights rights) {
         unlockMethods.requireUnlocked(userId, sessionId);
-        byte[] dataKey = unlocked.dataKey(sessionId, userId).orElseThrow(() -> {
-            unlockMethods.requireUnlocked(userId, sessionId);
-            return new IllegalStateException("locked while storing a key");
-        });
+        byte[] dataKey =
+                unlocked.dataKey(sessionId, userId)
+                        .orElseThrow(() -> {
+                            unlockMethods.requireUnlocked(userId, sessionId);
+                            return new IllegalStateException("locked while storing a key");
+                        });
+
         try {
             Instant now = clock.instant();
-            UserCertificate c = UserCertificate.builder(userId, clusterId)
-                .info(certificate.info())
-                .certificate(Pem.encode(certificate.chain()))
-                .privateKey(seal.seal(userId, clusterId, certificate.privateKey(), dataKey))
-                .adminAll(rights.admin())
-                .rightsCheckedAt(rights.checkedAt())
-                .createdAt(now)
-                .updatedAt(now)
-                .build();
+            UserCertificate c =
+                    UserCertificate.builder(userId, clusterId)
+                            .info(certificate.info())
+                            .certificate(Pem.encode(certificate.chain()))
+                            .privateKey(
+                                    seal.seal(userId, clusterId, certificate.privateKey(), dataKey))
+                            .adminAll(rights.admin())
+                            .rightsCheckedAt(rights.checkedAt())
+                            .createdAt(now)
+                            .updatedAt(now)
+                            .build();
             return database.inTransaction(() -> {
                 boolean replaced = certificates.save(c);
-                audit.record(details(AuditEvent.builder(replaced ? REPLACE : UPLOAD, AuditOutcome.OK), userId,
-                    clusterId, certificate.info())
-                    .detail("admin-all", Boolean.toString(rights.admin()))
-                    .detail("rights-known", Boolean.toString(rights.rightsKnown()))
-                    .build());
+                audit.record(
+                        details(
+                                        AuditEvent.builder(
+                                                replaced ? REPLACE : UPLOAD, AuditOutcome.OK),
+                                        userId,
+                                        clusterId,
+                                        certificate.info())
+                                .detail("admin-all", Boolean.toString(rights.admin()))
+                                .detail("rights-known", Boolean.toString(rights.rightsKnown()))
+                                .build());
                 return new StoredUpload(c, rights.forCluster(clusterId), replaced);
             });
         } finally {
@@ -152,42 +191,68 @@ public final class DefaultUserCertificates implements UserCertificates {
     }
 
     @Override
-    public StoredUpload upload(long userId, String sessionId, long clusterId, CertificateUpload upload) {
+    public StoredUpload upload(
+            long userId, String sessionId, long clusterId, CertificateUpload upload) {
         UploadedCertificate certificate;
         Cluster cluster;
+
         try {
-            cluster = clusters.find(clusterId).orElseThrow(() -> new RefusedException(
-                RefusedException.Reason.NOT_FOUND, "no cluster " + clusterId));
+            cluster =
+                    clusters.find(clusterId)
+                            .orElseThrow(() ->
+                                    new RefusedException(
+                                            RefusedException.Reason.NOT_FOUND,
+                                            "no cluster " + clusterId));
+
             if (cluster.mode() != ClusterMode.UPLOADED) {
-                throw new RefusedException(RefusedException.Reason.INVALID,
-                    "cluster " + clusterId + " does not take uploaded certificates");
+                throw new RefusedException(
+                        RefusedException.Reason.INVALID,
+                        "cluster " + clusterId + " does not take uploaded certificates");
             }
+
             unlockMethods.requireUnlocked(userId, sessionId);
+
             try {
                 certificate = uploads.check(upload);
             } catch (RefusedException e) {
-                audit.record(AuditEvent.builder(UPLOAD, AuditOutcome.FAILED).userId(userId)
-                    .target(Long.toString(clusterId)).clusterId(clusterId).detail("reason", e.reason().id()).build());
+                audit.record(
+                        AuditEvent.builder(UPLOAD, AuditOutcome.FAILED)
+                                .userId(userId)
+                                .target(Long.toString(clusterId))
+                                .clusterId(clusterId)
+                                .detail("reason", e.reason().id())
+                                .build());
                 throw e;
             }
         } finally {
             upload.wipe();
         }
+
         CheckedConnection connection;
+
         try {
             connection = connect(userId, cluster, certificate);
         } catch (RefusedException e) {
-            audit.record(details(AuditEvent.builder(UPLOAD, AuditOutcome.FAILED), userId, clusterId, certificate.info())
-                .detail("reason", e.reason().id()).build());
+            audit.record(
+                    details(
+                                    AuditEvent.builder(UPLOAD, AuditOutcome.FAILED),
+                                    userId,
+                                    clusterId,
+                                    certificate.info())
+                            .detail("reason", e.reason().id())
+                            .build());
             throw e;
         }
+
         StoredUpload stored;
+
         try {
             stored = store(userId, sessionId, clusterId, certificate, connection.rights());
         } catch (RuntimeException | Error e) {
             connection.close();
             throw e;
         }
+
         events.publishEvent(new CertificateChanged(userId, clusterId));
         pool.put(sessionId, userId, clusterId, connection.client());
         return stored;
@@ -195,14 +260,27 @@ public final class DefaultUserCertificates implements UserCertificates {
 
     @Override
     public void delete(long userId, long clusterId) {
-        UserCertificate old = certificates.find(userId, clusterId).orElseThrow(() -> new RefusedException(
-            RefusedException.Reason.NOT_FOUND, "you have no certificate for cluster " + clusterId));
+        UserCertificate old =
+                certificates
+                        .find(userId, clusterId)
+                        .orElseThrow(() ->
+                                new RefusedException(
+                                        RefusedException.Reason.NOT_FOUND,
+                                        "you have no certificate for cluster " + clusterId));
         database.inTransaction(() -> {
             if (!certificates.delete(userId, clusterId)) {
-                throw new RefusedException(RefusedException.Reason.NOT_FOUND,
-                    "you have no certificate for cluster " + clusterId);
+                throw new RefusedException(
+                        RefusedException.Reason.NOT_FOUND,
+                        "you have no certificate for cluster " + clusterId);
             }
-            audit.record(details(AuditEvent.builder(DELETE, AuditOutcome.OK), userId, clusterId, old.info()).build());
+
+            audit.record(
+                    details(
+                                    AuditEvent.builder(DELETE, AuditOutcome.OK),
+                                    userId,
+                                    clusterId,
+                                    old.info())
+                            .build());
             return null;
         });
         events.publishEvent(new CertificateChanged(userId, clusterId));
@@ -211,23 +289,34 @@ public final class DefaultUserCertificates implements UserCertificates {
     @Override
     public void recordProof(long userId, Rights rights) {
         Optional<UserCertificate> old = certificates.find(userId, rights.clusterId());
+
         if (old.isEmpty() || !old.get().info().spiffeId().equals(rights.principal())) {
             return;
         }
+
         certificates.recordProof(userId, rights.clusterId(), rights.admin(), rights.checkedAt());
+
         if (old.get().adminAll() != rights.admin()) {
-            audit.record(AuditEvent.builder(ADMIN_CHANGED, AuditOutcome.OK).userId(userId)
-                .target(Long.toString(rights.clusterId())).clusterId(rights.clusterId()).principal(rights.principal())
-                .detail("admin-all", Boolean.toString(rights.admin()))
-                .detail("rights-known", Boolean.toString(rights.rightsKnown()))
-                .build());
+            audit.record(
+                    AuditEvent.builder(ADMIN_CHANGED, AuditOutcome.OK)
+                            .userId(userId)
+                            .target(Long.toString(rights.clusterId()))
+                            .clusterId(rights.clusterId())
+                            .principal(rights.principal())
+                            .detail("admin-all", Boolean.toString(rights.admin()))
+                            .detail("rights-known", Boolean.toString(rights.rightsKnown()))
+                            .build());
         }
     }
 
-    private static AuditEvent.Builder details(AuditEvent.Builder b, long userId, long clusterId, CertificateInfo info) {
-        return b.userId(userId).target(Long.toString(clusterId)).clusterId(clusterId).principal(info.spiffeId())
-            .detail("spiffe-id", info.spiffeId())
-            .detail("fingerprint", info.fingerprintSha256())
-            .detail("not-after", info.notAfter().toString());
+    private static AuditEvent.Builder details(
+            AuditEvent.Builder b, long userId, long clusterId, CertificateInfo info) {
+        return b.userId(userId)
+                .target(Long.toString(clusterId))
+                .clusterId(clusterId)
+                .principal(info.spiffeId())
+                .detail("spiffe-id", info.spiffeId())
+                .detail("fingerprint", info.fingerprintSha256())
+                .detail("not-after", info.notAfter().toString());
     }
 }

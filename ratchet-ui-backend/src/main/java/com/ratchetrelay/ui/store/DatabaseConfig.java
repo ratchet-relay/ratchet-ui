@@ -9,8 +9,10 @@ import java.util.regex.Pattern;
 public final class DatabaseConfig {
 
     private final DatabaseKind kind;
+
     /** A password in the URL's parameters ({@code password}, {@code sslpassword}), any case. */
-    private static final Pattern PASSWORD_IN_URL = Pattern.compile("[?&;][a-z]*password=", Pattern.CASE_INSENSITIVE);
+    private static final Pattern PASSWORD_IN_URL =
+            Pattern.compile("[?&;][a-z]*password=", Pattern.CASE_INSENSITIVE);
 
     private final String url;
     private final String username;
@@ -30,13 +32,14 @@ public final class DatabaseConfig {
      * @return the config
      */
     public static DatabaseConfig sqlite(Path file) {
-        return new DatabaseConfig(DatabaseKind.SQLITE, "jdbc:sqlite:" + file.toAbsolutePath(), null, null);
+        return new DatabaseConfig(
+                DatabaseKind.SQLITE, "jdbc:sqlite:" + file.toAbsolutePath(), null, null);
     }
 
     /**
      * PostgreSQL.
      *
-     * @param url      {@code jdbc:postgresql://host:port/database}
+     * @param url {@code jdbc:postgresql://host:port/database}
      * @param username the user
      * @param password the password, may be empty
      * @return the config
@@ -46,32 +49,45 @@ public final class DatabaseConfig {
         if (url == null || !url.startsWith("jdbc:postgresql://")) {
             throw new IllegalArgumentException("a PostgreSQL URL starts with jdbc:postgresql://");
         }
+
         if (PASSWORD_IN_URL.matcher(url).find()) {
-            throw new IllegalArgumentException("give the password in its own field, not in the URL (the URL is "
-                + "logged and shown)");
+            throw new IllegalArgumentException(
+                    "give the password in its own field, not in the URL (the URL is "
+                            + "logged and shown)");
         }
+
         if (username == null || username.isBlank()) {
             throw new IllegalArgumentException("a PostgreSQL user is needed");
         }
-        return new DatabaseConfig(DatabaseKind.POSTGRESQL, url, username, password == null ? "" : password);
+
+        return new DatabaseConfig(
+                DatabaseKind.POSTGRESQL, url, username, password == null ? "" : password);
     }
 
-    /** @return the kind */
+    /**
+     * @return the kind
+     */
     public DatabaseKind kind() {
         return kind;
     }
 
-    /** @return the JDBC URL */
+    /**
+     * @return the JDBC URL
+     */
     public String url() {
         return url;
     }
 
-    /** @return the user, empty for SQLite */
+    /**
+     * @return the user, empty for SQLite
+     */
     public Optional<String> username() {
         return Optional.ofNullable(username);
     }
 
-    /** @return the password, empty for SQLite */
+    /**
+     * @return the password, empty for SQLite
+     */
     public Optional<String> password() {
         return Optional.ofNullable(password);
     }
@@ -81,11 +97,15 @@ public final class DatabaseConfig {
         if (this == o) {
             return true;
         }
+
         if (!(o instanceof DatabaseConfig other)) {
             return false;
         }
-        return kind == other.kind && url.equals(other.url) && Objects.equals(username, other.username)
-            && Objects.equals(password, other.password);
+
+        return kind == other.kind
+                && url.equals(other.url)
+                && Objects.equals(username, other.username)
+                && Objects.equals(password, other.password);
     }
 
     @Override
@@ -95,7 +115,11 @@ public final class DatabaseConfig {
 
     @Override
     public String toString() {
-        return "DatabaseConfig{kind=" + kind.id() + ", url=" + url
-            + (username == null ? "" : ", username=" + username) + "}";
+        return "DatabaseConfig{kind="
+                + kind.id()
+                + ", url="
+                + url
+                + (username == null ? "" : ", username=" + username)
+                + "}";
     }
 }

@@ -4,9 +4,9 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Who an OIDC provider or GitHub says signed in. {@code provider} + {@code subject} is the identity;
- * the e-mail counts only when verified (OIDC {@code email_verified}, the method's "verifies e-mail"
- * switch, GitHub's verified primary).
+ * Who an OIDC provider or GitHub says signed in. {@code provider} + {@code subject} is the
+ * identity; the e-mail counts only when verified (OIDC {@code email_verified}, the method's
+ * "verifies e-mail" switch, GitHub's verified primary).
  */
 public final class ExternalIdentity {
 
@@ -29,48 +29,65 @@ public final class ExternalIdentity {
     /**
      * Starts an identity.
      *
-     * @param method   the login method's slug
+     * @param method the login method's slug
      * @param provider the namespace: an OIDC issuer, or GitHub's API address
-     * @param subject  the provider's stable id of the user
+     * @param subject the provider's stable id of the user
      * @return a builder
      */
     public static Builder builder(String method, String provider, String subject) {
         return new Builder(method, provider, subject);
     }
 
-    /** @return the login method's slug */
+    /**
+     * @return the login method's slug
+     */
     public String method() {
         return method;
     }
 
-    /** @return the namespace of the subject */
+    /**
+     * @return the namespace of the subject
+     */
     public String provider() {
         return provider;
     }
 
-    /** @return the provider's id of the user */
+    /**
+     * @return the provider's id of the user
+     */
     public String subject() {
         return subject;
     }
 
-    /** @return the e-mail, lower case; empty when none or not a usable address */
+    /**
+     * @return the e-mail, lower case; empty when none or not a usable address
+     */
     public Optional<String> email() {
         return Optional.ofNullable(email);
     }
 
-    /** @return whether the e-mail is verified */
+    /**
+     * @return whether the e-mail is verified
+     */
     public boolean emailVerified() {
         return emailVerified;
     }
 
-    /** @return the name the provider gives, if any */
+    /**
+     * @return the name the provider gives, if any
+     */
     public Optional<String> displayName() {
         return Optional.ofNullable(displayName).map(String::strip).filter(s -> !s.isEmpty());
     }
 
     @Override
     public String toString() {
-        return "ExternalIdentity{" + method + " " + subject + (emailVerified ? " verified" : "") + "}";
+        return "ExternalIdentity{"
+                + method
+                + " "
+                + subject
+                + (emailVerified ? " verified" : "")
+                + "}";
     }
 
     /** Builds an {@link ExternalIdentity}. */
@@ -90,7 +107,7 @@ public final class ExternalIdentity {
         }
 
         /**
-         * @param value    the e-mail, or null
+         * @param value the e-mail, or null
          * @param verified whether it is verified
          * @return this builder
          */
@@ -109,7 +126,9 @@ public final class ExternalIdentity {
             return this;
         }
 
-        /** @return the identity */
+        /**
+         * @return the identity
+         */
         public ExternalIdentity build() {
             return new ExternalIdentity(this);
         }

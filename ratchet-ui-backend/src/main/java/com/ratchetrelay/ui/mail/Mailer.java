@@ -2,8 +2,8 @@ package com.ratchetrelay.ui.mail;
 
 /**
  * Sends the mails of users' actions (confirmations, resets, notices) in the background: the request
- * that asks for one answers at once, in the same time whether or not a mail goes out, and a slow SMTP
- * server never holds it.
+ * that asks for one answers at once, in the same time whether or not a mail goes out, and a slow
+ * SMTP server never holds it.
  */
 public interface Mailer {
 
@@ -15,8 +15,8 @@ public interface Mailer {
     boolean isOn();
 
     /**
-     * Queues a mail. One attempt; a failure or a full queue is logged (without the text) and audited.
-     * Nothing is sent while mail is off.
+     * Queues a mail. One attempt; a failure or a full queue is logged (without the text) and
+     * audited. Nothing is sent while mail is off.
      *
      * @param message the mail
      */

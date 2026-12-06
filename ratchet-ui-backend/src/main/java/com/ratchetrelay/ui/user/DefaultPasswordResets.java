@@ -43,19 +43,27 @@ public final class DefaultPasswordResets implements PasswordResets {
 
     /**
      * @param database the database
-     * @param users    the users
-     * @param tokens   the links sent
-     * @param encoder  the password encoder
-     * @param mailer   sends the mails
-     * @param setup    the public URL
-     * @param audit    the audit log
-     * @param clock    the clock
-     * @param random   the source of tokens
-     * @param events   where {@link UserSessionsEnded} goes
+     * @param users the users
+     * @param tokens the links sent
+     * @param encoder the password encoder
+     * @param mailer sends the mails
+     * @param setup the public URL
+     * @param audit the audit log
+     * @param clock the clock
+     * @param random the source of tokens
+     * @param events where {@link UserSessionsEnded} goes
      */
-    public DefaultPasswordResets(Database database, UserRepository users, EmailTokenRepository tokens,
-                                 PasswordEncoder encoder, Mailer mailer, SetupService setup, AuditLog audit, Clock clock,
-                                 SecureRandom random, ApplicationEventPublisher events) {
+    public DefaultPasswordResets(
+            Database database,
+            UserRepository users,
+            EmailTokenRepository tokens,
+            PasswordEncoder encoder,
+            Mailer mailer,
+            SetupService setup,
+            AuditLog audit,
+            Clock clock,
+            SecureRandom random,
+            ApplicationEventPublisher events) {
         this.events = events;
         this.database = database;
         this.users = users;
@@ -74,39 +82,67 @@ public final class DefaultPasswordResets implements PasswordResets {
     @Override
     public void request(String email, String client) {
         if (!mailer.isOn()) {
-            throw new RefusedException(RefusedException.Reason.NOT_AVAILABLE, "mail is off: ask an admin for a new password");
+            throw new RefusedException(
+                    RefusedException.Reason.NOT_AVAILABLE,
+                    "mail is off: ask an admin for a new password");
         }
+
         if (!byClient.allowed(client)) {
-            audit.record(AuditEvent.builder(REQUESTED, AuditOutcome.DENIED).client(client)
-                .error("too many requests; wait a minute").detail("reason", "limited").build());
-            throw new SignInRefusedException(SignInRefusedException.Reason.LIMITED, "too many requests; wait a minute");
+            audit.record(
+                    AuditEvent.builder(REQUESTED, AuditOutcome.DENIED)
+                            .client(client)
+                            .error("too many requests; wait a minute")
+                            .detail("reason", "limited")
+                            .build());
+            throw new SignInRefusedException(
+                    SignInRefusedException.Reason.LIMITED, "too many requests; wait a minute");
         }
+
         byClient.failed(client);
-        String address = LocalAccountRules.mailAddress(email).orElseThrow(() -> new RefusedException(
-            RefusedException.Reason.INVALID, "email is not an address, such as alice@example.com"));
+        String address =
+                LocalAccountRules.mailAddress(email)
+                        .orElseThrow(() ->
+                                new RefusedException(
+                                        RefusedException.Reason.INVALID,
+                                        "email is not an address, such as alice@example.com"));
         String domain = AllowedDomains.domainOf(address).orElse(null);
+
         if (!byAddress.allowed(address)) {
             denied(client, "limited", domain, null);
             return;
         }
+
         byAddress.failed(address);
         Optional<AppUser> user = users.findByEmail(address).filter(AppUser::emailVerified);
         Optional<String> userName = user.flatMap(u -> users.localUserName(u.id()));
+
         if (user.isEmpty() || userName.isEmpty()) {
             denied(client, "no-account", domain, null);
             return;
         }
+
         if (user.get().state() != UserState.ACTIVE) {
             denied(client, "state", domain, user.get().id());
             return;
         }
+
         long id = user.get().id();
         String token = LinkTokens.newToken(random);
         Instant now = clock.instant();
         database.inTransaction(() -> {
-            tokens.replace(id, EmailTokenPurpose.RESET, LinkTokens.hash(token), address, now, now.plus(LIFETIME));
-            audit.record(AuditEvent.builder(REQUESTED, AuditOutcome.OK).userId(id).target(Long.toString(id))
-                .client(client).build());
+            tokens.replace(
+                    id,
+                    EmailTokenPurpose.RESET,
+                    LinkTokens.hash(token),
+                    address,
+                    now,
+                    now.plus(LIFETIME));
+            audit.record(
+                    AuditEvent.builder(REQUESTED, AuditOutcome.OK)
+                            .userId(id)
+                            .target(Long.toString(id))
+                            .client(client)
+                            .build());
             return null;
         });
         mailer.queue(MailTexts.passwordReset(publicUrl(), id, userName.get(), address, token));
@@ -115,39 +151,57 @@ public final class DefaultPasswordResets implements PasswordResets {
     @Override
     public void confirm(String token, String newPassword, String client) {
         if (!badTokens.allowed(client)) {
-            throw new SignInRefusedException(SignInRefusedException.Reason.LIMITED, "too many bad links; wait a minute");
+            throw new SignInRefusedException(
+                    SignInRefusedException.Reason.LIMITED, "too many bad links; wait a minute");
         }
-        Optional<EmailToken> found = tokens.find(LinkTokens.hash(token), EmailTokenPurpose.RESET, clock.instant());
-        Optional<AppUser> user = found.flatMap(t -> users.find(t.userId()))
-            .filter(u -> u.state() == UserState.ACTIVE && u.emailVerified()
-                && u.email().filter(e -> e.equals(found.get().email())).isPresent());
+
+        Optional<EmailToken> found =
+                tokens.find(LinkTokens.hash(token), EmailTokenPurpose.RESET, clock.instant());
+        Optional<AppUser> user =
+                found.flatMap(t -> users.find(t.userId()))
+                        .filter(u ->
+                                u.state() == UserState.ACTIVE
+                                        && u.emailVerified()
+                                        && u.email()
+                                                .filter(e -> e.equals(found.get().email()))
+                                                .isPresent());
         Optional<String> userName = user.flatMap(u -> users.localUserName(u.id()));
+
         if (found.isEmpty() || userName.isEmpty()) {
             badTokens.failed(client);
-            audit.record(AuditEvent.builder(RESET, AuditOutcome.FAILED)
-                .userId(found.map(EmailToken::userId).orElse(null))
-                .client(client)
-                .error("unknown, used or expired link")
-                .detail("reason", RefusedException.Reason.TOKEN_INVALID.id())
-                .build());
+            audit.record(
+                    AuditEvent.builder(RESET, AuditOutcome.FAILED)
+                            .userId(found.map(EmailToken::userId).orElse(null))
+                            .client(client)
+                            .error("unknown, used or expired link")
+                            .detail("reason", RefusedException.Reason.TOKEN_INVALID.id())
+                            .build());
             throw tokenInvalid();
         }
+
         long id = user.get().id();
+
         try {
             LocalAccountRules.password(newPassword, userName.get());
         } catch (IllegalArgumentException e) {
             throw new RefusedException(RefusedException.Reason.INVALID, e.getMessage());
         }
+
         String hash = encoder.encode(newPassword);
         EmailToken t = found.get();
         database.inTransaction(() -> {
             if (!tokens.delete(t.id())) {
                 throw tokenInvalid();
             }
+
             users.setPassword(id, hash, false, clock.instant());
             users.bumpSessionVersion(id);
-            audit.record(AuditEvent.builder(RESET, AuditOutcome.OK).userId(id).target(Long.toString(id))
-                .client(client).build());
+            audit.record(
+                    AuditEvent.builder(RESET, AuditOutcome.OK)
+                            .userId(id)
+                            .target(Long.toString(id))
+                            .client(client)
+                            .build());
             return null;
         });
         events.publishEvent(new UserSessionsEnded(id, null));
@@ -155,13 +209,14 @@ public final class DefaultPasswordResets implements PasswordResets {
     }
 
     private void denied(String client, String reason, String domain, Long userId) {
-        audit.record(AuditEvent.builder(REQUESTED, AuditOutcome.DENIED)
-            .userId(userId)
-            .target(userId == null ? null : Long.toString(userId))
-            .client(client)
-            .detail("reason", reason)
-            .detail("email-domain", domain)
-            .build());
+        audit.record(
+                AuditEvent.builder(REQUESTED, AuditOutcome.DENIED)
+                        .userId(userId)
+                        .target(userId == null ? null : Long.toString(userId))
+                        .client(client)
+                        .detail("reason", reason)
+                        .detail("email-domain", domain)
+                        .build());
     }
 
     private String publicUrl() {
@@ -169,7 +224,8 @@ public final class DefaultPasswordResets implements PasswordResets {
     }
 
     private static RefusedException tokenInvalid() {
-        return new RefusedException(RefusedException.Reason.TOKEN_INVALID,
-            "this link does not work: it was used, replaced or is too old");
+        return new RefusedException(
+                RefusedException.Reason.TOKEN_INVALID,
+                "this link does not work: it was used, replaced or is too old");
     }
 }

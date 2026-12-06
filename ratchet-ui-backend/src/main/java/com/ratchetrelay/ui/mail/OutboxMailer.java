@@ -13,8 +13,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * The {@link Mailer}: one sending thread and a queue of 100 mails, in memory (a restart loses what is
- * queued; the user asks again).
+ * The {@link Mailer}: one sending thread and a queue of 100 mails, in memory (a restart loses what
+ * is queued; the user asks again).
  */
 final class OutboxMailer implements Mailer, AutoCloseable {
 
@@ -32,12 +32,18 @@ final class OutboxMailer implements Mailer, AutoCloseable {
         this.settings = settings;
         this.smtp = smtp;
         this.audit = audit;
-        this.outbox = new ThreadPoolExecutor(1, 1, 0, TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(QUEUE),
-            r -> {
-                Thread t = new Thread(r, "mail-outbox");
-                t.setDaemon(true);
-                return t;
-            });
+        this.outbox =
+                new ThreadPoolExecutor(
+                        1,
+                        1,
+                        0,
+                        TimeUnit.MILLISECONDS,
+                        new ArrayBlockingQueue<>(QUEUE),
+                        r -> {
+                            Thread t = new Thread(r, "mail-outbox");
+                            t.setDaemon(true);
+                            return t;
+                        });
     }
 
     @Override
@@ -50,8 +56,10 @@ final class OutboxMailer implements Mailer, AutoCloseable {
         try {
             outbox.execute(() -> send(message));
         } catch (RejectedExecutionException e) {
-            LOG.warn("Mail dropped, the outbox is full: {} for user {}", message.purpose(),
-                message.userId().orElse(null));
+            LOG.warn(
+                    "Mail dropped, the outbox is full: {} for user {}",
+                    message.purpose(),
+                    message.userId().orElse(null));
             record(message, "mail.dropped", null, "the outbox is full");
         }
     }
@@ -59,32 +67,45 @@ final class OutboxMailer implements Mailer, AutoCloseable {
     private void send(MailMessage message) {
         try {
             Optional<SmtpSettings> current = settings.current();
+
             if (current.isEmpty()) {
-                LOG.info("Mail not sent, mail is off: {} for user {}", message.purpose(), message.userId().orElse(null));
+                LOG.info(
+                        "Mail not sent, mail is off: {} for user {}",
+                        message.purpose(),
+                        message.userId().orElse(null));
                 return;
             }
+
             smtp.send(current.get(), message);
         } catch (SmtpFailedException e) {
-            LOG.warn("Mail not sent: {} for user {}: {} ({})", message.purpose(), message.userId().orElse(null),
-                e.getMessage(), e.reply().orElse("no reply"));
+            LOG.warn(
+                    "Mail not sent: {} for user {}: {} ({})",
+                    message.purpose(),
+                    message.userId().orElse(null),
+                    e.getMessage(),
+                    e.reply().orElse("no reply"));
             record(message, "mail.send", e.code().orElse(null), e.getMessage());
         } catch (RuntimeException e) {
-            LOG.warn("Mail not sent: {} for user {}: {}", message.purpose(), message.userId().orElse(null),
-                e.getClass().getName());
+            LOG.warn(
+                    "Mail not sent: {} for user {}: {}",
+                    message.purpose(),
+                    message.userId().orElse(null),
+                    e.getClass().getName());
             record(message, "mail.send", null, "failed: " + e.getClass().getSimpleName());
         }
     }
 
     private void record(MailMessage message, String action, String code, String error) {
         try {
-            audit.record(AuditEvent.builder(action, AuditOutcome.FAILED)
-                .userId(message.userId().orElse(null))
-                .target(message.userId().map(String::valueOf).orElse(null))
-                .error(error)
-                .detail("purpose", message.purpose())
-                .detail("to-domain", AllowedDomains.domainOf(message.to()).orElse(null))
-                .detail("smtp-code", code)
-                .build());
+            audit.record(
+                    AuditEvent.builder(action, AuditOutcome.FAILED)
+                            .userId(message.userId().orElse(null))
+                            .target(message.userId().map(String::valueOf).orElse(null))
+                            .error(error)
+                            .detail("purpose", message.purpose())
+                            .detail("to-domain", AllowedDomains.domainOf(message.to()).orElse(null))
+                            .detail("smtp-code", code)
+                            .build());
         } catch (RuntimeException e) {
             LOG.warn("Mail failure not audited: {}", e.getClass().getName());
         }

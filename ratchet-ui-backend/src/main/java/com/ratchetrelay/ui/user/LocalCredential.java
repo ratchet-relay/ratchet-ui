@@ -11,10 +11,10 @@ public final class LocalCredential {
     private final boolean mustChange;
 
     /**
-     * @param userId       its user
-     * @param userName     the user name, lower case
+     * @param userId its user
+     * @param userName the user name, lower case
      * @param passwordHash the hash, with its encoder prefix ({@code {bcrypt}...})
-     * @param mustChange   whether the user must set a new password at the next sign-in
+     * @param mustChange whether the user must set a new password at the next sign-in
      */
     public LocalCredential(long userId, String userName, String passwordHash, boolean mustChange) {
         this.userId = userId;
@@ -23,22 +23,30 @@ public final class LocalCredential {
         this.mustChange = mustChange;
     }
 
-    /** @return its user */
+    /**
+     * @return its user
+     */
     public long userId() {
         return userId;
     }
 
-    /** @return the user name, lower case */
+    /**
+     * @return the user name, lower case
+     */
     public String userName() {
         return userName;
     }
 
-    /** @return the hash; never shown, logged or audited */
+    /**
+     * @return the hash; never shown, logged or audited
+     */
     public String passwordHash() {
         return passwordHash;
     }
 
-    /** @return whether the user must set a new password at the next sign-in */
+    /**
+     * @return whether the user must set a new password at the next sign-in
+     */
     public boolean mustChange() {
         return mustChange;
     }

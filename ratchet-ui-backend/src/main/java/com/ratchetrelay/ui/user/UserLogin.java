@@ -26,42 +26,54 @@ public final class UserLogin {
     /**
      * Starts a login.
      *
-     * @param userId   its user
-     * @param method   the login method's slug
+     * @param userId its user
+     * @param method the login method's slug
      * @param provider the identity's namespace: an OIDC issuer, or GitHub's API address
-     * @param subject  the provider's stable id of the user
+     * @param subject the provider's stable id of the user
      * @return a builder
      */
     public static Builder builder(long userId, String method, String provider, String subject) {
         return new Builder(userId, method, provider, subject);
     }
 
-    /** @return its user */
+    /**
+     * @return its user
+     */
     public long userId() {
         return userId;
     }
 
-    /** @return the login method's slug */
+    /**
+     * @return the login method's slug
+     */
     public String method() {
         return method;
     }
 
-    /** @return the identity's namespace */
+    /**
+     * @return the identity's namespace
+     */
     public String provider() {
         return provider;
     }
 
-    /** @return the provider's id of the user */
+    /**
+     * @return the provider's id of the user
+     */
     public String subject() {
         return subject;
     }
 
-    /** @return when it was added */
+    /**
+     * @return when it was added
+     */
     public Instant createdAt() {
         return createdAt;
     }
 
-    /** @return when it was last used to sign in */
+    /**
+     * @return when it was last used to sign in
+     */
     public Optional<Instant> lastUsedAt() {
         return Optional.ofNullable(lastUsedAt);
     }
@@ -106,7 +118,9 @@ public final class UserLogin {
             return this;
         }
 
-        /** @return the login */
+        /**
+         * @return the login
+         */
         public UserLogin build() {
             return new UserLogin(this);
         }

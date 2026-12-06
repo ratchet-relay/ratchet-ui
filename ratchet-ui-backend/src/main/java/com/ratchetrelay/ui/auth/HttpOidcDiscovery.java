@@ -17,9 +17,9 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The {@link OidcDiscovery} over the JDK HTTP client, with timeouts (5 s to connect, 10 s in all) and a
- * size limit (1 MiB). Addresses must use https; http only for {@code localhost}. Kept in memory per
- * issuer until read again.
+ * The {@link OidcDiscovery} over the JDK HTTP client, with timeouts (5 s to connect, 10 s in all)
+ * and a size limit (1 MiB). Addresses must use https; http only for {@code localhost}. Kept in
+ * memory per issuer until read again.
  */
 public final class HttpOidcDiscovery implements OidcDiscovery {
 
@@ -29,10 +29,11 @@ public final class HttpOidcDiscovery implements OidcDiscovery {
     private static final Set<String> LOCAL = Set.of("localhost", "127.0.0.1", "[::1]");
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
-    private final HttpClient http = HttpClient.newBuilder()
-        .connectTimeout(CONNECT)
-        .followRedirects(HttpClient.Redirect.NEVER)
-        .build();
+    private final HttpClient http =
+            HttpClient.newBuilder()
+                    .connectTimeout(CONNECT)
+                    .followRedirects(HttpClient.Redirect.NEVER)
+                    .build();
     private final Map<String, OidcProvider> known = new ConcurrentHashMap<>();
 
     /**
@@ -46,16 +47,23 @@ public final class HttpOidcDiscovery implements OidcDiscovery {
         if (issuer == null || issuer.isBlank()) {
             throw new IllegalArgumentException("the issuer is needed");
         }
+
         URI uri;
+
         try {
             uri = new URI(issuer.strip());
         } catch (URISyntaxException e) {
             throw new IllegalArgumentException("the issuer is not a URL");
         }
+
         requireSecure(uri, "the issuer");
-        if (uri.getRawQuery() != null || uri.getRawFragment() != null || uri.getRawUserInfo() != null) {
+
+        if (uri.getRawQuery() != null
+                || uri.getRawFragment() != null
+                || uri.getRawUserInfo() != null) {
             throw new IllegalArgumentException("the issuer must have no query, fragment or user");
         }
+
         return issuer.strip();
     }
 
@@ -81,45 +89,74 @@ public final class HttpOidcDiscovery implements OidcDiscovery {
     }
 
     private OidcProvider read(String issuer) {
-        URI location = URI.create(issuer.replaceAll("/+$", "") + "/.well-known/openid-configuration");
+        URI location =
+                URI.create(issuer.replaceAll("/+$", "") + "/.well-known/openid-configuration");
         HttpResponse<byte[]> response;
+
         try {
-            response = http.send(HttpRequest.newBuilder(location).timeout(REQUEST)
-                .header("Accept", "application/json").GET().build(), HttpResponse.BodyHandlers.ofByteArray());
+            response =
+                    http.send(
+                            HttpRequest.newBuilder(location)
+                                    .timeout(REQUEST)
+                                    .header("Accept", "application/json")
+                                    .GET()
+                                    .build(),
+                            HttpResponse.BodyHandlers.ofByteArray());
         } catch (IOException e) {
             throw new OidcDiscoveryException("cannot read " + location + ": " + describe(e), e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new OidcDiscoveryException("interrupted while reading " + location, e);
         }
+
         if (response.statusCode() != 200) {
-            throw new OidcDiscoveryException(location + " answered HTTP " + response.statusCode(), null);
+            throw new OidcDiscoveryException(
+                    location + " answered HTTP " + response.statusCode(), null);
         }
+
         if (response.body().length > MAX_BYTES) {
             throw new OidcDiscoveryException(location + " is larger than 1 MiB", null);
         }
+
         JsonNode doc;
+
         try {
             doc = JSON.readTree(new String(response.body(), StandardCharsets.UTF_8));
         } catch (JacksonException e) {
             throw new OidcDiscoveryException(location + " is not JSON", e);
         }
+
         String said = text(doc, "issuer", location);
+
         if (!said.equals(issuer)) {
-            throw new OidcDiscoveryException("the discovery document names the issuer \"" + said
-                + "\", not \"" + issuer + "\": use exactly the issuer it names", null);
+            throw new OidcDiscoveryException(
+                    "the discovery document names the issuer \""
+                            + said
+                            + "\", not \""
+                            + issuer
+                            + "\": use exactly the issuer it names",
+                    null);
         }
-        String userInfo = doc.path("userinfo_endpoint").isString() ? doc.get("userinfo_endpoint").asString() : null;
-        return new OidcProvider(issuer, endpoint(doc, "authorization_endpoint", location),
-            endpoint(doc, "token_endpoint", location), endpoint(doc, "jwks_uri", location),
-            userInfo == null ? null : secure(userInfo, "userinfo_endpoint", location));
+
+        String userInfo =
+                doc.path("userinfo_endpoint").isString()
+                        ? doc.get("userinfo_endpoint").asString()
+                        : null;
+        return new OidcProvider(
+                issuer,
+                endpoint(doc, "authorization_endpoint", location),
+                endpoint(doc, "token_endpoint", location),
+                endpoint(doc, "jwks_uri", location),
+                userInfo == null ? null : secure(userInfo, "userinfo_endpoint", location));
     }
 
     private static String text(JsonNode doc, String field, URI location) {
         JsonNode node = doc.get(field);
+
         if (node == null || !node.isString() || node.asString().isBlank()) {
             throw new OidcDiscoveryException(location + " has no " + field, null);
         }
+
         return node.asString();
     }
 
@@ -133,17 +170,21 @@ public final class HttpOidcDiscovery implements OidcDiscovery {
             requireSecure(uri, field);
             return uri;
         } catch (URISyntaxException | IllegalArgumentException e) {
-            throw new OidcDiscoveryException(location + ": " + field + " is not a usable URL: " + e.getMessage(), e);
+            throw new OidcDiscoveryException(
+                    location + ": " + field + " is not a usable URL: " + e.getMessage(), e);
         }
     }
 
     private static void requireSecure(URI uri, String what) {
         String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
         String host = uri.getHost();
+
         if (host == null || !uri.isAbsolute()) {
             throw new IllegalArgumentException(what + " must be an absolute URL with a host");
         }
+
         boolean local = LOCAL.contains(host.toLowerCase(Locale.ROOT));
+
         if (!scheme.equals("https") && !(scheme.equals("http") && local)) {
             throw new IllegalArgumentException(what + " must use https (http only for localhost)");
         }

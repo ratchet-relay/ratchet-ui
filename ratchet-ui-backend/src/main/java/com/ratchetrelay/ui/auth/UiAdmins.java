@@ -1,8 +1,9 @@
 package com.ratchetrelay.ui.auth;
 
 /**
- * Who is a UI admin: a user holding a certificate with {@code admin} on {@code *} (U3). Asked at each
- * request of a signed-in, active user; the answer gives the session the {@link Authorities#ADMIN} authority.
+ * Who is a UI admin: a user holding a certificate with {@code admin} on {@code *} (U3). Asked at
+ * each request of a signed-in, active user; the answer gives the session the {@link
+ * Authorities#ADMIN} authority.
  */
 public interface UiAdmins {
 

@@ -3,14 +3,15 @@ package com.ratchetrelay.ui.user;
 import java.util.List;
 
 /**
- * What UI admins do to users: approve or refuse registrations, disable and enable users, set a local
- * password. Every change is audited, in the transaction of the change. The caller checks that the admin
- * is one; the admin's id is recorded.
+ * What UI admins do to users: approve or refuse registrations, disable and enable users, set a
+ * local password. Every change is audited, in the transaction of the change. The caller checks that
+ * the admin is one; the admin's id is recorded.
  */
 public interface UserAdmin {
 
     /** Users in one page of {@link #list}. */
     int PAGE = 100;
+
     /** The most pending users {@link #pending} gives. */
     int MAX_PENDING = 1000;
 
@@ -24,7 +25,7 @@ public interface UserAdmin {
     /**
      * Users in id order, a page at a time.
      *
-     * @param state   only this state, or null for all
+     * @param state only this state, or null for all
      * @param afterId ids above this one, or null from the start
      * @return at most {@link #PAGE} users
      */
@@ -33,7 +34,7 @@ public interface UserAdmin {
     /**
      * Approves a pending user: it becomes active.
      *
-     * @param id      the user
+     * @param id the user
      * @param adminId the admin
      * @return the user
      * @throws com.ratchetrelay.ui.api.RefusedException NOT_FOUND, or STATE when not pending
@@ -43,7 +44,7 @@ public interface UserAdmin {
     /**
      * Refuses a pending user: deletes it, with its logins and local account.
      *
-     * @param id      the user
+     * @param id the user
      * @param adminId the admin
      * @throws com.ratchetrelay.ui.api.RefusedException NOT_FOUND, or STATE when not pending
      */
@@ -52,17 +53,19 @@ public interface UserAdmin {
     /**
      * Disables an active or pending user; its sessions end at their next request.
      *
-     * @param id      the user
+     * @param id the user
      * @param adminId the admin
      * @return the user
-     * @throws com.ratchetrelay.ui.api.RefusedException NOT_FOUND, SELF, or STATE when already disabled
+     * @throws com.ratchetrelay.ui.api.RefusedException NOT_FOUND, SELF, or STATE when already
+     *     disabled
      */
     AppUser disable(long id, long adminId);
 
     /**
-     * Enables a disabled user: it becomes active (approved by this admin when nobody had approved it).
+     * Enables a disabled user: it becomes active (approved by this admin when nobody had approved
+     * it).
      *
-     * @param id      the user
+     * @param id the user
      * @param adminId the admin
      * @return the user
      * @throws com.ratchetrelay.ui.api.RefusedException NOT_FOUND, or STATE when not disabled
@@ -70,13 +73,15 @@ public interface UserAdmin {
     AppUser enable(long id, long adminId);
 
     /**
-     * Sets a user's local password; the user must set another before anything else. Sessions are not
-     * ended (disable the user for that), but they are held to the password change at their next request.
+     * Sets a user's local password; the user must set another before anything else. Sessions are
+     * not ended (disable the user for that), but they are held to the password change at their next
+     * request.
      *
-     * @param id       the user
+     * @param id the user
      * @param password the password; never kept, logged or audited
-     * @param adminId  the admin
-     * @throws com.ratchetrelay.ui.api.RefusedException NOT_FOUND, SELF, NO_LOCAL_ACCOUNT, or INVALID (rules)
+     * @param adminId the admin
+     * @throws com.ratchetrelay.ui.api.RefusedException NOT_FOUND, SELF, NO_LOCAL_ACCOUNT, or
+     *     INVALID (rules)
      */
     void setPassword(long id, String password, long adminId);
 }

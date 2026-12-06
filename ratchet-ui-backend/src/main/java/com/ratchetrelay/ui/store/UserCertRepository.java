@@ -9,7 +9,7 @@ import java.util.Optional;
 public interface UserCertRepository {
 
     /**
-     * @param userId    the user
+     * @param userId the user
      * @param clusterId the cluster
      * @return the user's certificate there, if any
      */
@@ -32,7 +32,7 @@ public interface UserCertRepository {
     /**
      * Deletes a user's certificate for a cluster.
      *
-     * @param userId    the user
+     * @param userId the user
      * @param clusterId the cluster
      * @return false when there was none
      */
@@ -47,15 +47,16 @@ public interface UserCertRepository {
     /**
      * Records a proof of admin on {@code *}.
      *
-     * @param userId    the user
+     * @param userId the user
      * @param clusterId the cluster
-     * @param adminAll  the answer
-     * @param at        when the rights were read
+     * @param adminAll the answer
+     * @param at when the rights were read
      */
     void recordProof(long userId, long clusterId, boolean adminAll, Instant at);
 
     /**
-     * Whether a user has a stored private key on any cluster (then their last unlock method must stay).
+     * Whether a user has a stored private key on any cluster (then their last unlock method must
+     * stay).
      *
      * @param userId the user
      * @return true when one is stored

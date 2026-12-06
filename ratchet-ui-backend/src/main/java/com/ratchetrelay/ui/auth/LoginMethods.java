@@ -4,9 +4,9 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * The login methods: those set by properties or environment variables (presets, kept in memory, never
- * changed here) and those stored by the wizard or an admin. At most one GitHub and one local method.
- * Every change is audited.
+ * The login methods: those set by properties or environment variables (presets, kept in memory,
+ * never changed here) and those stored by the wizard or an admin. At most one GitHub and one local
+ * method. Every change is audited.
  */
 public interface LoginMethods {
 
@@ -26,18 +26,20 @@ public interface LoginMethods {
     Optional<LoginMethod> find(String slug);
 
     /**
-     * Stores a new method. OIDC: the issuer's discovery document is read first; a failure refuses it.
+     * Stores a new method. OIDC: the issuer's discovery document is read first; a failure refuses
+     * it.
      *
      * @param change the method
      * @return the method stored
-     * @throws com.ratchetrelay.ui.api.RefusedException INVALID, or EXISTS (slug, or a second GitHub or local)
+     * @throws com.ratchetrelay.ui.api.RefusedException INVALID, or EXISTS (slug, or a second GitHub
+     *     or local)
      */
     LoginMethod create(LoginMethodChange change);
 
     /**
      * Changes a stored method; the slug and the kind stay.
      *
-     * @param slug   its slug
+     * @param slug its slug
      * @param change what changes
      * @return the method
      * @throws com.ratchetrelay.ui.api.RefusedException INVALID, NOT_FOUND, or PRESET

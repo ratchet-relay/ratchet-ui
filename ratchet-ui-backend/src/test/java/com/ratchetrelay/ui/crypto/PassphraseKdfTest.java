@@ -21,8 +21,19 @@ class PassphraseKdfTest {
         assertEquals("m=65536,t=3,p=1", p.format());
         assertEquals(p, KdfParameters.parse("t=3,p=1,m=65536"));
         assertEquals(p, KdfParameters.builder().build(), "the defaults");
-        for (String bad : new String[] {"", "m=65536,t=3", "m=65536,t=3,p=1,x=2", "mem=1,t=1,p=1", "m=x,t=1,p=1",
-            "m=512,t=1,p=1", "m=1024,t=0,p=1", "m=1024,t=11,p=1", "m=1024,t=1,p=9"}) {
+
+        for (String bad :
+                new String[] {
+                    "",
+                    "m=65536,t=3",
+                    "m=65536,t=3,p=1,x=2",
+                    "mem=1,t=1,p=1",
+                    "m=x,t=1,p=1",
+                    "m=512,t=1,p=1",
+                    "m=1024,t=0,p=1",
+                    "m=1024,t=11,p=1",
+                    "m=1024,t=1,p=9"
+                }) {
             assertThrows(IllegalArgumentException.class, () -> KdfParameters.parse(bad), bad);
         }
     }
@@ -40,8 +51,15 @@ class PassphraseKdfTest {
         assertFalse(Arrays.equals(a, kdf.derive("a long passphrasE".toCharArray(), salt, small)));
         byte[] otherSalt = salt.clone();
         otherSalt[0] = 9;
-        assertFalse(Arrays.equals(a, kdf.derive("a long passphrase".toCharArray(), otherSalt, small)));
-        assertFalse(Arrays.equals(a, kdf.derive("a long passphrase".toCharArray(), salt,
-            KdfParameters.parse("m=1024,t=2,p=1"))), "the parameters count");
+        assertFalse(
+                Arrays.equals(a, kdf.derive("a long passphrase".toCharArray(), otherSalt, small)));
+        assertFalse(
+                Arrays.equals(
+                        a,
+                        kdf.derive(
+                                "a long passphrase".toCharArray(),
+                                salt,
+                                KdfParameters.parse("m=1024,t=2,p=1"))),
+                "the parameters count");
     }
 }

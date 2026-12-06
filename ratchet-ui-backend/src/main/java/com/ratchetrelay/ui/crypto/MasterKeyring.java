@@ -49,6 +49,7 @@ public final class MasterKeyring implements Keyring {
         MasterKey k = current();
         byte[] nonce = new byte[NONCE];
         random.nextBytes(nonce);
+
         try {
             Cipher cipher = Cipher.getInstance(CIPHER);
             cipher.init(Cipher.ENCRYPT_MODE, k.secretKey(), new GCMParameterSpec(TAG_BITS, nonce));
@@ -68,25 +69,36 @@ public final class MasterKeyring implements Keyring {
     @Override
     public byte[] open(byte[] sealed, String context) {
         MasterKey k = current();
+
         if (sealed.length < HEAD + TAG_BITS / 8) {
             throw new CryptoException("a sealed value of " + sealed.length + " bytes is too short");
         }
+
         if (sealed[0] != VERSION) {
             throw new CryptoException("unknown sealed value version " + (sealed[0] & 0xFF));
         }
+
         byte[] id = Arrays.copyOfRange(sealed, 1, 1 + MasterKey.ID_LENGTH);
+
         if (!MessageDigest.isEqual(id, k.idBytes())) {
-            throw new CryptoException("sealed under master key " + HexFormat.of().formatHex(id)
-                + ", but the key in use is " + k.id());
+            throw new CryptoException(
+                    "sealed under master key "
+                            + HexFormat.of().formatHex(id)
+                            + ", but the key in use is "
+                            + k.id());
         }
+
         try {
             Cipher cipher = Cipher.getInstance(CIPHER);
-            cipher.init(Cipher.DECRYPT_MODE, k.secretKey(),
-                new GCMParameterSpec(TAG_BITS, sealed, 1 + MasterKey.ID_LENGTH, NONCE));
+            cipher.init(
+                    Cipher.DECRYPT_MODE,
+                    k.secretKey(),
+                    new GCMParameterSpec(TAG_BITS, sealed, 1 + MasterKey.ID_LENGTH, NONCE));
             cipher.updateAAD(context.getBytes(StandardCharsets.UTF_8));
             return cipher.doFinal(sealed, HEAD, sealed.length - HEAD);
         } catch (AEADBadTagException e) {
-            throw new CryptoException("the sealed value does not open: changed, or sealed for another place");
+            throw new CryptoException(
+                    "the sealed value does not open: changed, or sealed for another place");
         } catch (GeneralSecurityException e) {
             throw new IllegalStateException("AES-GCM failed to open", e);
         }
@@ -94,9 +106,11 @@ public final class MasterKeyring implements Keyring {
 
     private MasterKey current() {
         MasterKey k = key;
+
         if (k == null) {
             throw new IllegalStateException("no master key is in use yet (setup step 4)");
         }
+
         return k;
     }
 }

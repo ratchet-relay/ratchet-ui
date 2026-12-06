@@ -2,7 +2,10 @@ package com.ratchetrelay.ui;
 
 import java.nio.file.Path;
 
-/** The directory holding the bootstrap file, the SQLite database and the development master key file. */
+/**
+ * The directory holding the bootstrap file, the SQLite database and the development master key
+ * file.
+ */
 public final class DataDirectory {
 
     private final Path path;

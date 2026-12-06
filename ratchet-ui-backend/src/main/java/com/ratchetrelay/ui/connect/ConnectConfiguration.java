@@ -29,14 +29,15 @@ public class ConnectConfiguration {
     }
 
     @Bean
-    ClientPoolSweeper clientPoolSweeper(ClientPool pool,
-                                        @Value("${ratchet.ui.cluster.idle-close-seconds:300}") long idleSeconds) {
+    ClientPoolSweeper clientPoolSweeper(
+            ClientPool pool,
+            @Value("${ratchet.ui.cluster.idle-close-seconds:300}") long idleSeconds) {
         return new ClientPoolSweeper(pool, Duration.ofSeconds(idleSeconds));
     }
 
     @Bean
-    ClusterConnections clusterConnections(ClusterRepository clusters, ClientKeys keys, ClientFactory factory,
-                                          ClientPool pool) {
+    ClusterConnections clusterConnections(
+            ClusterRepository clusters, ClientKeys keys, ClientFactory factory, ClientPool pool) {
         return new DefaultClusterConnections(clusters, keys, factory, pool);
     }
 }

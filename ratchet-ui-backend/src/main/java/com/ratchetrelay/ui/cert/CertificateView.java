@@ -5,22 +5,32 @@ import java.time.Instant;
 /**
  * A user's certificate for a cluster, as the REST API shows it. Never the key.
  *
- * @param spiffeId          the principal
- * @param subject           the leaf's subject
- * @param issuer            the leaf's issuer
- * @param serialNumber      the leaf's serial number, hex
- * @param notBefore         start of validity
- * @param notAfter          end of validity
+ * @param spiffeId the principal
+ * @param subject the leaf's subject
+ * @param issuer the leaf's issuer
+ * @param serialNumber the leaf's serial number, hex
+ * @param notBefore start of validity
+ * @param notAfter end of validity
  * @param fingerprintSha256 SHA-256 of the leaf, hex
- * @param chainLength       certificates in the chain
- * @param keyAlgorithm      the key type
- * @param uploadedAt        when it was uploaded
- * @param adminAll          whether the last proof found admin on {@code *}
- * @param rightsCheckedAt   when the rights were last read
+ * @param chainLength certificates in the chain
+ * @param keyAlgorithm the key type
+ * @param uploadedAt when it was uploaded
+ * @param adminAll whether the last proof found admin on {@code *}
+ * @param rightsCheckedAt when the rights were last read
  */
-public record CertificateView(String spiffeId, String subject, String issuer, String serialNumber, Instant notBefore,
-                              Instant notAfter, String fingerprintSha256, int chainLength, String keyAlgorithm,
-                              Instant uploadedAt, boolean adminAll, Instant rightsCheckedAt) {
+public record CertificateView(
+        String spiffeId,
+        String subject,
+        String issuer,
+        String serialNumber,
+        Instant notBefore,
+        Instant notAfter,
+        String fingerprintSha256,
+        int chainLength,
+        String keyAlgorithm,
+        Instant uploadedAt,
+        boolean adminAll,
+        Instant rightsCheckedAt) {
 
     /**
      * @param c the stored certificate
@@ -28,8 +38,18 @@ public record CertificateView(String spiffeId, String subject, String issuer, St
      */
     public static CertificateView of(UserCertificate c) {
         CertificateInfo i = c.info();
-        return new CertificateView(i.spiffeId(), i.subject(), i.issuer(), i.serialNumber(), i.notBefore(),
-            i.notAfter(), i.fingerprintSha256(), i.chainLength(), i.keyAlgorithm(), c.createdAt(), c.adminAll(),
-            c.rightsCheckedAt().orElse(null));
+        return new CertificateView(
+                i.spiffeId(),
+                i.subject(),
+                i.issuer(),
+                i.serialNumber(),
+                i.notBefore(),
+                i.notAfter(),
+                i.fingerprintSha256(),
+                i.chainLength(),
+                i.keyAlgorithm(),
+                c.createdAt(),
+                c.adminAll(),
+                c.rightsCheckedAt().orElse(null));
     }
 }

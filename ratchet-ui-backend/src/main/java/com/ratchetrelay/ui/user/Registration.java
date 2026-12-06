@@ -11,35 +11,46 @@ public final class Registration {
     private final boolean domainsPreset;
 
     /**
-     * @param mode           the mode, or null before it is set
+     * @param mode the mode, or null before it is set
      * @param allowedDomains the allowed domains
-     * @param modePreset     whether a property sets the mode
-     * @param domainsPreset  whether a property sets the domains
+     * @param modePreset whether a property sets the mode
+     * @param domainsPreset whether a property sets the domains
      */
-    public Registration(RegistrationMode mode, AllowedDomains allowedDomains, boolean modePreset,
-                        boolean domainsPreset) {
+    public Registration(
+            RegistrationMode mode,
+            AllowedDomains allowedDomains,
+            boolean modePreset,
+            boolean domainsPreset) {
         this.mode = mode;
         this.allowedDomains = allowedDomains;
         this.modePreset = modePreset;
         this.domainsPreset = domainsPreset;
     }
 
-    /** @return the mode, empty before step 6 */
+    /**
+     * @return the mode, empty before step 6
+     */
     public Optional<RegistrationMode> mode() {
         return Optional.ofNullable(mode);
     }
 
-    /** @return the allowed domains */
+    /**
+     * @return the allowed domains
+     */
     public AllowedDomains allowedDomains() {
         return allowedDomains;
     }
 
-    /** @return whether {@code ratchet.ui.registration.mode} sets the mode */
+    /**
+     * @return whether {@code ratchet.ui.registration.mode} sets the mode
+     */
     public boolean modePreset() {
         return modePreset;
     }
 
-    /** @return whether {@code ratchet.ui.allowed-domains} sets the domains */
+    /**
+     * @return whether {@code ratchet.ui.allowed-domains} sets the domains
+     */
     public boolean domainsPreset() {
         return domainsPreset;
     }

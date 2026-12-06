@@ -25,28 +25,38 @@ public final class DatabaseProbe {
         return new DatabaseProbe(false, null, null, problem);
     }
 
-    /** @return true when the database can be used */
+    /**
+     * @return true when the database can be used
+     */
     public boolean isOk() {
         return ok;
     }
 
-    /** @return the database product, empty when the test failed */
+    /**
+     * @return the database product, empty when the test failed
+     */
     public Optional<String> product() {
         return Optional.ofNullable(product);
     }
 
-    /** @return the server version, empty when the test failed */
+    /**
+     * @return the server version, empty when the test failed
+     */
     public Optional<String> version() {
         return Optional.ofNullable(version);
     }
 
-    /** @return why the test failed, empty when it passed */
+    /**
+     * @return why the test failed, empty when it passed
+     */
     public Optional<String> problem() {
         return Optional.ofNullable(problem);
     }
 
     @Override
     public String toString() {
-        return ok ? "DatabaseProbe{ok, " + product + " " + version + "}" : "DatabaseProbe{failed: " + problem + "}";
+        return ok
+                ? "DatabaseProbe{ok, " + product + " " + version + "}"
+                : "DatabaseProbe{failed: " + problem + "}";
     }
 }

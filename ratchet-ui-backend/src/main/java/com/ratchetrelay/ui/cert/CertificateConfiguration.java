@@ -31,17 +31,40 @@ public class CertificateConfiguration {
     }
 
     @Bean
-    ClientKeys clientKeys(UserCertRepository certificates, UnlockMethods unlockMethods, UnlockedKeys unlocked,
-                          PrivateKeySeal seal) {
+    ClientKeys clientKeys(
+            UserCertRepository certificates,
+            UnlockMethods unlockMethods,
+            UnlockedKeys unlocked,
+            PrivateKeySeal seal) {
         return new StoredClientKeys(certificates, unlockMethods, unlocked, seal);
     }
 
     @Bean
-    UserCertificates userCertificates(Database database, UserCertRepository certificates, ClusterRepository clusters,
-                                      CertificateUploads uploads, ClientFactory factory, ClientPool pool,
-                                      UnlockMethods unlockMethods, UnlockedKeys unlocked, PrivateKeySeal seal,
-                                      AuditLog audit, Clock clock, ApplicationEventPublisher events) {
-        return new DefaultUserCertificates(database, certificates, clusters, uploads, factory, pool, unlockMethods,
-            unlocked, seal, audit, clock, events);
+    UserCertificates userCertificates(
+            Database database,
+            UserCertRepository certificates,
+            ClusterRepository clusters,
+            CertificateUploads uploads,
+            ClientFactory factory,
+            ClientPool pool,
+            UnlockMethods unlockMethods,
+            UnlockedKeys unlocked,
+            PrivateKeySeal seal,
+            AuditLog audit,
+            Clock clock,
+            ApplicationEventPublisher events) {
+        return new DefaultUserCertificates(
+                database,
+                certificates,
+                clusters,
+                uploads,
+                factory,
+                pool,
+                unlockMethods,
+                unlocked,
+                seal,
+                audit,
+                clock,
+                events);
     }
 }

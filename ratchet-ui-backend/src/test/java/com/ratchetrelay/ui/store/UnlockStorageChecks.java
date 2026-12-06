@@ -14,11 +14,13 @@ import com.ratchetrelay.ui.user.UserState;
 import java.time.Instant;
 import java.util.Set;
 
-/** The {@code passkey} and {@code unlock_passphrase} tables, run against whichever database a test opened. */
+/**
+ * The {@code passkey} and {@code unlock_passphrase} tables, run against whichever database a test
+ * opened.
+ */
 final class UnlockStorageChecks {
 
-    private UnlockStorageChecks() {
-    }
+    private UnlockStorageChecks() {}
 
     static void run(UserRepository users, UnlockMethodRepository methods) {
         Instant now = Instant.ofEpochMilli(1_800_000_000_000L);
@@ -30,12 +32,25 @@ final class UnlockStorageChecks {
         methods.setPasskeyHandle(u.id(), "handle-u");
         assertEquals("handle-u", methods.passkeyHandle(u.id()).orElseThrow());
         assertEquals(u.id(), methods.userByPasskeyHandle("handle-u").orElseThrow());
-        assertThrows(RuntimeException.class, () -> methods.setPasskeyHandle(other.id(), "handle-u"), "unique");
+        assertThrows(
+                RuntimeException.class,
+                () -> methods.setPasskeyHandle(other.id(), "handle-u"),
+                "unique");
 
         String longId = "c".repeat(1366);
-        Passkey p = methods.addPasskey(Passkey.builder(u.id(), longId, "pk").signCount(3).uvInitialized(true)
-            .backupEligible(true).transports(Set.of("usb", "nfc")).attestationObject("att").clientData("cd")
-            .label("laptop").state(PasskeyState.PENDING).createdAt(now).build());
+        Passkey p =
+                methods.addPasskey(
+                        Passkey.builder(u.id(), longId, "pk")
+                                .signCount(3)
+                                .uvInitialized(true)
+                                .backupEligible(true)
+                                .transports(Set.of("usb", "nfc"))
+                                .attestationObject("att")
+                                .clientData("cd")
+                                .label("laptop")
+                                .state(PasskeyState.PENDING)
+                                .createdAt(now)
+                                .build());
         assertTrue(p.id() > 0);
         Passkey read = methods.passkeyByCredential(longId).orElseThrow();
         assertEquals(PasskeyState.PENDING, read.state());
@@ -43,8 +58,16 @@ final class UnlockStorageChecks {
         assertEquals(3, read.signCount());
         assertFalse(read.unlocks());
         assertFalse(methods.hasUnlockMethod(u.id()), "a pending passkey does not count");
-        assertThrows(RuntimeException.class, () -> methods.addPasskey(Passkey.builder(other.id(), longId, "pk")
-            .label("dup").state(PasskeyState.PENDING).createdAt(now).build()), "a credential is enrolled once");
+        assertThrows(
+                RuntimeException.class,
+                () ->
+                        methods.addPasskey(
+                                Passkey.builder(other.id(), longId, "pk")
+                                        .label("dup")
+                                        .state(PasskeyState.PENDING)
+                                        .createdAt(now)
+                                        .build()),
+                "a credential is enrolled once");
 
         assertTrue(methods.makeReady(p.id(), "sealed"));
         assertFalse(methods.makeReady(p.id(), "again"), "once");
@@ -60,8 +83,12 @@ final class UnlockStorageChecks {
         assertEquals(now.plusSeconds(5), used.lastUsedAt().orElseThrow());
 
         // Pending ones older than the cut-off go; ready ones stay.
-        methods.addPasskey(Passkey.builder(u.id(), "old", "pk").label("old").state(PasskeyState.PENDING)
-            .createdAt(now.minusSeconds(100)).build());
+        methods.addPasskey(
+                Passkey.builder(u.id(), "old", "pk")
+                        .label("old")
+                        .state(PasskeyState.PENDING)
+                        .createdAt(now.minusSeconds(100))
+                        .build());
         assertEquals(1, methods.deletePendingBefore(now));
         assertEquals(1, methods.passkeys(u.id()).size());
 
@@ -69,12 +96,24 @@ final class UnlockStorageChecks {
         assertTrue(methods.deletePasskey(p.id(), u.id()));
         assertFalse(methods.hasUnlockMethod(u.id()));
 
-        UnlockPassphrase first = new UnlockPassphrase(u.id(), KdfParameters.parse("m=1024,t=1,p=1"), "salt1",
-            "wrapped1", now, now);
+        UnlockPassphrase first =
+                new UnlockPassphrase(
+                        u.id(),
+                        KdfParameters.parse("m=1024,t=1,p=1"),
+                        "salt1",
+                        "wrapped1",
+                        now,
+                        now);
         methods.savePassphrase(first);
         assertTrue(methods.hasUnlockMethod(u.id()));
-        methods.savePassphrase(new UnlockPassphrase(u.id(), KdfParameters.parse("m=2048,t=2,p=1"), "salt2",
-            "wrapped2", now, now.plusSeconds(1)));
+        methods.savePassphrase(
+                new UnlockPassphrase(
+                        u.id(),
+                        KdfParameters.parse("m=2048,t=2,p=1"),
+                        "salt2",
+                        "wrapped2",
+                        now,
+                        now.plusSeconds(1)));
         UnlockPassphrase second = methods.passphrase(u.id()).orElseThrow();
         assertEquals("salt2", second.salt());
         assertEquals("m=2048,t=2,p=1", second.parameters().format());

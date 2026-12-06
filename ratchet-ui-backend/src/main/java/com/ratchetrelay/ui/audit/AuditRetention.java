@@ -8,10 +8,13 @@ public interface AuditRetention {
 
     /** Where it is stored in the {@code setting} table. */
     String DAYS = "audit.retention-days";
+
     /** Days kept when nothing is set. */
     int DEFAULT_DAYS = 365;
+
     /** The fewest days that can be set. */
     int MIN_DAYS = 1;
+
     /** The most days that can be set (ten years). */
     int MAX_DAYS = 3650;
 
@@ -31,7 +34,8 @@ public interface AuditRetention {
     void setDays(int days);
 
     /**
-     * Deletes the events older than the days kept, and records {@code audit.retention} when any went.
+     * Deletes the events older than the days kept, and records {@code audit.retention} when any
+     * went.
      *
      * @return how many went; 0 before the database exists
      */

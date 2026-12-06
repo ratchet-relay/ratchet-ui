@@ -22,7 +22,9 @@ class AllowedDomainsTest {
 
     @Test
     void normalizedSortedAndDeduplicated() {
-        AllowedDomains d = AllowedDomains.of(List.of(" Example.COM ", "@eu.example.com", "example.com", "bücher.de"));
+        AllowedDomains d =
+                AllowedDomains.of(
+                        List.of(" Example.COM ", "@eu.example.com", "example.com", "bücher.de"));
         assertEquals(List.of("eu.example.com", "example.com", "xn--bcher-kva.de"), d.domains());
         assertEquals("eu.example.com,example.com,xn--bcher-kva.de", d.format());
         assertEquals(d, AllowedDomains.parse(d.format()));
@@ -48,8 +50,17 @@ class AllowedDomainsTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"com", "*.example.com", "exa mple.com", "-a.com", "a-.com", "a..com", "a.com.",
-        "user@example.com"})
+    @ValueSource(
+            strings = {
+                "com",
+                "*.example.com",
+                "exa mple.com",
+                "-a.com",
+                "a-.com",
+                "a..com",
+                "a.com.",
+                "user@example.com"
+            })
     void notDomains(String value) {
         assertThrows(IllegalArgumentException.class, () -> AllowedDomains.of(List.of(value)));
     }
@@ -57,9 +68,11 @@ class AllowedDomainsTest {
     @Test
     void atMostAHundred() {
         List<String> many = new java.util.ArrayList<>();
+
         for (int i = 0; i < 101; i++) {
             many.add("d" + i + ".example.com");
         }
+
         assertThrows(IllegalArgumentException.class, () -> AllowedDomains.of(many));
         assertEquals(100, AllowedDomains.of(many.subList(0, 100)).domains().size());
         assertTrue(AllowedDomains.of(Collections.singletonList(null)).allowsAny());

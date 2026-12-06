@@ -6,9 +6,9 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * What defines a cluster entry, as a caller gives it: name, nodes to dial ({@code host:port}, in order), the
- * server CA (PEM), the identity a node must present (a SPIFFE pattern; left out, set from the adder's
- * certificate), and the address map. Checked by {@link ClusterChecks}.
+ * What defines a cluster entry, as a caller gives it: name, nodes to dial ({@code host:port}, in
+ * order), the server CA (PEM), the identity a node must present (a SPIFFE pattern; left out, set
+ * from the adder's certificate), and the address map. Checked by {@link ClusterChecks}.
  */
 public final class ClusterDefinition {
 
@@ -26,38 +26,56 @@ public final class ClusterDefinition {
         this.addressMap = List.copyOf(b.addressMap);
     }
 
-    /** @return a builder */
+    /**
+     * @return a builder
+     */
     public static Builder builder() {
         return new Builder();
     }
 
-    /** @return a builder holding this definition's values */
+    /**
+     * @return a builder holding this definition's values
+     */
     public Builder toBuilder() {
-        return new Builder().name(name).nodes(nodes).serverCa(serverCa).serverIdentity(serverIdentity)
-            .addressMap(addressMap);
+        return new Builder()
+                .name(name)
+                .nodes(nodes)
+                .serverCa(serverCa)
+                .serverIdentity(serverIdentity)
+                .addressMap(addressMap);
     }
 
-    /** @return the name */
+    /**
+     * @return the name
+     */
     public String name() {
         return name;
     }
 
-    /** @return the nodes, {@code host:port}, in order */
+    /**
+     * @return the nodes, {@code host:port}, in order
+     */
     public List<String> nodes() {
         return nodes;
     }
 
-    /** @return the server CA, PEM */
+    /**
+     * @return the server CA, PEM
+     */
     public String serverCa() {
         return serverCa;
     }
 
-    /** @return the server identity pattern, empty when left out */
+    /**
+     * @return the server identity pattern, empty when left out
+     */
     public Optional<String> serverIdentity() {
         return Optional.ofNullable(serverIdentity);
     }
 
-    /** @return the address map */
+    /**
+     * @return the address map
+     */
     public List<AddressMapping> addressMap() {
         return addressMap;
     }
@@ -76,8 +94,7 @@ public final class ClusterDefinition {
         private String serverIdentity;
         private List<AddressMapping> addressMap = new ArrayList<>();
 
-        private Builder() {
-        }
+        private Builder() {}
 
         /**
          * @param value the name
@@ -124,7 +141,9 @@ public final class ClusterDefinition {
             return this;
         }
 
-        /** @return the definition */
+        /**
+         * @return the definition
+         */
         public ClusterDefinition build() {
             return new ClusterDefinition(this);
         }

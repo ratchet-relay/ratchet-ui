@@ -20,8 +20,21 @@ class RightsTest {
 
     @Test
     void adminOnEverything() {
-        Rights r = Rights.fromRules(1, ANN, 17, List.of(rule("spiffe://example.org/user/*", "*", "publish", "consume",
-            "admin", "monitor"), rule("spiffe://example.org/other", "x", "publish")), NOW);
+        Rights r =
+                Rights.fromRules(
+                        1,
+                        ANN,
+                        17,
+                        List.of(
+                                rule(
+                                        "spiffe://example.org/user/*",
+                                        "*",
+                                        "publish",
+                                        "consume",
+                                        "admin",
+                                        "monitor"),
+                                rule("spiffe://example.org/other", "x", "publish")),
+                        NOW);
         assertTrue(r.rightsKnown());
         assertTrue(r.admin());
         assertTrue(r.monitor());
@@ -35,11 +48,17 @@ class RightsTest {
 
     @Test
     void topicAdminPublisherAndMonitor() {
-        Rights r = Rights.fromRules(1, ANN, 3, List.of(
-            rule(ANN, "orders.*", "admin", "publish", "consume"),
-            rule("spiffe://example.org/user/*", "audit", "publish"),
-            rule(ANN, "*", "monitor"),
-            rule("spiffe://example.org/bob", "orders.eu", "consume")), NOW);
+        Rights r =
+                Rights.fromRules(
+                        1,
+                        ANN,
+                        3,
+                        List.of(
+                                rule(ANN, "orders.*", "admin", "publish", "consume"),
+                                rule("spiffe://example.org/user/*", "audit", "publish"),
+                                rule(ANN, "*", "monitor"),
+                                rule("spiffe://example.org/bob", "orders.eu", "consume")),
+                        NOW);
         assertFalse(r.admin());
         assertTrue(r.monitor());
         assertEquals(List.of("orders.*"), r.topicAdmin());
@@ -58,7 +77,13 @@ class RightsTest {
 
     @Test
     void otherPrincipalsIgnored() {
-        Rights r = Rights.fromRules(1, ANN, 1, List.of(rule("spiffe://example.org/user/annie", "*", "admin")), NOW);
+        Rights r =
+                Rights.fromRules(
+                        1,
+                        ANN,
+                        1,
+                        List.of(rule("spiffe://example.org/user/annie", "*", "admin")),
+                        NOW);
         assertFalse(r.admin());
         assertTrue(r.rules().isEmpty());
         assertTrue(r.publish().isEmpty());
@@ -66,7 +91,13 @@ class RightsTest {
 
     @Test
     void bootstrapOnly() {
-        Rights r = Rights.fromRules(1, ANN, 1, List.of(rule("spiffe://example.org/bob", "billing", "consume")), NOW);
+        Rights r =
+                Rights.fromRules(
+                        1,
+                        ANN,
+                        1,
+                        List.of(rule("spiffe://example.org/bob", "billing", "consume")),
+                        NOW);
         assertFalse(r.admin());
         assertTrue(r.bootstrapOnly(), "a rule of another principal outside any own scope");
     }

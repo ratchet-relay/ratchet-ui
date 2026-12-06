@@ -10,7 +10,9 @@ public enum EmailTokenPurpose {
     /** Resets a local password; the token's address is the confirmed one it went to. */
     RESET;
 
-    /** @return the stored form, lower case */
+    /**
+     * @return the stored form, lower case
+     */
     public String id() {
         return name().toLowerCase(Locale.ROOT);
     }

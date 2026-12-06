@@ -13,13 +13,14 @@ public final class EmailToken {
     private final Instant expiresAt;
 
     /**
-     * @param id        the stored id
-     * @param userId    the user
-     * @param purpose   what it is for
-     * @param email     the address it went to (and, to confirm, the one to set)
+     * @param id the stored id
+     * @param userId the user
+     * @param purpose what it is for
+     * @param email the address it went to (and, to confirm, the one to set)
      * @param expiresAt when it stops working
      */
-    public EmailToken(long id, long userId, EmailTokenPurpose purpose, String email, Instant expiresAt) {
+    public EmailToken(
+            long id, long userId, EmailTokenPurpose purpose, String email, Instant expiresAt) {
         this.id = id;
         this.userId = userId;
         this.purpose = Objects.requireNonNull(purpose, "purpose");
@@ -27,27 +28,37 @@ public final class EmailToken {
         this.expiresAt = Objects.requireNonNull(expiresAt, "expiresAt");
     }
 
-    /** @return the stored id */
+    /**
+     * @return the stored id
+     */
     public long id() {
         return id;
     }
 
-    /** @return the user */
+    /**
+     * @return the user
+     */
     public long userId() {
         return userId;
     }
 
-    /** @return what it is for */
+    /**
+     * @return what it is for
+     */
     public EmailTokenPurpose purpose() {
         return purpose;
     }
 
-    /** @return the address it went to */
+    /**
+     * @return the address it went to
+     */
     public String email() {
         return email;
     }
 
-    /** @return when it stops working */
+    /**
+     * @return when it stops working
+     */
     public Instant expiresAt() {
         return expiresAt;
     }

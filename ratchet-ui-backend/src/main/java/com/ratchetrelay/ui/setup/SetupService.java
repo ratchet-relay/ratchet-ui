@@ -5,9 +5,9 @@ import com.ratchetrelay.ui.store.DatabaseProbe;
 import java.util.Optional;
 
 /**
- * The installation wizard. Steps run in order; a step set by a property or environment variable is a
- * preset, applied by itself and never changed here. State lives in memory until the database step,
- * then in the bootstrap file and the {@code install} table.
+ * The installation wizard. Steps run in order; a step set by a property or environment variable is
+ * a preset, applied by itself and never changed here. State lives in memory until the database
+ * step, then in the bootstrap file and the {@code install} table.
  */
 public interface SetupService {
 
@@ -28,7 +28,7 @@ public interface SetupService {
     /**
      * Checks a setup token; failures are counted per client.
      *
-     * @param token  what the installer typed
+     * @param token what the installer typed
      * @param client the client address
      * @return the answer
      */
@@ -46,7 +46,8 @@ public interface SetupService {
      *
      * @param url the public URL
      * @return the URL in its normal form
-     * @throws SetupException when invalid, preset, or the database step is done (the URL is then fixed)
+     * @throws SetupException when invalid, preset, or the database step is done (the URL is then
+     *     fixed)
      */
     PublicUrl setPublicUrl(String url);
 
@@ -82,12 +83,12 @@ public interface SetupService {
     void setMasterKey(MasterKeyChoice choice);
 
     /**
-     * Checks that the wizard may do step 5, 6, 7, 8 or 9 now: setup not finished, the steps before done.
-     * Steps 5 to 8 can be gone back to until step 9 made the first account; step 9 stays open (the first
-     * user signs in again) until setup finishes.
+     * Checks that the wizard may do step 5, 6, 7, 8 or 9 now: setup not finished, the steps before
+     * done. Steps 5 to 8 can be gone back to until step 9 made the first account; step 9 stays open
+     * (the first user signs in again) until setup finishes.
      *
-     * @param step {@link SetupStep#LOGIN_METHODS}, {@link SetupStep#REGISTRATION}, {@link SetupStep#RECOVERY},
-     *             {@link SetupStep#SMTP} or {@link SetupStep#FIRST_ACCOUNT}
+     * @param step {@link SetupStep#LOGIN_METHODS}, {@link SetupStep#REGISTRATION}, {@link
+     *     SetupStep#RECOVERY}, {@link SetupStep#SMTP} or {@link SetupStep#FIRST_ACCOUNT}
      * @throws SetupException OUT_OF_ORDER or ALREADY_DONE
      */
     void requireStepOpen(SetupStep step);

@@ -11,7 +11,7 @@ public interface ClientFactory {
      * Connects.
      *
      * @param cluster the cluster (nodes, server CA, server identity, address map); may be unsaved
-     * @param key     the user's key and chain
+     * @param key the user's key and chain
      * @return the client, connected
      * @throws RatchetException when it cannot connect (see {@link ConnectErrors})
      */

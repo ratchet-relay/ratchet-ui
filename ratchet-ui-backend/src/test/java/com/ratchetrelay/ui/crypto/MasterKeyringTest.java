@@ -36,20 +36,25 @@ class MasterKeyringTest {
     @Test
     void anotherContextDoesNotOpen() {
         byte[] sealed = keyring.seal(SECRET, "auth_provider.client_secret:3");
-        assertThrows(CryptoException.class, () -> keyring.open(sealed, "auth_provider.client_secret:4"));
+        assertThrows(
+                CryptoException.class, () -> keyring.open(sealed, "auth_provider.client_secret:4"));
     }
 
     @Test
     void anotherKeyNamesBothKeys() {
         byte[] sealed = keyring.seal(SECRET, "c");
         MasterKey other = MasterKey.generate(random);
-        CryptoException e = assertThrows(CryptoException.class, () -> ring(other).open(sealed, "c"));
-        assertTrue(e.getMessage().contains(key.id()) && e.getMessage().contains(other.id()), e.getMessage());
+        CryptoException e =
+                assertThrows(CryptoException.class, () -> ring(other).open(sealed, "c"));
+        assertTrue(
+                e.getMessage().contains(key.id()) && e.getMessage().contains(other.id()),
+                e.getMessage());
     }
 
     @Test
     void anyChangedByteFails() {
         byte[] sealed = keyring.seal(SECRET, "c");
+
         for (int i = 1 + 8; i < sealed.length; i++) {
             byte[] changed = sealed.clone();
             changed[i] ^= 1;
@@ -82,7 +87,8 @@ class MasterKeyringTest {
     @Test
     void badKeyTextNeverShowsInTheMessage() {
         String notBase64 = "secret!!value";
-        CryptoException e = assertThrows(CryptoException.class, () -> MasterKey.fromBase64(notBase64));
+        CryptoException e =
+                assertThrows(CryptoException.class, () -> MasterKey.fromBase64(notBase64));
         assertFalse(e.getMessage().contains(notBase64));
         String shortKey = Base64.getEncoder().encodeToString(new byte[16]);
         e = assertThrows(CryptoException.class, () -> MasterKey.fromBase64(shortKey));

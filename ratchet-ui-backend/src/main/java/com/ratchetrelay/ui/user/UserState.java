@@ -4,14 +4,18 @@ import java.util.Locale;
 
 /** Where a user stands. */
 public enum UserState {
-    /** Registered, waiting for a UI admin's approval: signs in, sees only "waiting for approval". */
+    /**
+     * Registered, waiting for a UI admin's approval: signs in, sees only "waiting for approval".
+     */
     PENDING,
     /** Uses the UI. */
     ACTIVE,
     /** Cannot sign in; any session ends at its next request. */
     DISABLED;
 
-    /** @return the stored form, lower case */
+    /**
+     * @return the stored form, lower case
+     */
     public String id() {
         return name().toLowerCase(Locale.ROOT);
     }
@@ -29,6 +33,8 @@ public enum UserState {
                 return s;
             }
         }
-        throw new IllegalArgumentException("unknown user state \"" + id + "\": pending, active or disabled");
+
+        throw new IllegalArgumentException(
+                "unknown user state \"" + id + "\": pending, active or disabled");
     }
 }

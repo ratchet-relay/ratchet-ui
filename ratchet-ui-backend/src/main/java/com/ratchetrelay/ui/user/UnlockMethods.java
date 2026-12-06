@@ -4,16 +4,17 @@ import java.util.List;
 import tools.jackson.databind.JsonNode;
 
 /**
- * The B unlock: a user's passkeys (WebAuthn with PRF) and passphrase, each wrapping the user's data key;
- * unlocking a session (its data key in {@link UnlockedKeys}); and passkey sign-in. Every failure here is
- * audited; no PRF output, passphrase or key reaches a log, an exception or the audit log.
+ * The B unlock: a user's passkeys (WebAuthn with PRF) and passphrase, each wrapping the user's data
+ * key; unlocking a session (its data key in {@link UnlockedKeys}); and passkey sign-in. Every
+ * failure here is audited; no PRF output, passphrase or key reaches a log, an exception or the
+ * audit log.
  */
 public interface UnlockMethods {
 
     /**
      * Whether a session is unlocked, and what its user has.
      *
-     * @param userId    the user
+     * @param userId the user
      * @param sessionId the session
      * @return the state
      */
@@ -30,9 +31,9 @@ public interface UnlockMethods {
     /**
      * Starts enrolling a passkey.
      *
-     * @param userId    the user
+     * @param userId the user
      * @param sessionId the session; unlocked when the user already has a method that unlocks
-     * @param label     the label, 1 to 100 characters
+     * @param label the label, 1 to 100 characters
      * @return the creation ceremony
      * @throws LockedException when the user has a method that unlocks and the session is locked
      */
@@ -41,43 +42,48 @@ public interface UnlockMethods {
     /**
      * Checks the new passkey and stores it pending; next, its PRF ceremony.
      *
-     * @param userId     the user
-     * @param creation   the creation ceremony
+     * @param userId the user
+     * @param creation the creation ceremony
      * @param credential what {@code create()} gave
      * @return the PRF ceremony for the new passkey
      */
     PasskeyCeremony register(long userId, PasskeyCeremony creation, JsonNode credential);
 
     /**
-     * Ends an enrolment: the PRF output wraps the data key (made when the user has no method yet) and the
-     * session is unlocked; without one, the passkey only signs in.
+     * Ends an enrolment: the PRF output wraps the data key (made when the user has no method yet)
+     * and the session is unlocked; without one, the passkey only signs in.
      *
-     * @param userId     the user
-     * @param sessionId  the session
-     * @param request    the PRF ceremony
+     * @param userId the user
+     * @param sessionId the session
+     * @param request the PRF ceremony
      * @param credential what {@code get()} gave
-     * @param prf        the PRF output (32 bytes), or null when the authenticator has no PRF; zeroed after
-     * @param client     the client address
+     * @param prf the PRF output (32 bytes), or null when the authenticator has no PRF; zeroed after
+     * @param client the client address
      * @return the passkey, ready
      */
-    Passkey finishEnrolment(long userId, String sessionId, PasskeyCeremony request, JsonNode credential, byte[] prf,
-                            String client);
+    Passkey finishEnrolment(
+            long userId,
+            String sessionId,
+            PasskeyCeremony request,
+            JsonNode credential,
+            byte[] prf,
+            String client);
 
     /**
      * Deletes a passkey.
      *
      * @param userId the user
-     * @param id     the passkey
+     * @param id the passkey
      */
     void deletePasskey(long userId, long id);
 
     /**
      * Sets or replaces the passphrase.
      *
-     * @param userId     the user
-     * @param sessionId  the session; unlocked when the user already has a method that unlocks
+     * @param userId the user
+     * @param sessionId the session; unlocked when the user already has a method that unlocks
      * @param passphrase the passphrase; zeroed after
-     * @param client     the client address
+     * @param client the client address
      */
     void setPassphrase(long userId, String sessionId, char[] passphrase, String client);
 
@@ -99,30 +105,35 @@ public interface UnlockMethods {
     /**
      * Unlocks a session with a passkey.
      *
-     * @param userId     the user
-     * @param sessionId  the session
-     * @param request    the unlock ceremony
+     * @param userId the user
+     * @param sessionId the session
+     * @param request the unlock ceremony
      * @param credential what {@code get()} gave
-     * @param prf        the PRF output; zeroed after
-     * @param client     the client address
+     * @param prf the PRF output; zeroed after
+     * @param client the client address
      */
-    void unlockWithPasskey(long userId, String sessionId, PasskeyCeremony request, JsonNode credential, byte[] prf,
-                           String client);
+    void unlockWithPasskey(
+            long userId,
+            String sessionId,
+            PasskeyCeremony request,
+            JsonNode credential,
+            byte[] prf,
+            String client);
 
     /**
      * Unlocks a session with the passphrase.
      *
-     * @param userId     the user
-     * @param sessionId  the session
+     * @param userId the user
+     * @param sessionId the session
      * @param passphrase the passphrase; zeroed after
-     * @param client     the client address
+     * @param client the client address
      */
     void unlockWithPassphrase(long userId, String sessionId, char[] passphrase, String client);
 
     /**
      * Locks a session; publishes {@link SessionLocked}, which closes its clients.
      *
-     * @param userId    the user
+     * @param userId the user
      * @param sessionId the session
      */
     void lock(long userId, String sessionId);
@@ -130,10 +141,11 @@ public interface UnlockMethods {
     /**
      * Checks that a session is unlocked.
      *
-     * @param userId    the user
+     * @param userId the user
      * @param sessionId the session
-     * @throws com.ratchetrelay.ui.api.RefusedException NO_UNLOCK_METHOD when the user has no method that unlocks
-     * @throws LockedException                         when the session is locked
+     * @throws com.ratchetrelay.ui.api.RefusedException NO_UNLOCK_METHOD when the user has no method
+     *     that unlocks
+     * @throws LockedException when the session is locked
      */
     void requireUnlocked(long userId, String sessionId);
 
@@ -147,22 +159,23 @@ public interface UnlockMethods {
     /**
      * Checks a passkey sign-in.
      *
-     * @param request    the sign-in ceremony
+     * @param request the sign-in ceremony
      * @param credential what {@code get()} gave
-     * @param client     the client address
+     * @param client the client address
      * @return the passkey, ready
-     * @throws SignInRefusedException {@code WRONG_CREDENTIALS} when it does not check out, {@code LIMITED}
+     * @throws SignInRefusedException {@code WRONG_CREDENTIALS} when it does not check out, {@code
+     *     LIMITED}
      */
     Passkey signIn(PasskeyCeremony request, JsonNode credential, String client);
 
     /**
-     * Unlocks the session a passkey sign-in just made, when the passkey unlocks. A wrong PRF output leaves it
-     * locked (audited), the sign-in stands.
+     * Unlocks the session a passkey sign-in just made, when the passkey unlocks. A wrong PRF output
+     * leaves it locked (audited), the sign-in stands.
      *
-     * @param passkey   the passkey signed in with
+     * @param passkey the passkey signed in with
      * @param sessionId the new session
-     * @param prf       the PRF output; zeroed after
-     * @param client    the client address
+     * @param prf the PRF output; zeroed after
+     * @param client the client address
      * @return true when unlocked
      */
     boolean unlockAtSignIn(Passkey passkey, String sessionId, byte[] prf, String client);

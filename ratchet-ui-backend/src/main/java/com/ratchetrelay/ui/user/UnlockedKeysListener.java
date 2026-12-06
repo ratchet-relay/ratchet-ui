@@ -6,9 +6,10 @@ import jakarta.servlet.http.HttpSessionListener;
 import org.springframework.context.event.EventListener;
 
 /**
- * Locks sessions that end: a session destroyed (sign-out, expiry, ended by {@code SessionUserFilter}), a
- * session whose id changes (a new sign-in unlocks again), and every session of a user at a
- * {@link UserSessionsEnded}. A bean: Spring Boot registers it with the servlet container.
+ * Locks sessions that end: a session destroyed (sign-out, expiry, ended by {@code
+ * SessionUserFilter}), a session whose id changes (a new sign-in unlocks again), and every session
+ * of a user at a {@link UserSessionsEnded}. A bean: Spring Boot registers it with the servlet
+ * container.
  */
 public final class UnlockedKeysListener implements HttpSessionListener, HttpSessionIdListener {
 

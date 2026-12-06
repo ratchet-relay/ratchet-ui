@@ -5,9 +5,9 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * A user's certificate for a cluster, as stored: the PEM chain and what the UI shows of it, the private key
- * sealed (encrypted under the user's data key, then the master key; empty where the UI holds no key), and the
- * last proof of admin on {@code *}.
+ * A user's certificate for a cluster, as stored: the PEM chain and what the UI shows of it, the
+ * private key sealed (encrypted under the user's data key, then the master key; empty where the UI
+ * holds no key), and the last proof of admin on {@code *}.
  */
 public final class UserCertificate {
 
@@ -36,7 +36,7 @@ public final class UserCertificate {
     /**
      * Starts a builder.
      *
-     * @param userId    the user
+     * @param userId the user
      * @param clusterId the cluster
      * @return a builder
      */
@@ -44,55 +44,79 @@ public final class UserCertificate {
         return new Builder(userId, clusterId);
     }
 
-    /** @return the user */
+    /**
+     * @return the user
+     */
     public long userId() {
         return userId;
     }
 
-    /** @return the cluster */
+    /**
+     * @return the cluster
+     */
     public long clusterId() {
         return clusterId;
     }
 
-    /** @return what the UI shows */
+    /**
+     * @return what the UI shows
+     */
     public CertificateInfo info() {
         return info;
     }
 
-    /** @return the PEM chain, leaf first */
+    /**
+     * @return the PEM chain, leaf first
+     */
     public String certificate() {
         return certificate;
     }
 
-    /** @return the sealed private key, base64; empty where the UI holds none */
+    /**
+     * @return the sealed private key, base64; empty where the UI holds none
+     */
     public Optional<String> privateKey() {
         return Optional.ofNullable(privateKey);
     }
 
-    /** @return whether the last proof found admin on {@code *} */
+    /**
+     * @return whether the last proof found admin on {@code *}
+     */
     public boolean adminAll() {
         return adminAll;
     }
 
-    /** @return when the rights were last read from the cluster */
+    /**
+     * @return when the rights were last read from the cluster
+     */
     public Optional<Instant> rightsCheckedAt() {
         return Optional.ofNullable(rightsCheckedAt);
     }
 
-    /** @return when it was first uploaded */
+    /**
+     * @return when it was first uploaded
+     */
     public Instant createdAt() {
         return createdAt;
     }
 
-    /** @return when it last changed */
+    /**
+     * @return when it last changed
+     */
     public Instant updatedAt() {
         return updatedAt;
     }
 
     @Override
     public String toString() {
-        return "UserCertificate{user " + userId + ", cluster " + clusterId + ", " + info + (adminAll ? ", admin" : "")
-            + "}";
+        return "UserCertificate{user "
+                + userId
+                + ", cluster "
+                + clusterId
+                + ", "
+                + info
+                + (adminAll ? ", admin" : "")
+                + "}";
     }
 
     /** Builds a {@link UserCertificate}. */
@@ -176,7 +200,9 @@ public final class UserCertificate {
             return this;
         }
 
-        /** @return the certificate */
+        /**
+         * @return the certificate
+         */
         public UserCertificate build() {
             return new UserCertificate(this);
         }

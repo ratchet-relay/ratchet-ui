@@ -16,7 +16,10 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(SetupException.class)
     ProblemDetail setup(SetupException e) {
-        HttpStatus status = e.reason() == SetupException.Reason.INVALID ? HttpStatus.BAD_REQUEST : HttpStatus.CONFLICT;
+        HttpStatus status =
+                e.reason() == SetupException.Reason.INVALID
+                        ? HttpStatus.BAD_REQUEST
+                        : HttpStatus.CONFLICT;
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, e.getMessage());
         problem.setProperty("reason", e.reason().name().toLowerCase(Locale.ROOT));
         return problem;
@@ -24,18 +27,38 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(RefusedException.class)
     ProblemDetail refused(RefusedException e) {
-        HttpStatus status = switch (e.reason()) {
-            case INVALID, TOKEN_INVALID, CODE_WRONG, UNLOCK_FAILED, WEBAUTHN_FAILED, CERTIFICATE_INVALID,
-                KEY_MISMATCH, NO_SPIFFE_ID, EXPIRED, NOT_YET_VALID -> HttpStatus.BAD_REQUEST;
-            case NOT_FOUND -> HttpStatus.NOT_FOUND;
-            case EXISTS, PRESET, STATE, SELF, LAST_METHOD, NO_LOCAL_ACCOUNT, EMAIL_TAKEN, NOT_AVAILABLE,
-                NO_UNLOCK_METHOD, LAST_UNLOCK_METHOD, NO_CERTIFICATE -> HttpStatus.CONFLICT;
-            case NOT_ADMIN -> HttpStatus.FORBIDDEN;
-            case TLS_REFUSED -> HttpStatus.UNPROCESSABLE_CONTENT;
-            case CONNECTION_FAILED -> HttpStatus.BAD_GATEWAY;
-            case TIMEOUT -> HttpStatus.GATEWAY_TIMEOUT;
-            case LIMITED -> HttpStatus.TOO_MANY_REQUESTS;
-        };
+        HttpStatus status =
+                switch (e.reason()) {
+                    case INVALID,
+                            TOKEN_INVALID,
+                            CODE_WRONG,
+                            UNLOCK_FAILED,
+                            WEBAUTHN_FAILED,
+                            CERTIFICATE_INVALID,
+                            KEY_MISMATCH,
+                            NO_SPIFFE_ID,
+                            EXPIRED,
+                            NOT_YET_VALID ->
+                            HttpStatus.BAD_REQUEST;
+                    case NOT_FOUND -> HttpStatus.NOT_FOUND;
+                    case EXISTS,
+                            PRESET,
+                            STATE,
+                            SELF,
+                            LAST_METHOD,
+                            NO_LOCAL_ACCOUNT,
+                            EMAIL_TAKEN,
+                            NOT_AVAILABLE,
+                            NO_UNLOCK_METHOD,
+                            LAST_UNLOCK_METHOD,
+                            NO_CERTIFICATE ->
+                            HttpStatus.CONFLICT;
+                    case NOT_ADMIN -> HttpStatus.FORBIDDEN;
+                    case TLS_REFUSED -> HttpStatus.UNPROCESSABLE_CONTENT;
+                    case CONNECTION_FAILED -> HttpStatus.BAD_GATEWAY;
+                    case TIMEOUT -> HttpStatus.GATEWAY_TIMEOUT;
+                    case LIMITED -> HttpStatus.TOO_MANY_REQUESTS;
+                };
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, e.getMessage());
         problem.setProperty("reason", e.reason().id());
         return problem;
@@ -51,10 +74,13 @@ public class ApiExceptionHandler {
         return problem;
     }
 
-    /** The SMTP server could not be reached or refused: 502, with its reply (never what was sent). */
+    /**
+     * The SMTP server could not be reached or refused: 502, with its reply (never what was sent).
+     */
     @ExceptionHandler(SmtpFailedException.class)
     ProblemDetail smtpFailed(SmtpFailedException e) {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY, e.getMessage());
+        ProblemDetail problem =
+                ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY, e.getMessage());
         problem.setProperty("reason", "smtp-failed");
         problem.setProperty("smtpReply", e.reply().orElse(null));
         return problem;
@@ -62,11 +88,13 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(SignInRefusedException.class)
     ProblemDetail signInRefused(SignInRefusedException e) {
-        HttpStatus status = switch (e.reason()) {
-            case WRONG_CREDENTIALS -> HttpStatus.UNAUTHORIZED;
-            case LIMITED -> HttpStatus.TOO_MANY_REQUESTS;
-            case DISABLED, DOMAIN, EMAIL_NOT_VERIFIED, SETUP, METHOD_OFF -> HttpStatus.FORBIDDEN;
-        };
+        HttpStatus status =
+                switch (e.reason()) {
+                    case WRONG_CREDENTIALS -> HttpStatus.UNAUTHORIZED;
+                    case LIMITED -> HttpStatus.TOO_MANY_REQUESTS;
+                    case DISABLED, DOMAIN, EMAIL_NOT_VERIFIED, SETUP, METHOD_OFF ->
+                            HttpStatus.FORBIDDEN;
+                };
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, e.getMessage());
         problem.setProperty("reason", e.reason().id());
         return problem;

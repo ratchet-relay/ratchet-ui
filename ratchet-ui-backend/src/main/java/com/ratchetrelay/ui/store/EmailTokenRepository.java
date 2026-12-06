@@ -9,23 +9,30 @@ import java.util.Optional;
 public interface EmailTokenRepository {
 
     /**
-     * Stores a token, after deleting the user's earlier ones of the same purpose (a new link replaces them).
+     * Stores a token, after deleting the user's earlier ones of the same purpose (a new link
+     * replaces them).
      *
-     * @param userId    the user
-     * @param purpose   what it is for
+     * @param userId the user
+     * @param purpose what it is for
      * @param tokenHash the token's hash
-     * @param email     the address it goes to
-     * @param at        now
+     * @param email the address it goes to
+     * @param at now
      * @param expiresAt when it stops working
      */
-    void replace(long userId, EmailTokenPurpose purpose, String tokenHash, String email, Instant at, Instant expiresAt);
+    void replace(
+            long userId,
+            EmailTokenPurpose purpose,
+            String tokenHash,
+            String email,
+            Instant at,
+            Instant expiresAt);
 
     /**
      * A token that still works.
      *
      * @param tokenHash the token's hash
-     * @param purpose   what it must be for
-     * @param now       now
+     * @param purpose what it must be for
+     * @param now now
      * @return the token; empty when unknown, used, expired or for another purpose
      */
     Optional<EmailToken> find(String tokenHash, EmailTokenPurpose purpose, Instant now);
@@ -33,9 +40,9 @@ public interface EmailTokenRepository {
     /**
      * The newest working token of a user for a purpose.
      *
-     * @param userId  the user
+     * @param userId the user
      * @param purpose what it is for
-     * @param now     now
+     * @param now now
      * @return the token
      */
     Optional<EmailToken> latest(long userId, EmailTokenPurpose purpose, Instant now);
@@ -51,7 +58,7 @@ public interface EmailTokenRepository {
     /**
      * Deletes a user's tokens of a purpose.
      *
-     * @param userId  the user
+     * @param userId the user
      * @param purpose what they are for
      */
     void deleteAll(long userId, EmailTokenPurpose purpose);

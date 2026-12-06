@@ -5,8 +5,8 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * The tests' {@link UiAdmins}: nobody until a test names a user ({@link #grant}). Until U3 the real one
- * says no for everyone; {@link RunningUi} puts this one in its place.
+ * The tests' {@link UiAdmins}: nobody until a test names a user ({@link #grant}). Until U3 the real
+ * one says no for everyone; {@link RunningUi} puts this one in its place.
  */
 public final class TestUiAdmins implements UiAdmins {
 

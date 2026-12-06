@@ -15,8 +15,7 @@ import org.springframework.dao.DuplicateKeyException;
 /** The user tables' rules, run against whichever database a test opened. */
 final class UserStorageChecks {
 
-    private UserStorageChecks() {
-    }
+    private UserStorageChecks() {}
 
     static void run(UserRepository users) {
         Instant now = Instant.ofEpochMilli(1_700_000_000_000L);
@@ -25,10 +24,14 @@ final class UserStorageChecks {
         assertEquals("a@x.org", a.email().orElseThrow());
         assertTrue(a.emailVerified());
         assertEquals(now, a.createdAt());
-        assertThrows(DuplicateKeyException.class, () -> users.create("A2", "a@x.org", true, UserState.PENDING, now),
-            "one user per e-mail");
-        assertThrows(DuplicateKeyException.class, () -> users.create("A3", "a@x.org", false, UserState.PENDING, now),
-            "unverified addresses too");
+        assertThrows(
+                DuplicateKeyException.class,
+                () -> users.create("A2", "a@x.org", true, UserState.PENDING, now),
+                "one user per e-mail");
+        assertThrows(
+                DuplicateKeyException.class,
+                () -> users.create("A3", "a@x.org", false, UserState.PENDING, now),
+                "unverified addresses too");
         AppUser u1 = users.create("U1", "u1@x.org", false, UserState.PENDING, now);
         AppUser u2 = users.create("U2", null, false, UserState.PENDING, now);
         AppUser noMail = users.create("N", null, true, UserState.ACTIVE, now);
@@ -37,8 +40,12 @@ final class UserStorageChecks {
         assertFalse(noMail.emailVerified(), "no e-mail is never verified");
         assertEquals(u1.id(), users.findByEmail("u1@x.org").orElseThrow().id());
         assertTrue(users.findByVerifiedEmail("u1@x.org").isEmpty());
-        assertThrows(DuplicateKeyException.class, () -> users.updateProfile(u1.id(), "U1", "a@x.org", true));
-        assertThrows(DuplicateKeyException.class, () -> users.updateProfile(u1.id(), "U1", "a@x.org", false));
+        assertThrows(
+                DuplicateKeyException.class,
+                () -> users.updateProfile(u1.id(), "U1", "a@x.org", true));
+        assertThrows(
+                DuplicateKeyException.class,
+                () -> users.updateProfile(u1.id(), "U1", "a@x.org", false));
         users.updateProfile(u1.id(), "U1 renamed", "b@x.org", true);
         assertEquals(u1.id(), users.findByVerifiedEmail("b@x.org").orElseThrow().id());
         assertEquals(a.id(), users.findByVerifiedEmail("a@x.org").orElseThrow().id());
@@ -47,23 +54,31 @@ final class UserStorageChecks {
 
         users.addLogin(a.id(), "corp", "https://idp.example.com", "sub-1", now);
         users.addLogin(a.id(), "github", "https://api.github.com", "42", now);
-        assertThrows(DuplicateKeyException.class,
-            () -> users.addLogin(u1.id(), "corp", "https://idp.example.com", "sub-1", now));
+        assertThrows(
+                DuplicateKeyException.class,
+                () -> users.addLogin(u1.id(), "corp", "https://idp.example.com", "sub-1", now));
         users.addLogin(u1.id(), "other", "https://other.example.com", "sub-1", now);
-        assertEquals(a.id(), users.findByLogin("https://idp.example.com", "sub-1").orElseThrow().id());
-        assertEquals(u1.id(), users.findByLogin("https://other.example.com", "sub-1").orElseThrow().id());
+        assertEquals(
+                a.id(), users.findByLogin("https://idp.example.com", "sub-1").orElseThrow().id());
+        assertEquals(
+                u1.id(),
+                users.findByLogin("https://other.example.com", "sub-1").orElseThrow().id());
         assertEquals(2, users.logins(a.id()).size());
         assertEquals("corp", users.logins(a.id()).get(0).method());
         users.loginUsed("https://api.github.com", "42", now.plusSeconds(60));
         assertEquals(now.plusSeconds(60), users.logins(a.id()).get(1).lastUsedAt().orElseThrow());
 
         users.addCredential(u2.id(), "user-two", "{bcrypt}$2a$10$x", now);
-        assertThrows(DuplicateKeyException.class, () -> users.addCredential(noMail.id(), "user-two", "{noop}x", now));
+        assertThrows(
+                DuplicateKeyException.class,
+                () -> users.addCredential(noMail.id(), "user-two", "{noop}x", now));
         assertEquals("user-two", users.localUserName(u2.id()).orElseThrow());
         users.setPasswordHash(u2.id(), "{bcrypt}$2a$10$y", now);
-        assertEquals("{bcrypt}$2a$10$y", users.findCredential("user-two").orElseThrow().passwordHash());
+        assertEquals(
+                "{bcrypt}$2a$10$y", users.findCredential("user-two").orElseThrow().passwordHash());
         users.signedIn(u2.id(), now.plusSeconds(5));
-        assertEquals(now.plusSeconds(5), users.find(u2.id()).orElseThrow().lastSignInAt().orElseThrow());
+        assertEquals(
+                now.plusSeconds(5), users.find(u2.id()).orElseThrow().lastSignInAt().orElseThrow());
         assertTrue(users.any());
 
         // A password an admin sets must be changed; a rehash keeps that.
@@ -79,7 +94,8 @@ final class UserStorageChecks {
 
         // Lists, pages and names.
         assertEquals(List.of(u1.id(), u2.id()), ids(users.list(UserState.PENDING, null, 10)));
-        assertEquals(List.of(a.id(), u1.id(), u2.id(), noMail.id()), ids(users.list(null, null, 10)));
+        assertEquals(
+                List.of(a.id(), u1.id(), u2.id(), noMail.id()), ids(users.list(null, null, 10)));
         assertEquals(List.of(u2.id()), ids(users.list(null, u1.id(), 1)));
         assertTrue(users.list(null, noMail.id(), 10).isEmpty());
         Map<Long, String> names = users.displayNames(List.of(a.id(), u1.id(), a.id(), 999_999L));

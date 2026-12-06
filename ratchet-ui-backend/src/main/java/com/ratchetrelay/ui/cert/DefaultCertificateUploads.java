@@ -48,16 +48,24 @@ public final class DefaultCertificateUploads implements CertificateUploads {
     private static final String CLIENT_AUTH = "1.3.6.1.5.5.7.3.2";
     private static final int MIN_RSA_BITS = 2048;
     private static final Pattern BEGIN = Pattern.compile("-----BEGIN ([A-Z0-9 ]+)-----");
-    private static final String CONVERT = "convert it with: openssl pkcs8 -topk8 -nocrypt -in KEY -out KEY.pk8";
-    private static final Map<String, String> EC_CURVES = Map.of(
-        "1.2.840.10045.3.1.7", "P-256", "secp256r1", "P-256",
-        "1.3.132.0.34", "P-384", "secp384r1", "P-384");
+    private static final String CONVERT =
+            "convert it with: openssl pkcs8 -topk8 -nocrypt -in KEY -out KEY.pk8";
+    private static final Map<String, String> EC_CURVES =
+            Map.of(
+                    "1.2.840.10045.3.1.7",
+                    "P-256",
+                    "secp256r1",
+                    "P-256",
+                    "1.3.132.0.34",
+                    "P-384",
+                    "secp384r1",
+                    "P-384");
 
     private final Clock clock;
     private final SecureRandom random;
 
     /**
-     * @param clock  the clock (dates)
+     * @param clock the clock (dates)
      * @param random the source of the bytes signed to match key and certificate
      */
     public DefaultCertificateUploads(Clock clock, SecureRandom random) {
@@ -70,42 +78,54 @@ public final class DefaultCertificateUploads implements CertificateUploads {
         if (upload.size() > MAX_SIZE) {
             throw invalid("the upload is larger than 64 KiB");
         }
+
         List<X509Certificate> chain;
         PrivateKey key;
+
         if (upload.format() == CertificateUpload.Format.PEM) {
             chain = Pem.certificates(upload.certificate().orElse(""), "certificate");
             key = pemKey(upload.privateKey().orElse(""));
         } else {
-            KeyStore.PrivateKeyEntry entry = pkcs12(upload.pkcs12Bytes().orElseThrow(), upload.password().orElseThrow());
+            KeyStore.PrivateKeyEntry entry =
+                    pkcs12(upload.pkcs12Bytes().orElseThrow(), upload.password().orElseThrow());
             List<X509Certificate> c = new ArrayList<>();
+
             for (Certificate cert : entry.getCertificateChain()) {
                 if (!(cert instanceof X509Certificate x)) {
                     throw invalid("the PKCS#12 chain holds a certificate that is not X.509");
                 }
+
                 c.add(x);
             }
+
             chain = c;
             key = entry.getPrivateKey();
         }
+
         X509Certificate leaf = chain.get(0);
         String algorithm = keyAlgorithm(leaf.getPublicKey());
         checkPair(key, leaf.getPublicKey());
-        String spiffeId = SpiffeIds.principal(leaf).orElseThrow(() -> new RefusedException(
-            RefusedException.Reason.NO_SPIFFE_ID, "the certificate has no SPIFFE ID the server takes as a principal: "
-            + "a URI name spiffe://<domain>/<path>, printable, at most 2048 bytes, not under /node/"));
+        String spiffeId =
+                SpiffeIds.principal(leaf)
+                        .orElseThrow(() ->
+                                new RefusedException(
+                                        RefusedException.Reason.NO_SPIFFE_ID,
+                                        "the certificate has no SPIFFE ID the server takes as a principal: "
+                                                + "a URI name spiffe://<domain>/<path>, printable, at most 2048 bytes, not under /node/"));
         checkDates(leaf);
         checkClientAuth(leaf);
-        CertificateInfo info = CertificateInfo.builder()
-            .spiffeId(spiffeId)
-            .subject(leaf.getSubjectX500Principal().getName())
-            .issuer(leaf.getIssuerX500Principal().getName())
-            .serialNumber(leaf.getSerialNumber().toString(16))
-            .notBefore(leaf.getNotBefore().toInstant())
-            .notAfter(leaf.getNotAfter().toInstant())
-            .fingerprintSha256(fingerprint(leaf))
-            .chainLength(chain.size())
-            .keyAlgorithm(algorithm)
-            .build();
+        CertificateInfo info =
+                CertificateInfo.builder()
+                        .spiffeId(spiffeId)
+                        .subject(leaf.getSubjectX500Principal().getName())
+                        .issuer(leaf.getIssuerX500Principal().getName())
+                        .serialNumber(leaf.getSerialNumber().toString(16))
+                        .notBefore(leaf.getNotBefore().toInstant())
+                        .notAfter(leaf.getNotAfter().toInstant())
+                        .fingerprintSha256(fingerprint(leaf))
+                        .chainLength(chain.size())
+                        .keyAlgorithm(algorithm)
+                        .build();
         return new UploadedCertificate(chain, key, info);
     }
 
@@ -117,7 +137,8 @@ public final class DefaultCertificateUploads implements CertificateUploads {
      */
     public static String fingerprint(X509Certificate cert) {
         try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(cert.getEncoded()));
+            return HexFormat.of()
+                    .formatHex(MessageDigest.getInstance("SHA-256").digest(cert.getEncoded()));
         } catch (GeneralSecurityException e) {
             throw new IllegalStateException("SHA-256 of a certificate", e);
         }
@@ -133,22 +154,33 @@ public final class DefaultCertificateUploads implements CertificateUploads {
     static String keyAlgorithm(PublicKey key) {
         if (key instanceof ECKey ec) {
             String curve = curve(ec);
+
             if (curve == null) {
-                throw invalid("the EC key is on a curve the UI does not take: P-256 and P-384 only");
+                throw invalid(
+                        "the EC key is on a curve the UI does not take: P-256 and P-384 only");
             }
+
             return "EC " + curve;
         }
+
         if (key instanceof RSAKey rsa) {
             int bits = rsa.getModulus().bitLength();
+
             if (bits < MIN_RSA_BITS) {
                 throw invalid("the RSA key has " + bits + " bits: 2048 or more are needed");
             }
+
             return "RSA " + bits;
         }
+
         if (key instanceof EdECKey ed && "Ed25519".equalsIgnoreCase(ed.getParams().getName())) {
             return "Ed25519";
         }
-        throw invalid("the key type " + key.getAlgorithm() + " is not taken: EC P-256 or P-384, RSA, Ed25519");
+
+        throw invalid(
+                "the key type "
+                        + key.getAlgorithm()
+                        + " is not taken: EC P-256 or P-384, RSA, Ed25519");
     }
 
     private static String curve(ECKey ec) {
@@ -165,16 +197,21 @@ public final class DefaultCertificateUploads implements CertificateUploads {
     private PrivateKey pemKey(String text) {
         List<String> labels = new ArrayList<>();
         Matcher m = BEGIN.matcher(text);
+
         while (m.find()) {
             labels.add(m.group(1));
         }
+
         if (labels.contains("ENCRYPTED PRIVATE KEY")) {
             throw invalid("the private key is encrypted (BEGIN ENCRYPTED PRIVATE KEY); " + CONVERT);
         }
+
         if (labels.contains("EC PRIVATE KEY") || labels.contains("RSA PRIVATE KEY")) {
             throw invalid("the private key is not PKCS#8 (BEGIN PRIVATE KEY); " + CONVERT);
         }
+
         List<Pem.Block> keys = new ArrayList<>();
+
         for (Pem.Block b : Pem.blocks(text, "privateKey")) {
             if (b.label().equals("PRIVATE KEY")) {
                 keys.add(b);
@@ -182,13 +219,18 @@ public final class DefaultCertificateUploads implements CertificateUploads {
                 Arrays.fill(b.der(), (byte) 0);
             }
         }
+
         if (keys.size() != 1) {
             for (Pem.Block b : keys) {
                 Arrays.fill(b.der(), (byte) 0);
             }
-            throw invalid("privateKey: exactly one unencrypted PKCS#8 key (-----BEGIN PRIVATE KEY-----) is needed");
+
+            throw invalid(
+                    "privateKey: exactly one unencrypted PKCS#8 key (-----BEGIN PRIVATE KEY-----) is needed");
         }
+
         byte[] der = keys.get(0).der();
+
         try {
             return pkcs8(der);
         } finally {
@@ -205,43 +247,57 @@ public final class DefaultCertificateUploads implements CertificateUploads {
     static PrivateKey pkcs8(byte[] der) {
         for (String algorithm : List.of("EC", "RSA", "Ed25519")) {
             try {
-                return KeyFactory.getInstance(algorithm).generatePrivate(new PKCS8EncodedKeySpec(der));
+                return KeyFactory.getInstance(algorithm)
+                        .generatePrivate(new PKCS8EncodedKeySpec(der));
             } catch (InvalidKeySpecException | NoSuchAlgorithmException | ClassCastException e) {
                 // the next type
             }
         }
+
         throw invalid("the private key is not an EC, RSA or Ed25519 PKCS#8 key");
     }
 
     private static KeyStore.PrivateKeyEntry pkcs12(byte[] bytes, char[] password) {
         KeyStore store;
+
         try {
             store = KeyStore.getInstance("PKCS12");
             store.load(new ByteArrayInputStream(bytes), password);
         } catch (IOException e) {
-            if (e.getCause() instanceof UnrecoverableKeyException || e.getCause() instanceof javax.crypto.BadPaddingException) {
+            if (e.getCause() instanceof UnrecoverableKeyException
+                    || e.getCause() instanceof javax.crypto.BadPaddingException) {
                 throw invalid("the PKCS#12 password is wrong");
             }
+
             throw invalid("the PKCS#12 file cannot be read (or its password is wrong)");
         } catch (GeneralSecurityException e) {
             throw invalid("the PKCS#12 file cannot be read");
         }
+
         try {
             List<String> keyAliases = new ArrayList<>();
+
             for (String alias : Collections.list(store.aliases())) {
                 if (store.isKeyEntry(alias)) {
                     keyAliases.add(alias);
                 }
             }
+
             if (keyAliases.size() != 1) {
-                throw invalid("the PKCS#12 file must hold exactly one key with its certificate, not "
-                    + keyAliases.size());
+                throw invalid(
+                        "the PKCS#12 file must hold exactly one key with its certificate, not "
+                                + keyAliases.size());
             }
-            KeyStore.Entry entry = store.getEntry(keyAliases.get(0), new KeyStore.PasswordProtection(password));
-            if (!(entry instanceof KeyStore.PrivateKeyEntry pk) || pk.getCertificateChain() == null
-                || pk.getCertificateChain().length == 0) {
+
+            KeyStore.Entry entry =
+                    store.getEntry(keyAliases.get(0), new KeyStore.PasswordProtection(password));
+
+            if (!(entry instanceof KeyStore.PrivateKeyEntry pk)
+                    || pk.getCertificateChain() == null
+                    || pk.getCertificateChain().length == 0) {
                 throw invalid("the PKCS#12 key has no certificate chain");
             }
+
             return pk;
         } catch (UnrecoverableKeyException e) {
             throw invalid("the PKCS#12 password is wrong");
@@ -251,13 +307,15 @@ public final class DefaultCertificateUploads implements CertificateUploads {
     }
 
     private void checkPair(PrivateKey key, PublicKey publicKey) {
-        String algorithm = switch (publicKey) {
-            case ECKey _ -> "SHA256withECDSA";
-            case RSAKey _ -> "SHA256withRSA";
-            default -> "Ed25519";
-        };
+        String algorithm =
+                switch (publicKey) {
+                    case ECKey _ -> "SHA256withECDSA";
+                    case RSAKey _ -> "SHA256withRSA";
+                    default -> "Ed25519";
+                };
         byte[] challenge = new byte[32];
         random.nextBytes(challenge);
+
         try {
             Signature signer = Signature.getInstance(algorithm);
             signer.initSign(key);
@@ -266,6 +324,7 @@ public final class DefaultCertificateUploads implements CertificateUploads {
             Signature verifier = Signature.getInstance(algorithm);
             verifier.initVerify(publicKey);
             verifier.update(challenge);
+
             if (!verifier.verify(signature)) {
                 throw mismatch();
             }
@@ -278,31 +337,39 @@ public final class DefaultCertificateUploads implements CertificateUploads {
 
     private void checkDates(X509Certificate leaf) {
         Instant now = clock.instant();
+
         if (!leaf.getNotAfter().toInstant().isAfter(now)) {
-            throw new RefusedException(RefusedException.Reason.EXPIRED,
-                "the certificate expired at " + leaf.getNotAfter().toInstant());
+            throw new RefusedException(
+                    RefusedException.Reason.EXPIRED,
+                    "the certificate expired at " + leaf.getNotAfter().toInstant());
         }
+
         if (leaf.getNotBefore().toInstant().isAfter(now.plus(CLOCK_SKEW))) {
-            throw new RefusedException(RefusedException.Reason.NOT_YET_VALID,
-                "the certificate is valid from " + leaf.getNotBefore().toInstant());
+            throw new RefusedException(
+                    RefusedException.Reason.NOT_YET_VALID,
+                    "the certificate is valid from " + leaf.getNotBefore().toInstant());
         }
     }
 
     private static void checkClientAuth(X509Certificate leaf) {
         List<String> usages;
+
         try {
             usages = leaf.getExtendedKeyUsage();
         } catch (CertificateParsingException e) {
             throw invalid("the certificate's extended key usage cannot be read");
         }
+
         if (usages != null && !usages.contains(CLIENT_AUTH)) {
-            throw invalid("the certificate's extended key usage does not allow client authentication (clientAuth)");
+            throw invalid(
+                    "the certificate's extended key usage does not allow client authentication (clientAuth)");
         }
     }
 
     private static RefusedException mismatch() {
-        return new RefusedException(RefusedException.Reason.KEY_MISMATCH,
-            "the private key does not belong to the certificate (the first one in the chain)");
+        return new RefusedException(
+                RefusedException.Reason.KEY_MISMATCH,
+                "the private key does not belong to the certificate (the first one in the chain)");
     }
 
     private static RefusedException invalid(String message) {

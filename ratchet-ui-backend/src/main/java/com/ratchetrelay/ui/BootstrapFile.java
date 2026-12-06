@@ -14,16 +14,17 @@ import java.util.TreeMap;
 import java.util.concurrent.locks.ReentrantLock;
 
 /**
- * {@code ratchet-ui.properties} in the data directory (mode {@code 0600}): what the setup wizard chose
- * that is needed before the database can be read (the database itself, the master key source, the
- * public URL). May hold the PostgreSQL password; production sets that by environment instead.
+ * {@code ratchet-ui.properties} in the data directory (mode {@code 0600}): what the setup wizard
+ * chose that is needed before the database can be read (the database itself, the master key source,
+ * the public URL). May hold the PostgreSQL password; production sets that by environment instead.
  */
 public final class BootstrapFile {
 
     /** The file name in the data directory. */
     public static final String NAME = "ratchet-ui.properties";
 
-    private static final String HEADER = "Written by the Ratchet UI setup. Mode 0600: it may hold a database password.";
+    private static final String HEADER =
+            "Written by the Ratchet UI setup. Mode 0600: it may hold a database password.";
 
     private final Path path;
     private final ReentrantLock lock = new ReentrantLock();
@@ -51,6 +52,7 @@ public final class BootstrapFile {
      */
     public Map<String, String> read() {
         lock.lock();
+
         try {
             return Collections.unmodifiableMap(load());
         } finally {
@@ -65,6 +67,7 @@ public final class BootstrapFile {
      */
     public void putAll(Map<String, String> values) {
         lock.lock();
+
         try {
             TreeMap<String, String> all = load();
             all.putAll(values);
@@ -72,7 +75,8 @@ public final class BootstrapFile {
             properties.putAll(all);
             StringWriter out = new StringWriter();
             properties.store(out, HEADER);
-            PrivateFiles.writeAtomically(path, out.toString().getBytes(StandardCharsets.ISO_8859_1));
+            PrivateFiles.writeAtomically(
+                    path, out.toString().getBytes(StandardCharsets.ISO_8859_1));
         } catch (IOException e) {
             throw new UncheckedIOException("cannot write " + path, e);
         } finally {
@@ -82,18 +86,23 @@ public final class BootstrapFile {
 
     private TreeMap<String, String> load() {
         TreeMap<String, String> values = new TreeMap<>();
+
         if (!Files.exists(path)) {
             return values;
         }
+
         Properties properties = new Properties();
+
         try (Reader in = Files.newBufferedReader(path, StandardCharsets.ISO_8859_1)) {
             properties.load(in);
         } catch (IOException e) {
             throw new UncheckedIOException("cannot read " + path, e);
         }
+
         for (String name : properties.stringPropertyNames()) {
             values.put(name, properties.getProperty(name));
         }
+
         return values;
     }
 }

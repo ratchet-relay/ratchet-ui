@@ -8,11 +8,13 @@ import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** The user and cluster tables on SQLite (the same checks run on PostgreSQL in {@link PostgresSetupTest}). */
+/**
+ * The user and cluster tables on SQLite (the same checks run on PostgreSQL in {@link
+ * PostgresSetupTest}).
+ */
 class UserStorageTest {
 
-    @TempDir
-    Path temp;
+    @TempDir Path temp;
 
     @Test
     void theUserTablesKeepTheirRules() {
@@ -21,10 +23,15 @@ class UserStorageTest {
             ui.setupThroughMasterKey();
             assertFalse(ui.bean(UserRepository.class).any());
             UserStorageChecks.run(ui.bean(UserRepository.class));
-            EmailTokenChecks.run(ui.bean(UserRepository.class), ui.bean(EmailTokenRepository.class));
-            UnlockStorageChecks.run(ui.bean(UserRepository.class), ui.bean(UnlockMethodRepository.class));
-            ClusterStorageChecks.run(ui.bean(UserRepository.class), ui.bean(ClusterRepository.class),
-                ui.bean(UserCertRepository.class), ui.bean(AuditLog.class));
+            EmailTokenChecks.run(
+                    ui.bean(UserRepository.class), ui.bean(EmailTokenRepository.class));
+            UnlockStorageChecks.run(
+                    ui.bean(UserRepository.class), ui.bean(UnlockMethodRepository.class));
+            ClusterStorageChecks.run(
+                    ui.bean(UserRepository.class),
+                    ui.bean(ClusterRepository.class),
+                    ui.bean(UserCertRepository.class),
+                    ui.bean(AuditLog.class));
         }
     }
 }

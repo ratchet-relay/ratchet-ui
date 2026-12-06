@@ -9,7 +9,9 @@ public enum RegistrationMode {
     /** New users wait until a UI admin approves them. */
     APPROVAL;
 
-    /** @return the stored form, lower case */
+    /**
+     * @return the stored form, lower case
+     */
     public String id() {
         return name().toLowerCase(Locale.ROOT);
     }
@@ -27,6 +29,8 @@ public enum RegistrationMode {
                 return m;
             }
         }
-        throw new IllegalArgumentException("unknown registration mode \"" + id + "\": open or approval");
+
+        throw new IllegalArgumentException(
+                "unknown registration mode \"" + id + "\": open or approval");
     }
 }

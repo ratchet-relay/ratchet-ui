@@ -22,11 +22,12 @@ public class CryptoConfiguration {
     }
 
     /**
-     * Argon2id with 64 MiB, 3 iterations, parallelism 1 for new passphrases; {@code ratchet.ui.passphrase.kdf}
-     * ({@code m=...,t=...,p=...}) sets others (the tests lower them).
+     * Argon2id with 64 MiB, 3 iterations, parallelism 1 for new passphrases; {@code
+     * ratchet.ui.passphrase.kdf} ({@code m=...,t=...,p=...}) sets others (the tests lower them).
      */
     @Bean
-    PassphraseKdf passphraseKdf(@Value("${ratchet.ui.passphrase.kdf:m=65536,t=3,p=1}") String parameters) {
+    PassphraseKdf passphraseKdf(
+            @Value("${ratchet.ui.passphrase.kdf:m=65536,t=3,p=1}") String parameters) {
         return new Argon2idKdf(KdfParameters.parse(parameters));
     }
 

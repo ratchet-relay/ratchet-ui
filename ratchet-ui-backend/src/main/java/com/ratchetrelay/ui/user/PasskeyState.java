@@ -9,7 +9,9 @@ public enum PasskeyState {
     /** Enrolled: it signs in, and unlocks when it wraps the data key. */
     READY;
 
-    /** @return the stored form, lower case */
+    /**
+     * @return the stored form, lower case
+     */
     public String id() {
         return name().toLowerCase(Locale.ROOT);
     }

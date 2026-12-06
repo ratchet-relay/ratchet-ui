@@ -3,7 +3,10 @@ package com.ratchetrelay.ui.rights;
 import java.util.List;
 import java.util.Objects;
 
-/** One ACL rule: principal and topic patterns, actions in lower case ({@code publish}, {@code consume}, {@code admin}, {@code monitor}). */
+/**
+ * One ACL rule: principal and topic patterns, actions in lower case ({@code publish}, {@code
+ * consume}, {@code admin}, {@code monitor}).
+ */
 public final class RuleView {
 
     private final String principal;
@@ -12,8 +15,8 @@ public final class RuleView {
 
     /**
      * @param principal the principal pattern
-     * @param topic     the topic pattern
-     * @param actions   the actions: {@code publish}, {@code consume}, {@code admin}, {@code monitor}
+     * @param topic the topic pattern
+     * @param actions the actions: {@code publish}, {@code consume}, {@code admin}, {@code monitor}
      */
     public RuleView(String principal, String topic, List<String> actions) {
         this.principal = Objects.requireNonNull(principal, "principal");
@@ -21,17 +24,23 @@ public final class RuleView {
         this.actions = List.copyOf(actions);
     }
 
-    /** @return the principal pattern */
+    /**
+     * @return the principal pattern
+     */
     public String principal() {
         return principal;
     }
 
-    /** @return the topic pattern */
+    /**
+     * @return the topic pattern
+     */
     public String topic() {
         return topic;
     }
 
-    /** @return the actions, in lower case */
+    /**
+     * @return the actions, in lower case
+     */
     public List<String> actions() {
         return actions;
     }
@@ -46,8 +55,10 @@ public final class RuleView {
 
     @Override
     public boolean equals(Object o) {
-        return o instanceof RuleView r && r.principal.equals(principal) && r.topic.equals(topic)
-            && r.actions.equals(actions);
+        return o instanceof RuleView r
+                && r.principal.equals(principal)
+                && r.topic.equals(topic)
+                && r.actions.equals(actions);
     }
 
     @Override

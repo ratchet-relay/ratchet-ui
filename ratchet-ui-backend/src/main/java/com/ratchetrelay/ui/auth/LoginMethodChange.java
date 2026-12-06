@@ -3,8 +3,9 @@ package com.ratchetrelay.ui.auth;
 import java.util.Optional;
 
 /**
- * What to create, or what to change in a login method. A value left out keeps the current one (update)
- * or takes the default (create). Holds the client secret on its way in: {@link #toString()} hides it.
+ * What to create, or what to change in a login method. A value left out keeps the current one
+ * (update) or takes the default (create). Holds the client secret on its way in: {@link
+ * #toString()} hides it.
  */
 public final class LoginMethodChange {
 
@@ -28,55 +29,78 @@ public final class LoginMethodChange {
         this.enabled = b.enabled;
     }
 
-    /** @return a builder with nothing set */
+    /**
+     * @return a builder with nothing set
+     */
     public static Builder builder() {
         return new Builder();
     }
 
-    /** @return the slug; on create, default from the name (OIDC), {@code github} or {@code local} */
+    /**
+     * @return the slug; on create, default from the name (OIDC), {@code github} or {@code local}
+     */
     public Optional<String> slug() {
         return Optional.ofNullable(slug);
     }
 
-    /** @return the kind; needed on create, fixed after */
+    /**
+     * @return the kind; needed on create, fixed after
+     */
     public Optional<LoginMethodKind> kind() {
         return Optional.ofNullable(kind);
     }
 
-    /** @return the name on the sign-in page */
+    /**
+     * @return the name on the sign-in page
+     */
     public Optional<String> displayName() {
         return Optional.ofNullable(displayName);
     }
 
-    /** @return the OAuth client id */
+    /**
+     * @return the OAuth client id
+     */
     public Optional<String> clientId() {
         return Optional.ofNullable(clientId);
     }
 
-    /** @return the OAuth client secret; left out on update keeps the stored one */
+    /**
+     * @return the OAuth client secret; left out on update keeps the stored one
+     */
     public Optional<String> clientSecret() {
         return Optional.ofNullable(clientSecret);
     }
 
-    /** @return the OIDC issuer */
+    /**
+     * @return the OIDC issuer
+     */
     public Optional<String> issuer() {
         return Optional.ofNullable(issuer);
     }
 
-    /** @return see {@link LoginMethod#verifiesEmail()} */
+    /**
+     * @return see {@link LoginMethod#verifiesEmail()}
+     */
     public Optional<Boolean> verifiesEmail() {
         return Optional.ofNullable(verifiesEmail);
     }
 
-    /** @return whether users can sign in with it */
+    /**
+     * @return whether users can sign in with it
+     */
     public Optional<Boolean> enabled() {
         return Optional.ofNullable(enabled);
     }
 
     @Override
     public String toString() {
-        return "LoginMethodChange{slug=" + slug + ", kind=" + kind + ", clientSecret="
-            + (clientSecret == null ? "unchanged" : "(hidden)") + "}";
+        return "LoginMethodChange{slug="
+                + slug
+                + ", kind="
+                + kind
+                + ", clientSecret="
+                + (clientSecret == null ? "unchanged" : "(hidden)")
+                + "}";
     }
 
     /** Builds a {@link LoginMethodChange}. */
@@ -91,8 +115,7 @@ public final class LoginMethodChange {
         private Boolean verifiesEmail;
         private Boolean enabled;
 
-        private Builder() {
-        }
+        private Builder() {}
 
         /**
          * @param value the slug
@@ -166,7 +189,9 @@ public final class LoginMethodChange {
             return this;
         }
 
-        /** @return the change */
+        /**
+         * @return the change
+         */
         public LoginMethodChange build() {
             return new LoginMethodChange(this);
         }

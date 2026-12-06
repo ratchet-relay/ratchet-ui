@@ -3,7 +3,10 @@ package com.ratchetrelay.ui.cert;
 import com.ratchetrelay.ui.rights.Rights;
 import java.util.Objects;
 
-/** An upload stored: the certificate as stored, the rights read with it, and whether it replaced one. */
+/**
+ * An upload stored: the certificate as stored, the rights read with it, and whether it replaced
+ * one.
+ */
 public final class StoredUpload {
 
     private final UserCertificate certificate;
@@ -12,8 +15,8 @@ public final class StoredUpload {
 
     /**
      * @param certificate the stored certificate
-     * @param rights      the rights read with it
-     * @param replaced    whether it replaced the user's earlier one
+     * @param rights the rights read with it
+     * @param replaced whether it replaced the user's earlier one
      */
     public StoredUpload(UserCertificate certificate, Rights rights, boolean replaced) {
         this.certificate = Objects.requireNonNull(certificate, "certificate");
@@ -21,17 +24,23 @@ public final class StoredUpload {
         this.replaced = replaced;
     }
 
-    /** @return the stored certificate */
+    /**
+     * @return the stored certificate
+     */
     public UserCertificate certificate() {
         return certificate;
     }
 
-    /** @return the rights read with it */
+    /**
+     * @return the rights read with it
+     */
     public Rights rights() {
         return rights;
     }
 
-    /** @return whether it replaced an earlier one */
+    /**
+     * @return whether it replaced an earlier one
+     */
     public boolean replaced() {
         return replaced;
     }

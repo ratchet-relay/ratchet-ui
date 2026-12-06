@@ -27,15 +27,16 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The whole application, started in this JVM on free ports over a data directory, with a browser-like
- * HTTP client that keeps cookies and sends the CSRF header as the single-page app does. More browsers
- * (each with its own cookies) come from {@link #freshClient()}. UI admins are whoever a test names through
- * {@link #admins()} (the real check comes with certificates, U3).
+ * The whole application, started in this JVM on free ports over a data directory, with a
+ * browser-like HTTP client that keeps cookies and sends the CSRF header as the single-page app
+ * does. More browsers (each with its own cookies) come from {@link #freshClient()}. UI admins are
+ * whoever a test names through {@link #admins()} (the real check comes with certificates, U3).
  */
 public final class RunningUi implements AutoCloseable {
 
     /** A passphrase the tests unlock with. */
     public static final String PASSPHRASE = "a long test passphrase";
+
     private static final AtomicInteger RUNS = new AtomicInteger();
     private static final Pattern TOKEN = Pattern.compile("Setup token: ([0-9A-Z-]+)");
     private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -49,8 +50,11 @@ public final class RunningUi implements AutoCloseable {
     private RunningUi(ConfigurableApplicationContext context, Path log) {
         this.context = context;
         this.log = log;
-        this.port = Integer.parseInt(context.getEnvironment().getRequiredProperty("local.server.port"));
-        this.managementPort = Integer.parseInt(context.getEnvironment().getRequiredProperty("local.management.port"));
+        this.port =
+                Integer.parseInt(context.getEnvironment().getRequiredProperty("local.server.port"));
+        this.managementPort =
+                Integer.parseInt(
+                        context.getEnvironment().getRequiredProperty("local.management.port"));
         this.main = new Browser("localhost");
     }
 
@@ -58,26 +62,38 @@ public final class RunningUi implements AutoCloseable {
      * Starts the application.
      *
      * @param dataDirectory the data directory
-     * @param properties    more properties (presets)
+     * @param properties more properties (presets)
      * @return the running application
      */
     public static RunningUi start(Path dataDirectory, Map<String, String> properties) {
-        Path log = dataDirectory.toAbsolutePath().getParent().resolve("ui-" + RUNS.incrementAndGet() + ".log");
+        Path log =
+                dataDirectory
+                        .toAbsolutePath()
+                        .getParent()
+                        .resolve("ui-" + RUNS.incrementAndGet() + ".log");
         Map<String, Object> all = new HashMap<>();
         all.put("ratchet.ui.data-dir", dataDirectory.toString());
         all.put("server.port", "0");
         all.put("management.server.port", "0");
         all.put("logging.file.name", log.toString());
-        // Argon2id at its lowest, so passphrases do not slow the tests (the KDF's own tests use the real ones).
+        // Argon2id at its lowest, so passphrases do not slow the tests (the KDF's own tests use the
+        // real ones).
         all.put("ratchet.ui.passphrase.kdf", "m=1024,t=1,p=1");
         all.putAll(properties);
-        // As command line arguments: they win over application.properties, as an operator's flags do.
+        // As command line arguments: they win over application.properties, as an operator's flags
+        // do.
         List<String> args = new ArrayList<>();
+
         for (Map.Entry<String, Object> e : all.entrySet()) {
             args.add("--" + e.getKey() + "=" + e.getValue());
         }
-        ConfigurableApplicationContext context = new SpringApplicationBuilder(RatchetUiApplication.class,
-            TestAdminsSource.class, TestSmtpTlsSource.class).run(args.toArray(new String[0]));
+
+        ConfigurableApplicationContext context =
+                new SpringApplicationBuilder(
+                                RatchetUiApplication.class,
+                                TestAdminsSource.class,
+                                TestSmtpTlsSource.class)
+                        .run(args.toArray(new String[0]));
         return new RunningUi(context, log);
     }
 
@@ -85,7 +101,9 @@ public final class RunningUi implements AutoCloseable {
         return start(dataDirectory, Map.of());
     }
 
-    /** @return everything this run logged so far: tests check that no secret reached it */
+    /**
+     * @return everything this run logged so far: tests check that no secret reached it
+     */
     public String logText() {
         try {
             return Files.readString(log, StandardCharsets.UTF_8);
@@ -99,24 +117,31 @@ public final class RunningUi implements AutoCloseable {
         try {
             Matcher m = TOKEN.matcher(Files.readString(log, StandardCharsets.UTF_8));
             String found = null;
+
             while (m.find()) {
                 found = m.group(1);
             }
+
             if (found == null) {
                 throw new IllegalStateException("no setup token in " + log);
             }
+
             return found;
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
     }
 
-    /** @return {@code http://localhost:<port>}: a public URL the redirects of a sign-in come back to */
+    /**
+     * @return {@code http://localhost:<port>}: a public URL the redirects of a sign-in come back to
+     */
     public String baseUrl() {
         return "http://localhost:" + port;
     }
 
-    /** @return the default browser */
+    /**
+     * @return the default browser
+     */
     public Browser browser() {
         return main;
     }
@@ -126,7 +151,9 @@ public final class RunningUi implements AutoCloseable {
         main.openSetupSession();
     }
 
-    /** @return who the application takes for UI admins: nobody until a test grants it */
+    /**
+     * @return who the application takes for UI admins: nobody until a test grants it
+     */
     public TestUiAdmins admins() {
         return context.getBean(TestUiAdmins.class);
     }
@@ -159,14 +186,17 @@ public final class RunningUi implements AutoCloseable {
      * A bean of the running application.
      *
      * @param type its type
-     * @param <T>  its type
+     * @param <T> its type
      * @return the bean
      */
     public <T> T bean(Class<T> type) {
         return context.getBean(type);
     }
 
-    /** Opens a setup session and does steps 2 to 4: public URL https://ui.example.com, SQLite, master key file. */
+    /**
+     * Opens a setup session and does steps 2 to 4: public URL https://ui.example.com, SQLite,
+     * master key file.
+     */
     public void setupThroughMasterKey() {
         setupThroughMasterKey("https://ui.example.com");
     }
@@ -187,13 +217,14 @@ public final class RunningUi implements AutoCloseable {
      * Checks a status.
      *
      * @param status the status expected
-     * @param reply  the answer
+     * @param reply the answer
      * @return the answer
      */
     public static Reply expect(int status, Reply reply) {
         if (reply.status() != status) {
             throw new AssertionError("expected HTTP " + status + ", got " + reply);
         }
+
         return reply;
     }
 
@@ -222,14 +253,21 @@ public final class RunningUi implements AutoCloseable {
         return URI.create("http://localhost:" + port + path);
     }
 
-    /** A browser: its own cookies; follows redirects by hand, across hosts (the UI and a fake provider). */
+    /**
+     * A browser: its own cookies; follows redirects by hand, across hosts (the UI and a fake
+     * provider).
+     */
     public final class Browser {
 
         private final String host;
         private final CookieManager cookies = new BehindTls();
         private final Map<String, String> headers = new LinkedHashMap<>();
-        private final HttpClient http = HttpClient.newBuilder().cookieHandler(cookies)
-            .version(HttpClient.Version.HTTP_1_1).connectTimeout(Duration.ofSeconds(10)).build();
+        private final HttpClient http =
+                HttpClient.newBuilder()
+                        .cookieHandler(cookies)
+                        .version(HttpClient.Version.HTTP_1_1)
+                        .connectTimeout(Duration.ofSeconds(10))
+                        .build();
 
         private Browser(String host) {
             this.host = host;
@@ -242,7 +280,7 @@ public final class RunningUi implements AutoCloseable {
         /**
          * Sends a header with every later request (such as {@code X-Forwarded-For}).
          *
-         * @param name  the name
+         * @param name the name
          * @param value the value
          * @return this browser
          */
@@ -254,6 +292,7 @@ public final class RunningUi implements AutoCloseable {
         /** Opens a setup session with this run's token. */
         public void openSetupSession() {
             Reply r = post("/api/setup/session", "{\"token\":\"" + token() + "\"}");
+
             if (r.status() != 204) {
                 throw new IllegalStateException("setup session refused: " + r);
             }
@@ -288,21 +327,25 @@ public final class RunningUi implements AutoCloseable {
         public Visit browse(String pathOrUrl) {
             URI at = pathOrUrl.startsWith("http") ? URI.create(pathOrUrl) : here(pathOrUrl);
             List<URI> path = new ArrayList<>();
+
             for (int hop = 0; hop < 10; hop++) {
                 path.add(at);
                 HttpResponse<String> r = raw(HttpRequest.newBuilder(at).GET());
                 String location = r.headers().firstValue("Location").orElse(null);
+
                 if (r.statusCode() / 100 != 3 || location == null) {
                     return new Visit(at, path, reply(r));
                 }
+
                 at = at.resolve(location);
             }
+
             throw new IllegalStateException("more than 10 redirects: " + path);
         }
 
         /**
-         * Signs in through a login method: from {@code /oauth2/authorization/<slug>} through the provider
-         * and back.
+         * Signs in through a login method: from {@code /oauth2/authorization/<slug>} through the
+         * provider and back.
          *
          * @param slug the method
          * @return where the browser ended: {@code /}, or {@code /?signin=...}
@@ -325,6 +368,7 @@ public final class RunningUi implements AutoCloseable {
                     return c.getValue();
                 }
             }
+
             return null;
         }
 
@@ -337,11 +381,14 @@ public final class RunningUi implements AutoCloseable {
                 if (cookie("XSRF-TOKEN") == null) {
                     raw(HttpRequest.newBuilder(here("/api/setup")).GET());
                 }
+
                 String value = cookie("XSRF-TOKEN");
+
                 if (value != null) {
                     request.header("X-XSRF-TOKEN", value);
                 }
             }
+
             return reply(raw(request));
         }
 
@@ -349,8 +396,11 @@ public final class RunningUi implements AutoCloseable {
             for (Map.Entry<String, String> h : headers.entrySet()) {
                 request.header(h.getKey(), h.getValue());
             }
+
             try {
-                return http.send(request.timeout(Duration.ofSeconds(30)).build(), HttpResponse.BodyHandlers.ofString());
+                return http.send(
+                        request.timeout(Duration.ofSeconds(30)).build(),
+                        HttpResponse.BodyHandlers.ofString());
             } catch (IOException e) {
                 throw new UncheckedIOException(e);
             } catch (InterruptedException e) {
@@ -361,24 +411,38 @@ public final class RunningUi implements AutoCloseable {
     }
 
     private static Reply reply(HttpResponse<String> r) {
-        return new Reply(r.statusCode(), r.body(), r.headers().firstValue("Content-Type").orElse(""),
-            r.headers().allValues("Set-Cookie"));
+        return new Reply(
+                r.statusCode(),
+                r.body(),
+                r.headers().firstValue("Content-Type").orElse(""),
+                r.headers().allValues("Set-Cookie"));
     }
 
     /**
-     * A cookie jar that sends {@code Secure} cookies over plain http too, as a browser does when a proxy in
-     * front of the UI ends TLS: the UI marks its cookies {@code Secure} once its public URL is https.
+     * A cookie jar that sends {@code Secure} cookies over plain http too, as a browser does when a
+     * proxy in front of the UI ends TLS: the UI marks its cookies {@code Secure} once its public
+     * URL is https.
      */
     private static final class BehindTls extends CookieManager {
 
         @Override
-        public Map<String, List<String>> get(URI uri, Map<String, List<String>> requestHeaders) throws IOException {
+        public Map<String, List<String>> get(URI uri, Map<String, List<String>> requestHeaders)
+                throws IOException {
             if (!"http".equals(uri.getScheme())) {
                 return super.get(uri, requestHeaders);
             }
+
             try {
-                return super.get(new URI("https", uri.getUserInfo(), uri.getHost(), uri.getPort(), uri.getPath(),
-                    uri.getQuery(), null), requestHeaders);
+                return super.get(
+                        new URI(
+                                "https",
+                                uri.getUserInfo(),
+                                uri.getHost(),
+                                uri.getPort(),
+                                uri.getPath(),
+                                uri.getQuery(),
+                                null),
+                        requestHeaders);
             } catch (URISyntaxException e) {
                 throw new IllegalArgumentException(e);
             }
@@ -386,8 +450,7 @@ public final class RunningUi implements AutoCloseable {
     }
 
     /** Where a browse ended: the last address, every address on the way, and the last answer. */
-    public record Visit(URI at, List<URI> path, Reply reply) {
-    }
+    public record Visit(URI at, List<URI> path, Reply reply) {}
 
     /** An HTTP answer. */
     public record Reply(int status, String body, String contentType, List<String> setCookies) {
@@ -404,6 +467,7 @@ public final class RunningUi implements AutoCloseable {
                     return c;
                 }
             }
+
             return null;
         }
 
@@ -418,6 +482,7 @@ public final class RunningUi implements AutoCloseable {
                     return s.get("state").asString();
                 }
             }
+
             throw new IllegalArgumentException("no step " + name + " in " + body);
         }
     }

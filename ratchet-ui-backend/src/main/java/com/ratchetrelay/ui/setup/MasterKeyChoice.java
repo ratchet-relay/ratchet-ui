@@ -20,11 +20,15 @@ public enum MasterKeyChoice {
                 return choice;
             }
         }
-        throw new SetupException(SetupException.Reason.INVALID,
-            "unknown master key source \"" + id + "\": environment or file");
+
+        throw new SetupException(
+                SetupException.Reason.INVALID,
+                "unknown master key source \"" + id + "\": environment or file");
     }
 
-    /** @return {@code environment} or {@code file} */
+    /**
+     * @return {@code environment} or {@code file}
+     */
     public String id() {
         return name().toLowerCase(Locale.ROOT);
     }

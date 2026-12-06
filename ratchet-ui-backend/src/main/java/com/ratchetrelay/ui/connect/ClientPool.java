@@ -6,10 +6,10 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
- * The clients of signed-in sessions, keyed by (session, cluster): a session's key is unlocked per session,
- * so its clients end with the unlock. A client is built on first use, once per key (concurrent callers wait on
- * the same build, outside any lock on the pool), and closed when idle, when its session ends or locks, and
- * when the user's certificate or the cluster changes.
+ * The clients of signed-in sessions, keyed by (session, cluster): a session's key is unlocked per
+ * session, so its clients end with the unlock. A client is built on first use, once per key
+ * (concurrent callers wait on the same build, outside any lock on the pool), and closed when idle,
+ * when its session ends or locks, and when the user's certificate or the cluster changes.
  */
 public interface ClientPool {
 
@@ -17,23 +17,27 @@ public interface ClientPool {
      * Runs work with the session's client for a cluster, building it first when there is none.
      *
      * @param sessionId the session
-     * @param userId    its user
+     * @param userId its user
      * @param clusterId the cluster
-     * @param build     builds (connects) a client; called by one caller only
-     * @param work      the work
-     * @param <T>       what it gives
+     * @param build builds (connects) a client; called by one caller only
+     * @param work the work
+     * @param <T> what it gives
      * @return what the work gave
      */
-    <T> T use(String sessionId, long userId, long clusterId, Supplier<RatchetClient> build,
-              Function<RatchetClient, T> work);
+    <T> T use(
+            String sessionId,
+            long userId,
+            long clusterId,
+            Supplier<RatchetClient> build,
+            Function<RatchetClient, T> work);
 
     /**
      * Puts a client already connected (an upload's check) in the pool, closing one it replaces.
      *
      * @param sessionId the session
-     * @param userId    its user
+     * @param userId its user
      * @param clusterId the cluster
-     * @param client    the client
+     * @param client the client
      */
     void put(String sessionId, long userId, long clusterId, RatchetClient client);
 
@@ -49,7 +53,7 @@ public interface ClientPool {
      * Closes a user's clients in every session but one.
      *
      * @param userId the user
-     * @param keep   a session to keep, or null
+     * @param keep a session to keep, or null
      * @return how many were closed
      */
     int closeUser(long userId, String keep);
@@ -57,7 +61,7 @@ public interface ClientPool {
     /**
      * Closes a user's clients for a cluster, in every session.
      *
-     * @param userId    the user
+     * @param userId the user
      * @param clusterId the cluster
      * @return how many were closed
      */
@@ -82,6 +86,8 @@ public interface ClientPool {
     /** Closes every client (at shutdown). */
     void closeAll();
 
-    /** @return how many clients the pool holds (for tests and metrics) */
+    /**
+     * @return how many clients the pool holds (for tests and metrics)
+     */
     int size();
 }

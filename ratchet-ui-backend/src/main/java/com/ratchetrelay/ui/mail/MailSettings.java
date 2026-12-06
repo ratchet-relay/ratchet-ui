@@ -3,9 +3,10 @@ package com.ratchetrelay.ui.mail;
 import java.util.Optional;
 
 /**
- * Whether mail goes out, and through which SMTP server: a preset (properties or environment, kept in
- * memory; its password never reaches the database), else the {@code setting} table (the password sealed
- * with the master key). Changes come through {@link MailSetup}, which checks them by mail first.
+ * Whether mail goes out, and through which SMTP server: a preset (properties or environment, kept
+ * in memory; its password never reaches the database), else the {@code setting} table (the password
+ * sealed with the master key). Changes come through {@link MailSetup}, which checks them by mail
+ * first.
  */
 public interface MailSettings {
 

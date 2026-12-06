@@ -24,9 +24,9 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * A GitHub sign-in (plain OAuth2): the user from {@code GET /user} (identity: its numeric id), the e-mail
- * from {@code GET /user/emails} (the primary address; verified as GitHub says). Then
- * {@link SignIns#external} decides. JDK HTTP client: 5 s to connect, 10 s a request, 1 MiB.
+ * A GitHub sign-in (plain OAuth2): the user from {@code GET /user} (identity: its numeric id), the
+ * e-mail from {@code GET /user/emails} (the primary address; verified as GitHub says). Then {@link
+ * SignIns#external} decides. JDK HTTP client: 5 s to connect, 10 s a request, 1 MiB.
  */
 final class GitHubSignInService implements OAuth2UserService<OAuth2UserRequest, OAuth2User> {
 
@@ -38,10 +38,11 @@ final class GitHubSignInService implements OAuth2UserService<OAuth2UserRequest, 
     private final GitHubEndpoints github;
     private final SignIns signIns;
     private final SignInGate gate;
-    private final HttpClient http = HttpClient.newBuilder()
-        .connectTimeout(CONNECT)
-        .followRedirects(HttpClient.Redirect.NEVER)
-        .build();
+    private final HttpClient http =
+            HttpClient.newBuilder()
+                    .connectTimeout(CONNECT)
+                    .followRedirects(HttpClient.Redirect.NEVER)
+                    .build();
 
     GitHubSignInService(GitHubEndpoints github, SignIns signIns, SignInGate gate) {
         this.github = github;
@@ -53,34 +54,40 @@ final class GitHubSignInService implements OAuth2UserService<OAuth2UserRequest, 
     public OAuth2User loadUser(OAuth2UserRequest request) {
         String slug = request.getClientRegistration().getRegistrationId();
         Authentication before = SecurityContextHolder.getContext().getAuthentication();
+
         try {
             SignInMode mode = gate.mode(before, slug);
             String token = request.getAccessToken().getTokenValue();
             JsonNode user = get("/user", token);
             JsonNode id = user.get("id");
+
             if (id == null || !id.isIntegralNumber()) {
                 throw failed("GitHub's /user has no numeric id");
             }
+
             String name = text(user, "name") != null ? text(user, "name") : text(user, "login");
-            ExternalIdentity.Builder identity = ExternalIdentity.builder(slug, github.provider(), id.asString())
-                .displayName(name);
+            ExternalIdentity.Builder identity =
+                    ExternalIdentity.builder(slug, github.provider(), id.asString())
+                            .displayName(name);
             primaryEmail(identity, get("/user/emails", token));
             AppUser signedIn = signIns.external(identity.build(), mode);
-            return new SignedInOAuth2User(id.asString(), Sessions.authentication(signedIn, Sessions.hasSetup(before)));
+            return new SignedInOAuth2User(
+                    id.asString(), Sessions.authentication(signedIn, Sessions.hasSetup(before)));
         } catch (SignInRefusedException e) {
             throw OidcSignInService.refused(e);
         }
     }
 
     /**
-     * Sets the identity's e-mail from {@code GET /user/emails}: the primary address, verified as GitHub
-     * says. No primary: no e-mail.
+     * Sets the identity's e-mail from {@code GET /user/emails}: the primary address, verified as
+     * GitHub says. No primary: no e-mail.
      *
      * @param identity the identity
-     * @param emails   the list GitHub gave
+     * @param emails the list GitHub gave
      * @return the identity
      */
-    static ExternalIdentity.Builder primaryEmail(ExternalIdentity.Builder identity, JsonNode emails) {
+    static ExternalIdentity.Builder primaryEmail(
+            ExternalIdentity.Builder identity, JsonNode emails) {
         if (emails != null && emails.isArray()) {
             for (JsonNode e : emails) {
                 if (e.path("primary").asBoolean(false) && text(e, "email") != null) {
@@ -88,31 +95,41 @@ final class GitHubSignInService implements OAuth2UserService<OAuth2UserRequest, 
                 }
             }
         }
+
         return identity;
     }
 
     private JsonNode get(String path, String token) {
         URI uri = URI.create(github.apiUri() + path);
         HttpResponse<byte[]> response;
+
         try {
-            response = http.send(HttpRequest.newBuilder(uri).timeout(REQUEST)
-                .header("Accept", "application/vnd.github+json")
-                .header("X-GitHub-Api-Version", "2022-11-28")
-                .header("User-Agent", "ratchet-ui")
-                .header("Authorization", "Bearer " + token)
-                .GET().build(), HttpResponse.BodyHandlers.ofByteArray());
+            response =
+                    http.send(
+                            HttpRequest.newBuilder(uri)
+                                    .timeout(REQUEST)
+                                    .header("Accept", "application/vnd.github+json")
+                                    .header("X-GitHub-Api-Version", "2022-11-28")
+                                    .header("User-Agent", "ratchet-ui")
+                                    .header("Authorization", "Bearer " + token)
+                                    .GET()
+                                    .build(),
+                            HttpResponse.BodyHandlers.ofByteArray());
         } catch (IOException e) {
             throw failed("cannot read GitHub's " + path + ": " + e.getClass().getSimpleName());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw failed("interrupted while reading GitHub's " + path);
         }
+
         if (response.statusCode() != 200) {
             throw failed("GitHub's " + path + " answered HTTP " + response.statusCode());
         }
+
         if (response.body().length > MAX_BYTES) {
             throw failed("GitHub's " + path + " is larger than 1 MiB");
         }
+
         try {
             return JSON.readTree(new String(response.body(), StandardCharsets.UTF_8));
         } catch (JacksonException e) {
@@ -126,6 +143,7 @@ final class GitHubSignInService implements OAuth2UserService<OAuth2UserRequest, 
     }
 
     private static OAuth2AuthenticationException failed(String message) {
-        return new OAuth2AuthenticationException(new OAuth2Error("github_api", message, null), message);
+        return new OAuth2AuthenticationException(
+                new OAuth2Error("github_api", message, null), message);
     }
 }

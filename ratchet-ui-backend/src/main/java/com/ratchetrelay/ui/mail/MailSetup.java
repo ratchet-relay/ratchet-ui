@@ -4,10 +4,10 @@ import java.time.Instant;
 import java.util.Optional;
 
 /**
- * Turning mail on or off (wizard step 8, then {@code /api/admin/smtp}). New settings count only once
- * they delivered a mail: {@link #start} sends a code with them, {@link #confirm} takes the code back and
- * saves them. Until then the settings in use stay. One check waits at a time (a new one replaces it);
- * it lives in memory only, for 30 minutes, and five wrong codes end it.
+ * Turning mail on or off (wizard step 8, then {@code /api/admin/smtp}). New settings count only
+ * once they delivered a mail: {@link #start} sends a code with them, {@link #confirm} takes the
+ * code back and saves them. Until then the settings in use stay. One check waits at a time (a new
+ * one replaces it); it lives in memory only, for 30 minutes, and five wrong codes end it.
  */
 public interface MailSetup {
 
@@ -15,9 +15,9 @@ public interface MailSetup {
      * Sends a code with new settings, now (not queued). At most five a minute per client.
      *
      * @param settings the new settings
-     * @param to       where the code goes
-     * @param owner    who may confirm (the session's id)
-     * @param client   the client address
+     * @param to where the code goes
+     * @param owner who may confirm (the session's id)
+     * @param client the client address
      * @return when the code stops working
      * @throws SmtpFailedException when the mail could not be sent
      * @throws com.ratchetrelay.ui.api.RefusedException PRESET, INVALID (the address)
@@ -28,7 +28,7 @@ public interface MailSetup {
     /**
      * Takes the code back and turns mail on with the settings it went out with.
      *
-     * @param code  the code from the mail
+     * @param code the code from the mail
      * @param owner who confirms (the session's id); must be who started
      * @throws com.ratchetrelay.ui.api.RefusedException STATE (no check waits), CODE_WRONG
      */

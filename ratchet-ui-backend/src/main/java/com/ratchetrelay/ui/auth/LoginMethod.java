@@ -5,13 +5,18 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
-/** A login method as shown and used; never holds the client secret (see {@link LoginMethods#clientSecret}). */
+/**
+ * A login method as shown and used; never holds the client secret (see {@link
+ * LoginMethods#clientSecret}).
+ */
 public final class LoginMethod {
 
     /** The slug of the local accounts method. */
     public static final String LOCAL_SLUG = "local";
+
     /** The slug of the passkey method (there is one at most). */
     public static final String PASSKEY_SLUG = "passkey";
+
     /** The default slug of the GitHub method. */
     public static final String GITHUB_SLUG = "github";
 
@@ -42,8 +47,8 @@ public final class LoginMethod {
     /**
      * Starts a login method.
      *
-     * @param slug        its slug
-     * @param kind        its kind
+     * @param slug its slug
+     * @param kind its kind
      * @param displayName the name on the sign-in page
      * @return a builder
      */
@@ -52,8 +57,8 @@ public final class LoginMethod {
     }
 
     /**
-     * Checks a slug: lower-case letters, digits and {@code -}, 1 to 40, starting and ending with a letter
-     * or digit. It is part of the redirect URI registered at the provider.
+     * Checks a slug: lower-case letters, digits and {@code -}, 1 to 40, starting and ending with a
+     * letter or digit. It is part of the redirect URI registered at the provider.
      *
      * @param slug the slug
      * @return the slug
@@ -61,9 +66,11 @@ public final class LoginMethod {
      */
     public static String checkSlug(String slug) {
         if (slug == null || !SLUG.matcher(slug).matches()) {
-            throw new IllegalArgumentException("the slug must be 1 to 40 lower-case letters, digits and -, "
-                + "starting and ending with a letter or digit");
+            throw new IllegalArgumentException(
+                    "the slug must be 1 to 40 lower-case letters, digits and -, "
+                            + "starting and ending with a letter or digit");
         }
+
         return slug;
     }
 
@@ -77,41 +84,59 @@ public final class LoginMethod {
         if (name == null) {
             return Optional.empty();
         }
-        String s = name.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "-").replaceAll("^-+|-+$", "");
+
+        String s =
+                name.toLowerCase(Locale.ROOT)
+                        .replaceAll("[^a-z0-9]+", "-")
+                        .replaceAll("^-+|-+$", "");
+
         if (s.length() > 40) {
             s = s.substring(0, 40).replaceAll("-+$", "");
         }
+
         return s.isEmpty() ? Optional.empty() : Optional.of(s);
     }
 
-    /** @return the slug: in {@code /oauth2/authorization/<slug>} and {@code /login/oauth2/code/<slug>} */
+    /**
+     * @return the slug: in {@code /oauth2/authorization/<slug>} and {@code
+     *     /login/oauth2/code/<slug>}
+     */
     public String slug() {
         return slug;
     }
 
-    /** @return the kind */
+    /**
+     * @return the kind
+     */
     public LoginMethodKind kind() {
         return kind;
     }
 
-    /** @return the name on the sign-in page */
+    /**
+     * @return the name on the sign-in page
+     */
     public String displayName() {
         return displayName;
     }
 
-    /** @return the OAuth client id (not for local) */
+    /**
+     * @return the OAuth client id (not for local)
+     */
     public Optional<String> clientId() {
         return Optional.ofNullable(clientId);
     }
 
-    /** @return the OIDC issuer (OIDC only) */
+    /**
+     * @return the OIDC issuer (OIDC only)
+     */
     public Optional<String> issuer() {
         return Optional.ofNullable(issuer);
     }
 
     /**
-     * Whether this provider's e-mail addresses count as verified when it sends no {@code email_verified}
-     * (OIDC only). On, the provider can sign in as any user whose address it hands out.
+     * Whether this provider's e-mail addresses count as verified when it sends no {@code
+     * email_verified} (OIDC only). On, the provider can sign in as any user whose address it hands
+     * out.
      *
      * @return the switch
      */
@@ -119,25 +144,36 @@ public final class LoginMethod {
         return verifiesEmail;
     }
 
-    /** @return whether users can sign in with it */
+    /**
+     * @return whether users can sign in with it
+     */
     public boolean enabled() {
         return enabled;
     }
 
-    /** @return whether a property or environment variable sets it (the UI does not change it) */
+    /**
+     * @return whether a property or environment variable sets it (the UI does not change it)
+     */
     public boolean preset() {
         return preset;
     }
 
-    /** @return whether a client secret is set (never the secret itself) */
+    /**
+     * @return whether a client secret is set (never the secret itself)
+     */
     public boolean hasClientSecret() {
         return hasClientSecret;
     }
 
     @Override
     public String toString() {
-        return "LoginMethod{" + slug + " " + kind.id() + (enabled ? "" : " disabled") + (preset ? " preset" : "")
-            + "}";
+        return "LoginMethod{"
+                + slug
+                + " "
+                + kind.id()
+                + (enabled ? "" : " disabled")
+                + (preset ? " preset" : "")
+                + "}";
     }
 
     /** Builds a {@link LoginMethod}. */
@@ -213,7 +249,9 @@ public final class LoginMethod {
             return this;
         }
 
-        /** @return the login method */
+        /**
+         * @return the login method
+         */
         public LoginMethod build() {
             return new LoginMethod(this);
         }

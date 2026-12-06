@@ -18,9 +18,11 @@ import org.springframework.core.env.Environment;
 
 /**
  * The {@link MailSettings}. The preset is read and checked at start: a bad one stops the start.
+ *
  * <ul>
- *   <li>{@code ratchet.ui.smtp.host|port|security|user-name|password|from}: mail on, through this server</li>
- *   <li>{@code ratchet.ui.smtp.enabled=false}: no mail</li>
+ *   <li>{@code ratchet.ui.smtp.host|port|security|user-name|password|from}: mail on, through this
+ *       server
+ *   <li>{@code ratchet.ui.smtp.enabled=false}: no mail
  * </ul>
  */
 public final class StoredMailSettings implements MailSettings {
@@ -47,22 +49,34 @@ public final class StoredMailSettings implements MailSettings {
 
     /**
      * @param environment the environment (the preset)
-     * @param database    the database
-     * @param settings    the setting table
-     * @param keyring     seals the password
-     * @param audit       the audit log
+     * @param database the database
+     * @param settings the setting table
+     * @param keyring seals the password
+     * @param audit the audit log
      * @throws IllegalStateException when the preset is not valid (the start stops)
      */
-    public StoredMailSettings(Environment environment, Database database, SettingRepository settings, Keyring keyring,
-                              AuditLog audit) {
+    public StoredMailSettings(
+            Environment environment,
+            Database database,
+            SettingRepository settings,
+            Keyring keyring,
+            AuditLog audit) {
         this.database = database;
         this.settings = settings;
         this.keyring = keyring;
         this.audit = audit;
-        SmtpPreset p = Binder.get(environment).bind(PREFIX, Bindable.of(SmtpPreset.class)).orElse(null);
+        SmtpPreset p =
+                Binder.get(environment).bind(PREFIX, Bindable.of(SmtpPreset.class)).orElse(null);
         boolean hostGiven = p != null && p.host() != null && !p.host().isBlank();
-        if (p == null || (!hostGiven && p.enabled() == null && p.from() == null && p.userName() == null
-            && p.password() == null && p.port() == null && p.security() == null)) {
+
+        if (p == null
+                || (!hostGiven
+                        && p.enabled() == null
+                        && p.from() == null
+                        && p.userName() == null
+                        && p.password() == null
+                        && p.port() == null
+                        && p.security() == null)) {
             this.preset = false;
             this.presetEnabled = null;
             this.presetSettings = null;
@@ -72,17 +86,23 @@ public final class StoredMailSettings implements MailSettings {
             this.presetSettings = null;
         } else {
             try {
-                this.presetSettings = SmtpSettings.builder()
-                    .host(p.host())
-                    .port(p.port())
-                    .security(p.security() == null ? null : SmtpSecurity.fromId(p.security()))
-                    .userName(p.userName())
-                    .password(p.password())
-                    .from(p.from())
-                    .build();
+                this.presetSettings =
+                        SmtpSettings.builder()
+                                .host(p.host())
+                                .port(p.port())
+                                .security(
+                                        p.security() == null
+                                                ? null
+                                                : SmtpSecurity.fromId(p.security()))
+                                .userName(p.userName())
+                                .password(p.password())
+                                .from(p.from())
+                                .build();
             } catch (IllegalArgumentException e) {
-                throw new IllegalStateException("Cannot start: " + PREFIX + ": " + e.getMessage(), e);
+                throw new IllegalStateException(
+                        "Cannot start: " + PREFIX + ": " + e.getMessage(), e);
             }
+
             this.preset = true;
             this.presetEnabled = !Boolean.FALSE.equals(p.enabled());
         }
@@ -93,9 +113,11 @@ public final class StoredMailSettings implements MailSettings {
         if (preset) {
             return Optional.of(presetEnabled);
         }
+
         if (!database.isOpen()) {
             return Optional.empty();
         }
+
         return settings.get(ENABLED).map(Boolean::valueOf);
     }
 
@@ -109,24 +131,33 @@ public final class StoredMailSettings implements MailSettings {
         if (preset) {
             return Optional.ofNullable(presetSettings);
         }
+
         if (!database.isOpen()) {
             return Optional.empty();
         }
+
         Map<String, String> all = settings.all();
+
         if (all.get(HOST) == null) {
             return Optional.empty();
         }
+
         String sealed = all.get(PASSWORD);
-        String password = sealed == null ? null
-            : new String(keyring.open(Base64.getDecoder().decode(sealed), PASSWORD_CONTEXT), StandardCharsets.UTF_8);
-        return Optional.of(SmtpSettings.builder()
-            .host(all.get(HOST))
-            .port(Integer.valueOf(all.get(PORT)))
-            .security(SmtpSecurity.fromId(all.get(SECURITY)))
-            .userName(all.get(USER_NAME))
-            .password(password)
-            .from(all.get(FROM))
-            .build());
+        String password =
+                sealed == null
+                        ? null
+                        : new String(
+                                keyring.open(Base64.getDecoder().decode(sealed), PASSWORD_CONTEXT),
+                                StandardCharsets.UTF_8);
+        return Optional.of(
+                SmtpSettings.builder()
+                        .host(all.get(HOST))
+                        .port(Integer.valueOf(all.get(PORT)))
+                        .security(SmtpSecurity.fromId(all.get(SECURITY)))
+                        .userName(all.get(USER_NAME))
+                        .password(password)
+                        .from(all.get(FROM))
+                        .build());
     }
 
     @Override
@@ -144,26 +175,38 @@ public final class StoredMailSettings implements MailSettings {
             settings.put(PORT, Integer.toString(s.port()));
             settings.put(SECURITY, s.security().id());
             settings.put(FROM, s.from());
+
             if (s.userName().isPresent()) {
                 settings.put(USER_NAME, s.userName().get());
-                settings.put(PASSWORD, Base64.getEncoder().encodeToString(
-                    keyring.seal(s.password().orElseThrow().getBytes(StandardCharsets.UTF_8), PASSWORD_CONTEXT)));
+                settings.put(
+                        PASSWORD,
+                        Base64.getEncoder()
+                                .encodeToString(
+                                        keyring.seal(
+                                                s.password()
+                                                        .orElseThrow()
+                                                        .getBytes(StandardCharsets.UTF_8),
+                                                PASSWORD_CONTEXT)));
             } else {
                 settings.remove(USER_NAME);
                 settings.remove(PASSWORD);
             }
-            boolean passwordChanged = !Objects.equals(before.flatMap(SmtpSettings::password).orElse(null),
-                s.password().orElse(null));
-            audit.record(AuditEvent.builder("settings.smtp", AuditOutcome.OK)
-                .target("smtp")
-                .detail("enabled", "true")
-                .detail("host", s.host())
-                .detail("port", Integer.toString(s.port()))
-                .detail("security", s.security().id())
-                .detail("from", s.from())
-                .detail("user-name", s.userName().orElse(null))
-                .detail("password-changed", Boolean.toString(passwordChanged))
-                .build());
+
+            boolean passwordChanged =
+                    !Objects.equals(
+                            before.flatMap(SmtpSettings::password).orElse(null),
+                            s.password().orElse(null));
+            audit.record(
+                    AuditEvent.builder("settings.smtp", AuditOutcome.OK)
+                            .target("smtp")
+                            .detail("enabled", "true")
+                            .detail("host", s.host())
+                            .detail("port", Integer.toString(s.port()))
+                            .detail("security", s.security().id())
+                            .detail("from", s.from())
+                            .detail("user-name", s.userName().orElse(null))
+                            .detail("password-changed", Boolean.toString(passwordChanged))
+                            .build());
             return null;
         });
     }
@@ -173,10 +216,11 @@ public final class StoredMailSettings implements MailSettings {
         requireNotPreset();
         database.inTransaction(() -> {
             settings.put(ENABLED, "false");
-            audit.record(AuditEvent.builder("settings.smtp", AuditOutcome.OK)
-                .target("smtp")
-                .detail("enabled", "false")
-                .build());
+            audit.record(
+                    AuditEvent.builder("settings.smtp", AuditOutcome.OK)
+                            .target("smtp")
+                            .detail("enabled", "false")
+                            .build());
             return null;
         });
     }

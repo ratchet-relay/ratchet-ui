@@ -45,9 +45,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.SmartInitializingSingleton;
 
 /**
- * The {@link SetupService}. At start (before the web server opens) it applies the presets, opens the
- * database the bootstrap names, checks the master key against the stored check value (a wrong or
- * missing key stops the start), and prints a new setup token while setup is not finished.
+ * The {@link SetupService}. At start (before the web server opens) it applies the presets, opens
+ * the database the bootstrap names, checks the master key against the stored check value (a wrong
+ * or missing key stops the start), and prints a new setup token while setup is not finished.
  */
 public final class DefaultSetupService implements SetupService, SmartInitializingSingleton {
 
@@ -55,7 +55,8 @@ public final class DefaultSetupService implements SetupService, SmartInitializin
     public static final String SQLITE_FILE = "ratchet-ui.db";
 
     private static final Logger LOG = LoggerFactory.getLogger(DefaultSetupService.class);
-    private static final byte[] KEY_CHECK = "ratchet-ui key check v1".getBytes(StandardCharsets.UTF_8);
+    private static final byte[] KEY_CHECK =
+            "ratchet-ui key check v1".getBytes(StandardCharsets.UTF_8);
     private static final String KEY_CHECK_CONTEXT = "install.key_check";
 
     private final BootstrapSettings settings;
@@ -81,27 +82,39 @@ public final class DefaultSetupService implements SetupService, SmartInitializin
     private volatile PublicUrl pendingPublicUrl;
 
     /**
-     * @param settings       the bootstrap values
-     * @param dataDirectory  the data directory
-     * @param database       the database (not open yet)
-     * @param installs       the install row
-     * @param keyring        the keyring
+     * @param settings the bootstrap values
+     * @param dataDirectory the data directory
+     * @param database the database (not open yet)
+     * @param installs the install row
+     * @param keyring the keyring
      * @param environmentKey the master key from the environment
-     * @param fileKey        the master key file
-     * @param clock          the clock
-     * @param random         the source of randomness
-     * @param loginMethods   the login methods (step 5)
-     * @param registration   the registration settings (step 6)
-     * @param recovery       the recovery setting (step 7)
-     * @param audit          the audit log
-     * @param users          the users (step 9)
-     * @param mail           the mail settings (step 8)
+     * @param fileKey the master key file
+     * @param clock the clock
+     * @param random the source of randomness
+     * @param loginMethods the login methods (step 5)
+     * @param registration the registration settings (step 6)
+     * @param recovery the recovery setting (step 7)
+     * @param audit the audit log
+     * @param users the users (step 9)
+     * @param mail the mail settings (step 8)
      */
-    public DefaultSetupService(BootstrapSettings settings, DataDirectory dataDirectory, Database database,
-                               InstallRepository installs, Keyring keyring, EnvironmentMasterKeySource environmentKey,
-                               FileMasterKeySource fileKey, Clock clock, SecureRandom random, LoginMethods loginMethods,
-                               RegistrationSettings registration, RecoverySettings recovery, AuditLog audit,
-                               UserRepository users, MailSettings mail, UnlockMethodRepository unlockMethods) {
+    public DefaultSetupService(
+            BootstrapSettings settings,
+            DataDirectory dataDirectory,
+            Database database,
+            InstallRepository installs,
+            Keyring keyring,
+            EnvironmentMasterKeySource environmentKey,
+            FileMasterKeySource fileKey,
+            Clock clock,
+            SecureRandom random,
+            LoginMethods loginMethods,
+            RegistrationSettings registration,
+            RecoverySettings recovery,
+            AuditLog audit,
+            UserRepository users,
+            MailSettings mail,
+            UnlockMethodRepository unlockMethods) {
         this.settings = settings;
         this.dataDirectory = dataDirectory;
         this.database = database;
@@ -125,13 +138,16 @@ public final class DefaultSetupService implements SetupService, SmartInitializin
     @Override
     public void afterSingletonsInstantiated() {
         lock.lock();
+
         try {
             advance();
+
             if (!isDone()) {
                 String text = SetupToken.newText(random);
                 token = SetupToken.of(text);
-                LOG.info("Setup is not finished. Setup token: {} (valid until setup finishes or the next restart)",
-                    text);
+                LOG.info(
+                        "Setup is not finished. Setup token: {} (valid until setup finishes or the next restart)",
+                        text);
             }
         } finally {
             lock.unlock();
@@ -142,26 +158,53 @@ public final class DefaultSetupService implements SetupService, SmartInitializin
     public SetupStatus status() {
         Optional<Install> install = install();
         Map<SetupStep, StepState> steps = new EnumMap<>(SetupStep.class);
+
         for (SetupStep step : SetupStep.values()) {
             steps.put(step, StepState.TODO);
         }
-        steps.put(SetupStep.PUBLIC_URL, settings.isPreset(BootstrapSettings.PUBLIC_URL) ? StepState.PRESET
-            : publicUrl().isPresent() ? StepState.DONE : StepState.TODO);
-        steps.put(SetupStep.DATABASE, settings.isPreset(BootstrapSettings.DB_KIND) ? StepState.PRESET
-            : install.isPresent() ? StepState.DONE : StepState.TODO);
-        steps.put(SetupStep.MASTER_KEY, masterKeyPreset() ? StepState.PRESET
-            : install.isPresent() && done(install.get(), SetupStep.MASTER_KEY) ? StepState.DONE : StepState.TODO);
+
+        steps.put(
+                SetupStep.PUBLIC_URL,
+                settings.isPreset(BootstrapSettings.PUBLIC_URL)
+                        ? StepState.PRESET
+                        : publicUrl().isPresent() ? StepState.DONE : StepState.TODO);
+        steps.put(
+                SetupStep.DATABASE,
+                settings.isPreset(BootstrapSettings.DB_KIND)
+                        ? StepState.PRESET
+                        : install.isPresent() ? StepState.DONE : StepState.TODO);
+        steps.put(
+                SetupStep.MASTER_KEY,
+                masterKeyPreset()
+                        ? StepState.PRESET
+                        : install.isPresent() && done(install.get(), SetupStep.MASTER_KEY)
+                                ? StepState.DONE
+                                : StepState.TODO);
         steps.put(SetupStep.LOGIN_METHODS, loginMethodsState());
         Registration r = registration.current();
-        steps.put(SetupStep.REGISTRATION, r.modePreset() ? StepState.PRESET
-            : r.mode().isPresent() ? StepState.DONE : StepState.TODO);
-        steps.put(SetupStep.RECOVERY, recovery.isPreset() ? StepState.PRESET
-            : recovery.clearAdminsByDefault().isPresent() ? StepState.DONE : StepState.TODO);
-        steps.put(SetupStep.SMTP, mail.isPreset() ? StepState.PRESET
-            : mail.enabled().isPresent() ? StepState.DONE : StepState.TODO);
+        steps.put(
+                SetupStep.REGISTRATION,
+                r.modePreset()
+                        ? StepState.PRESET
+                        : r.mode().isPresent() ? StepState.DONE : StepState.TODO);
+        steps.put(
+                SetupStep.RECOVERY,
+                recovery.isPreset()
+                        ? StepState.PRESET
+                        : recovery.clearAdminsByDefault().isPresent()
+                                ? StepState.DONE
+                                : StepState.TODO);
+        steps.put(
+                SetupStep.SMTP,
+                mail.isPreset()
+                        ? StepState.PRESET
+                        : mail.enabled().isPresent() ? StepState.DONE : StepState.TODO);
         // Step 9 is done once the first user has a passkey or passphrase that unlocks (U3a).
-        steps.put(SetupStep.FIRST_ACCOUNT, install.isPresent() && users.any() && unlockMethods.anyUnlockMethod()
-            ? StepState.DONE : StepState.TODO);
+        steps.put(
+                SetupStep.FIRST_ACCOUNT,
+                install.isPresent() && users.any() && unlockMethods.anyUnlockMethod()
+                        ? StepState.DONE
+                        : StepState.TODO);
         return new SetupStatus(isDone(), steps);
     }
 
@@ -174,50 +217,72 @@ public final class DefaultSetupService implements SetupService, SmartInitializin
     @Override
     public TokenCheck checkToken(String input, String client) {
         SetupToken current = token;
+
         if (isDone() || current == null) {
             return TokenCheck.SETUP_DONE;
         }
+
         if (!limiter.allowed(client)) {
-            audit.record(AuditEvent.builder("setup.session", AuditOutcome.DENIED).client(client)
-                .error("too many wrong setup tokens").build());
+            audit.record(
+                    AuditEvent.builder("setup.session", AuditOutcome.DENIED)
+                            .client(client)
+                            .error("too many wrong setup tokens")
+                            .build());
             return TokenCheck.LIMITED;
         }
+
         if (current.matches(input)) {
-            audit.record(AuditEvent.builder("setup.session", AuditOutcome.OK).client(client).build());
+            audit.record(
+                    AuditEvent.builder("setup.session", AuditOutcome.OK).client(client).build());
             return TokenCheck.ACCEPTED;
         }
+
         limiter.failed(client);
         LOG.warn("A wrong setup token came from {}", client);
-        audit.record(AuditEvent.builder("setup.session", AuditOutcome.FAILED).client(client)
-            .error("wrong setup token").build());
+        audit.record(
+                AuditEvent.builder("setup.session", AuditOutcome.FAILED)
+                        .client(client)
+                        .error("wrong setup token")
+                        .build());
         return TokenCheck.REFUSED;
     }
 
     @Override
     public Optional<PublicUrl> publicUrl() {
         Optional<String> known = settings.get(BootstrapSettings.PUBLIC_URL);
+
         if (known.isPresent()) {
             return Optional.of(PublicUrl.parse(known.get()));
         }
+
         return Optional.ofNullable(pendingPublicUrl);
     }
 
     @Override
     public PublicUrl setPublicUrl(String url) {
         lock.lock();
+
         try {
             requireNotFinished();
+
             if (settings.isPreset(BootstrapSettings.PUBLIC_URL)) {
-                throw new SetupException(SetupException.Reason.PRESET,
-                    "the public URL is set by ratchet.ui.public-url (RATCHET_UI_PUBLIC_URL)");
+                throw new SetupException(
+                        SetupException.Reason.PRESET,
+                        "the public URL is set by ratchet.ui.public-url (RATCHET_UI_PUBLIC_URL)");
             }
+
             if (install().isPresent()) {
-                throw new SetupException(SetupException.Reason.ALREADY_DONE,
-                    "the public URL is fixed once the database step is done");
+                throw new SetupException(
+                        SetupException.Reason.ALREADY_DONE,
+                        "the public URL is fixed once the database step is done");
             }
+
             PublicUrl parsed = PublicUrl.parse(url);
             pendingPublicUrl = parsed;
-            audit.record(AuditEvent.builder("setup.public-url", AuditOutcome.OK).detail("url", parsed.value()).build());
+            audit.record(
+                    AuditEvent.builder("setup.public-url", AuditOutcome.OK)
+                            .detail("url", parsed.value())
+                            .build());
             advance();
             return parsed;
         } finally {
@@ -238,23 +303,34 @@ public final class DefaultSetupService implements SetupService, SmartInitializin
     @Override
     public void setDatabase(DatabaseConfig config) {
         lock.lock();
+
         try {
             requireNotFinished();
+
             if (settings.isPreset(BootstrapSettings.DB_KIND)) {
-                throw new SetupException(SetupException.Reason.PRESET,
-                    "the database is set by ratchet.ui.db.* (RATCHET_UI_DB_*)");
+                throw new SetupException(
+                        SetupException.Reason.PRESET,
+                        "the database is set by ratchet.ui.db.* (RATCHET_UI_DB_*)");
             }
+
             if (install().isPresent()) {
-                throw new SetupException(SetupException.Reason.ALREADY_DONE, "the database step is done");
+                throw new SetupException(
+                        SetupException.Reason.ALREADY_DONE, "the database step is done");
             }
+
             if (publicUrl().isEmpty()) {
-                throw new SetupException(SetupException.Reason.OUT_OF_ORDER, "set the public URL first (step 2)");
+                throw new SetupException(
+                        SetupException.Reason.OUT_OF_ORDER, "set the public URL first (step 2)");
             }
+
             DatabaseProbe probe = database.probe(config);
+
             if (!probe.isOk()) {
-                throw new SetupException(SetupException.Reason.INVALID,
-                    "the database cannot be used: " + probe.problem().orElse("unknown"));
+                throw new SetupException(
+                        SetupException.Reason.INVALID,
+                        "the database cannot be used: " + probe.problem().orElse("unknown"));
             }
+
             openDatabase(config);
         } finally {
             lock.unlock();
@@ -264,25 +340,39 @@ public final class DefaultSetupService implements SetupService, SmartInitializin
     @Override
     public void setMasterKey(MasterKeyChoice choice) {
         lock.lock();
+
         try {
             requireNotFinished();
+
             if (masterKeyPreset()) {
-                throw new SetupException(SetupException.Reason.PRESET,
-                    "the master key is set by RATCHET_UI_MASTER_KEY or ratchet.ui.master-key.source");
+                throw new SetupException(
+                        SetupException.Reason.PRESET,
+                        "the master key is set by RATCHET_UI_MASTER_KEY or ratchet.ui.master-key.source");
             }
+
             Optional<Install> install = install();
+
             if (install.isEmpty()) {
-                throw new SetupException(SetupException.Reason.OUT_OF_ORDER, "choose the database first (step 3)");
+                throw new SetupException(
+                        SetupException.Reason.OUT_OF_ORDER, "choose the database first (step 3)");
             }
+
             if (done(install.get(), SetupStep.MASTER_KEY)) {
-                throw new SetupException(SetupException.Reason.ALREADY_DONE, "the master key step is done");
+                throw new SetupException(
+                        SetupException.Reason.ALREADY_DONE, "the master key step is done");
             }
+
             MasterKey key;
+
             try {
-                key = choice == MasterKeyChoice.FILE ? fileKey.loadOrCreate() : environmentKey.load();
+                key =
+                        choice == MasterKeyChoice.FILE
+                                ? fileKey.loadOrCreate()
+                                : environmentKey.load();
             } catch (CryptoException e) {
                 throw new SetupException(SetupException.Reason.INVALID, e.getMessage());
             }
+
             completeMasterKey(choice.id(), key);
         } finally {
             lock.unlock();
@@ -294,45 +384,71 @@ public final class DefaultSetupService implements SetupService, SmartInitializin
         if (!step.atOrBefore(SetupStep.FIRST_ACCOUNT) || step.atOrBefore(SetupStep.MASTER_KEY)) {
             throw new IllegalArgumentException("only steps 5 to 9 are checked here");
         }
+
         requireNotFinished();
         SetupStatus status = status();
+
         if (step != SetupStep.FIRST_ACCOUNT && users.any()) {
-            throw new SetupException(SetupException.Reason.ALREADY_DONE,
-                "the first account exists: admins change this in the admin pages");
+            throw new SetupException(
+                    SetupException.Reason.ALREADY_DONE,
+                    "the first account exists: admins change this in the admin pages");
         }
-        for (SetupStep before : List.of(SetupStep.MASTER_KEY, SetupStep.LOGIN_METHODS, SetupStep.REGISTRATION,
-            SetupStep.RECOVERY, SetupStep.SMTP)) {
+
+        for (SetupStep before :
+                List.of(
+                        SetupStep.MASTER_KEY,
+                        SetupStep.LOGIN_METHODS,
+                        SetupStep.REGISTRATION,
+                        SetupStep.RECOVERY,
+                        SetupStep.SMTP)) {
             if (before.ordinal() < step.ordinal() && status.state(before) == StepState.TODO) {
-                throw new SetupException(SetupException.Reason.OUT_OF_ORDER, "do step " + before.number()
-                    + " first (" + before.name().toLowerCase(Locale.ROOT).replace('_', ' ') + ")");
+                throw new SetupException(
+                        SetupException.Reason.OUT_OF_ORDER,
+                        "do step "
+                                + before.number()
+                                + " first ("
+                                + before.name().toLowerCase(Locale.ROOT).replace('_', ' ')
+                                + ")");
             }
         }
     }
 
-    /** Applies whatever is known: presets, the stored database, the stored master key. Runs under the lock. */
+    /**
+     * Applies whatever is known: presets, the stored database, the stored master key. Runs under
+     * the lock.
+     */
     private void advance() {
         if (!database.isOpen() && publicUrl().isPresent()) {
             Optional<DatabaseConfig> configured = configuredDatabase();
+
             if (configured.isPresent()) {
                 openDatabase(configured.get());
             }
         }
+
         Optional<Install> install = install();
+
         if (install.isEmpty()) {
             return;
         }
+
         if (done(install.get(), SetupStep.MASTER_KEY)) {
             if (!keyring.isReady()) {
                 checkMasterKey(install.get());
             }
+
             return;
         }
+
         Optional<String> source = settings.get(BootstrapSettings.MASTER_KEY_SOURCE);
+
         if (environmentKey.isAvailable() && source.isEmpty()) {
             completeMasterKey(EnvironmentMasterKeySource.KIND, environmentKey.load());
         } else if (source.isPresent() && settings.isPreset(BootstrapSettings.MASTER_KEY_SOURCE)) {
-            MasterKey key = FileMasterKeySource.KIND.equals(source.get()) ? fileKey.loadOrCreate()
-                : sourceFor(source.get()).load();
+            MasterKey key =
+                    FileMasterKeySource.KIND.equals(source.get())
+                            ? fileKey.loadOrCreate()
+                            : sourceFor(source.get()).load();
             completeMasterKey(source.get(), key);
         }
     }
@@ -340,6 +456,7 @@ public final class DefaultSetupService implements SetupService, SmartInitializin
     private StepState loginMethodsState() {
         boolean preset = false;
         boolean stored = false;
+
         for (LoginMethod m : loginMethods.list()) {
             // Passkey sign-in never counts: an account must exist before a passkey is enrolled.
             if (m.enabled() && m.kind() != LoginMethodKind.PASSKEY) {
@@ -347,6 +464,7 @@ public final class DefaultSetupService implements SetupService, SmartInitializin
                 stored |= !m.preset();
             }
         }
+
         return preset ? StepState.PRESET : stored ? StepState.DONE : StepState.TODO;
     }
 
@@ -361,32 +479,51 @@ public final class DefaultSetupService implements SetupService, SmartInitializin
         config.password().ifPresent(p -> values.put(BootstrapSettings.DB_PASSWORD, p));
         settings.store(values);
         LOG.info("Database open: {}", config);
-        audit.record(AuditEvent.builder("setup.database", AuditOutcome.OK).detail("kind", config.kind().id())
-            .detail("preset", settings.isPreset(BootstrapSettings.DB_KIND) ? "true" : null).build());
+        audit.record(
+                AuditEvent.builder("setup.database", AuditOutcome.OK)
+                        .detail("kind", config.kind().id())
+                        .detail(
+                                "preset",
+                                settings.isPreset(BootstrapSettings.DB_KIND) ? "true" : null)
+                        .build());
     }
 
     private Optional<DatabaseConfig> configuredDatabase() {
         Optional<String> kind = settings.get(BootstrapSettings.DB_KIND);
+
         if (kind.isEmpty()) {
             return Optional.empty();
         }
+
         DatabaseKind k;
+
         try {
             k = DatabaseKind.fromId(kind.get());
         } catch (IllegalArgumentException e) {
             throw new IllegalStateException(BootstrapSettings.DB_KIND + ": " + e.getMessage(), e);
         }
+
         if (k == DatabaseKind.SQLITE) {
             Optional<String> url = settings.get(BootstrapSettings.DB_URL);
-            return Optional.of(url.isPresent() && url.get().startsWith("jdbc:sqlite:")
-                ? DatabaseConfig.sqlite(Path.of(url.get().substring("jdbc:sqlite:".length())))
-                : sqliteInDataDirectory());
+            return Optional.of(
+                    url.isPresent() && url.get().startsWith("jdbc:sqlite:")
+                            ? DatabaseConfig.sqlite(
+                                    Path.of(url.get().substring("jdbc:sqlite:".length())))
+                            : sqliteInDataDirectory());
         }
-        String url = settings.get(BootstrapSettings.DB_URL).orElseThrow(() ->
-            new IllegalStateException(BootstrapSettings.DB_URL + " is needed for PostgreSQL"));
+
+        String url =
+                settings.get(BootstrapSettings.DB_URL)
+                        .orElseThrow(() ->
+                                new IllegalStateException(
+                                        BootstrapSettings.DB_URL + " is needed for PostgreSQL"));
+
         try {
-            return Optional.of(DatabaseConfig.postgresql(url, settings.get(BootstrapSettings.DB_USERNAME).orElse(null),
-                settings.get(BootstrapSettings.DB_PASSWORD).orElse("")));
+            return Optional.of(
+                    DatabaseConfig.postgresql(
+                            url,
+                            settings.get(BootstrapSettings.DB_USERNAME).orElse(null),
+                            settings.get(BootstrapSettings.DB_PASSWORD).orElse("")));
         } catch (IllegalArgumentException e) {
             throw new IllegalStateException("the PostgreSQL settings: " + e.getMessage(), e);
         }
@@ -394,41 +531,65 @@ public final class DefaultSetupService implements SetupService, SmartInitializin
 
     private void completeMasterKey(String source, MasterKey key) {
         keyring.use(key);
-        String check = Base64.getEncoder().encodeToString(keyring.seal(KEY_CHECK, KEY_CHECK_CONTEXT));
+        String check =
+                Base64.getEncoder().encodeToString(keyring.seal(KEY_CHECK, KEY_CHECK_CONTEXT));
         installs.masterKey(SetupStep.MASTER_KEY.name(), key.id(), check);
         settings.store(Map.of(BootstrapSettings.MASTER_KEY_SOURCE, source));
         LOG.info("Master key in use: {} (source {})", key.id(), source);
-        audit.record(AuditEvent.builder("setup.master-key", AuditOutcome.OK).detail("source", source)
-            .detail("key-id", key.id()).detail("preset", masterKeyPreset() ? "true" : null).build());
+        audit.record(
+                AuditEvent.builder("setup.master-key", AuditOutcome.OK)
+                        .detail("source", source)
+                        .detail("key-id", key.id())
+                        .detail("preset", masterKeyPreset() ? "true" : null)
+                        .build());
+
         if (FileMasterKeySource.KIND.equals(source)) {
-            LOG.warn("The master key is in a file in the data directory: for development only. Anyone who can read "
-                + "the data directory can read every secret. Use RATCHET_UI_MASTER_KEY in production.");
+            LOG.warn(
+                    "The master key is in a file in the data directory: for development only. Anyone who can read "
+                            + "the data directory can read every secret. Use RATCHET_UI_MASTER_KEY in production.");
         }
     }
 
     /** At start: the key in use must open the stored check value, or the start stops. */
     private void checkMasterKey(Install install) {
-        String source = settings.get(BootstrapSettings.MASTER_KEY_SOURCE)
-            .orElse(environmentKey.isAvailable() ? EnvironmentMasterKeySource.KIND : FileMasterKeySource.KIND);
+        String source =
+                settings.get(BootstrapSettings.MASTER_KEY_SOURCE)
+                        .orElse(
+                                environmentKey.isAvailable()
+                                        ? EnvironmentMasterKeySource.KIND
+                                        : FileMasterKeySource.KIND);
         MasterKey key;
+
         try {
             key = sourceFor(source).load();
         } catch (CryptoException e) {
             throw new IllegalStateException("Cannot start: " + e.getMessage(), e);
         }
+
         String expected = install.masterKeyId().orElse("?");
         byte[] sealed = Base64.getDecoder().decode(install.keyCheck().orElse(""));
         keyring.use(key);
+
         try {
             byte[] opened = keyring.open(sealed, KEY_CHECK_CONTEXT);
+
             if (!MessageDigest.isEqual(opened, KEY_CHECK)) {
                 throw new CryptoException("the key check value is wrong");
             }
         } catch (CryptoException e) {
             keyring.use(null);
-            throw new IllegalStateException("Cannot start: the master key (" + key.id() + ", from " + source
-                + ") is not the one this install was set up with (" + expected + "). " + e.getMessage(), e);
+            throw new IllegalStateException(
+                    "Cannot start: the master key ("
+                            + key.id()
+                            + ", from "
+                            + source
+                            + ") is not the one this install was set up with ("
+                            + expected
+                            + "). "
+                            + e.getMessage(),
+                    e);
         }
+
         LOG.info("Master key checked: {} (source {})", key.id(), source);
     }
 
@@ -436,15 +597,21 @@ public final class DefaultSetupService implements SetupService, SmartInitializin
         if (EnvironmentMasterKeySource.KIND.equals(source)) {
             return environmentKey;
         }
+
         if (FileMasterKeySource.KIND.equals(source)) {
             return fileKey;
         }
-        throw new IllegalStateException(BootstrapSettings.MASTER_KEY_SOURCE + ": unknown source \"" + source
-            + "\": environment or file");
+
+        throw new IllegalStateException(
+                BootstrapSettings.MASTER_KEY_SOURCE
+                        + ": unknown source \""
+                        + source
+                        + "\": environment or file");
     }
 
     private boolean masterKeyPreset() {
-        return environmentKey.isAvailable() || settings.isPreset(BootstrapSettings.MASTER_KEY_SOURCE);
+        return environmentKey.isAvailable()
+                || settings.isPreset(BootstrapSettings.MASTER_KEY_SOURCE);
     }
 
     private Optional<Install> install() {
@@ -458,6 +625,7 @@ public final class DefaultSetupService implements SetupService, SmartInitializin
     }
 
     private static boolean done(Install install, SetupStep step) {
-        return install.state() == InstallState.DONE || step.atOrBefore(SetupStep.valueOf(install.stepDone()));
+        return install.state() == InstallState.DONE
+                || step.atOrBefore(SetupStep.valueOf(install.stepDone()));
     }
 }
