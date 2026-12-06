@@ -5,26 +5,29 @@ import com.ratchetrelay.ui.support.DataDirectory;
 import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.time.Clock;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.core.env.Environment;
 
 /**
- * The application's own beans that are not services: the data directory, the bootstrap values, time
- * and randomness.
+ * The application's own beans that are not services: the properties, the data directory, the
+ * bootstrap values, time and randomness.
  */
 @Configuration(proxyBeanMethods = false)
+@EnableConfigurationProperties({RatchetUiConfiguration.class, MasterKeyConfiguration.class})
 public class UiConfiguration {
 
     @Bean
-    DataDirectory dataDirectory(@Value("${ratchet.ui.data-dir:data}") String path) {
-        return DataDirectory.open(Path.of(path));
+    DataDirectory dataDirectory(RatchetUiConfiguration ui) {
+        return DataDirectory.open(Path.of(ui.dataDir()));
     }
 
     @Bean
-    BootstrapSettings bootstrapSettings(Environment environment, DataDirectory dataDirectory) {
-        return new BootstrapSettings(environment, new BootstrapFile(dataDirectory));
+    BootstrapSettings bootstrapSettings(
+            RatchetUiConfiguration ui,
+            MasterKeyConfiguration masterKey,
+            DataDirectory dataDirectory) {
+        return new BootstrapSettings(ui, masterKey, new BootstrapFile(dataDirectory));
     }
 
     @Bean

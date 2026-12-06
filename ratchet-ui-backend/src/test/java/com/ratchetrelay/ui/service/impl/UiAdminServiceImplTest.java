@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.ratchetrelay.ui.TestProperties;
 import com.ratchetrelay.ui.config.Database;
 import com.ratchetrelay.ui.event.AdminProofChangedEvent;
 import com.ratchetrelay.ui.event.CertificateChangedEvent;
@@ -117,7 +118,7 @@ public class UiAdminServiceImplTest {
                                 new Class<?>[] {Database.class},
                                 (proxy, method, args) -> false);
         AccessSettingServiceImpl settings =
-                new AccessSettingServiceImpl(environment, closed, null, null);
+                new AccessSettingServiceImpl(TestProperties.of(environment), closed, null, null);
         return new UiAdminServiceImpl(database, certificates, settings, clock);
     }
 

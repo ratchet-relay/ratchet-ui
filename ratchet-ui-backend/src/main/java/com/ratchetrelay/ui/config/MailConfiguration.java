@@ -17,7 +17,6 @@ import java.security.SecureRandom;
 import java.time.Clock;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.core.env.Environment;
 
 /** Mail: the settings, the SMTP client, the outbox, and turning mail on by a code. */
 @Configuration(proxyBeanMethods = false)
@@ -25,12 +24,12 @@ public class MailConfiguration {
 
     @Bean
     MailSettingService mailSettings(
-            Environment environment,
+            RatchetUiConfiguration ui,
             Database database,
             SettingRepository settings,
             Keyring keyring,
             AuditService audit) {
-        return new MailSettingServiceImpl(environment, database, settings, keyring, audit);
+        return new MailSettingServiceImpl(ui, database, settings, keyring, audit);
     }
 
     @Bean

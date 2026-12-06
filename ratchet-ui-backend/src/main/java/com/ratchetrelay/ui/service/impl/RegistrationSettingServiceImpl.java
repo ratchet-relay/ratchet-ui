@@ -1,6 +1,7 @@
 package com.ratchetrelay.ui.service.impl;
 
 import com.ratchetrelay.ui.config.Database;
+import com.ratchetrelay.ui.config.RatchetUiConfiguration;
 import com.ratchetrelay.ui.exception.RefusedException;
 import com.ratchetrelay.ui.model.audit.AuditEvent;
 import com.ratchetrelay.ui.model.audit.AuditOutcome;
@@ -12,10 +13,6 @@ import com.ratchetrelay.ui.service.AuditService;
 import com.ratchetrelay.ui.service.RegistrationSettingService;
 import java.util.List;
 import java.util.Optional;
-import org.springframework.boot.context.properties.bind.BindResult;
-import org.springframework.boot.context.properties.bind.Bindable;
-import org.springframework.boot.context.properties.bind.Binder;
-import org.springframework.core.env.Environment;
 
 /**
  * The {@link RegistrationSettingService}: presets read at start (a bad one stops it), the rest in
@@ -24,10 +21,11 @@ import org.springframework.core.env.Environment;
 public final class RegistrationSettingServiceImpl implements RegistrationSettingService {
 
     /** The mode property. */
-    public static final String MODE_PROPERTY = "ratchet.ui.registration.mode";
+    public static final String MODE_PROPERTY = RatchetUiConfiguration.PREFIX + ".registration.mode";
 
     /** The domains property. */
-    public static final String DOMAINS_PROPERTY = "ratchet.ui.allowed-domains";
+    public static final String DOMAINS_PROPERTY =
+            RatchetUiConfiguration.PREFIX + ".allowed-domains";
 
     private final RegistrationMode presetMode;
     private final AllowedDomains presetDomains;
@@ -36,14 +34,14 @@ public final class RegistrationSettingServiceImpl implements RegistrationSetting
     private final AuditService audit;
 
     /**
-     * @param environment the environment (the presets)
+     * @param ui the properties (the presets)
      * @param database the database
      * @param settings the setting table
      * @param audit the audit log
      * @throws IllegalStateException when a preset is not valid
      */
     public RegistrationSettingServiceImpl(
-            Environment environment,
+            RatchetUiConfiguration ui,
             Database database,
             SettingRepository settings,
             AuditService audit) {
@@ -52,12 +50,11 @@ public final class RegistrationSettingServiceImpl implements RegistrationSetting
         this.audit = audit;
 
         try {
-            String mode = environment.getProperty(MODE_PROPERTY);
+            String mode = ui.registration().mode();
             this.presetMode =
                     mode == null || mode.isBlank() ? null : RegistrationMode.fromId(mode.strip());
-            BindResult<List<String>> domains =
-                    Binder.get(environment).bind(DOMAINS_PROPERTY, Bindable.listOf(String.class));
-            this.presetDomains = domains.isBound() ? AllowedDomains.of(domains.get()) : null;
+            List<String> domains = ui.allowedDomains();
+            this.presetDomains = domains != null ? AllowedDomains.of(domains) : null;
         } catch (IllegalArgumentException e) {
             throw new IllegalStateException(
                     "Cannot start: "

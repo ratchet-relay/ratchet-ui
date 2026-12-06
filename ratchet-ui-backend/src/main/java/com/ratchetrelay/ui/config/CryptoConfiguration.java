@@ -9,7 +9,6 @@ import com.ratchetrelay.ui.crypto.MasterKeyring;
 import com.ratchetrelay.ui.crypto.PassphraseKdf;
 import com.ratchetrelay.ui.support.DataDirectory;
 import java.security.SecureRandom;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -32,9 +31,8 @@ public class CryptoConfiguration {
      * ratchet.ui.passphrase.kdf} ({@code m=...,t=...,p=...}) sets others (the tests lower them).
      */
     @Bean
-    PassphraseKdf passphraseKdf(
-            @Value("${ratchet.ui.passphrase.kdf:m=65536,t=3,p=1}") String parameters) {
-        return new Argon2idKdf(KdfParameters.parse(parameters));
+    PassphraseKdf passphraseKdf(RatchetUiConfiguration ui) {
+        return new Argon2idKdf(KdfParameters.parse(ui.passphrase().kdf()));
     }
 
     @Bean

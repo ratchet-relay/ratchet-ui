@@ -13,7 +13,6 @@ import com.ratchetrelay.ui.service.impl.AccessSettingServiceImpl;
 import java.time.Clock;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.core.env.Environment;
 
 /** The clients of signed-in sessions. */
 @Configuration(proxyBeanMethods = false)
@@ -38,11 +37,11 @@ public class ConnectionConfiguration {
 
     @Bean
     AccessSettingService accessSettings(
-            Environment environment,
+            RatchetUiConfiguration ui,
             Database database,
             SettingRepository settings,
             AuditService audit) {
-        return new AccessSettingServiceImpl(environment, database, settings, audit);
+        return new AccessSettingServiceImpl(ui, database, settings, audit);
     }
 
     @Bean

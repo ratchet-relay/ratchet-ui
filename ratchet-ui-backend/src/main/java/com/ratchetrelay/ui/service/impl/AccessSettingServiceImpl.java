@@ -1,6 +1,7 @@
 package com.ratchetrelay.ui.service.impl;
 
 import com.ratchetrelay.ui.config.Database;
+import com.ratchetrelay.ui.config.RatchetUiConfiguration;
 import com.ratchetrelay.ui.exception.RefusedException;
 import com.ratchetrelay.ui.model.audit.AuditEvent;
 import com.ratchetrelay.ui.model.audit.AuditOutcome;
@@ -14,7 +15,6 @@ import java.util.EnumSet;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import org.springframework.core.env.Environment;
 
 /**
  * The {@link AccessSettingService} over the {@code setting} table, read at each use (a sweep every
@@ -29,14 +29,14 @@ public final class AccessSettingServiceImpl implements AccessSettingService {
     private final Map<AccessSetting, Long> presets = new EnumMap<>(AccessSetting.class);
 
     /**
-     * @param environment the environment (the presets)
+     * @param ui the properties (the presets)
      * @param database the database
      * @param settings the setting table
      * @param audit the audit log
      * @throws IllegalStateException when a preset is not a whole number within its bounds
      */
     public AccessSettingServiceImpl(
-            Environment environment,
+            RatchetUiConfiguration ui,
             Database database,
             SettingRepository settings,
             AuditService audit) {
@@ -45,7 +45,7 @@ public final class AccessSettingServiceImpl implements AccessSettingService {
         this.audit = audit;
 
         for (AccessSetting s : AccessSetting.values()) {
-            String value = environment.getProperty(s.property());
+            String value = ui.accessPreset(s);
 
             if (value != null && !value.isBlank()) {
                 presets.put(s, parse(s, value.strip(), "Cannot start: " + s.property()));

@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.ratchetrelay.ui.TestProperties;
 import com.ratchetrelay.ui.config.BootstrapSettings;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -54,7 +55,11 @@ public class BootstrapFileTest {
                         .withProperty(BootstrapSettings.DB_URL, "jdbc:postgresql://db/ui")
                         .withProperty(BootstrapSettings.DB_PASSWORD, "from-environment")
                         .withProperty(BootstrapSettings.PUBLIC_URL, "  ");
-        BootstrapSettings settings = new BootstrapSettings(environment, file);
+        BootstrapSettings settings =
+                new BootstrapSettings(
+                        TestProperties.of(environment),
+                        TestProperties.masterKey(environment),
+                        file);
 
         assertEquals(
                 Optional.of("jdbc:postgresql://db/ui"), settings.get(BootstrapSettings.DB_URL));

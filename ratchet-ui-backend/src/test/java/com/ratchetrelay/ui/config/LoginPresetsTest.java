@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.ratchetrelay.ui.TestProperties;
 import com.ratchetrelay.ui.model.auth.LoginMethod;
 import com.ratchetrelay.ui.model.auth.LoginMethodKind;
 import java.util.List;
@@ -29,7 +30,7 @@ public class LoginPresetsTest {
                         .withProperty("ratchet.ui.login.github.client-id", "gh")
                         .withProperty("ratchet.ui.login.github.client-secret", "gh-secret")
                         .withProperty("ratchet.ui.login.local", "true");
-        LoginPresets presets = LoginPresets.read(env);
+        LoginPresets presets = LoginPresets.read(TestProperties.of(env).login());
         assertEquals(
                 List.of("corporate-sso", "github", "local"),
                 List.copyOf(presets.methods().keySet()));
@@ -61,14 +62,18 @@ public class LoginPresetsTest {
                                         "RATCHET_UI_LOGIN_OIDC_0_CLIENTID", "id",
                                         "RATCHET_UI_LOGIN_OIDC_0_CLIENTSECRET", "x",
                                         "RATCHET_UI_LOGIN_OIDC_0_VERIFIESEMAIL", "true")));
-        LoginMethod entra = LoginPresets.read(env).methods().get("entra");
+        LoginMethod entra =
+                LoginPresets.read(TestProperties.of(env).login()).methods().get("entra");
         assertEquals("https://login.microsoftonline.com/t/v2.0", entra.issuer().orElseThrow());
         assertTrue(entra.verifiesEmail());
     }
 
     @Test
     void nothingSetIsNoPresets() {
-        assertTrue(LoginPresets.read(new MockEnvironment()).methods().isEmpty());
+        assertTrue(
+                LoginPresets.read(TestProperties.of(new MockEnvironment()).login())
+                        .methods()
+                        .isEmpty());
     }
 
     @Test
@@ -102,7 +107,9 @@ public class LoginPresetsTest {
 
     private static void assertStops(MockEnvironment env, String expected) {
         IllegalStateException e =
-                assertThrows(IllegalStateException.class, () -> LoginPresets.read(env));
+                assertThrows(
+                        IllegalStateException.class,
+                        () -> LoginPresets.read(TestProperties.of(env).login()));
         assertTrue(e.getMessage().contains(expected), e.getMessage());
         assertTrue(
                 e.getMessage().startsWith("Cannot start: login method ratchet.ui.login."),

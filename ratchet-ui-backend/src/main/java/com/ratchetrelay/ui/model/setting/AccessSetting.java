@@ -1,5 +1,6 @@
 package com.ratchetrelay.ui.model.setting;
 
+import com.ratchetrelay.ui.config.RatchetUiConfiguration;
 import java.time.Duration;
 import java.time.temporal.ChronoUnit;
 import java.util.Locale;
@@ -75,7 +76,7 @@ public enum AccessSetting {
      * @return the property that presets it: {@code ratchet.ui.} and the key
      */
     public String property() {
-        return "ratchet.ui." + key;
+        return RatchetUiConfiguration.PREFIX + "." + key;
     }
 
     /**

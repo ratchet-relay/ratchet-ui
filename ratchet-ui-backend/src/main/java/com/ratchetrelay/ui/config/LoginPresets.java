@@ -3,16 +3,11 @@ package com.ratchetrelay.ui.config;
 import com.ratchetrelay.ui.model.auth.LoginMethod;
 import com.ratchetrelay.ui.model.auth.LoginMethodKind;
 import com.ratchetrelay.ui.security.impl.OidcDiscoveryImpl;
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import org.springframework.boot.context.properties.bind.BindResult;
-import org.springframework.boot.context.properties.bind.Bindable;
-import org.springframework.boot.context.properties.bind.Binder;
-import org.springframework.core.env.Environment;
 
 /**
  * The login methods set by properties or environment variables (wizard step 5 as a preset), checked
@@ -32,7 +27,7 @@ import org.springframework.core.env.Environment;
 public final class LoginPresets {
 
     /** The prefix of every login preset. */
-    public static final String PREFIX = "ratchet.ui.login";
+    public static final String PREFIX = RatchetUiConfiguration.PREFIX + ".login";
 
     private final Map<String, LoginMethod> methods;
     private final Map<String, String> secrets;
@@ -52,30 +47,25 @@ public final class LoginPresets {
     /**
      * Reads and checks the presets.
      *
-     * @param environment the environment
+     * @param properties the {@code ratchet.ui.login.*} properties
      * @return the presets
      * @throws IllegalStateException when one is not valid (the start stops)
      */
-    public static LoginPresets read(Environment environment) {
-        Binder binder = Binder.get(environment);
+    public static LoginPresets read(RatchetUiConfiguration.Login properties) {
         Map<String, LoginMethod> methods = new LinkedHashMap<>();
         Map<String, String> secrets = new LinkedHashMap<>();
-        List<LoginPreset> oidc =
-                binder.bind(PREFIX + ".oidc", Bindable.listOf(LoginPreset.class))
-                        .orElse(new ArrayList<>());
+        List<RatchetUiConfiguration.Login.Method> oidc =
+                properties.oidc() == null ? List.of() : properties.oidc();
 
         for (int i = 0; i < oidc.size(); i++) {
             add(methods, secrets, PREFIX + ".oidc[" + i + "]", LoginMethodKind.OIDC, oidc.get(i));
         }
 
-        BindResult<LoginPreset> github =
-                binder.bind(PREFIX + ".github", Bindable.of(LoginPreset.class));
-
-        if (github.isBound()) {
-            add(methods, secrets, PREFIX + ".github", LoginMethodKind.GITHUB, github.get());
+        if (properties.github() != null) {
+            add(methods, secrets, PREFIX + ".github", LoginMethodKind.GITHUB, properties.github());
         }
 
-        if (binder.bind(PREFIX + ".local", Boolean.class).orElse(false)) {
+        if (properties.local()) {
             methods.put(
                     LoginMethod.LOCAL_SLUG,
                     LoginMethod.builder(
@@ -86,7 +76,7 @@ public final class LoginPresets {
                             .build());
         }
 
-        if (binder.bind(PREFIX + ".passkey", Boolean.class).orElse(false)) {
+        if (properties.passkey()) {
             methods.put(
                     LoginMethod.PASSKEY_SLUG,
                     LoginMethod.builder(
@@ -120,7 +110,7 @@ public final class LoginPresets {
             Map<String, String> secrets,
             String where,
             LoginMethodKind kind,
-            LoginPreset p) {
+            RatchetUiConfiguration.Login.Method p) {
         try {
             String slug =
                     p.slug() != null

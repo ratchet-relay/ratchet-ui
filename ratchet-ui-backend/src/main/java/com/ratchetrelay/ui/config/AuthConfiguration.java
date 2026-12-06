@@ -17,7 +17,6 @@ import org.springframework.boot.tomcat.servlet.TomcatServletWebServerFactory;
 import org.springframework.boot.web.server.WebServerFactoryCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.core.env.Environment;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
 import org.springframework.security.oauth2.jwt.JwtDecoderFactory;
 
@@ -26,8 +25,8 @@ import org.springframework.security.oauth2.jwt.JwtDecoderFactory;
 public class AuthConfiguration {
 
     @Bean
-    LoginPresets loginPresets(Environment environment) {
-        return LoginPresets.read(environment);
+    LoginPresets loginPresets(RatchetUiConfiguration ui) {
+        return LoginPresets.read(ui.login());
     }
 
     @Bean
@@ -49,8 +48,8 @@ public class AuthConfiguration {
     }
 
     @Bean
-    GitHubEndpoints gitHubEndpoints(Environment environment) {
-        return GitHubEndpoints.read(environment);
+    GitHubEndpoints gitHubEndpoints(RatchetUiConfiguration ui) {
+        return GitHubEndpoints.read(ui.github());
     }
 
     @Bean

@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.ratchetrelay.ui.TestProperties;
 import com.ratchetrelay.ui.config.Database;
 import com.ratchetrelay.ui.dto.mail.SmtpRequest;
 import com.ratchetrelay.ui.exception.SmtpFailedException;
@@ -192,7 +193,8 @@ public class SmtpSettingsTest {
     }
 
     private static MailSettingServiceImpl settings(MockEnvironment environment) {
-        return new MailSettingServiceImpl(environment, new ClosedDatabase(), null, null, null);
+        return new MailSettingServiceImpl(
+                TestProperties.of(environment), new ClosedDatabase(), null, null, null);
     }
 
     /** A database that is never opened. */

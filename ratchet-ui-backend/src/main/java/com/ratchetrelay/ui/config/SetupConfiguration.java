@@ -19,7 +19,6 @@ import java.security.SecureRandom;
 import java.time.Clock;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.core.env.Environment;
 
 /** The setup service. */
 @Configuration(proxyBeanMethods = false)
@@ -64,10 +63,10 @@ public class SetupConfiguration {
 
     @Bean
     RecoverySettingService recoverySettings(
-            Environment environment,
+            RatchetUiConfiguration ui,
             Database database,
             SettingRepository settings,
             AuditService audit) {
-        return new RecoverySettingServiceImpl(environment, database, settings, audit);
+        return new RecoverySettingServiceImpl(ui, database, settings, audit);
     }
 }

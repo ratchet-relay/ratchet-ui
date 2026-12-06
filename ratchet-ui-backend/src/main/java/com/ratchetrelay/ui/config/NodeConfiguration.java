@@ -5,8 +5,6 @@ import com.ratchetrelay.ui.repository.NodeRepository;
 import com.ratchetrelay.ui.repository.impl.NodeRepositoryImpl;
 import com.ratchetrelay.ui.service.ClusterNodeService;
 import com.ratchetrelay.ui.service.impl.ClusterNodeServiceImpl;
-import java.time.Duration;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -23,8 +21,9 @@ public class NodeConfiguration {
     /**
      * The nodes, groups and settings.
      *
-     * @param wait how long a membership, leader or settings change waits for the cluster before
-     *     answering 202 (property {@code ratchet.ui.cluster.change-wait}, 30 seconds)
+     * @param ui the properties: how long a membership, leader or settings change waits for the
+     *     cluster before answering 202 (property {@code ratchet.ui.cluster.change-wait}, 30
+     *     seconds)
      */
     @Bean
     ClusterNodeService clusterNodes(
@@ -32,7 +31,8 @@ public class NodeConfiguration {
             ClusterWrites writes,
             NodeRepository gateway,
             ClusterRepository clusters,
-            @Value("${ratchet.ui.cluster.change-wait:30s}") Duration wait) {
-        return new ClusterNodeServiceImpl(calls, writes, gateway, clusters, wait);
+            RatchetUiConfiguration ui) {
+        return new ClusterNodeServiceImpl(
+                calls, writes, gateway, clusters, ui.cluster().changeWait());
     }
 }

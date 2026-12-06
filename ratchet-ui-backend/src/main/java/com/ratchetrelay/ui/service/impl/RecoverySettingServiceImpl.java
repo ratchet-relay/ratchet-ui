@@ -1,6 +1,7 @@
 package com.ratchetrelay.ui.service.impl;
 
 import com.ratchetrelay.ui.config.Database;
+import com.ratchetrelay.ui.config.RatchetUiConfiguration;
 import com.ratchetrelay.ui.exception.RefusedException;
 import com.ratchetrelay.ui.model.audit.AuditEvent;
 import com.ratchetrelay.ui.model.audit.AuditOutcome;
@@ -9,7 +10,6 @@ import com.ratchetrelay.ui.service.AuditService;
 import com.ratchetrelay.ui.service.RecoverySettingService;
 import java.util.Locale;
 import java.util.Optional;
-import org.springframework.core.env.Environment;
 
 /**
  * The {@link RecoverySettingService}: the preset read at start (a bad one stops it), else the
@@ -18,7 +18,8 @@ import org.springframework.core.env.Environment;
 public final class RecoverySettingServiceImpl implements RecoverySettingService {
 
     /** The property. */
-    public static final String PROPERTY = "ratchet.ui.recovery.clear-admins-default";
+    public static final String PROPERTY =
+            RatchetUiConfiguration.PREFIX + ".recovery.clear-admins-default";
 
     private final Boolean preset;
     private final Database database;
@@ -26,21 +27,21 @@ public final class RecoverySettingServiceImpl implements RecoverySettingService 
     private final AuditService audit;
 
     /**
-     * @param environment the environment (the preset)
+     * @param ui the properties (the preset)
      * @param database the database
      * @param settings the setting table
      * @param audit the audit log
      * @throws IllegalStateException when the preset is not true or false
      */
     public RecoverySettingServiceImpl(
-            Environment environment,
+            RatchetUiConfiguration ui,
             Database database,
             SettingRepository settings,
             AuditService audit) {
         this.database = database;
         this.settings = settings;
         this.audit = audit;
-        String value = environment.getProperty(PROPERTY);
+        String value = ui.recovery().clearAdminsDefault();
         this.preset = value == null || value.isBlank() ? null : parse(value.strip());
     }
 

@@ -34,7 +34,6 @@ import java.time.Clock;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.core.env.Environment;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
@@ -44,11 +43,11 @@ public class UserConfiguration {
 
     @Bean
     RegistrationSettingService registrationSettings(
-            Environment environment,
+            RatchetUiConfiguration ui,
             Database database,
             SettingRepository settings,
             AuditService audit) {
-        return new RegistrationSettingServiceImpl(environment, database, settings, audit);
+        return new RegistrationSettingServiceImpl(ui, database, settings, audit);
     }
 
     /** bcrypt, with the encoder's id stored as a prefix, so a later default rehashes at sign-in. */

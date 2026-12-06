@@ -1,7 +1,7 @@
 package com.ratchetrelay.ui.service.impl;
 
 import com.ratchetrelay.ui.config.Database;
-import com.ratchetrelay.ui.config.SmtpPreset;
+import com.ratchetrelay.ui.config.RatchetUiConfiguration;
 import com.ratchetrelay.ui.crypto.Keyring;
 import com.ratchetrelay.ui.exception.RefusedException;
 import com.ratchetrelay.ui.model.audit.AuditEvent;
@@ -16,9 +16,6 @@ import java.util.Base64;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import org.springframework.boot.context.properties.bind.Bindable;
-import org.springframework.boot.context.properties.bind.Binder;
-import org.springframework.core.env.Environment;
 
 /**
  * The {@link MailSettingService}. The preset is read and checked at start: a bad one stops the
@@ -33,7 +30,7 @@ import org.springframework.core.env.Environment;
 public final class MailSettingServiceImpl implements MailSettingService {
 
     /** The prefix of the presets. */
-    public static final String PREFIX = "ratchet.ui.smtp";
+    public static final String PREFIX = RatchetUiConfiguration.PREFIX + ".smtp";
 
     static final String ENABLED = "smtp.enabled";
     static final String HOST = "smtp.host";
@@ -53,7 +50,7 @@ public final class MailSettingServiceImpl implements MailSettingService {
     private final SmtpSettings presetSettings;
 
     /**
-     * @param environment the environment (the preset)
+     * @param ui the properties (the preset)
      * @param database the database
      * @param settings the setting table
      * @param keyring seals the password
@@ -61,7 +58,7 @@ public final class MailSettingServiceImpl implements MailSettingService {
      * @throws IllegalStateException when the preset is not valid (the start stops)
      */
     public MailSettingServiceImpl(
-            Environment environment,
+            RatchetUiConfiguration ui,
             Database database,
             SettingRepository settings,
             Keyring keyring,
@@ -70,18 +67,16 @@ public final class MailSettingServiceImpl implements MailSettingService {
         this.settings = settings;
         this.keyring = keyring;
         this.audit = audit;
-        SmtpPreset p =
-                Binder.get(environment).bind(PREFIX, Bindable.of(SmtpPreset.class)).orElse(null);
-        boolean hostGiven = p != null && p.host() != null && !p.host().isBlank();
+        RatchetUiConfiguration.Smtp p = ui.smtp();
+        boolean hostGiven = p.host() != null && !p.host().isBlank();
 
-        if (p == null
-                || (!hostGiven
-                        && p.enabled() == null
-                        && p.from() == null
-                        && p.userName() == null
-                        && p.password() == null
-                        && p.port() == null
-                        && p.security() == null)) {
+        if ((!hostGiven
+                && p.enabled() == null
+                && p.from() == null
+                && p.userName() == null
+                && p.password() == null
+                && p.port() == null
+                && p.security() == null)) {
             this.preset = false;
             this.presetEnabled = null;
             this.presetSettings = null;

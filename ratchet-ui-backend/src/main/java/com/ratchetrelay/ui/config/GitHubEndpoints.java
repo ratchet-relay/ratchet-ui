@@ -2,7 +2,6 @@ package com.ratchetrelay.ui.config;
 
 import java.net.URI;
 import java.util.Objects;
-import org.springframework.core.env.Environment;
 
 /**
  * Where GitHub is: {@code ratchet.ui.github.authorization-uri}, {@code .token-uri} and {@code
@@ -11,7 +10,7 @@ import org.springframework.core.env.Environment;
 public final class GitHubEndpoints {
 
     /** The property prefix. */
-    public static final String PREFIX = "ratchet.ui.github";
+    public static final String PREFIX = RatchetUiConfiguration.PREFIX + ".github";
 
     private final URI authorizationUri;
     private final URI tokenUri;
@@ -31,15 +30,15 @@ public final class GitHubEndpoints {
     /**
      * Reads the endpoints; github.com where not set.
      *
-     * @param environment the environment
+     * @param properties the properties
      * @return the endpoints
      * @throws IllegalStateException when one is not a URL (the start stops)
      */
-    public static GitHubEndpoints read(Environment environment) {
+    public static GitHubEndpoints read(RatchetUiConfiguration.GitHub properties) {
         return new GitHubEndpoints(
-                uri(environment, "authorization-uri", "https://github.com/login/oauth/authorize"),
-                uri(environment, "token-uri", "https://github.com/login/oauth/access_token"),
-                uri(environment, "api-uri", "https://api.github.com"));
+                uri(properties.authorizationUri(), "authorization-uri"),
+                uri(properties.tokenUri(), "token-uri"),
+                uri(properties.apiUri(), "api-uri"));
     }
 
     /**
@@ -70,12 +69,8 @@ public final class GitHubEndpoints {
         return apiUri.toString();
     }
 
-    private static URI uri(Environment environment, String name, String fallback) {
-        String value =
-                environment
-                        .getProperty(PREFIX + "." + name, fallback)
-                        .strip()
-                        .replaceAll("/+$", "");
+    private static URI uri(String given, String name) {
+        String value = given.strip().replaceAll("/+$", "");
 
         try {
             URI uri = URI.create(value);
