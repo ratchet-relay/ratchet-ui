@@ -1,5 +1,6 @@
 package com.ratchetrelay.ui.auth;
 
+import com.ratchetrelay.ui.setup.SetupService;
 import com.ratchetrelay.ui.store.UserRepository;
 import com.ratchetrelay.ui.user.AppUser;
 import com.ratchetrelay.ui.user.UserState;
@@ -25,18 +26,25 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * session version raised since the sign-in (a password reset or change), ends the session (the
  * request goes on signed out); otherwise the session gets the authorities of the user as it is now:
  * its state, whether it must change its password (an admin set it), and whether {@link UiAdmins}
- * names it. Part of the security filter chain, not a bean.
+ * names it; a setup session keeps its setup authority only while setup is not finished. Part of the
+ * security filter chain, not a bean.
  */
 final class SessionUserFilter extends OncePerRequestFilter {
 
     private final UserRepository users;
     private final UiAdmins admins;
     private final SecurityContextRepository contexts;
+    private final SetupService setup;
 
-    SessionUserFilter(UserRepository users, UiAdmins admins, SecurityContextRepository contexts) {
+    SessionUserFilter(
+            UserRepository users,
+            UiAdmins admins,
+            SecurityContextRepository contexts,
+            SetupService setup) {
         this.users = users;
         this.admins = admins;
         this.contexts = contexts;
+        this.setup = setup;
     }
 
     @Override
@@ -59,13 +67,13 @@ final class SessionUserFilter extends OncePerRequestFilter {
                     session.invalidate();
                 }
             } else {
-                boolean setup = Sessions.hasSetup(current);
+                boolean inSetup = Sessions.hasSetup(current) && !setup.isDone();
                 long id = user.get().id();
                 boolean active = user.get().state() == UserState.ACTIVE;
                 boolean mustChange = active && users.mustChangePassword(id);
                 boolean admin = active && !mustChange && admins.isAdmin(id);
                 List<GrantedAuthority> expected =
-                        Sessions.authorities(user.get().state(), mustChange, admin, setup);
+                        Sessions.authorities(user.get().state(), mustChange, admin, inSetup);
 
                 if (!names(expected).equals(names(current.getAuthorities()))) {
                     Sessions.save(

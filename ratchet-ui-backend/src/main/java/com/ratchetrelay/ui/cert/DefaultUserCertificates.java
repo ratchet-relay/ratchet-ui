@@ -63,7 +63,7 @@ public final class DefaultUserCertificates implements UserCertificates {
      * @param seal how keys are stored
      * @param audit the audit log
      * @param clock the clock
-     * @param events publishes {@link CertificateChanged}
+     * @param events publishes {@link CertificateChanged} and {@link AdminProofChanged}
      */
     public DefaultUserCertificates(
             Database database,
@@ -297,6 +297,7 @@ public final class DefaultUserCertificates implements UserCertificates {
         certificates.recordProof(userId, rights.clusterId(), rights.admin(), rights.checkedAt());
 
         if (old.get().adminAll() != rights.admin()) {
+            events.publishEvent(new AdminProofChanged(userId, rights.clusterId(), rights.admin()));
             audit.record(
                     AuditEvent.builder(ADMIN_CHANGED, AuditOutcome.OK)
                             .userId(userId)

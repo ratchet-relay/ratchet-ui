@@ -1,11 +1,13 @@
 package com.ratchetrelay.ui.rights;
 
 import com.ratchetrelay.ui.cert.UserCertificates;
+import com.ratchetrelay.ui.connect.AccessSettings;
 import com.ratchetrelay.ui.connect.ClusterConnections;
 import com.ratchetrelay.ui.store.ClusterRepository;
+import com.ratchetrelay.ui.store.Database;
+import com.ratchetrelay.ui.store.UserCertRepository;
 import java.time.Clock;
 import java.time.Duration;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -20,8 +22,24 @@ public class RightsConfiguration {
             UserCertificates certificates,
             ClusterConnections connections,
             Clock clock,
-            @Value("${ratchet.ui.rights.cache-seconds:60}") long cacheSeconds) {
-        return new DefaultRightsService(
-                clusters, certificates, connections, clock, Duration.ofSeconds(cacheSeconds));
+            AccessSettings settings) {
+        return new DefaultRightsService(clusters, certificates, connections, clock, settings);
+    }
+
+    /** The real check of UI admins (it replaced the U2 placeholder that named nobody). */
+    @Bean
+    CertificateUiAdmins uiAdmins(
+            Database database,
+            UserCertRepository certificates,
+            AccessSettings settings,
+            Clock clock) {
+        return new CertificateUiAdmins(database, certificates, settings, clock);
+    }
+
+    /** Runs at every unlock; the unlock waits for it 10 s at most. */
+    @Bean(destroyMethod = "close")
+    DefaultAdminRecheck adminRecheck(
+            UserCertificates certificates, RightsService rights, Clock clock) {
+        return new DefaultAdminRecheck(certificates, rights, clock, Duration.ofSeconds(10));
     }
 }

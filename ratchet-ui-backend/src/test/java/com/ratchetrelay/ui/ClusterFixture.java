@@ -2,15 +2,24 @@ package com.ratchetrelay.ui;
 
 import static com.ratchetrelay.ui.RunningUi.expect;
 
+import com.ratchetrelay.client.RatchetClient;
+import com.ratchetrelay.client.admin.AclAction;
+import com.ratchetrelay.client.admin.AclChange;
+import com.ratchetrelay.client.admin.Acls;
+import com.ratchetrelay.test.LocalRrd;
 import com.ratchetrelay.ui.store.Database;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
 import java.util.Base64;
 import java.util.List;
 
 /**
  * A UI ready for cluster tests: set up with local accounts only (open registration, mail off), the
- * first account {@code root} with a passphrase (so the default browser's session is unlocked), and
- * setup finished by hand (step 10 comes in U3c). Admins are named through {@link TestUiAdmins}
- * until then.
+ * first account {@code root} with a passphrase (so the default browser's session is unlocked).
+ * Against a server, setup ends through step 10 ({@link #setUpThroughFirstCluster}) and root is a
+ * real admin; without one, setup is finished by hand ({@link #setUp}) and admins are named through
+ * {@link TestUiAdmins}.
  */
 public final class ClusterFixture {
 
@@ -20,24 +29,128 @@ public final class ClusterFixture {
     private ClusterFixture() {}
 
     /**
-     * Sets up the UI; the default browser is {@code root}, signed in and unlocked.
+     * Sets up the UI through step 9 and finishes setup by hand; the default browser is {@code
+     * root}, signed in and unlocked.
      *
      * @param ui the UI
      * @return root's user id
      */
     public static long setUp(RunningUi ui) {
-        ui.setupThroughMasterKey(ui.baseUrl());
+        long root = setUpThroughFirstAccount(ui, "{\"kind\":\"sqlite\"}");
+        ui.bean(Database.class)
+                .jdbc()
+                .sql("UPDATE install SET state = 'DONE' WHERE id = 1")
+                .update();
+        return root;
+    }
+
+    /**
+     * Steps 2 to 9 from the default browser's setup session: the public URL is the UI's own
+     * address, the database as given, the master key file, local accounts, open registration, no
+     * recovery clearing, mail off, {@code root} with a passphrase (signed in and unlocked).
+     *
+     * @param ui the UI
+     * @param database the body of {@code PUT /api/setup/database}
+     * @return root's user id
+     */
+    public static long setUpThroughFirstAccount(RunningUi ui, String database) {
+        ui.openSetupSession();
+        expect(200, ui.put("/api/setup/public-url", "{\"url\":\"" + ui.baseUrl() + "\"}"));
+        expect(200, ui.put("/api/setup/database", database));
+        expect(200, ui.put("/api/setup/master-key", "{\"source\":\"file\"}"));
         expect(201, ui.post("/api/setup/login-methods", "{\"kind\":\"local\"}"));
         expect(200, ui.put("/api/setup/registration", "{\"mode\":\"open\",\"allowedDomains\":[]}"));
         expect(200, ui.put("/api/setup/recovery", "{\"clearAdminsByDefault\":false}"));
         expect(200, ui.put("/api/setup/smtp", "{\"enabled\":false}"));
         expect(201, ui.post("/api/setup/first-account", account("root")));
         expect(204, ui.put("/api/session/passphrase", passphrase(RunningUi.PASSPHRASE)));
-        ui.bean(Database.class)
-                .jdbc()
-                .sql("UPDATE install SET state = 'DONE' WHERE id = 1")
-                .update();
         return expect(200, ui.get("/api/session")).json().get("id").asLong();
+    }
+
+    /**
+     * Sets the UI up through step 10 on SQLite: grants admin on {@code *} to {@link
+     * LocalRrd#CLIENT_ID} (a real rule), then adds the cluster {@code prod} with its certificate.
+     * Root is then a UI admin through the real check.
+     *
+     * @param ui the UI
+     * @param rrd the server
+     * @return the cluster's id
+     */
+    public static long setUpThroughFirstCluster(RunningUi ui, LocalRrd rrd) {
+        setUpThroughFirstAccount(ui, "{\"kind\":\"sqlite\"}");
+        grant(rrd, LocalRrd.CLIENT_ID, "*", AclAction.values());
+        expect(201, ui.post("/api/setup/first-cluster", clusterBody(rrd, "prod", "client")));
+        return expect(200, ui.get("/api/clusters")).json().get(0).get("id").asLong();
+    }
+
+    /**
+     * A cluster body for the server, with a PEM certificate of {@code rrd}'s client directory.
+     *
+     * @param rrd the server
+     * @param name the cluster's name
+     * @param who {@code client}, {@code peer} or {@code stranger}
+     * @return the JSON
+     */
+    public static String clusterBody(LocalRrd rrd, String name, String who) {
+        return clusterBody(
+                name,
+                List.of(rrd.address().toString()),
+                read(rrd, "client/server-ca.crt"),
+                null,
+                read(rrd, "client/" + who + ".crt"),
+                read(rrd, "client/" + who + ".key"));
+    }
+
+    /**
+     * Grants rights through the SDK, as the server's bootstrap admin ({@link LocalRrd#CLIENT_ID}
+     * while no rule gives it admin, then through its rule).
+     *
+     * @param rrd the server
+     * @param principal the principal
+     * @param topic the topic pattern
+     * @param actions the actions
+     */
+    public static void grant(LocalRrd rrd, String principal, String topic, AclAction... actions) {
+        try (RatchetClient admin =
+                RatchetClient.builder()
+                        .node(rrd.address().toString())
+                        .tls(rrd.clientTls())
+                        .build()) {
+            Acls acls = admin.admin().acls();
+            acls.change(AclChange.from(acls.list()).grant(principal, topic, actions));
+        }
+    }
+
+    /**
+     * Revokes rights through the SDK, as {@link LocalRrd#CLIENT_ID}.
+     *
+     * @param rrd the server
+     * @param principal the principal
+     * @param topic the topic pattern
+     * @param actions the actions
+     */
+    public static void revoke(LocalRrd rrd, String principal, String topic, AclAction... actions) {
+        try (RatchetClient admin =
+                RatchetClient.builder()
+                        .node(rrd.address().toString())
+                        .tls(rrd.clientTls())
+                        .build()) {
+            Acls acls = admin.admin().acls();
+            acls.change(AclChange.from(acls.list()).revoke(principal, topic, actions));
+        }
+    }
+
+    /**
+     * @param rrd the server
+     * @param file a file under its directory
+     * @return the file's text
+     */
+    public static String read(LocalRrd rrd, String file) {
+        try {
+            return Files.readString(rrd.file(file));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     /**

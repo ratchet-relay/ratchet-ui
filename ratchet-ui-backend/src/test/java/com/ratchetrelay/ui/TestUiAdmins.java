@@ -5,12 +5,22 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * The tests' {@link UiAdmins}: nobody until a test names a user ({@link #grant}). Until U3 the real
- * one says no for everyone; {@link RunningUi} puts this one in its place.
+ * The tests' {@link UiAdmins}: the real check, plus whoever a test names ({@link #grant}). Tests
+ * without a server have no proven certificates, so they name their admins here; tests against a
+ * server name nobody and get the real answer. {@link RunningUi} puts this one in place of the real
+ * one.
  */
 public final class TestUiAdmins implements UiAdmins {
 
+    private final UiAdmins real;
     private final Set<Long> admins = ConcurrentHashMap.newKeySet();
+
+    /**
+     * @param real the real check
+     */
+    public TestUiAdmins(UiAdmins real) {
+        this.real = real;
+    }
 
     /**
      * Makes a user an admin from its next request on.
@@ -22,7 +32,8 @@ public final class TestUiAdmins implements UiAdmins {
     }
 
     /**
-     * Takes a user's admin rights away from its next request on.
+     * Takes back what {@link #grant} gave, from the user's next request on (the real check still
+     * counts).
      *
      * @param userId the user
      */
@@ -32,6 +43,6 @@ public final class TestUiAdmins implements UiAdmins {
 
     @Override
     public boolean isAdmin(long userId) {
-        return admins.contains(userId);
+        return admins.contains(userId) || real.isAdmin(userId);
     }
 }

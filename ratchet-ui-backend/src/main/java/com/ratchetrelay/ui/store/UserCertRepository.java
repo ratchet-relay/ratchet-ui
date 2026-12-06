@@ -55,6 +55,17 @@ public interface UserCertRepository {
     void recordProof(long userId, long clusterId, boolean adminAll, Instant at);
 
     /**
+     * Whether a user holds a certificate, not expired, whose stored proof says admin on {@code *}
+     * and was read at or after a time. The cluster exists: its certificates go with it.
+     *
+     * @param userId the user
+     * @param since the oldest proof that counts
+     * @param now now (certificates whose end of validity is not after it do not count)
+     * @return true for at least one such certificate
+     */
+    boolean hasAdminProof(long userId, Instant since, Instant now);
+
+    /**
      * Whether a user has a stored private key on any cluster (then their last unlock method must
      * stay).
      *

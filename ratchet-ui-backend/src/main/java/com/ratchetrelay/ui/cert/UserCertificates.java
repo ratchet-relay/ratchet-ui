@@ -86,7 +86,7 @@ public interface UserCertificates {
 
     /**
      * Records the rights just read as the proof of admin on {@code *}; a proof that flips is
-     * audited.
+     * audited and publishes {@link AdminProofChanged}.
      *
      * @param userId the user
      * @param rights the rights

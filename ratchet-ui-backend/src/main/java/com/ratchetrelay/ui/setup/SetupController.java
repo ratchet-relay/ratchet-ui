@@ -9,7 +9,10 @@ import com.ratchetrelay.ui.auth.LoginMethodRequest;
 import com.ratchetrelay.ui.auth.LoginMethodTestView;
 import com.ratchetrelay.ui.auth.LoginMethodView;
 import com.ratchetrelay.ui.auth.LoginMethods;
+import com.ratchetrelay.ui.auth.SessionUser;
 import com.ratchetrelay.ui.auth.Sessions;
+import com.ratchetrelay.ui.cluster.ClusterController;
+import com.ratchetrelay.ui.cluster.Clusters;
 import com.ratchetrelay.ui.mail.MailSettings;
 import com.ratchetrelay.ui.mail.MailSetup;
 import com.ratchetrelay.ui.mail.SmtpForms;
@@ -38,6 +41,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -51,10 +55,14 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** The wizard's REST API, steps 1 to 9 (setup mode only). */
+/** The wizard's REST API, steps 1 to 10 (setup mode only). */
 @RestController
 @RequestMapping("/api/setup")
 public class SetupController {
+
+    private static final String FIRST_CLUSTER_REQUIRES =
+            "an ACL rule with admin on * for your certificate's SPIFFE ID: "
+                    + "rr_acl create-principal --grant='*:all'";
 
     private final SetupService setup;
     private final SecurityContextRepository contexts;
@@ -65,6 +73,7 @@ public class SetupController {
     private final UserRepository users;
     private final SmtpForms smtp;
     private final EmailAddresses addresses;
+    private final Clusters clusters;
 
     SetupController(
             SetupService setup,
@@ -76,7 +85,9 @@ public class SetupController {
             UserRepository users,
             MailSettings mailSettings,
             MailSetup mailSetup,
-            EmailAddresses addresses) {
+            EmailAddresses addresses,
+            Clusters clusters) {
+        this.clusters = clusters;
         this.smtp = new SmtpForms(mailSettings, mailSetup);
         this.addresses = addresses;
         this.setup = setup;
@@ -327,6 +338,44 @@ public class SetupController {
         return ResponseEntity.status(HttpStatus.CREATED).body(SetupResponse.of(setup.status()));
     }
 
+    /** Step 10, read: whether it is done, and what the cluster must hold first. */
+    @GetMapping("/first-cluster")
+    FirstClusterResponse firstCluster() {
+        return new FirstClusterResponse(
+                setup.status().state(SetupStep.FIRST_CLUSTER) == StepState.DONE ? "done" : "todo",
+                FIRST_CLUSTER_REQUIRES);
+    }
+
+    /**
+     * Step 10: the first cluster, with the first user's certificate for it, which must prove admin
+     * on {@code *} there (as {@code POST /api/clusters}). The cluster, the certificate and the end
+     * of setup are saved in one transaction; a refusal saves nothing. This session leaves setup at
+     * its next request and is then an admin.
+     */
+    @PostMapping("/first-cluster")
+    ResponseEntity<SetupResponse> addFirstCluster(
+            @RequestBody ClusterController.ClusterRequest body, HttpServletRequest request) {
+        setup.requireStepOpen(SetupStep.FIRST_CLUSTER);
+        Authentication current = SecurityContextHolder.getContext().getAuthentication();
+        Optional<SessionUser> user = SessionUser.of(current);
+
+        if (user.isEmpty() || !Sessions.has(current, Authorities.USER)) {
+            throw new RefusedException(
+                    RefusedException.Reason.STATE,
+                    "sign in as the first account (step 9) in this setup session first");
+        }
+
+        long userId = user.get().id();
+        clusters.create(
+                userId,
+                request.getSession().getId(),
+                body.clusterMode(),
+                body.definition(),
+                body.upload(),
+                saved -> setup.finishSetup(userId, saved.id()));
+        return ResponseEntity.status(HttpStatus.CREATED).body(SetupResponse.of(setup.status()));
+    }
+
     private LoginMethodView view(LoginMethod m) {
         return LoginMethodView.of(m, setup.publicUrl().map(PublicUrl::value).orElse(null));
     }
@@ -447,6 +496,14 @@ public class SetupController {
             return "FirstAccountRequest{userName=" + userName + ", password=(hidden)}";
         }
     }
+
+    /**
+     * Step 10 state.
+     *
+     * @param state {@code todo} or {@code done}
+     * @param requires what the cluster must hold for the first user's certificate
+     */
+    record FirstClusterResponse(String state, String requires) {}
 
     /** Step 7 input. */
     record RecoveryRequest(Boolean clearAdminsByDefault) {}

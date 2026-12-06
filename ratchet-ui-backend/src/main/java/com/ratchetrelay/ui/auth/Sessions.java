@@ -29,12 +29,23 @@ public final class Sessions {
      * @return true for a setup session
      */
     public static boolean hasSetup(Authentication authentication) {
+        return has(authentication, Authorities.SETUP);
+    }
+
+    /**
+     * Whether an authentication holds an authority.
+     *
+     * @param authentication the authentication, or null
+     * @param authority one of {@link Authorities}
+     * @return true when it holds it
+     */
+    public static boolean has(Authentication authentication, String authority) {
         if (authentication == null) {
             return false;
         }
 
         for (GrantedAuthority a : authentication.getAuthorities()) {
-            if (Authorities.SETUP.equals(a.getAuthority())) {
+            if (authority.equals(a.getAuthority())) {
                 return true;
             }
         }

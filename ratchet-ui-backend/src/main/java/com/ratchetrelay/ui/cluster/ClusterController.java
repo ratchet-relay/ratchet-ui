@@ -3,6 +3,7 @@ package com.ratchetrelay.ui.cluster;
 import com.ratchetrelay.ui.api.RefusedException;
 import com.ratchetrelay.ui.auth.SessionUser;
 import com.ratchetrelay.ui.cert.CertificateBody;
+import com.ratchetrelay.ui.cert.CertificateUpload;
 import com.ratchetrelay.ui.cert.CertificateView;
 import com.ratchetrelay.ui.cert.UserCertificate;
 import com.ratchetrelay.ui.cert.UserCertificates;
@@ -76,29 +77,13 @@ public class ClusterController {
     @PostMapping
     ResponseEntity<CreatedResponse> create(
             @RequestBody ClusterRequest body, HttpServletRequest request) {
-        if (body.certificate() == null) {
-            throw new RefusedException(
-                    RefusedException.Reason.INVALID,
-                    "certificate: your certificate for the cluster " + "is needed");
-        }
-
-        ClusterMode mode;
-
-        try {
-            mode =
-                    ClusterMode.fromId(
-                            body.mode() == null ? ClusterMode.UPLOADED.id() : body.mode());
-        } catch (IllegalArgumentException e) {
-            throw new RefusedException(RefusedException.Reason.INVALID, "mode: uploaded or issued");
-        }
-
         ClusterCreated created =
                 clusters.create(
                         userId(),
                         request.getSession().getId(),
-                        mode,
+                        body.clusterMode(),
                         body.definition(),
-                        body.certificate().toUpload());
+                        body.upload());
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(
                         new CreatedResponse(
@@ -145,7 +130,7 @@ public class ClusterController {
      * @param addressMap advertised address to the one dialled
      * @param certificate the adder's certificate and key
      */
-    record ClusterRequest(
+    public record ClusterRequest(
             String name,
             String mode,
             List<String> nodes,
@@ -154,7 +139,38 @@ public class ClusterController {
             List<Mapping> addressMap,
             CertificateBody certificate) {
 
-        ClusterDefinition definition() {
+        /**
+         * @return the mode; {@code uploaded} when left out
+         * @throws RefusedException INVALID
+         */
+        public ClusterMode clusterMode() {
+            try {
+                return ClusterMode.fromId(mode == null ? ClusterMode.UPLOADED.id() : mode);
+            } catch (IllegalArgumentException e) {
+                throw new RefusedException(
+                        RefusedException.Reason.INVALID, "mode: uploaded or issued");
+            }
+        }
+
+        /**
+         * @return the adder's certificate and key
+         * @throws RefusedException INVALID when left out
+         */
+        public CertificateUpload upload() {
+            if (certificate == null) {
+                throw new RefusedException(
+                        RefusedException.Reason.INVALID,
+                        "certificate: your certificate for the cluster is needed");
+            }
+
+            return certificate.toUpload();
+        }
+
+        /**
+         * @return the definition
+         * @throws RefusedException INVALID for a bad address map
+         */
+        public ClusterDefinition definition() {
             List<AddressMapping> map = new ArrayList<>();
 
             if (addressMap != null) {
@@ -190,7 +206,7 @@ public class ClusterController {
      * @param from the advertised address
      * @param to the address dialled
      */
-    record Mapping(String from, String to) {}
+    public record Mapping(String from, String to) {}
 
     /**
      * A cluster in the list.

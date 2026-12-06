@@ -5,9 +5,9 @@ import com.ratchetrelay.ui.user.LockedException;
 
 /**
  * A user's rights on a cluster ({@code /api/clusters/{id}/me}): an {@code ACL_LIST} as the user,
- * worked out by {@link Rights}, cached per (session, cluster) for {@code
- * ratchet.ui.rights.cache-seconds} (60). An answer from the cluster also updates the stored proof
- * of admin on {@code *}.
+ * worked out by {@link Rights}, cached per (session, cluster) for the setting {@code
+ * rights.cache-seconds} (60). An answer from the cluster also updates the stored proof of admin on
+ * {@code *}.
  */
 public interface RightsService {
 

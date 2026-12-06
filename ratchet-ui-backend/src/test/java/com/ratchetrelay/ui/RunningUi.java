@@ -30,7 +30,7 @@ import tools.jackson.databind.json.JsonMapper;
  * The whole application, started in this JVM on free ports over a data directory, with a
  * browser-like HTTP client that keeps cookies and sends the CSRF header as the single-page app
  * does. More browsers (each with its own cookies) come from {@link #freshClient()}. UI admins are
- * whoever a test names through {@link #admins()} (the real check comes with certificates, U3).
+ * those with a proven certificate, and whoever a test names through {@link #admins()}.
  */
 public final class RunningUi implements AutoCloseable {
 
@@ -152,7 +152,7 @@ public final class RunningUi implements AutoCloseable {
     }
 
     /**
-     * @return who the application takes for UI admins: nobody until a test grants it
+     * @return who the application takes for UI admins: the real check, and whom a test grants
      */
     public TestUiAdmins admins() {
         return context.getBean(TestUiAdmins.class);

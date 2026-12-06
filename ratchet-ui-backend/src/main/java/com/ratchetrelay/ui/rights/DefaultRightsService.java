@@ -7,6 +7,7 @@ import com.ratchetrelay.ui.cert.CertificateChanged;
 import com.ratchetrelay.ui.cert.UserCertificate;
 import com.ratchetrelay.ui.cert.UserCertificates;
 import com.ratchetrelay.ui.cluster.ClusterChanged;
+import com.ratchetrelay.ui.connect.AccessSettings;
 import com.ratchetrelay.ui.connect.ClusterConnections;
 import com.ratchetrelay.ui.store.ClusterRepository;
 import com.ratchetrelay.ui.user.SessionLocked;
@@ -15,7 +16,6 @@ import jakarta.servlet.http.HttpSessionEvent;
 import jakarta.servlet.http.HttpSessionIdListener;
 import jakarta.servlet.http.HttpSessionListener;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Objects;
@@ -34,7 +34,7 @@ public final class DefaultRightsService
     private final UserCertificates certificates;
     private final ClusterConnections connections;
     private final Clock clock;
-    private final Duration ttl;
+    private final AccessSettings settings;
     private final Map<Key, Cached> cache = new ConcurrentHashMap<>();
 
     /**
@@ -42,19 +42,19 @@ public final class DefaultRightsService
      * @param certificates the users' certificates (the stored proof)
      * @param connections calls to the clusters
      * @param clock the clock
-     * @param ttl how long rights are cached
+     * @param settings the settings (how long rights are cached)
      */
     public DefaultRightsService(
             ClusterRepository clusters,
             UserCertificates certificates,
             ClusterConnections connections,
             Clock clock,
-            Duration ttl) {
+            AccessSettings settings) {
         this.clusters = clusters;
         this.certificates = certificates;
         this.connections = connections;
         this.clock = clock;
-        this.ttl = ttl;
+        this.settings = settings;
     }
 
     @Override
@@ -79,7 +79,7 @@ public final class DefaultRightsService
                 && hit != null
                 && hit.userId == userId
                 && hit.rights.principal().equals(certificate.info().spiffeId())
-                && hit.rights.checkedAt().plus(ttl).isAfter(now)) {
+                && hit.rights.checkedAt().plus(settings.current().rightsCache()).isAfter(now)) {
             return hit.rights;
         }
 

@@ -83,13 +83,26 @@ public interface SetupService {
     void setMasterKey(MasterKeyChoice choice);
 
     /**
-     * Checks that the wizard may do step 5, 6, 7, 8 or 9 now: setup not finished, the steps before
-     * done. Steps 5 to 8 can be gone back to until step 9 made the first account; step 9 stays open
-     * (the first user signs in again) until setup finishes.
+     * Checks that the wizard may do step 5 to 10 now: setup not finished, the steps before done.
+     * Steps 5 to 8 can be gone back to until step 9 made the first account; step 9 stays open (the
+     * first user signs in again) until setup finishes; step 10 needs step 9 done (an account with a
+     * way to unlock).
      *
      * @param step {@link SetupStep#LOGIN_METHODS}, {@link SetupStep#REGISTRATION}, {@link
-     *     SetupStep#RECOVERY}, {@link SetupStep#SMTP} or {@link SetupStep#FIRST_ACCOUNT}
+     *     SetupStep#RECOVERY}, {@link SetupStep#SMTP}, {@link SetupStep#FIRST_ACCOUNT} or {@link
+     *     SetupStep#FIRST_CLUSTER}
      * @throws SetupException OUT_OF_ORDER or ALREADY_DONE
      */
     void requireStepOpen(SetupStep step);
+
+    /**
+     * Step 10's end: marks setup finished, in the caller's transaction (the one that saves the
+     * first cluster), and audits it. From the commit on the setup token is void and the app leaves
+     * setup mode.
+     *
+     * @param userId the first user, proven admin on {@code *}
+     * @param clusterId the first cluster
+     * @throws SetupException ALREADY_DONE (the transaction then saves nothing)
+     */
+    void finishSetup(long userId, long clusterId);
 }

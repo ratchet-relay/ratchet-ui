@@ -66,4 +66,17 @@ public final class JdbcInstallRepository implements InstallRepository {
                 .param("check", keyCheck)
                 .update();
     }
+
+    @Override
+    public boolean finish() {
+        return database.jdbc()
+                        .sql(
+                                "UPDATE install SET state = :done, step_done = :step "
+                                        + "WHERE id = 1 AND state = :setup")
+                        .param("done", InstallState.DONE.name())
+                        .param("step", "FIRST_CLUSTER")
+                        .param("setup", InstallState.SETUP.name())
+                        .update()
+                > 0;
+    }
 }

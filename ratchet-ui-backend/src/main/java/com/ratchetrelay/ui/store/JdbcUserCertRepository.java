@@ -118,6 +118,21 @@ public final class JdbcUserCertRepository implements UserCertRepository {
     }
 
     @Override
+    public boolean hasAdminProof(long userId, Instant since, Instant now) {
+        return database.jdbc()
+                        .sql(
+                                "SELECT COUNT(*) FROM user_cert WHERE user_id = :user AND admin_all = :yes "
+                                        + "AND rights_checked_at >= :since AND not_after > :now")
+                        .param("user", userId)
+                        .param("yes", true)
+                        .param("since", since.toEpochMilli())
+                        .param("now", now.toEpochMilli())
+                        .query(Long.class)
+                        .single()
+                > 0;
+    }
+
+    @Override
     public boolean hasPrivateKey(long userId) {
         return database.jdbc()
                         .sql(

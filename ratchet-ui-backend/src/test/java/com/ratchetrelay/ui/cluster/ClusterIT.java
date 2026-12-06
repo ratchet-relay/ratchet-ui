@@ -6,10 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.ratchetrelay.client.RatchetClient;
 import com.ratchetrelay.client.admin.AclAction;
-import com.ratchetrelay.client.admin.AclChange;
-import com.ratchetrelay.client.admin.Acls;
 import com.ratchetrelay.test.LocalRrd;
 import com.ratchetrelay.ui.ClusterFixture;
 import com.ratchetrelay.ui.RunningUi;
@@ -46,8 +43,8 @@ import tools.jackson.databind.JsonNode;
 /**
  * Clusters, B certificates, the client pool and {@code /me} against a real server ({@link
  * LocalRrd}, one per test). Skipped, with a message, when {@code rrd} and {@code rr_certgen} are
- * not built (see the POM's {@code ratchet.server}). Admins are named through {@code TestUiAdmins}
- * until U3c.
+ * not built (see the POM's {@code ratchet.server}). Setup ends through step 10, so root is a UI
+ * admin through the real check.
  */
 class ClusterIT {
 
@@ -76,31 +73,22 @@ class ClusterIT {
     @Test
     void addAClusterProvenAdmin() throws Exception {
         try (RunningUi ui = RunningUi.start(temp.resolve("data"))) {
-            long root = ClusterFixture.setUp(ui);
-            ui.admins().grant(root);
-
-            // No rule yet: the client is admin only through the server's bootstrap admin_principal.
-            RunningUi.Reply bootstrap = ui.post("/api/clusters", body("prod", "client"));
-            assertEquals(403, bootstrap.status(), bootstrap.body());
-            assertEquals("not-admin", bootstrap.json().get("reason").asString());
-            assertTrue(
-                    bootstrap
-                            .json()
-                            .get("detail")
-                            .asString()
-                            .contains("rr_acl create-principal --grant='*:all'"));
-
-            grant(LocalRrd.CLIENT_ID, "*", AclAction.values());
+            // Root is a UI admin through the real check: step 10 proved admin on * with client.
+            ClusterFixture.setUpThroughFirstCluster(ui, rrd);
             grant(PEER, "orders.*", AclAction.PUBLISH);
             assertEquals(
                     "not-admin",
-                    ui.post("/api/clusters", body("prod", "peer")).json().get("reason").asString());
-            RunningUi.Reply stranger = ui.post("/api/clusters", body("prod", "stranger"));
+                    ui.post("/api/clusters", body("staging", "peer"))
+                            .json()
+                            .get("reason")
+                            .asString());
+            RunningUi.Reply stranger = ui.post("/api/clusters", body("staging", "stranger"));
             assertEquals(422, stranger.status(), stranger.body());
             assertEquals("tls-refused", stranger.json().get("reason").asString());
-            assertEquals(0, ui.bean(ClientPool.class).size(), "refusals leave no client");
+            assertEquals(1, ui.bean(ClientPool.class).size(), "refusals leave no client");
 
-            JsonNode created = expect(201, ui.post("/api/clusters", body("prod", "client"))).json();
+            JsonNode created =
+                    expect(201, ui.post("/api/clusters", body("staging", "client"))).json();
             long id = created.get("cluster").get("id").asLong();
             assertEquals(
                     "spiffe://example.org/node/*",
@@ -109,10 +97,10 @@ class ClusterIT {
             assertEquals("EC P-256", created.get("certificate").get("keyAlgorithm").asString());
             assertTrue(created.get("me").get("admin").asBoolean());
             assertEquals(LocalRrd.CLIENT_ID, created.get("me").get("principal").asString());
-            assertEquals(1, ui.bean(ClientPool.class).size(), "the check's client is kept");
+            assertEquals(2, ui.bean(ClientPool.class).size(), "the check's client is kept");
             assertEquals(
                     "exists",
-                    ui.post("/api/clusters", body("PROD", "client"))
+                    ui.post("/api/clusters", body("STAGING", "client"))
                             .json()
                             .get("reason")
                             .asString());
@@ -125,7 +113,7 @@ class ClusterIT {
                     LocalRrd.CLIENT_ID,
                     ui.get("/api/clusters")
                             .json()
-                            .get(0)
+                            .get(1)
                             .get("certificate")
                             .get("spiffeId")
                             .asString());
@@ -153,7 +141,7 @@ class ClusterIT {
                                             .action("cluster.create")
                                             .outcome(AuditOutcome.DENIED)
                                             .build());
-            assertEquals(2, denied.size(), "the bootstrap admin and the peer");
+            assertEquals(1, denied.size(), "the peer");
 
             String key = Files.readString(rrd.file("client/client.key")).split("\n")[1];
             assertFalse(ui.logText().contains(key), "the key never reaches the log");
@@ -351,19 +339,9 @@ class ClusterIT {
         }
     }
 
-    /**
-     * Sets the UI up, grants admin on * to the client ID, and adds the cluster with it; root is a
-     * UI admin.
-     */
-    private long clusterOf(RunningUi ui) throws Exception {
-        long root = ClusterFixture.setUp(ui);
-        ui.admins().grant(root);
-        grant(LocalRrd.CLIENT_ID, "*", AclAction.values());
-        return expect(201, ui.post("/api/clusters", body("prod", "client")))
-                .json()
-                .get("cluster")
-                .get("id")
-                .asLong();
+    /** Sets the UI up through step 10 (the cluster prod); root is a UI admin. */
+    private long clusterOf(RunningUi ui) {
+        return ClusterFixture.setUpThroughFirstCluster(ui, rrd);
     }
 
     private String body(String name, String who) throws Exception {
@@ -385,11 +363,7 @@ class ClusterIT {
     }
 
     private void grant(String principal, String topic, AclAction... actions) {
-        try (RatchetClient admin =
-                RatchetClient.builder().node(node()).tls(rrd.clientTls()).build()) {
-            Acls acls = admin.admin().acls();
-            acls.change(AclChange.from(acls.list()).grant(principal, topic, actions));
-        }
+        ClusterFixture.grant(rrd, principal, topic, actions);
     }
 
     private byte[] pkcs12(String who) throws Exception {

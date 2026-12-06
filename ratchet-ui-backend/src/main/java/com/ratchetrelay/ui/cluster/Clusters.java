@@ -4,6 +4,7 @@ import com.ratchetrelay.ui.api.RefusedException;
 import com.ratchetrelay.ui.cert.CertificateUpload;
 import com.ratchetrelay.ui.user.LockedException;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * Cluster entries (u3.md section 2; mode {@code uploaded} only for now). Every active user lists
@@ -38,12 +39,37 @@ public interface Clusters {
      *     checks' reasons and the connection failures
      * @throws LockedException when the session is locked
      */
+    default ClusterCreated create(
+            long userId,
+            String sessionId,
+            ClusterMode mode,
+            ClusterDefinition definition,
+            CertificateUpload upload) {
+        return create(userId, sessionId, mode, definition, upload, saved -> {});
+    }
+
+    /**
+     * Adds a cluster as {@link #create(long, String, ClusterMode, ClusterDefinition,
+     * CertificateUpload)}, and runs more work in the transaction that saves it (wizard step 10
+     * finishes setup there). When that work throws, nothing is saved.
+     *
+     * @param userId the adder
+     * @param sessionId the adder's session, unlocked
+     * @param mode the mode
+     * @param definition the definition
+     * @param upload the adder's certificate and key; wiped here
+     * @param alsoInTransaction given the saved cluster, inside the transaction
+     * @return the cluster and the adder's certificate
+     * @throws RefusedException as the other form
+     * @throws LockedException when the session is locked
+     */
     ClusterCreated create(
             long userId,
             String sessionId,
             ClusterMode mode,
             ClusterDefinition definition,
-            CertificateUpload upload);
+            CertificateUpload upload,
+            Consumer<Cluster> alsoInTransaction);
 
     /**
      * Changes a cluster, after connecting to the new definition with the caller's key. Its clients

@@ -77,7 +77,7 @@ public final class DefaultUnlockMethods implements UnlockMethods {
      * @param random the source of keys, salts and nonces
      * @param certificates the users' certificates (a stored private key keeps the last unlock
      *     method)
-     * @param events publishes {@link SessionLocked}
+     * @param events publishes {@link SessionLocked} and {@link SessionUnlocked}
      */
     public DefaultUnlockMethods(
             Database database,
@@ -417,6 +417,7 @@ public final class DefaultUnlockMethods implements UnlockMethods {
                             .detail("method", PASSKEY)
                             .detail(PASSKEY, Long.toString(p.id()))
                             .build());
+            events.publishEvent(new SessionUnlocked(userId, sessionId));
         } finally {
             KeyWrap.wipe(prf);
         }
@@ -480,6 +481,7 @@ public final class DefaultUnlockMethods implements UnlockMethods {
                             .client(client)
                             .detail("method", PASSPHRASE)
                             .build());
+            events.publishEvent(new SessionUnlocked(userId, sessionId));
         } finally {
             wipe(passphrase);
         }
@@ -589,6 +591,7 @@ public final class DefaultUnlockMethods implements UnlockMethods {
                             .detail(PASSKEY, Long.toString(passkey.id()))
                             .detail("at-sign-in", "true")
                             .build());
+            events.publishEvent(new SessionUnlocked(passkey.userId(), sessionId));
             return true;
         } finally {
             KeyWrap.wipe(prf);

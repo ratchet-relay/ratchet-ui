@@ -120,6 +120,14 @@ final class ClusterStorageChecks {
         stored = certs.find(ann.id(), prod.id()).orElseThrow();
         assertTrue(stored.adminAll());
         assertEquals(now.plusSeconds(9), stored.rightsCheckedAt().orElseThrow());
+        assertTrue(certs.hasAdminProof(ann.id(), now, now), "a proof read since");
+        assertTrue(certs.hasAdminProof(ann.id(), now.plusSeconds(9), now));
+        assertFalse(certs.hasAdminProof(ann.id(), now.plusSeconds(10), now), "too old");
+        assertFalse(certs.hasAdminProof(ann.id(), now, now.plusSeconds(3600)), "expired");
+        assertFalse(certs.hasAdminProof(gone.id(), now, now), "another user");
+        certs.recordProof(ann.id(), prod.id(), false, now.plusSeconds(10));
+        assertFalse(certs.hasAdminProof(ann.id(), now, now), "the proof says no");
+        certs.recordProof(ann.id(), prod.id(), true, now.plusSeconds(9));
         certs.save(
                 UserCertificate.builder(gone.id(), other.id())
                         .info(info)

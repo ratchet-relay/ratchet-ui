@@ -1,11 +1,13 @@
 package com.ratchetrelay.ui.connect;
 
+import com.ratchetrelay.ui.audit.AuditLog;
 import com.ratchetrelay.ui.store.ClusterRepository;
+import com.ratchetrelay.ui.store.Database;
+import com.ratchetrelay.ui.store.SettingRepository;
 import java.time.Clock;
-import java.time.Duration;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
 
 /** The clients of signed-in sessions. */
 @Configuration(proxyBeanMethods = false)
@@ -29,10 +31,17 @@ public class ConnectConfiguration {
     }
 
     @Bean
-    ClientPoolSweeper clientPoolSweeper(
-            ClientPool pool,
-            @Value("${ratchet.ui.cluster.idle-close-seconds:300}") long idleSeconds) {
-        return new ClientPoolSweeper(pool, Duration.ofSeconds(idleSeconds));
+    AccessSettings accessSettings(
+            Environment environment,
+            Database database,
+            SettingRepository settings,
+            AuditLog audit) {
+        return new StoredAccessSettings(environment, database, settings, audit);
+    }
+
+    @Bean
+    ClientPoolSweeper clientPoolSweeper(ClientPool pool, AccessSettings settings) {
+        return new ClientPoolSweeper(pool, settings);
     }
 
     @Bean

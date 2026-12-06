@@ -6,6 +6,7 @@ import com.ratchetrelay.ui.api.RefusedException;
 import com.ratchetrelay.ui.audit.AuditEvent;
 import com.ratchetrelay.ui.audit.AuditLog;
 import com.ratchetrelay.ui.audit.AuditOutcome;
+import com.ratchetrelay.ui.cert.CertificateChanged;
 import com.ratchetrelay.ui.cert.CertificateUpload;
 import com.ratchetrelay.ui.cert.CertificateUploads;
 import com.ratchetrelay.ui.cert.CheckedConnection;
@@ -25,6 +26,7 @@ import com.ratchetrelay.ui.user.UnlockMethods;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.function.Consumer;
 import org.springframework.context.ApplicationEventPublisher;
 
 /** The {@link Clusters}. Audited: create, update, delete, each ok, denied or failed. */
@@ -66,7 +68,7 @@ public final class DefaultClusters implements Clusters {
      * @param unlockMethods the unlock
      * @param audit the audit log
      * @param clock the clock
-     * @param events publishes {@link ClusterChanged}
+     * @param events publishes {@link ClusterChanged} and {@link CertificateChanged}
      */
     public DefaultClusters(
             Database database,
@@ -113,7 +115,8 @@ public final class DefaultClusters implements Clusters {
             String sessionId,
             ClusterMode mode,
             ClusterDefinition definition,
-            CertificateUpload upload) {
+            CertificateUpload upload,
+            Consumer<Cluster> alsoInTransaction) {
         UploadedCertificate certificate;
         ClusterDefinition d;
 
@@ -191,6 +194,7 @@ public final class DefaultClusters implements Clusters {
                                 describe(AuditEvent.builder(CREATE, AuditOutcome.OK), userId, saved)
                                         .principal(certificate.spiffeId())
                                         .build());
+                        alsoInTransaction.accept(saved);
                         return new ClusterCreated(saved, stored);
                     });
         } catch (RuntimeException | Error e) {
@@ -198,6 +202,8 @@ public final class DefaultClusters implements Clusters {
             throw e;
         }
 
+        // Before the client goes to the pool: the listeners would close it.
+        events.publishEvent(new CertificateChanged(userId, created.cluster().id()));
         pool.put(sessionId, userId, created.cluster().id(), connection.client());
         rights.remember(userId, sessionId, created.certificate().rights());
         return created;

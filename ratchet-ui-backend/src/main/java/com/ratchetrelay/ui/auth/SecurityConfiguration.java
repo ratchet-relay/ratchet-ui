@@ -169,7 +169,8 @@ public class SecurityConfiguration {
                                                 "not allowed, or the CSRF token is missing")))
                 .addFilterBefore(new SetupModeFilter(setup), AuthorizationFilter.class)
                 .addFilterBefore(
-                        new SessionUserFilter(users, admins, contexts), AuthorizationFilter.class);
+                        new SessionUserFilter(users, admins, contexts, setup),
+                        AuthorizationFilter.class);
         return http.build();
     }
 

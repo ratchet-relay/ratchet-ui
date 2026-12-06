@@ -205,7 +205,13 @@ public final class DefaultSetupService implements SetupService, SmartInitializin
                 install.isPresent() && users.any() && unlockMethods.anyUnlockMethod()
                         ? StepState.DONE
                         : StepState.TODO);
-        return new SetupStatus(isDone(), steps);
+        boolean done = isDone();
+
+        if (done) {
+            steps.put(SetupStep.FIRST_CLUSTER, StepState.DONE);
+        }
+
+        return new SetupStatus(done, steps);
     }
 
     @Override
@@ -381,14 +387,14 @@ public final class DefaultSetupService implements SetupService, SmartInitializin
 
     @Override
     public void requireStepOpen(SetupStep step) {
-        if (!step.atOrBefore(SetupStep.FIRST_ACCOUNT) || step.atOrBefore(SetupStep.MASTER_KEY)) {
-            throw new IllegalArgumentException("only steps 5 to 9 are checked here");
+        if (step.atOrBefore(SetupStep.MASTER_KEY)) {
+            throw new IllegalArgumentException("only steps 5 to 10 are checked here");
         }
 
         requireNotFinished();
         SetupStatus status = status();
 
-        if (step != SetupStep.FIRST_ACCOUNT && users.any()) {
+        if (step.atOrBefore(SetupStep.SMTP) && users.any()) {
             throw new SetupException(
                     SetupException.Reason.ALREADY_DONE,
                     "the first account exists: admins change this in the admin pages");
@@ -400,7 +406,8 @@ public final class DefaultSetupService implements SetupService, SmartInitializin
                         SetupStep.LOGIN_METHODS,
                         SetupStep.REGISTRATION,
                         SetupStep.RECOVERY,
-                        SetupStep.SMTP)) {
+                        SetupStep.SMTP,
+                        SetupStep.FIRST_ACCOUNT)) {
             if (before.ordinal() < step.ordinal() && status.state(before) == StepState.TODO) {
                 throw new SetupException(
                         SetupException.Reason.OUT_OF_ORDER,
@@ -411,6 +418,21 @@ public final class DefaultSetupService implements SetupService, SmartInitializin
                                 + ")");
             }
         }
+    }
+
+    @Override
+    public void finishSetup(long userId, long clusterId) {
+        if (!installs.finish()) {
+            throw new SetupException(SetupException.Reason.ALREADY_DONE, "setup is finished");
+        }
+
+        audit.record(
+                AuditEvent.builder("setup.finish", AuditOutcome.OK)
+                        .userId(userId)
+                        .target(Long.toString(clusterId))
+                        .clusterId(clusterId)
+                        .build());
+        LOG.info("Setup is finished: the setup token is void");
     }
 
     /**

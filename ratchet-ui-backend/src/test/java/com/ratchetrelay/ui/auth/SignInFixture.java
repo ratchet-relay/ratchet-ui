@@ -102,8 +102,8 @@ final class SignInFixture {
     }
 
     /**
-     * Marks setup finished in the database. Step 9 (the first cluster) comes in U3; until then
-     * tests finish setup by hand.
+     * Marks setup finished in the database. Step 10 needs a server ({@code
+     * ClusterFixture.setUpThroughFirstCluster}); tests without one finish setup by hand.
      *
      * @param ui the UI
      */
@@ -115,8 +115,8 @@ final class SignInFixture {
     }
 
     /**
-     * Makes the default browser's signed-in user a UI admin (the real check comes with
-     * certificates, U3).
+     * Makes the default browser's signed-in user a UI admin (without a server no certificate can
+     * prove it).
      *
      * @param ui the UI
      * @return the admin's user id
