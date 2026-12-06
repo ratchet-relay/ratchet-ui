@@ -9,10 +9,11 @@ import com.ratchetrelay.ui.TestProperties;
 import com.ratchetrelay.ui.config.Database;
 import com.ratchetrelay.ui.dto.mail.SmtpRequest;
 import com.ratchetrelay.ui.exception.SmtpFailedException;
-import com.ratchetrelay.ui.model.setup.DatabaseConfig;
-import com.ratchetrelay.ui.model.setup.DatabaseKind;
-import com.ratchetrelay.ui.model.setup.DatabaseProbe;
+import com.ratchetrelay.ui.model.setup.DatabaseServer;
+import com.ratchetrelay.ui.repository.SettingRepository;
 import com.ratchetrelay.ui.service.impl.MailSettingServiceImpl;
+import java.util.Map;
+import java.util.Optional;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -138,7 +139,7 @@ public class SmtpSettingsTest {
         MockEnvironment none = new MockEnvironment();
         MailSettingServiceImpl off = settings(none);
         assertFalse(off.isPreset());
-        assertTrue(off.enabled().isEmpty(), "no database: not decided");
+        assertTrue(off.enabled().isEmpty(), "nothing stored: not decided");
 
         MailSettingServiceImpl presetOff =
                 settings(new MockEnvironment().withProperty("ratchet.ui.smtp.enabled", "false"));
@@ -194,40 +195,49 @@ public class SmtpSettingsTest {
 
     private static MailSettingServiceImpl settings(MockEnvironment environment) {
         return new MailSettingServiceImpl(
-                TestProperties.of(environment), new ClosedDatabase(), null, null, null);
+                TestProperties.of(environment), new UnusedDatabase(), new NoSettings(), null, null);
     }
 
-    /** A database that is never opened. */
-    private static final class ClosedDatabase implements Database {
-
-        @Override
-        public boolean isOpen() {
-            return false;
-        }
+    /** A database these tests never reach. */
+    private static final class UnusedDatabase implements Database {
 
         @Override
         public JdbcClient jdbc() {
-            throw new IllegalStateException("closed");
-        }
-
-        @Override
-        public DatabaseKind kind() {
-            throw new IllegalStateException("closed");
-        }
-
-        @Override
-        public void open(DatabaseConfig config) {
-            throw new IllegalStateException("closed");
-        }
-
-        @Override
-        public DatabaseProbe probe(DatabaseConfig config) {
-            throw new IllegalStateException("closed");
+            throw new IllegalStateException("unused");
         }
 
         @Override
         public <T> T inTransaction(Supplier<T> work) {
-            throw new IllegalStateException("closed");
+            throw new IllegalStateException("unused");
+        }
+
+        @Override
+        public DatabaseServer server() {
+            throw new IllegalStateException("unused");
+        }
+    }
+
+    /** A setting table with nothing stored. */
+    private static final class NoSettings implements SettingRepository {
+
+        @Override
+        public Optional<String> get(String name) {
+            return Optional.empty();
+        }
+
+        @Override
+        public Map<String, String> all() {
+            return Map.of();
+        }
+
+        @Override
+        public void put(String name, String value) {
+            throw new IllegalStateException("read only");
+        }
+
+        @Override
+        public void remove(String name) {
+            throw new IllegalStateException("read only");
         }
     }
 }

@@ -58,7 +58,7 @@ public class FirstClusterIT {
     @Test
     void theFirstClusterFinishesSetup() {
         try (RunningUi ui = RunningUi.start(temp.resolve("data"))) {
-            ClusterFixture.setUpThroughFirstAccount(ui, "{\"kind\":\"sqlite\"}");
+            ClusterFixture.setUpThroughFirstAccount(ui);
             JsonNode todo = expect(200, ui.get("/api/setup/first-cluster")).json();
             assertEquals("todo", todo.get("state").asString());
             assertTrue(todo.get("requires").asString().contains("--grant='*:all'"));
@@ -109,6 +109,34 @@ public class FirstClusterIT {
                     ui.bean(AuditService.class)
                             .find(AuditQuery.builder().action("setup.finish").build());
             assertEquals(1, finished.size());
+        }
+    }
+
+    @Test
+    void aRestartAfterSetupKeepsTheUsersTheClusterAndTheAdmin() {
+        Path data = temp.resolve("data");
+        long clusterId;
+
+        try (RunningUi ui = RunningUi.start(data)) {
+            clusterId = ClusterFixture.setUpThroughFirstCluster(ui, rrd);
+        }
+
+        try (RunningUi ui = RunningUi.start(data)) {
+            assertEquals("done", ui.get("/api/setup").json().get("mode").asString());
+            expect(
+                    200,
+                    ui.post(
+                            "/api/auth/login",
+                            "{\"userName\":\"root\",\"password\":\""
+                                    + ClusterFixture.PASSWORD
+                                    + "\"}"));
+            expect(200, ui.post("/api/session/unlock", UNLOCK));
+            expect(200, ui.get("/api/admin/settings"));
+            assertTrue(
+                    expect(200, ui.get("/api/clusters/" + clusterId + "/me"))
+                            .json()
+                            .get("admin")
+                            .asBoolean());
         }
     }
 

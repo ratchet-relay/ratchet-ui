@@ -1,6 +1,5 @@
 package com.ratchetrelay.ui;
 
-import com.ratchetrelay.ui.config.MasterKeyConfiguration;
 import com.ratchetrelay.ui.config.RatchetUiConfiguration;
 import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.core.env.Environment;
@@ -17,16 +16,5 @@ public final class TestProperties {
     public static RatchetUiConfiguration of(Environment environment) {
         return Binder.get(environment)
                 .bindOrCreate(RatchetUiConfiguration.PREFIX, RatchetUiConfiguration.class);
-    }
-
-    /**
-     * @param environment the environment
-     * @return the master key's source property
-     */
-    public static MasterKeyConfiguration masterKey(Environment environment) {
-        return Binder.get(environment)
-                .bindOrCreate(
-                        RatchetUiConfiguration.PREFIX + ".master-key",
-                        MasterKeyConfiguration.class);
     }
 }

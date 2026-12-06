@@ -30,9 +30,9 @@ The backend talks to Ratchet servers only through the Java SDK (`com.ratchetrela
 - A commit that only reformats goes in `.git-blame-ignore-revs` (its full hash, after the owner commits it).
 - Packages by layer under `com.ratchetrelay.ui` (`backend.md` section 2): `config` (`*Configuration`, and plumbing under its own names), `controller` (`*Controller`), `dto.<area>` (`*Request`/`*Response`), `model.<area>`, `exception`, `service` (`*Service`), `repository` (`*Repository`: the database and the SDK; called by services and by plumbing in `config`/`security`, never by controllers, DTOs or jobs), `security`, `event` (`*Event`), `job`, `crypto`, `mail`, `support`. Implementations go in `.impl` as `<Interface>Impl`. Ask the owner where any other kind of class goes.
 - Services are interfaces; values are final classes. Builders are nested final classes. The exceptions: REST request and response bodies, and `@ConfigurationProperties` classes, are records.
-- Properties only through `config.RatchetUiConfiguration` (`ratchet.ui.*`) and `config.MasterKeyConfiguration` (`ratchet.ui.master-key.source`): never `@Value` or `Environment`.
+- Properties only through `config.RatchetUiConfiguration` (`ratchet.ui.*`): never `@Value` or `Environment`.
 - Unchecked exceptions only.
-- Storage through JDBC (`JdbcClient`) and Flyway; no JPA. SQL must run on both SQLite and PostgreSQL; a database-specific migration only where unavoidable.
+- Storage through JDBC (`JdbcClient`) and Flyway; no JPA. PostgreSQL only (14 or later), from `RATCHET_UI_DB_*`; tests use an embedded PostgreSQL.
 - Secrets (keys, tokens, passwords, client secrets) never reach a log, an exception message, an audit record or a REST response. Tokens are stored only as hashes.
 - REST under `/api`, JSON, errors as RFC 9457 problem details.
 - Name no other messaging product anywhere in code, Javadoc, comments, POMs or commit messages.

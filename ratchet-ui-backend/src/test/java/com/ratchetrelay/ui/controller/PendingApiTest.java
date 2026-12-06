@@ -32,10 +32,10 @@ import org.junit.jupiter.api.io.TempDir;
 import tools.jackson.databind.JsonNode;
 
 /**
- * {@code GET /api/pending} through the whole app on SQLite: registrations for UI admins only, no
- * certificate expiry warnings (the UI is not where certificates are issued), and the per-session
- * marks of shrunk rights (set after a denial and at the recheck at unlock, kept while locked,
- * cleared by {@code /me}); never a cluster call.
+ * {@code GET /api/pending} through the whole app: registrations for UI admins only, no certificate
+ * expiry warnings (the UI is not where certificates are issued), and the per-session marks of
+ * shrunk rights (set after a denial and at the recheck at unlock, kept while locked, cleared by
+ * {@code /me}); never a cluster call.
  */
 public class PendingApiTest {
 

@@ -13,10 +13,7 @@ import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/**
- * The user and cluster tables on SQLite (the same checks run on PostgreSQL in {@link
- * PostgresSetupTest}).
- */
+/** The user and cluster tables keep their rules. */
 public class UserStorageTest {
 
     @TempDir Path temp;
@@ -24,7 +21,6 @@ public class UserStorageTest {
     @Test
     void theUserTablesKeepTheirRules() {
         try (RunningUi ui = RunningUi.start(temp.resolve("data"))) {
-            assertFalse(ui.bean(UserRepository.class).any(), "no database yet");
             ui.setupThroughMasterKey();
             assertFalse(ui.bean(UserRepository.class).any());
             UserStorageChecks.run(ui.bean(UserRepository.class));

@@ -5,9 +5,9 @@ public enum SetupStep {
 
     /** Step 2: the public URL of the UI. */
     PUBLIC_URL(2),
-    /** Step 3: SQLite or PostgreSQL. */
+    /** Step 3: the PostgreSQL database, from the environment; shown, never set here. */
     DATABASE(3),
-    /** Step 4: where the master key comes from. */
+    /** Step 4: the master key, from the environment; bound once a kept copy is confirmed. */
     MASTER_KEY(4),
     /** Step 5: the login methods. */
     LOGIN_METHODS(5),

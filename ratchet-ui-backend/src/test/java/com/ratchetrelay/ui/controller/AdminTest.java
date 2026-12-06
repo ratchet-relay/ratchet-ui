@@ -30,10 +30,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import tools.jackson.databind.JsonNode;
 
-/**
- * The admin API (registrations, users, passwords, login methods, domains, settings); whole app on
- * SQLite.
- */
+/** The admin API (registrations, users, passwords, login methods, domains, settings); whole app. */
 public class AdminTest {
 
     private static final String PASSWORD = "correct horse battery";

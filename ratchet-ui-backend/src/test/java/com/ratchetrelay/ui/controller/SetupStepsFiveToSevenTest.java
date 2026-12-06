@@ -15,7 +15,6 @@ import com.ratchetrelay.ui.service.AuditService;
 import com.ratchetrelay.ui.service.LoginMethodService;
 import java.nio.file.Path;
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -28,7 +27,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import tools.jackson.databind.JsonNode;
 
-/** Wizard steps 5 to 7 and the audit log, against the whole application on SQLite. */
+/** Wizard steps 5 to 7 and the audit log, against the whole application. */
 public class SetupStepsFiveToSevenTest {
 
     private static final String SECRET = "very-secret-client-secret-0123";
@@ -56,8 +55,7 @@ public class SetupStepsFiveToSevenTest {
                     reason(ui.post("/api/setup/login-methods", oidc("corp", SECRET))),
                     "master key first");
             expect(200, ui.put("/api/setup/public-url", "{\"url\":\"https://ui.example.com\"}"));
-            expect(200, ui.put("/api/setup/database", "{\"kind\":\"sqlite\"}"));
-            expect(200, ui.put("/api/setup/master-key", "{\"source\":\"file\"}"));
+            expect(200, ui.put("/api/setup/master-key", "{\"keyStored\":true}"));
             assertEquals(
                     409,
                     ui.put("/api/setup/registration", "{\"mode\":\"open\"}").status(),
@@ -277,9 +275,7 @@ public class SetupStepsFiveToSevenTest {
         }
 
         // On disk: sealed, never the secret.
-        try (Connection c =
-                        DriverManager.getConnection(
-                                "jdbc:sqlite:" + data.resolve("ratchet-ui.db"));
+        try (Connection c = RunningUi.connect(data);
                 Statement s = c.createStatement();
                 ResultSet rs =
                         s.executeQuery(
@@ -383,14 +379,13 @@ public class SetupStepsFiveToSevenTest {
                             "setup.session:failed",
                             "setup.session:ok",
                             "setup.public-url:ok",
-                            "setup.database:ok",
                             "setup.master-key:ok",
                             "login-method.create:ok",
                             "login-method.update:ok",
                             "settings.registration:ok",
                             "settings.recovery:ok"),
                     actions);
-            AuditEvent update = events.get(6);
+            AuditEvent update = events.get(5);
             assertEquals("corp", update.target().orElseThrow());
             assertEquals("client-secret", update.details().get("changed"));
             assertEquals("https://ui.example.com", events.get(2).details().get("url"));

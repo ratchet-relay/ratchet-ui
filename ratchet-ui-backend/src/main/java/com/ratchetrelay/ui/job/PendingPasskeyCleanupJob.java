@@ -1,6 +1,5 @@
 package com.ratchetrelay.ui.job;
 
-import com.ratchetrelay.ui.config.Database;
 import com.ratchetrelay.ui.service.SetupService;
 import com.ratchetrelay.ui.service.UnlockMethodService;
 import java.time.Clock;
@@ -19,21 +18,18 @@ public final class PendingPasskeyCleanupJob {
     private static final Logger LOG = LoggerFactory.getLogger(PendingPasskeyCleanupJob.class);
 
     private final UnlockMethodService methods;
-    private final Database database;
     private final SetupService setup;
     private final Clock clock;
 
-    public PendingPasskeyCleanupJob(
-            UnlockMethodService methods, Database database, SetupService setup, Clock clock) {
+    public PendingPasskeyCleanupJob(UnlockMethodService methods, SetupService setup, Clock clock) {
         this.methods = methods;
-        this.database = database;
         this.setup = setup;
         this.clock = clock;
     }
 
     @Scheduled(initialDelay = 3, fixedDelay = 24 * 60, timeUnit = TimeUnit.MINUTES)
     void run() {
-        if (!database.isOpen() || !setup.isDone()) {
+        if (!setup.isDone()) {
             return;
         }
 

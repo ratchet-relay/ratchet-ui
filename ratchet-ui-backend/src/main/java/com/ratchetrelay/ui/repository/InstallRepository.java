@@ -10,7 +10,7 @@ public interface InstallRepository {
     /**
      * Reads the row.
      *
-     * @return the row, empty before setup step 3 completed
+     * @return the row, empty only before the first start made it
      */
     Optional<Install> find();
 
@@ -22,6 +22,13 @@ public interface InstallRepository {
      * @return the row (the existing one when there was one)
      */
     Install createIfMissing(String stepDone, Instant createdAt);
+
+    /**
+     * Stores the public URL (wizard step 2).
+     *
+     * @param publicUrl the URL
+     */
+    void publicUrl(String publicUrl);
 
     /**
      * Records a step done.

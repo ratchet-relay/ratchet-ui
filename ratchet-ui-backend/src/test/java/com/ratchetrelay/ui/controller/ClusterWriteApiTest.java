@@ -35,11 +35,11 @@ import org.junit.jupiter.api.io.TempDir;
 import tools.jackson.databind.JsonNode;
 
 /**
- * The cluster API's writes through the whole app on SQLite, with a {@link FakeCluster} in place of
- * the SDK: every write path, the guards (versions at the backend's own read with no write called,
- * {@code confirm-reduction}, {@code ?confirm=}), the out-of-scope row of a topic admin's denial,
- * 202 for a wait that ran out, the audit rows of each outcome (none for dry runs and for refusals
- * before a call), and no message value in the log, the audit table or a problem.
+ * The cluster API's writes through the whole app, with a {@link FakeCluster} in place of the SDK:
+ * every write path, the guards (versions at the backend's own read with no write called, {@code
+ * confirm-reduction}, {@code ?confirm=}), the out-of-scope row of a topic admin's denial, 202 for a
+ * wait that ran out, the audit rows of each outcome (none for dry runs and for refusals before a
+ * call), and no message value in the log, the audit table or a problem.
  */
 public class ClusterWriteApiTest {
 

@@ -7,8 +7,7 @@ import java.util.List;
 
 /**
  * The audit log (a table). An event recorded inside {@code Database#inTransaction} commits or rolls
- * back with the change it describes. Before the database exists (setup steps 1 and 2), events wait
- * in memory and are written when it opens.
+ * back with the change it describes.
  */
 public interface AuditService {
 
@@ -23,7 +22,7 @@ public interface AuditService {
      * Reads events, newest first.
      *
      * @param query which
-     * @return the events; empty before the database exists
+     * @return the events
      */
     List<AuditEvent> find(AuditQuery query);
 
@@ -31,7 +30,7 @@ public interface AuditService {
      * Deletes events older than a time (the retention job).
      *
      * @param cut events before this time go
-     * @return how many went; 0 before the database exists
+     * @return how many went
      */
     int deleteBefore(Instant cut);
 }

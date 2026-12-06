@@ -72,14 +72,12 @@ public final class RegistrationSettingServiceImpl implements RegistrationSetting
         RegistrationMode mode = presetMode;
         AllowedDomains domains = presetDomains;
 
-        if (database.isOpen()) {
-            if (mode == null) {
-                mode = settings.get(MODE).map(RegistrationMode::fromId).orElse(null);
-            }
+        if (mode == null) {
+            mode = settings.get(MODE).map(RegistrationMode::fromId).orElse(null);
+        }
 
-            if (domains == null) {
-                domains = settings.get(DOMAINS).map(AllowedDomains::parse).orElse(null);
-            }
+        if (domains == null) {
+            domains = settings.get(DOMAINS).map(AllowedDomains::parse).orElse(null);
         }
 
         return new Registration(

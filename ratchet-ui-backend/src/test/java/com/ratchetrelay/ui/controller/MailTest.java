@@ -31,7 +31,7 @@ import tools.jackson.databind.JsonNode;
 /**
  * Mail (U2d): wizard step 8 and the admin API (settings count once their check code comes back),
  * local accounts' addresses confirmed by link, password reset by mail, and what happens without
- * mail. Whole app on SQLite against an SMTP server in the test JVM.
+ * mail. Whole app against an SMTP server in the test JVM.
  */
 public class MailTest {
 

@@ -1,51 +1,81 @@
 package com.ratchetrelay.ui.crypto;
 
-import com.ratchetrelay.ui.config.BootstrapSettings;
+import com.ratchetrelay.ui.config.RatchetUiConfiguration;
 import com.ratchetrelay.ui.exception.CryptoException;
-import java.util.Optional;
+import com.ratchetrelay.ui.support.SecretReference;
 
 /**
- * The master key from the property {@code ratchet.ui.master-key} or the environment variable {@code
- * RATCHET_UI_MASTER_KEY} (base64 of 32 bytes). The production choice, with a secret manager filling
- * the variable.
+ * The master key from the environment variable {@code RATCHET_UI_MASTER_KEY} (or the property
+ * {@code ratchet.ui.master-key}): base64 of 32 bytes, or {@code file:} and an absolute path to a
+ * file holding that (see {@link SecretReference} for the checks of the file). Both are production
+ * forms. Base64 never holds {@code :}, so the two cannot be confused.
  */
 public final class EnvironmentMasterKeySource implements MasterKeySource {
 
-    /** The kind name. */
-    public static final String KIND = "environment";
+    /** The variable, as messages name it. */
+    public static final String VARIABLE = "RATCHET_UI_MASTER_KEY";
 
-    private final BootstrapSettings settings;
+    private final RatchetUiConfiguration ui;
 
     /**
-     * @param settings the bootstrap values (the key is read as a preset only, never from the file)
+     * @param ui the properties
      */
-    public EnvironmentMasterKeySource(BootstrapSettings settings) {
-        this.settings = settings;
+    public EnvironmentMasterKeySource(RatchetUiConfiguration ui) {
+        this.ui = ui;
     }
 
     @Override
-    public String kind() {
-        return KIND;
-    }
+    public String describe() {
+        String given = given();
 
-    @Override
-    public boolean isAvailable() {
-        return settings.preset(BootstrapSettings.MASTER_KEY).isPresent();
+        if (given == null) {
+            return "nothing: " + VARIABLE + " is not set";
+        }
+
+        if (SecretReference.isFile(given)) {
+            try {
+                return "the file " + SecretReference.path(VARIABLE, given);
+            } catch (IllegalStateException e) {
+                return "a file reference that is not valid";
+            }
+        }
+
+        return "the variable " + VARIABLE;
     }
 
     @Override
     public MasterKey load() {
-        Optional<String> text = settings.preset(BootstrapSettings.MASTER_KEY);
+        String given = given();
 
-        if (text.isEmpty()) {
+        if (given == null) {
             throw new CryptoException(
-                    "RATCHET_UI_MASTER_KEY (or ratchet.ui.master-key) is not set");
+                    VARIABLE
+                            + " (or ratchet.ui.master-key) is not set: base64 of 32 random bytes"
+                            + " (openssl rand -base64 32), or file:/absolute/path to a file"
+                            + " holding that");
+        }
+
+        String text;
+
+        try {
+            text = SecretReference.resolve(VARIABLE, given);
+        } catch (IllegalStateException e) {
+            throw new CryptoException(e.getMessage(), e);
         }
 
         try {
-            return MasterKey.fromBase64(text.get());
+            return MasterKey.fromBase64(text);
         } catch (CryptoException e) {
-            throw new CryptoException("RATCHET_UI_MASTER_KEY: " + e.getMessage());
+            throw new CryptoException(
+                    VARIABLE
+                            + (SecretReference.isFile(given) ? " (its file)" : "")
+                            + ": "
+                            + e.getMessage());
         }
+    }
+
+    private String given() {
+        String value = ui.masterKey();
+        return value == null || value.isBlank() ? null : value.strip();
     }
 }

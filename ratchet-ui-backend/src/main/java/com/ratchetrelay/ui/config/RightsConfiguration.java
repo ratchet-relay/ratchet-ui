@@ -62,11 +62,8 @@ public class RightsConfiguration {
     /** The real check of UI admins (it replaced the U2 placeholder that named nobody). */
     @Bean
     UiAdminServiceImpl uiAdmins(
-            Database database,
-            UserCertRepository certificates,
-            AccessSettingService settings,
-            Clock clock) {
-        return new UiAdminServiceImpl(database, certificates, settings, clock);
+            UserCertRepository certificates, AccessSettingService settings, Clock clock) {
+        return new UiAdminServiceImpl(certificates, settings, clock);
     }
 
     /** Runs at every unlock; the unlock waits for it 10 s at most. */

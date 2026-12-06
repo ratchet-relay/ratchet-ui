@@ -57,13 +57,11 @@ public final class AccessSettingServiceImpl implements AccessSettingService {
     public AccessTimes current() {
         AccessTimes.Builder b = AccessTimes.builder();
 
-        if (database.isOpen()) {
-            for (AccessSetting s : AccessSetting.values()) {
-                Optional<String> stored = settings.get(s.key());
+        for (AccessSetting s : AccessSetting.values()) {
+            Optional<String> stored = settings.get(s.key());
 
-                if (stored.isPresent()) {
-                    b.set(s, parse(s, stored.get(), "stored setting " + s.key()));
-                }
+            if (stored.isPresent()) {
+                b.set(s, parse(s, stored.get(), "stored setting " + s.key()));
             }
         }
 

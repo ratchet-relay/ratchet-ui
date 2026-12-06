@@ -26,10 +26,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import tools.jackson.databind.JsonNode;
 
-/**
- * Reading the audit log (admins: all; users: their own) and the retention delete; whole app on
- * SQLite.
- */
+/** Reading the audit log (admins: all; users: their own) and the retention delete; whole app. */
 public class AuditApiTest {
 
     @TempDir Path temp;

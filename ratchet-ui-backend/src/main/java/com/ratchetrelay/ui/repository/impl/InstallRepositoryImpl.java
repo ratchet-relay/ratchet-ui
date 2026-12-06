@@ -13,7 +13,7 @@ public final class InstallRepositoryImpl implements InstallRepository {
     private final Database database;
 
     /**
-     * @param database the database (opened later than this repository is made)
+     * @param database the database
      */
     public InstallRepositoryImpl(Database database) {
         this.database = database;
@@ -23,12 +23,14 @@ public final class InstallRepositoryImpl implements InstallRepository {
     public Optional<Install> find() {
         return database.jdbc()
                 .sql(
-                        "SELECT state, step_done, created_at, master_key_id, key_check FROM install WHERE id = 1")
+                        "SELECT state, step_done, created_at, public_url, master_key_id, key_check "
+                                + "FROM install WHERE id = 1")
                 .query((rs, row) ->
                         new Install(
                                 InstallState.valueOf(rs.getString("state")),
                                 rs.getString("step_done"),
                                 Instant.ofEpochMilli(rs.getLong("created_at")),
+                                rs.getString("public_url"),
                                 rs.getString("master_key_id"),
                                 rs.getString("key_check")))
                 .optional();
@@ -50,6 +52,14 @@ public final class InstallRepositoryImpl implements InstallRepository {
                 .param("created", createdAt.toEpochMilli())
                 .update();
         return find().orElseThrow();
+    }
+
+    @Override
+    public void publicUrl(String publicUrl) {
+        database.jdbc()
+                .sql("UPDATE install SET public_url = :url WHERE id = 1")
+                .param("url", publicUrl)
+                .update();
     }
 
     @Override

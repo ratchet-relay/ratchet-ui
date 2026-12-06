@@ -1,6 +1,5 @@
 package com.ratchetrelay.ui.job;
 
-import com.ratchetrelay.ui.config.Database;
 import com.ratchetrelay.ui.service.EmailAddressService;
 import com.ratchetrelay.ui.service.SetupService;
 import java.time.Clock;
@@ -17,21 +16,18 @@ public final class EmailTokenCleanupJob {
     private static final Logger LOG = LoggerFactory.getLogger(EmailTokenCleanupJob.class);
 
     private final EmailAddressService emails;
-    private final Database database;
     private final SetupService setup;
     private final Clock clock;
 
-    public EmailTokenCleanupJob(
-            EmailAddressService emails, Database database, SetupService setup, Clock clock) {
+    public EmailTokenCleanupJob(EmailAddressService emails, SetupService setup, Clock clock) {
         this.emails = emails;
-        this.database = database;
         this.setup = setup;
         this.clock = clock;
     }
 
     @Scheduled(initialDelay = 2, fixedDelay = 24 * 60, timeUnit = TimeUnit.MINUTES)
     void run() {
-        if (!database.isOpen() || !setup.isDone()) {
+        if (!setup.isDone()) {
             return;
         }
 

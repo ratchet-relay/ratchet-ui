@@ -1,8 +1,7 @@
 package com.ratchetrelay.ui.config;
 
-import com.ratchetrelay.ui.crypto.EnvironmentMasterKeySource;
-import com.ratchetrelay.ui.crypto.FileMasterKeySource;
 import com.ratchetrelay.ui.crypto.Keyring;
+import com.ratchetrelay.ui.crypto.MasterKeySource;
 import com.ratchetrelay.ui.repository.InstallRepository;
 import com.ratchetrelay.ui.repository.SettingRepository;
 import com.ratchetrelay.ui.repository.UnlockMethodRepository;
@@ -14,7 +13,6 @@ import com.ratchetrelay.ui.service.RecoverySettingService;
 import com.ratchetrelay.ui.service.RegistrationSettingService;
 import com.ratchetrelay.ui.service.impl.RecoverySettingServiceImpl;
 import com.ratchetrelay.ui.service.impl.SetupServiceImpl;
-import com.ratchetrelay.ui.support.DataDirectory;
 import java.security.SecureRandom;
 import java.time.Clock;
 import org.springframework.context.annotation.Bean;
@@ -26,13 +24,11 @@ public class SetupConfiguration {
 
     @Bean
     SetupServiceImpl setupService(
-            BootstrapSettings settings,
-            DataDirectory dataDirectory,
+            RatchetUiConfiguration ui,
             Database database,
             InstallRepository installs,
             Keyring keyring,
-            EnvironmentMasterKeySource environmentKey,
-            FileMasterKeySource fileKey,
+            MasterKeySource masterKeySource,
             Clock clock,
             SecureRandom random,
             LoginMethodService loginMethods,
@@ -43,13 +39,11 @@ public class SetupConfiguration {
             MailSettingService mail,
             UnlockMethodRepository unlockMethods) {
         return new SetupServiceImpl(
-                settings,
-                dataDirectory,
+                ui,
                 database,
                 installs,
                 keyring,
-                environmentKey,
-                fileKey,
+                masterKeySource,
                 clock,
                 random,
                 loginMethods,

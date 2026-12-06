@@ -26,7 +26,7 @@ public final class AuditRepositoryImpl implements AuditRepository {
     private final Database database;
 
     /**
-     * @param database the database (opened later than this repository is made)
+     * @param database the database
      */
     public AuditRepositoryImpl(Database database) {
         this.database = database;

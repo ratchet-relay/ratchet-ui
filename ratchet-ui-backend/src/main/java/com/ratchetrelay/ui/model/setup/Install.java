@@ -9,6 +9,7 @@ public final class Install {
     private final InstallState state;
     private final String stepDone;
     private final Instant createdAt;
+    private final String publicUrl;
     private final String masterKeyId;
     private final String keyCheck;
 
@@ -16,6 +17,7 @@ public final class Install {
      * @param state the state
      * @param stepDone the last setup step done (a {@code SetupStep} name)
      * @param createdAt when the row was made
+     * @param publicUrl the public URL of wizard step 2, null before it
      * @param masterKeyId the id of the master key, null before step 4
      * @param keyCheck the sealed key check value (base64), null before step 4
      */
@@ -23,11 +25,13 @@ public final class Install {
             InstallState state,
             String stepDone,
             Instant createdAt,
+            String publicUrl,
             String masterKeyId,
             String keyCheck) {
         this.state = state;
         this.stepDone = stepDone;
         this.createdAt = createdAt;
+        this.publicUrl = publicUrl;
         this.masterKeyId = masterKeyId;
         this.keyCheck = keyCheck;
     }
@@ -54,6 +58,13 @@ public final class Install {
     }
 
     /**
+     * @return the public URL stored by step 2, empty before it
+     */
+    public Optional<String> publicUrl() {
+        return Optional.ofNullable(publicUrl);
+    }
+
+    /**
      * @return the master key id, empty before step 4
      */
     public Optional<String> masterKeyId() {
@@ -75,6 +86,8 @@ public final class Install {
                 + stepDone
                 + ", createdAt="
                 + createdAt
+                + ", publicUrl="
+                + publicUrl
                 + ", masterKeyId="
                 + masterKeyId
                 + "}";

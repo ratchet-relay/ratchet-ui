@@ -18,7 +18,6 @@ import com.ratchetrelay.ui.service.AuditService;
 import com.ratchetrelay.ui.service.LoginMethodService;
 import java.nio.file.Path;
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -30,10 +29,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import tools.jackson.databind.JsonNode;
 
-/**
- * Local accounts: wizard step 9, registration, sign-in, the limiter, the audit log; whole app on
- * SQLite.
- */
+/** Local accounts: wizard step 9, registration, sign-in, the limiter, the audit log; whole app. */
 public class LocalAccountsTest {
 
     private static final String PASSWORD = "correct horse battery";
@@ -153,9 +149,7 @@ public class LocalAccountsTest {
             assertTrue(again.get("setup").asBoolean());
         }
 
-        try (Connection c =
-                        DriverManager.getConnection(
-                                "jdbc:sqlite:" + data.resolve("ratchet-ui.db"));
+        try (Connection c = RunningUi.connect(data);
                 Statement s = c.createStatement();
                 ResultSet rs = s.executeQuery("SELECT password_hash FROM local_credential")) {
             assertTrue(rs.next());

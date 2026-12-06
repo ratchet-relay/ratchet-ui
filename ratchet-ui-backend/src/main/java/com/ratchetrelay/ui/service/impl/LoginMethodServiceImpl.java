@@ -71,11 +71,9 @@ public final class LoginMethodServiceImpl implements LoginMethodService {
     public List<LoginMethod> list() {
         List<LoginMethod> out = new ArrayList<>(presets.methods().values());
 
-        if (database.isOpen()) {
-            for (LoginMethod m : methods.list()) {
-                if (!presets.methods().containsKey(m.slug())) {
-                    out.add(m);
-                }
+        for (LoginMethod m : methods.list()) {
+            if (!presets.methods().containsKey(m.slug())) {
+                out.add(m);
             }
         }
 
@@ -299,10 +297,6 @@ public final class LoginMethodServiceImpl implements LoginMethodService {
             return presets.secret(slug);
         }
 
-        if (!database.isOpen()) {
-            return Optional.empty();
-        }
-
         Optional<String> sealed = methods.sealedSecret(slug);
         return sealed.map(v ->
                 new String(
@@ -311,7 +305,7 @@ public final class LoginMethodServiceImpl implements LoginMethodService {
     }
 
     private Optional<LoginMethod> stored(String slug) {
-        if (!database.isOpen() || presets.methods().containsKey(slug)) {
+        if (presets.methods().containsKey(slug)) {
             return Optional.empty();
         }
 

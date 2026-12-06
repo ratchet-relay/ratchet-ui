@@ -5,10 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.ratchetrelay.ui.TestProperties;
-import com.ratchetrelay.ui.config.Database;
 import com.ratchetrelay.ui.event.AdminProofChangedEvent;
 import com.ratchetrelay.ui.event.CertificateChangedEvent;
 import com.ratchetrelay.ui.event.ClusterChangedEvent;
+import com.ratchetrelay.ui.repository.SettingRepository;
 import com.ratchetrelay.ui.repository.UserCertRepository;
 import java.lang.reflect.Proxy;
 import java.time.Clock;
@@ -18,6 +18,7 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.env.MockEnvironment;
 
@@ -26,7 +27,6 @@ public class UiAdminServiceImplTest {
 
     private final MovingClock clock = new MovingClock();
     private final List<Instant> asked = new ArrayList<>();
-    private boolean open = true;
     private Instant proofAt = clock.instant();
     private Instant notAfter = clock.instant().plus(Duration.ofDays(30));
 
@@ -75,26 +75,7 @@ public class UiAdminServiceImplTest {
         assertEquals(0, admins.size(), "every user");
     }
 
-    @Test
-    void nobodyBeforeTheDatabaseIsOpen() {
-        open = false;
-        assertFalse(admins(new MockEnvironment()).isAdmin(1));
-        assertEquals(0, asked.size());
-    }
-
     private UiAdminServiceImpl admins(MockEnvironment environment) {
-        Database database =
-                (Database)
-                        Proxy.newProxyInstance(
-                                getClass().getClassLoader(),
-                                new Class<?>[] {Database.class},
-                                (proxy, method, args) -> {
-                                    if (method.getName().equals("isOpen")) {
-                                        return open;
-                                    }
-
-                                    throw new UnsupportedOperationException(method.getName());
-                                });
         UserCertRepository certificates =
                 (UserCertRepository)
                         Proxy.newProxyInstance(
@@ -110,16 +91,22 @@ public class UiAdminServiceImplTest {
                                     asked.add(since);
                                     return !proofAt.isBefore(since) && notAfter.isAfter(now);
                                 });
-        // The settings' database is closed, so they give the defaults or the presets.
-        Database closed =
-                (Database)
+        // Nothing stored, so the settings give the defaults or the presets.
+        SettingRepository nothing =
+                (SettingRepository)
                         Proxy.newProxyInstance(
                                 getClass().getClassLoader(),
-                                new Class<?>[] {Database.class},
-                                (proxy, method, args) -> false);
+                                new Class<?>[] {SettingRepository.class},
+                                (proxy, method, args) -> {
+                                    if (method.getName().equals("get")) {
+                                        return Optional.empty();
+                                    }
+
+                                    throw new UnsupportedOperationException(method.getName());
+                                });
         AccessSettingServiceImpl settings =
-                new AccessSettingServiceImpl(TestProperties.of(environment), closed, null, null);
-        return new UiAdminServiceImpl(database, certificates, settings, clock);
+                new AccessSettingServiceImpl(TestProperties.of(environment), null, nothing, null);
+        return new UiAdminServiceImpl(certificates, settings, clock);
     }
 
     /** A clock the test moves. */

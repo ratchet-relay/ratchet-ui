@@ -29,7 +29,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import tools.jackson.databind.JsonNode;
 
-/** Sign-in through OIDC and GitHub over real redirects, against the whole application on SQLite. */
+/** Sign-in through OIDC and GitHub over real redirects, against the whole application. */
 public class SignInTest {
 
     @TempDir Path temp;

@@ -30,9 +30,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * Clusters and certificates through the REST API without a server (whole app on SQLite): who may
- * add, the locked session, the checks, a cluster that cannot be reached, and the last unlock method
- * kept while a key is stored. The flows against a real server are in {@code ClusterIT}.
+ * Clusters and certificates through the REST API without a server (whole app): who may add, the
+ * locked session, the checks, a cluster that cannot be reached, and the last unlock method kept
+ * while a key is stored. The flows against a real server are in {@code ClusterIT}.
  */
 public class ClusterApiTest {
 

@@ -114,10 +114,6 @@ public final class MailSettingServiceImpl implements MailSettingService {
             return Optional.of(presetEnabled);
         }
 
-        if (!database.isOpen()) {
-            return Optional.empty();
-        }
-
         return settings.get(ENABLED).map(Boolean::valueOf);
     }
 
@@ -130,10 +126,6 @@ public final class MailSettingServiceImpl implements MailSettingService {
     public Optional<SmtpSettings> stored() {
         if (preset) {
             return Optional.ofNullable(presetSettings);
-        }
-
-        if (!database.isOpen()) {
-            return Optional.empty();
         }
 
         Map<String, String> all = settings.all();

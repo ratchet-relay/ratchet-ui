@@ -21,7 +21,7 @@ public interface AuditRetentionService {
     /**
      * Days kept.
      *
-     * @return the days; {@link #DEFAULT_DAYS} when not set or before the database exists
+     * @return the days; {@link #DEFAULT_DAYS} when not set
      */
     int days();
 
@@ -37,7 +37,7 @@ public interface AuditRetentionService {
      * Deletes the events older than the days kept, and records {@code audit.retention} when any
      * went.
      *
-     * @return how many went; 0 before the database exists
+     * @return how many went
      */
     int deleteExpired();
 }

@@ -100,8 +100,8 @@ public class UserConfiguration {
 
     @Bean
     EmailTokenCleanupJob emailTokenCleanup(
-            EmailAddressService emails, Database database, SetupService setup, Clock clock) {
-        return new EmailTokenCleanupJob(emails, database, setup, clock);
+            EmailAddressService emails, SetupService setup, Clock clock) {
+        return new EmailTokenCleanupJob(emails, setup, clock);
     }
 
     @Bean
@@ -169,8 +169,8 @@ public class UserConfiguration {
 
     @Bean
     PendingPasskeyCleanupJob pendingPasskeyCleanup(
-            UnlockMethodService methods, Database database, SetupService setup, Clock clock) {
-        return new PendingPasskeyCleanupJob(methods, database, setup, clock);
+            UnlockMethodService methods, SetupService setup, Clock clock) {
+        return new PendingPasskeyCleanupJob(methods, setup, clock);
     }
 
     @Bean

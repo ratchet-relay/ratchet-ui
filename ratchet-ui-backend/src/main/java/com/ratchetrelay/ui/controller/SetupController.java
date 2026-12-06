@@ -6,11 +6,11 @@ import com.ratchetrelay.ui.dto.auth.LoginMethodTestResponse;
 import com.ratchetrelay.ui.dto.cluster.ClusterRequest;
 import com.ratchetrelay.ui.dto.mail.SmtpRequest;
 import com.ratchetrelay.ui.dto.mail.SmtpResponse;
-import com.ratchetrelay.ui.dto.setup.DatabaseProbeResponse;
-import com.ratchetrelay.ui.dto.setup.DatabaseRequest;
+import com.ratchetrelay.ui.dto.setup.DatabaseResponse;
 import com.ratchetrelay.ui.dto.setup.FirstAccountRequest;
 import com.ratchetrelay.ui.dto.setup.FirstClusterResponse;
 import com.ratchetrelay.ui.dto.setup.MasterKeyRequest;
+import com.ratchetrelay.ui.dto.setup.MasterKeyResponse;
 import com.ratchetrelay.ui.dto.setup.PublicUrlRequest;
 import com.ratchetrelay.ui.dto.setup.PublicUrlResponse;
 import com.ratchetrelay.ui.dto.setup.RecoveryRequest;
@@ -25,9 +25,6 @@ import com.ratchetrelay.ui.model.auth.LoginMethod;
 import com.ratchetrelay.ui.model.auth.LoginMethodChange;
 import com.ratchetrelay.ui.model.auth.LoginMethodKind;
 import com.ratchetrelay.ui.model.auth.SignInMode;
-import com.ratchetrelay.ui.model.setup.DatabaseConfig;
-import com.ratchetrelay.ui.model.setup.DatabaseKind;
-import com.ratchetrelay.ui.model.setup.MasterKeyChoice;
 import com.ratchetrelay.ui.model.setup.PublicUrl;
 import com.ratchetrelay.ui.model.setup.SetupStep;
 import com.ratchetrelay.ui.model.setup.StepState;
@@ -173,28 +170,22 @@ public class SetupController {
         return PublicUrlResponse.of(setup.setPublicUrl(body.url()));
     }
 
-    /** Step 3, test only. */
-    @PostMapping("/database/test")
-    DatabaseProbeResponse testDatabase(@RequestBody DatabaseRequest body) {
-        return DatabaseProbeResponse.of(setup.testDatabase(config(body)));
+    /** Step 3: the database the start opened (from RATCHET_UI_DB_*). */
+    @GetMapping("/database")
+    DatabaseResponse database() {
+        return DatabaseResponse.of(setup.database());
     }
 
-    /** Step 3. */
-    @PutMapping("/database")
-    SetupResponse setDatabase(@RequestBody DatabaseRequest body) {
-        setup.setDatabase(config(body));
-        return SetupResponse.of(setup.status());
+    /** Step 4, read: the key id, its source and the warning about losing it. */
+    @GetMapping("/master-key")
+    MasterKeyResponse masterKey() {
+        return MasterKeyResponse.of(setup.masterKey());
     }
 
-    /** Step 4. */
+    /** Step 4: the installer confirms a copy of the master key is kept; the key is then bound. */
     @PutMapping("/master-key")
-    SetupResponse setMasterKey(@RequestBody MasterKeyRequest body) {
-        if (body.source() == null) {
-            throw new SetupException(
-                    SetupException.Reason.INVALID, "source is needed: environment or file");
-        }
-
-        setup.setMasterKey(MasterKeyChoice.fromId(body.source()));
+    SetupResponse confirmMasterKey(@RequestBody MasterKeyRequest body) {
+        setup.confirmMasterKey(Boolean.TRUE.equals(body.keyStored()));
         return SetupResponse.of(setup.status());
     }
 
@@ -404,22 +395,6 @@ public class SetupController {
             return LoginMethodKind.fromId(id);
         } catch (IllegalArgumentException e) {
             throw new RefusedException(RefusedException.Reason.INVALID, e.getMessage());
-        }
-    }
-
-    private DatabaseConfig config(DatabaseRequest body) {
-        if (body.kind() == null) {
-            throw new SetupException(
-                    SetupException.Reason.INVALID, "kind is needed: sqlite or postgresql");
-        }
-
-        try {
-            DatabaseKind kind = DatabaseKind.fromId(body.kind());
-            return kind == DatabaseKind.SQLITE
-                    ? setup.sqliteInDataDirectory()
-                    : DatabaseConfig.postgresql(body.url(), body.username(), body.password());
-        } catch (IllegalArgumentException e) {
-            throw new SetupException(SetupException.Reason.INVALID, e.getMessage());
         }
     }
 

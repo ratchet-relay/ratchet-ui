@@ -31,7 +31,7 @@ public final class UserRepositoryImpl implements UserRepository {
     private final Database database;
 
     /**
-     * @param database the database (opened later than this repository is made)
+     * @param database the database
      */
     public UserRepositoryImpl(Database database) {
         this.database = database;
@@ -39,12 +39,11 @@ public final class UserRepositoryImpl implements UserRepository {
 
     @Override
     public boolean any() {
-        return database.isOpen()
-                && database.jdbc()
-                        .sql("SELECT id FROM app_user LIMIT 1")
-                        .query(Long.class)
-                        .optional()
-                        .isPresent();
+        return database.jdbc()
+                .sql("SELECT id FROM app_user LIMIT 1")
+                .query(Long.class)
+                .optional()
+                .isPresent();
     }
 
     @Override
@@ -185,7 +184,6 @@ public final class UserRepositoryImpl implements UserRepository {
     @Override
     public AppUser create(
             String displayName, String email, boolean emailVerified, UserState state, Instant at) {
-        // RETURNING runs on SQLite (3.35+) and PostgreSQL alike.
         long id =
                 database.jdbc()
                         .sql(
@@ -311,8 +309,7 @@ public final class UserRepositoryImpl implements UserRepository {
     @Override
     public boolean deletePending(long id) {
         // One statement, so a user approved meanwhile is not deleted. Logins and the local account
-        // go by
-        // ON DELETE CASCADE (foreign keys are on for SQLite connections too, see DatabaseImpl).
+        // go by ON DELETE CASCADE.
         return database.jdbc()
                         .sql("DELETE FROM app_user WHERE id = :id AND state = :pending")
                         .param("id", id)

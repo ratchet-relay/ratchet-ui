@@ -19,8 +19,8 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 public class AuditConfiguration {
 
     @Bean
-    AuditService auditLog(Database database, AuditRepository events, Clock clock) {
-        return new AuditServiceImpl(database, events, clock);
+    AuditService auditLog(AuditRepository events, Clock clock) {
+        return new AuditServiceImpl(events, clock);
     }
 
     @Bean

@@ -40,7 +40,7 @@ public final class ClusterFixture {
      * @return root's user id
      */
     public static long setUp(RunningUi ui) {
-        long root = setUpThroughFirstAccount(ui, "{\"kind\":\"sqlite\"}");
+        long root = setUpThroughFirstAccount(ui);
         ui.bean(Database.class)
                 .jdbc()
                 .sql("UPDATE install SET state = 'DONE' WHERE id = 1")
@@ -50,18 +50,14 @@ public final class ClusterFixture {
 
     /**
      * Steps 2 to 9 from the default browser's setup session: the public URL is the UI's own
-     * address, the database as given, the master key file, local accounts, open registration, no
-     * recovery clearing, mail off, {@code root} with a passphrase (signed in and unlocked).
+     * address, the master key's copy confirmed, local accounts, open registration, no recovery
+     * clearing, mail off, {@code root} with a passphrase (signed in and unlocked).
      *
      * @param ui the UI
-     * @param database the body of {@code PUT /api/setup/database}
      * @return root's user id
      */
-    public static long setUpThroughFirstAccount(RunningUi ui, String database) {
-        ui.openSetupSession();
-        expect(200, ui.put("/api/setup/public-url", "{\"url\":\"" + ui.baseUrl() + "\"}"));
-        expect(200, ui.put("/api/setup/database", database));
-        expect(200, ui.put("/api/setup/master-key", "{\"source\":\"file\"}"));
+    public static long setUpThroughFirstAccount(RunningUi ui) {
+        ui.setupThroughMasterKey(ui.baseUrl());
         expect(201, ui.post("/api/setup/login-methods", "{\"kind\":\"local\"}"));
         expect(200, ui.put("/api/setup/registration", "{\"mode\":\"open\",\"allowedDomains\":[]}"));
         expect(200, ui.put("/api/setup/recovery", "{\"clearAdminsByDefault\":false}"));
@@ -72,16 +68,16 @@ public final class ClusterFixture {
     }
 
     /**
-     * Sets the UI up through step 10 on SQLite: grants admin on {@code *} to {@link
-     * LocalRrd#CLIENT_ID} (a real rule), then adds the cluster {@code prod} with its certificate.
-     * Root is then a UI admin through the real check.
+     * Sets the UI up through step 10: grants admin on {@code *} to {@link LocalRrd#CLIENT_ID} (a
+     * real rule), then adds the cluster {@code prod} with its certificate. Root is then a UI admin
+     * through the real check.
      *
      * @param ui the UI
      * @param rrd the server
      * @return the cluster's id
      */
     public static long setUpThroughFirstCluster(RunningUi ui, LocalRrd rrd) {
-        setUpThroughFirstAccount(ui, "{\"kind\":\"sqlite\"}");
+        setUpThroughFirstAccount(ui);
         grant(rrd, LocalRrd.CLIENT_ID, "*", AclAction.values());
         expect(201, ui.post("/api/setup/first-cluster", clusterBody(rrd, "prod", "client")));
         return expect(200, ui.get("/api/clusters")).json().get(0).get("id").asLong();
@@ -99,7 +95,7 @@ public final class ClusterFixture {
      */
     public static long setUpThroughFirstCluster(
             RunningUi ui, LocalCluster cluster, List<LocalRrd> seeds) {
-        setUpThroughFirstAccount(ui, "{\"kind\":\"sqlite\"}");
+        setUpThroughFirstAccount(ui);
 
         try (RatchetClient admin = cluster.client()) {
             Acls acls = admin.admin().acls();

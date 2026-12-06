@@ -48,10 +48,10 @@ import org.junit.jupiter.api.io.TempDir;
 import tools.jackson.databind.JsonNode;
 
 /**
- * The cluster API's reads through the whole app on SQLite, with a {@link FakeCluster} in place of
- * the SDK: every path, the refusals before a call, every server code and SDK exception mapped
- * through a real path, the refresh after a {@code DENIED}, and no audit row and no message value
- * where it must not be. The reads against a real server are in {@code ClusterReadIT}.
+ * The cluster API's reads through the whole app, with a {@link FakeCluster} in place of the SDK:
+ * every path, the refusals before a call, every server code and SDK exception mapped through a real
+ * path, the refresh after a {@code DENIED}, and no audit row and no message value where it must not
+ * be. The reads against a real server are in {@code ClusterReadIT}.
  */
 public class ClusterReadApiTest {
 

@@ -47,7 +47,7 @@ public class FirstClusterTest {
     @Test
     void stepTenNeedsTheSignedInFirstUserUnlocked() {
         try (RunningUi ui = RunningUi.start(temp.resolve("data"))) {
-            ClusterFixture.setUpThroughFirstAccount(ui, "{\"kind\":\"sqlite\"}");
+            ClusterFixture.setUpThroughFirstAccount(ui);
 
             RunningUi.Browser tokenOnly = ui.freshClient();
             tokenOnly.openSetupSession();

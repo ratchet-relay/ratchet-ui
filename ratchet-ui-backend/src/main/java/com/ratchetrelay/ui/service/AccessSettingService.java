@@ -13,7 +13,7 @@ import java.util.Set;
 public interface AccessSettingService {
 
     /**
-     * @return the values in force (the defaults, or the presets, before the database is open)
+     * @return the values in force
      */
     AccessTimes current();
 

@@ -19,7 +19,7 @@ public final class SignInFixture {
     /**
      * Starts the UI with GitHub pointed at the fake.
      *
-     * @param data the data directory
+     * @param data the directory that names the installation
      * @param github the fake GitHub
      * @return the UI
      */
@@ -29,8 +29,8 @@ public final class SignInFixture {
     }
 
     /**
-     * Steps 2 to 8 from the default browser's setup session: public URL = the UI's own address,
-     * SQLite, key file; methods {@code corp} (OIDC), {@code github} and {@code local};
+     * Steps 2 to 8 from the default browser's setup session: public URL = the UI's own address, the
+     * master key's copy confirmed; methods {@code corp} (OIDC), {@code github} and {@code local};
      * registration; recovery; mail off.
      *
      * @param ui the UI

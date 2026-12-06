@@ -21,7 +21,7 @@ public interface UserRepository {
     /**
      * Whether any user exists (wizard step 9 is done).
      *
-     * @return true when one does; false before the database exists
+     * @return true when one does
      */
     boolean any();
 

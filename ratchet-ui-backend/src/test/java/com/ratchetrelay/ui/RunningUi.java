@@ -1,5 +1,6 @@
 package com.ratchetrelay.ui;
 
+import com.ratchetrelay.ui.crypto.MasterKey;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.CookieManager;
@@ -12,12 +13,17 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.SecureRandom;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -27,10 +33,15 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The whole application, started in this JVM on free ports over a data directory, with a
- * browser-like HTTP client that keeps cookies and sends the CSRF header as the single-page app
- * does. More browsers (each with its own cookies) come from {@link #freshClient()}. UI admins are
- * those with a proven certificate, and whoever a test names through {@link #admins()}.
+ * The whole application, started in this JVM on free ports, with a browser-like HTTP client that
+ * keeps cookies and sends the CSRF header as the single-page app does. More browsers (each with its
+ * own cookies) come from {@link #freshClient()}. UI admins are those with a proven certificate, and
+ * whoever a test names through {@link #admins()}.
+ *
+ * <p>A directory names an installation: its first start makes a new PostgreSQL database ({@link
+ * TestPostgres}) and a new master key for it, and every later start with the same directory gets
+ * the same ones, as a restart of a real install does. The log of each run goes next to the
+ * directory.
  */
 public final class RunningUi implements AutoCloseable {
 
@@ -40,6 +51,8 @@ public final class RunningUi implements AutoCloseable {
     private static final AtomicInteger RUNS = new AtomicInteger();
     private static final Pattern TOKEN = Pattern.compile("Setup token: ([0-9A-Z-]+)");
     private static final JsonMapper JSON = JsonMapper.builder().build();
+    private static final Map<Path, Installation> INSTALLATIONS = new ConcurrentHashMap<>();
+    private static final SecureRandom RANDOM = new SecureRandom();
 
     private final ConfigurableApplicationContext context;
     private final Path log;
@@ -61,32 +74,37 @@ public final class RunningUi implements AutoCloseable {
     /**
      * Starts the application.
      *
-     * @param dataDirectory the data directory
-     * @param properties more properties (presets)
+     * @param installation the directory that names the installation
+     * @param properties more properties (presets); they win over the installation's database and
+     *     master key
      * @return the running application
      */
-    public static RunningUi start(Path dataDirectory, Map<String, String> properties) {
-        return start(dataDirectory, properties, new Class<?>[0]);
+    public static RunningUi start(Path installation, Map<String, String> properties) {
+        return start(installation, properties, new Class<?>[0]);
     }
 
     /**
      * Starts the application with more bean sources (fakes put in place of real beans, as
      * {@code @Primary}).
      *
-     * @param dataDirectory the data directory
+     * @param installation the directory that names the installation
      * @param properties more properties (presets)
      * @param sources more sources
      * @return the running application
      */
     public static RunningUi start(
-            Path dataDirectory, Map<String, String> properties, Class<?>... sources) {
+            Path installation, Map<String, String> properties, Class<?>... sources) {
         Path log =
-                dataDirectory
+                installation
                         .toAbsolutePath()
                         .getParent()
                         .resolve("ui-" + RUNS.incrementAndGet() + ".log");
+        Installation install = installation(installation);
         Map<String, Object> all = new HashMap<>();
-        all.put("ratchet.ui.data-dir", dataDirectory.toString());
+        all.put("ratchet.ui.db.url", install.databaseUrl());
+        all.put("ratchet.ui.db.username", TestPostgres.username());
+        all.put("ratchet.ui.db.password", TestPostgres.password());
+        all.put("ratchet.ui.master-key", install.masterKey());
         all.put("server.port", "0");
         all.put("management.server.port", "0");
         all.put("logging.file.name", log.toString());
@@ -115,8 +133,36 @@ public final class RunningUi implements AutoCloseable {
         return new RunningUi(context, log);
     }
 
-    public static RunningUi start(Path dataDirectory) {
-        return start(dataDirectory, Map.of());
+    public static RunningUi start(Path installation) {
+        return start(installation, Map.of());
+    }
+
+    /**
+     * Opens a connection to an installation's database, as its user.
+     *
+     * @param installation the directory that names it
+     * @return the connection
+     * @throws SQLException when it cannot connect
+     */
+    public static Connection connect(Path installation) throws SQLException {
+        return DriverManager.getConnection(
+                installation(installation).databaseUrl(),
+                TestPostgres.username(),
+                TestPostgres.password());
+    }
+
+    /**
+     * The database and master key of an installation, made at its first use.
+     *
+     * @param installation the directory that names it
+     * @return the installation
+     */
+    public static Installation installation(Path installation) {
+        return INSTALLATIONS.computeIfAbsent(
+                installation.toAbsolutePath().normalize(),
+                p ->
+                        new Installation(
+                                TestPostgres.newDatabase(), MasterKey.generate(RANDOM).toBase64()));
     }
 
     /**
@@ -216,23 +262,23 @@ public final class RunningUi implements AutoCloseable {
     }
 
     /**
-     * Opens a setup session and does steps 2 to 4: public URL https://ui.example.com, SQLite,
-     * master key file.
+     * Opens a setup session and does steps 2 and 4: public URL https://ui.example.com, the master
+     * key's copy confirmed.
      */
     public void setupThroughMasterKey() {
         setupThroughMasterKey("https://ui.example.com");
     }
 
     /**
-     * Opens a setup session and does steps 2 to 4: the public URL, SQLite, master key file.
+     * Opens a setup session and does steps 2 and 4: the public URL, the master key's copy confirmed
+     * (step 3, the database, is done from the start).
      *
      * @param publicUrl the public URL ({@link #baseUrl()} for sign-ins that come back here)
      */
     public void setupThroughMasterKey(String publicUrl) {
         openSetupSession();
         expect(200, put("/api/setup/public-url", "{\"url\":\"" + publicUrl + "\"}"));
-        expect(200, put("/api/setup/database", "{\"kind\":\"sqlite\"}"));
-        expect(200, put("/api/setup/master-key", "{\"source\":\"file\"}"));
+        expect(200, put("/api/setup/master-key", "{\"keyStored\":true}"));
     }
 
     /**
@@ -477,6 +523,14 @@ public final class RunningUi implements AutoCloseable {
             }
         }
     }
+
+    /**
+     * An installation of the UI under test.
+     *
+     * @param databaseUrl its database
+     * @param masterKey its master key, base64
+     */
+    public record Installation(String databaseUrl, String masterKey) {}
 
     /** Where a browse ended: the last address, every address on the way, and the last answer. */
     public record Visit(URI at, List<URI> path, Reply reply) {}

@@ -1,9 +1,8 @@
 package com.ratchetrelay.ui.service;
 
 import com.ratchetrelay.ui.exception.SetupException;
-import com.ratchetrelay.ui.model.setup.DatabaseConfig;
-import com.ratchetrelay.ui.model.setup.DatabaseProbe;
-import com.ratchetrelay.ui.model.setup.MasterKeyChoice;
+import com.ratchetrelay.ui.model.setup.DatabaseServer;
+import com.ratchetrelay.ui.model.setup.MasterKeyInfo;
 import com.ratchetrelay.ui.model.setup.PublicUrl;
 import com.ratchetrelay.ui.model.setup.SetupStatus;
 import com.ratchetrelay.ui.model.setup.SetupStep;
@@ -12,10 +11,20 @@ import java.util.Optional;
 
 /**
  * The installation wizard. Steps run in order; a step set by a property or environment variable is
- * a preset, applied by itself and never changed here. State lives in memory until the database
- * step, then in the bootstrap file and the {@code install} table.
+ * a preset, applied by itself and never changed here. The database and the master key come from the
+ * environment and are there from the start: steps 3 and 4 show them, and step 4 binds the key once
+ * the installer confirmed a copy is kept. State lives in the {@code install} table.
  */
 public interface SetupService {
+
+    /** What step 4 and the log say about losing the master key. */
+    String MASTER_KEY_WARNING =
+            "This key encrypts every secret Ratchet UI stores: login provider secrets, the mail"
+                    + " password, users' private keys and the keys of the certificate authorities"
+                    + " it runs. Ratchet UI cannot start without it, and nothing can recover it. If"
+                    + " it is lost, the installation is lost: every user must be set up again and"
+                    + " every cluster added again. Store a copy outside this server now (a password"
+                    + " manager or a secret store), and check it matches the key id shown here.";
 
     /**
      * Where setup stands.
@@ -52,41 +61,33 @@ public interface SetupService {
      *
      * @param url the public URL
      * @return the URL in its normal form
-     * @throws SetupException when invalid, preset, or the database step is done (the URL is then
-     *     fixed)
+     * @throws SetupException when invalid, preset, or step 4 is done (the URL is then fixed)
      */
     PublicUrl setPublicUrl(String url);
 
     /**
-     * Tests a database for step 3; writes nothing.
+     * Step 3: the database the start opened.
      *
-     * @param config the database
-     * @return what the test found
+     * @return the server, database and user
      */
-    DatabaseProbe testDatabase(DatabaseConfig config);
+    DatabaseServer database();
 
     /**
-     * The SQLite database in the data directory.
+     * Step 4: the master key the start loaded.
      *
-     * @return its config
+     * @return its id, source, and whether it is bound
      */
-    DatabaseConfig sqliteInDataDirectory();
+    MasterKeyInfo masterKey();
 
     /**
-     * Step 3: opens the database, runs the migrations, writes the bootstrap file.
+     * Step 4: the installer confirms a copy of the master key is kept outside this server; the key
+     * is then bound to this install (its check value stored), and a different key stops later
+     * starts.
      *
-     * @param config the database
-     * @throws SetupException out of order, preset, done, or the database cannot be used
+     * @param keyStored must be true
+     * @throws SetupException INVALID when not true, OUT_OF_ORDER before step 2, ALREADY_DONE
      */
-    void setDatabase(DatabaseConfig config);
-
-    /**
-     * Step 4: puts the master key in use and stores its check value.
-     *
-     * @param choice where the key is
-     * @throws SetupException out of order, preset, done, or no usable key
-     */
-    void setMasterKey(MasterKeyChoice choice);
+    void confirmMasterKey(boolean keyStored);
 
     /**
      * Checks that the wizard may do step 5 to 10 now: setup not finished, the steps before done.

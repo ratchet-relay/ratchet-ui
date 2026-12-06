@@ -9,6 +9,13 @@ public final class StoreException extends RuntimeException {
 
     /**
      * @param message what failed
+     */
+    public StoreException(String message) {
+        super(message);
+    }
+
+    /**
+     * @param message what failed
      * @param cause the cause
      */
     public StoreException(String message, Throwable cause) {

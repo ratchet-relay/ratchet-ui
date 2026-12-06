@@ -24,8 +24,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Passkey sign-in (U3a): one ceremony signs in and unlocks; the method switch; refusals; whole app
- * on SQLite.
+ * Passkey sign-in (U3a): one ceremony signs in and unlocks; the method switch; refusals; whole app.
  */
 public class PasskeySignInTest {
 

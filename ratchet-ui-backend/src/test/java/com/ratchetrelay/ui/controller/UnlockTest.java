@@ -25,10 +25,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import tools.jackson.databind.JsonNode;
 
-/**
- * The B unlock (U3a): passkeys with PRF, the passphrase, locking, wizard step 9; whole app on
- * SQLite.
- */
+/** The B unlock (U3a): passkeys with PRF, the passphrase, locking, wizard step 9; whole app. */
 public class UnlockTest {
 
     private static final String PASSWORD = "correct horse battery";

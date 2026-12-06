@@ -1,6 +1,5 @@
 package com.ratchetrelay.ui.service.impl;
 
-import com.ratchetrelay.ui.config.Database;
 import com.ratchetrelay.ui.event.AdminProofChangedEvent;
 import com.ratchetrelay.ui.event.CertificateChangedEvent;
 import com.ratchetrelay.ui.event.ClusterChangedEvent;
@@ -27,7 +26,6 @@ public final class UiAdminServiceImpl implements UiAdminService {
     /** How long an answer is cached. */
     public static final Duration CACHE = Duration.ofSeconds(30);
 
-    private final Database database;
     private final UserCertRepository certificates;
     private final AccessSettingService settings;
     private final Clock clock;
@@ -36,17 +34,12 @@ public final class UiAdminServiceImpl implements UiAdminService {
     private final AtomicLong generation = new AtomicLong();
 
     /**
-     * @param database the database (nobody is an admin before it is open)
      * @param certificates the stored certificates and proofs
      * @param settings the settings (the proof time)
      * @param clock the clock
      */
     public UiAdminServiceImpl(
-            Database database,
-            UserCertRepository certificates,
-            AccessSettingService settings,
-            Clock clock) {
-        this.database = database;
+            UserCertRepository certificates, AccessSettingService settings, Clock clock) {
         this.certificates = certificates;
         this.settings = settings;
         this.clock = clock;
@@ -54,10 +47,6 @@ public final class UiAdminServiceImpl implements UiAdminService {
 
     @Override
     public boolean isAdmin(long userId) {
-        if (!database.isOpen()) {
-            return false;
-        }
-
         Instant now = clock.instant();
         Duration proof = settings.current().adminProof();
         Cached hit = cache.get(userId);

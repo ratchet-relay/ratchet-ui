@@ -51,9 +51,7 @@ public final class RecoverySettingServiceImpl implements RecoverySettingService 
             return Optional.of(preset);
         }
 
-        return database.isOpen()
-                ? settings.get(CLEAR_ADMINS_DEFAULT).map(Boolean::valueOf)
-                : Optional.empty();
+        return settings.get(CLEAR_ADMINS_DEFAULT).map(Boolean::valueOf);
     }
 
     @Override

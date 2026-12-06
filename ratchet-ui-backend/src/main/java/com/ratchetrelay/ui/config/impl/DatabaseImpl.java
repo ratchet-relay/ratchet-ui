@@ -1,27 +1,18 @@
 package com.ratchetrelay.ui.config.impl;
 
 import com.ratchetrelay.ui.config.Database;
-import com.ratchetrelay.ui.config.SqliteExceptionTranslator;
 import com.ratchetrelay.ui.exception.StoreException;
 import com.ratchetrelay.ui.model.setup.DatabaseConfig;
-import com.ratchetrelay.ui.model.setup.DatabaseKind;
-import com.ratchetrelay.ui.model.setup.DatabaseProbe;
-import com.ratchetrelay.ui.support.PrivateFiles;
+import com.ratchetrelay.ui.model.setup.DatabaseServer;
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
-import java.nio.file.Files;
-import java.nio.file.Path;
+import com.zaxxer.hikari.pool.HikariPool;
 import java.sql.Connection;
 import java.sql.DatabaseMetaData;
-import java.sql.DriverManager;
 import java.sql.SQLException;
-import java.sql.Statement;
-import java.util.Map;
-import java.util.Properties;
 import java.util.function.Supplier;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.FlywayException;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -29,168 +20,99 @@ import org.springframework.transaction.support.TransactionTemplate;
 /** The {@link Database} over a Hikari pool. Closed with the application context. */
 public final class DatabaseImpl implements Database, AutoCloseable {
 
-    private static final int PROBE_TIMEOUT_SECONDS = 5;
-    private static final int OLDEST_POSTGRESQL = 14;
-    private static final String SQLITE_PREFIX = "jdbc:sqlite:";
+    /** The oldest PostgreSQL major version the UI runs on. */
+    static final int OLDEST_POSTGRESQL = 14;
 
-    private volatile HikariDataSource pool;
-    private volatile DatabaseKind kind;
-    private volatile JdbcClient jdbc;
-    private volatile TransactionTemplate transactions;
+    private static final long CONNECT_TIMEOUT_MILLIS = 10_000;
 
-    @Override
-    public boolean isOpen() {
-        return pool != null;
+    private final HikariDataSource pool;
+    private final DatabaseServer server;
+    private final JdbcClient jdbc;
+    private final TransactionTemplate transactions;
+
+    private DatabaseImpl(HikariDataSource pool, DatabaseServer server) {
+        this.pool = pool;
+        this.server = server;
+        this.jdbc = JdbcClient.create(pool);
+        this.transactions = new TransactionTemplate(new DataSourceTransactionManager(pool));
     }
 
-    @Override
-    public DatabaseKind kind() {
-        requireOpen();
-        return kind;
-    }
-
-    @Override
-    public JdbcClient jdbc() {
-        requireOpen();
-        return jdbc;
-    }
-
-    @Override
-    public synchronized void open(DatabaseConfig config) {
-        if (pool != null) {
-            throw new IllegalStateException("the database is already open");
-        }
-
-        if (config.kind() == DatabaseKind.SQLITE) {
-            createPrivately(config);
-        }
-
-        HikariDataSource dataSource = new HikariDataSource(hikari(config));
+    /**
+     * Opens the pool, checks the server's version, and runs the migrations.
+     *
+     * @param config where the database is
+     * @return the open database
+     * @throws StoreException when it cannot be reached, is too old, or a migration fails (the
+     *     message never holds the password)
+     */
+    public static DatabaseImpl open(DatabaseConfig config) {
+        HikariDataSource dataSource;
 
         try {
+            dataSource = new HikariDataSource(hikari(config));
+        } catch (HikariPool.PoolInitializationException e) {
+            throw new StoreException("cannot connect to " + config + ": " + rootMessage(e), e);
+        }
+
+        try {
+            DatabaseServer server = server(dataSource);
             Flyway.configure()
                     .dataSource(dataSource)
-                    .locations(
-                            "classpath:db/migration/common",
-                            "classpath:db/migration/" + config.kind().id())
-                    .placeholders(placeholders(config.kind()))
+                    .locations("classpath:db/migration")
                     .load()
                     .migrate();
+            return new DatabaseImpl(dataSource, server);
         } catch (FlywayException e) {
             dataSource.close();
             throw new StoreException("the database migrations failed on " + config, e);
         } catch (RuntimeException e) {
             dataSource.close();
-            throw new StoreException("cannot open " + config, e);
+            throw e;
         }
+    }
 
-        this.kind = config.kind();
-        JdbcTemplate template = new JdbcTemplate(dataSource);
-
-        if (config.kind() == DatabaseKind.SQLITE) {
-            template.setExceptionTranslator(
-                    new SqliteExceptionTranslator(template.getExceptionTranslator()));
-        }
-
-        this.jdbc = JdbcClient.create(template);
-        this.transactions = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
-        this.pool = dataSource;
+    @Override
+    public JdbcClient jdbc() {
+        return jdbc;
     }
 
     @Override
     public <T> T inTransaction(Supplier<T> work) {
-        requireOpen();
         return transactions.execute(status -> work.get());
     }
 
-    /**
-     * The SQL that differs between the databases, as Flyway placeholders, so one migration serves
-     * both. {@code ${id_column}}: a primary key the database numbers, increasing, never reused.
-     */
-    static Map<String, String> placeholders(DatabaseKind kind) {
-        return Map.of(
-                "id_column",
-                kind == DatabaseKind.SQLITE
-                        ? "INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT"
-                        : "BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY");
-    }
-
     @Override
-    public DatabaseProbe probe(DatabaseConfig config) {
-        Properties properties = new Properties();
-        config.username().ifPresent(u -> properties.setProperty("user", u));
-        config.password().ifPresent(p -> properties.setProperty("password", p));
-
-        if (config.kind() == DatabaseKind.POSTGRESQL) {
-            properties.setProperty("connectTimeout", Integer.toString(PROBE_TIMEOUT_SECONDS));
-            properties.setProperty("loginTimeout", Integer.toString(PROBE_TIMEOUT_SECONDS));
-        }
-
-        String url = config.kind() == DatabaseKind.SQLITE ? "jdbc:sqlite::memory:" : config.url();
-
-        try (Connection connection = DriverManager.getConnection(url, properties)) {
-            DatabaseMetaData meta = connection.getMetaData();
-            String product = meta.getDatabaseProductName();
-            String version = meta.getDatabaseProductVersion();
-
-            if (config.kind() == DatabaseKind.POSTGRESQL) {
-                if (meta.getDatabaseMajorVersion() < OLDEST_POSTGRESQL) {
-                    return DatabaseProbe.failed(
-                            "PostgreSQL "
-                                    + version
-                                    + " is too old: "
-                                    + OLDEST_POSTGRESQL
-                                    + " or later is needed");
-                }
-
-                String denied = canCreateTables(connection);
-
-                if (denied != null) {
-                    return DatabaseProbe.failed("the user cannot create tables: " + denied);
-                }
-            }
-
-            return DatabaseProbe.ok(product, version);
-        } catch (SQLException e) {
-            return DatabaseProbe.failed(e.getMessage());
-        }
+    public DatabaseServer server() {
+        return server;
     }
 
     /** Closes the pool. */
     @Override
-    public synchronized void close() {
-        HikariDataSource p = pool;
-        pool = null;
-
-        if (p != null) {
-            p.close();
-        }
+    public void close() {
+        pool.close();
     }
 
-    /**
-     * A new SQLite file is made with mode 0600 first; SQLite gives its -wal and -shm files the same
-     * mode.
-     */
-    private static void createPrivately(DatabaseConfig config) {
-        Path file = Path.of(config.url().substring(SQLITE_PREFIX.length()));
+    private static DatabaseServer server(HikariDataSource dataSource) {
+        try (Connection connection = dataSource.getConnection()) {
+            DatabaseMetaData meta = connection.getMetaData();
+            String version = meta.getDatabaseProductVersion();
 
-        if (!Files.exists(file)) {
-            PrivateFiles.createNew(file, new byte[0]);
-        }
-    }
+            if (meta.getDatabaseMajorVersion() < OLDEST_POSTGRESQL) {
+                throw new StoreException(
+                        "PostgreSQL "
+                                + version
+                                + " is too old: "
+                                + OLDEST_POSTGRESQL
+                                + " or later is needed");
+            }
 
-    private static String canCreateTables(Connection connection) throws SQLException {
-        boolean autoCommit = connection.getAutoCommit();
-        connection.setAutoCommit(false);
-
-        try (Statement statement = connection.createStatement()) {
-            statement.execute("CREATE TABLE ratchet_ui_probe (id INTEGER)");
-            return null;
+            return new DatabaseServer(
+                    meta.getDatabaseProductName(),
+                    version,
+                    connection.getCatalog(),
+                    meta.getUserName());
         } catch (SQLException e) {
-            return e.getMessage();
-        } finally {
-            connection.rollback();
-            connection.setAutoCommit(autoCommit);
+            throw new StoreException("cannot read the database server's version", e);
         }
     }
 
@@ -198,26 +120,22 @@ public final class DatabaseImpl implements Database, AutoCloseable {
         HikariConfig hikari = new HikariConfig();
         hikari.setPoolName("ratchet-ui");
         hikari.setJdbcUrl(config.url());
-        config.username().ifPresent(hikari::setUsername);
-        config.password().ifPresent(hikari::setPassword);
-
-        if (config.kind() == DatabaseKind.SQLITE) {
-            // SQLite serializes writers; WAL lets readers run beside one, busy_timeout makes a
-            // writer wait.
-            hikari.setMaximumPoolSize(4);
-            hikari.addDataSourceProperty("journal_mode", "WAL");
-            hikari.addDataSourceProperty("foreign_keys", "true");
-            hikari.addDataSourceProperty("busy_timeout", "5000");
-        } else {
-            hikari.setMaximumPoolSize(10);
-        }
-
+        hikari.setUsername(config.username());
+        hikari.setPassword(config.password());
+        hikari.setMaximumPoolSize(10);
+        hikari.setConnectionTimeout(CONNECT_TIMEOUT_MILLIS);
+        // Fail at once when the first connection cannot be made: the start then stops.
+        hikari.setInitializationFailTimeout(1);
         return hikari;
     }
 
-    private void requireOpen() {
-        if (pool == null) {
-            throw new IllegalStateException("the database is not open yet (setup step 3)");
+    private static String rootMessage(Throwable e) {
+        Throwable t = e;
+
+        while (t.getCause() != null) {
+            t = t.getCause();
         }
+
+        return t.getMessage();
     }
 }

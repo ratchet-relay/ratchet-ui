@@ -1,14 +1,12 @@
 package com.ratchetrelay.ui.model.setup;
 
-import java.nio.file.Path;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.regex.Pattern;
 
-/** Where the database is and how to log in. The password never shows in {@link #toString()}. */
+/**
+ * The PostgreSQL database: URL, user, password. The password never shows in {@link #toString()}.
+ */
 public final class DatabaseConfig {
-
-    private final DatabaseKind kind;
 
     /** A password in the URL's parameters ({@code password}, {@code sslpassword}), any case. */
     private static final Pattern PASSWORD_IN_URL =
@@ -18,57 +16,37 @@ public final class DatabaseConfig {
     private final String username;
     private final String password;
 
-    private DatabaseConfig(DatabaseKind kind, String url, String username, String password) {
-        this.kind = kind;
+    private DatabaseConfig(String url, String username, String password) {
         this.url = url;
         this.username = username;
         this.password = password;
     }
 
     /**
-     * SQLite in a file.
-     *
-     * @param file the database file
-     * @return the config
-     */
-    public static DatabaseConfig sqlite(Path file) {
-        return new DatabaseConfig(
-                DatabaseKind.SQLITE, "jdbc:sqlite:" + file.toAbsolutePath(), null, null);
-    }
-
-    /**
-     * PostgreSQL.
+     * A PostgreSQL database.
      *
      * @param url {@code jdbc:postgresql://host:port/database}
      * @param username the user
-     * @param password the password, may be empty
+     * @param password the password, may be empty or null
      * @return the config
-     * @throws IllegalArgumentException for another URL scheme or no user
+     * @throws IllegalArgumentException for another URL scheme, a password in the URL, or no user
      */
-    public static DatabaseConfig postgresql(String url, String username, String password) {
+    public static DatabaseConfig of(String url, String username, String password) {
         if (url == null || !url.startsWith("jdbc:postgresql://")) {
             throw new IllegalArgumentException("a PostgreSQL URL starts with jdbc:postgresql://");
         }
 
         if (PASSWORD_IN_URL.matcher(url).find()) {
             throw new IllegalArgumentException(
-                    "give the password in its own field, not in the URL (the URL is "
-                            + "logged and shown)");
+                    "give the password in RATCHET_UI_DB_PASSWORD, not in the URL (the URL is"
+                            + " logged and shown)");
         }
 
         if (username == null || username.isBlank()) {
             throw new IllegalArgumentException("a PostgreSQL user is needed");
         }
 
-        return new DatabaseConfig(
-                DatabaseKind.POSTGRESQL, url, username, password == null ? "" : password);
-    }
-
-    /**
-     * @return the kind
-     */
-    public DatabaseKind kind() {
-        return kind;
+        return new DatabaseConfig(url, username, password == null ? "" : password);
     }
 
     /**
@@ -79,17 +57,17 @@ public final class DatabaseConfig {
     }
 
     /**
-     * @return the user, empty for SQLite
+     * @return the user
      */
-    public Optional<String> username() {
-        return Optional.ofNullable(username);
+    public String username() {
+        return username;
     }
 
     /**
-     * @return the password, empty for SQLite
+     * @return the password, may be empty
      */
-    public Optional<String> password() {
-        return Optional.ofNullable(password);
+    public String password() {
+        return password;
     }
 
     @Override
@@ -102,24 +80,18 @@ public final class DatabaseConfig {
             return false;
         }
 
-        return kind == other.kind
-                && url.equals(other.url)
-                && Objects.equals(username, other.username)
-                && Objects.equals(password, other.password);
+        return url.equals(other.url)
+                && username.equals(other.username)
+                && password.equals(other.password);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(kind, url, username);
+        return Objects.hash(url, username);
     }
 
     @Override
     public String toString() {
-        return "DatabaseConfig{kind="
-                + kind.id()
-                + ", url="
-                + url
-                + (username == null ? "" : ", username=" + username)
-                + "}";
+        return "DatabaseConfig{url=" + url + ", username=" + username + "}";
     }
 }

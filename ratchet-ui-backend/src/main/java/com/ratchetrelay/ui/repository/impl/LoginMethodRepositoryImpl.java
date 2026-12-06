@@ -21,7 +21,7 @@ public final class LoginMethodRepositoryImpl implements LoginMethodRepository {
     private final Database database;
 
     /**
-     * @param database the database (opened later than this repository is made)
+     * @param database the database
      */
     public LoginMethodRepositoryImpl(Database database) {
         this.database = database;

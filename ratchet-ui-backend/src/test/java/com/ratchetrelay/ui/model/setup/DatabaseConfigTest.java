@@ -14,10 +14,9 @@ public class DatabaseConfigTest {
     @Test
     void thePasswordNeverShows() {
         DatabaseConfig c =
-                DatabaseConfig.postgresql(
-                        "jdbc:postgresql://db:5432/ui?sslmode=require", "ui", "pw-123");
+                DatabaseConfig.of("jdbc:postgresql://db:5432/ui?sslmode=require", "ui", "pw-123");
         assertFalse(c.toString().contains("pw-123"), c.toString());
-        assertEquals("pw-123", c.password().orElseThrow());
+        assertEquals("pw-123", c.password());
     }
 
     @ParameterizedTest
@@ -30,9 +29,8 @@ public class DatabaseConfigTest {
     void aPasswordInTheUrlIsRefused(String url) {
         IllegalArgumentException e =
                 assertThrows(
-                        IllegalArgumentException.class,
-                        () -> DatabaseConfig.postgresql(url, "ui", ""));
-        assertTrue(e.getMessage().contains("own field"));
+                        IllegalArgumentException.class, () -> DatabaseConfig.of(url, "ui", ""));
+        assertTrue(e.getMessage().contains("RATCHET_UI_DB_PASSWORD"));
         assertFalse(e.getMessage().contains("=x"));
     }
 
@@ -40,9 +38,9 @@ public class DatabaseConfigTest {
     void otherUrlsAndUsersAreRefused() {
         assertThrows(
                 IllegalArgumentException.class,
-                () -> DatabaseConfig.postgresql("jdbc:mysql://db/ui", "u", ""));
+                () -> DatabaseConfig.of("jdbc:mysql://db/ui", "u", ""));
         assertThrows(
                 IllegalArgumentException.class,
-                () -> DatabaseConfig.postgresql("jdbc:postgresql://db/ui", " ", ""));
+                () -> DatabaseConfig.of("jdbc:postgresql://db/ui", " ", ""));
     }
 }

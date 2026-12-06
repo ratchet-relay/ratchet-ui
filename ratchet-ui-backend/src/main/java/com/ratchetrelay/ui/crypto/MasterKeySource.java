@@ -2,28 +2,25 @@ package com.ratchetrelay.ui.crypto;
 
 import com.ratchetrelay.ui.exception.CryptoException;
 
-/** Where the master key comes from. Chosen in setup step 4; KMS and PKCS#11 sources come later. */
+/**
+ * Where the master key comes from: {@code RATCHET_UI_MASTER_KEY}, the key or a file holding it. A
+ * KMS source comes later, in the same variable.
+ */
 public interface MasterKeySource {
 
     /**
-     * The name stored in the bootstrap file.
+     * Where the key is, for the wizard and the log: {@code the variable RATCHET_UI_MASTER_KEY} or
+     * {@code the file /run/secrets/key}. Never the key.
      *
-     * @return {@code environment} or {@code file}
+     * @return the description
      */
-    String kind();
+    String describe();
 
     /**
-     * Whether a key is there to load (the variable is set, the file exists).
-     *
-     * @return true when {@link #load()} can find a key
-     */
-    boolean isAvailable();
-
-    /**
-     * Loads the key.
+     * Loads the key (and, for a file, checks it again).
      *
      * @return the key
-     * @throws CryptoException when it is missing or invalid
+     * @throws CryptoException when it is missing, invalid, or its file not usable
      */
     MasterKey load();
 }

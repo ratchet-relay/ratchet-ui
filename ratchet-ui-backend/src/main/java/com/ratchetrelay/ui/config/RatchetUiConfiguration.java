@@ -7,17 +7,15 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
- * Every {@code ratchet.ui.*} property but {@code ratchet.ui.master-key.source} (see {@link
- * MasterKeyConfiguration}). Environment variables use Spring's relaxed names: {@code
+ * Every {@code ratchet.ui.*} property. Environment variables use Spring's relaxed names: {@code
  * RATCHET_UI_DB_URL} for {@code ratchet.ui.db.url}. A value that presets what the wizard or the
  * admins set otherwise is kept as given (null when not set); its reader checks it, treats a blank
  * as not set, and stops the start when it is not valid.
  *
- * @param dataDir the data directory ({@code data-dir}): bootstrap file, SQLite database, key file
  * @param publicUrl the UI's public URL (preset of wizard step 2)
- * @param db the database (preset of step 3)
- * @param masterKey the master key itself, base64 of 32 bytes, with {@code master-key.source=
- *     environment}
+ * @param db the database (required at start)
+ * @param masterKey the master key (required at start): base64 of 32 bytes, or {@code file:} and an
+ *     absolute path to a file holding that
  * @param allowedDomains the e-mail domains that may sign in through OIDC and GitHub (preset)
  * @param passphrase the unlock passphrases
  * @param cluster calls to clusters
@@ -31,7 +29,6 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  */
 @ConfigurationProperties(RatchetUiConfiguration.PREFIX)
 public record RatchetUiConfiguration(
-        @DefaultValue("data") String dataDir,
         String publicUrl,
         @DefaultValue Db db,
         String masterKey,
@@ -65,22 +62,22 @@ public record RatchetUiConfiguration(
 
     @Override
     public String toString() {
-        return "RatchetUiConfiguration{dataDir=" + dataDir + ", publicUrl=" + publicUrl + "}";
+        return "RatchetUiConfiguration{publicUrl=" + publicUrl + "}";
     }
 
     /**
-     * {@code ratchet.ui.db.*}.
+     * {@code ratchet.ui.db.*}: the PostgreSQL database, from {@code RATCHET_UI_DB_URL}, {@code
+     * RATCHET_UI_DB_USERNAME} and {@code RATCHET_UI_DB_PASSWORD}.
      *
-     * @param kind {@code sqlite} or {@code postgresql}
-     * @param url the JDBC URL
-     * @param username the user (PostgreSQL)
-     * @param password the password (PostgreSQL)
+     * @param url the JDBC URL, {@code jdbc:postgresql://host:port/database}
+     * @param username the user
+     * @param password the password, or {@code file:} and an absolute path to a file holding it
      */
-    public record Db(String kind, String url, String username, String password) {
+    public record Db(String url, String username, String password) {
 
         @Override
         public String toString() {
-            return "Db{kind=" + kind + ", url=" + url + ", password=(hidden)}";
+            return "Db{url=" + url + ", username=" + username + ", password=(hidden)}";
         }
     }
 

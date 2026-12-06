@@ -29,7 +29,7 @@ public final class UnlockMethodRepositoryImpl implements UnlockMethodRepository 
     private final Database database;
 
     /**
-     * @param database the database (opened later than this repository is made)
+     * @param database the database
      */
     public UnlockMethodRepositoryImpl(Database database) {
         this.database = database;
@@ -66,7 +66,6 @@ public final class UnlockMethodRepositoryImpl implements UnlockMethodRepository 
 
     @Override
     public Passkey addPasskey(Passkey p) {
-        // RETURNING runs on SQLite (3.35+) and PostgreSQL alike.
         long id =
                 database.jdbc()
                         .sql(

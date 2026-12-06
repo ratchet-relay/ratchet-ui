@@ -35,10 +35,6 @@ public final class AuditRetentionServiceImpl implements AuditRetentionService {
 
     @Override
     public int days() {
-        if (!database.isOpen()) {
-            return DEFAULT_DAYS;
-        }
-
         return settings.get(DAYS).map(Integer::parseInt).orElse(DEFAULT_DAYS);
     }
 
@@ -63,10 +59,6 @@ public final class AuditRetentionServiceImpl implements AuditRetentionService {
 
     @Override
     public int deleteExpired() {
-        if (!database.isOpen()) {
-            return 0;
-        }
-
         int days = days();
         Instant cut = clock.instant().minus(Duration.ofDays(days));
         return database.inTransaction(() -> {
