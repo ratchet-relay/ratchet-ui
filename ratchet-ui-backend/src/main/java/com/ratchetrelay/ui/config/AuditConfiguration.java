@@ -25,8 +25,12 @@ public class AuditConfiguration {
 
     @Bean
     AuditRetentionService auditRetention(
-            Database database, SettingRepository settings, AuditService audit, Clock clock) {
-        return new AuditRetentionServiceImpl(database, settings, audit, clock);
+            RatchetUiConfiguration ui,
+            Database database,
+            SettingRepository settings,
+            AuditService audit,
+            Clock clock) {
+        return new AuditRetentionServiceImpl(ui, database, settings, audit, clock);
     }
 
     @Bean

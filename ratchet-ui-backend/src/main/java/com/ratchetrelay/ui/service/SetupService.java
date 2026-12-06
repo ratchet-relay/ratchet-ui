@@ -10,10 +10,12 @@ import com.ratchetrelay.ui.model.setup.TokenCheck;
 import java.util.Optional;
 
 /**
- * The installation wizard. Steps run in order; a step set by a property or environment variable is
- * a preset, applied by itself and never changed here. The database and the master key come from the
- * environment and are there from the start: steps 3 and 4 show them, and step 4 binds the key once
- * the installer confirmed a copy is kept. State lives in the {@code install} table.
+ * The installation wizard. Steps run in order; a step set by a property or environment variable
+ * (the public URL, login methods or mail set that way) is a preset, applied by itself and never
+ * changed here. Steps 6 and 7 are different: a property gives their default, so they are done and
+ * the wizard may still change them. The database and the master key come from the environment and
+ * are there from the start: steps 3 and 4 show them, and step 4 binds the key once the installer
+ * confirmed a copy is kept. State lives in the {@code install} table.
  */
 public interface SetupService {
 

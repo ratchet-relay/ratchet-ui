@@ -3,37 +3,35 @@ package com.ratchetrelay.ui.service.impl;
 import com.ratchetrelay.ui.config.Database;
 import com.ratchetrelay.ui.config.RatchetUiConfiguration;
 import com.ratchetrelay.ui.exception.RefusedException;
-import com.ratchetrelay.ui.model.audit.AuditEvent;
-import com.ratchetrelay.ui.model.audit.AuditOutcome;
 import com.ratchetrelay.ui.model.setting.AccessSetting;
+import com.ratchetrelay.ui.model.setting.SettingValue;
 import com.ratchetrelay.ui.repository.SettingRepository;
 import com.ratchetrelay.ui.service.AccessSettingService;
 import com.ratchetrelay.ui.service.AuditService;
 import com.ratchetrelay.ui.support.AccessTimes;
+import com.ratchetrelay.ui.support.SettingAudits;
 import java.util.EnumMap;
-import java.util.EnumSet;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 
 /**
  * The {@link AccessSettingService} over the {@code setting} table, read at each use (a sweep every
  * 30 s, a rights lookup, an admin check missing its cache), so every copy of the UI sees a change
- * at once.
+ * at once. The properties are read once, at start.
  */
 public final class AccessSettingServiceImpl implements AccessSettingService {
 
     private final Database database;
     private final SettingRepository settings;
     private final AuditService audit;
-    private final Map<AccessSetting, Long> presets = new EnumMap<>(AccessSetting.class);
+    private final Map<AccessSetting, Long> properties = new EnumMap<>(AccessSetting.class);
 
     /**
-     * @param ui the properties (the presets)
+     * @param ui the properties (the defaults admins override)
      * @param database the database
      * @param settings the setting table
      * @param audit the audit log
-     * @throws IllegalStateException when a preset is not a whole number within its bounds
+     * @throws IllegalStateException when a property is not a whole number within its bounds
      */
     public AccessSettingServiceImpl(
             RatchetUiConfiguration ui,
@@ -45,10 +43,10 @@ public final class AccessSettingServiceImpl implements AccessSettingService {
         this.audit = audit;
 
         for (AccessSetting s : AccessSetting.values()) {
-            String value = ui.accessPreset(s);
+            String value = ui.accessProperty(s);
 
             if (value != null && !value.isBlank()) {
-                presets.put(s, parse(s, value.strip(), "Cannot start: " + s.property()));
+                properties.put(s, parse(s, value.strip(), "Cannot start: " + s.property()));
             }
         }
     }
@@ -57,20 +55,22 @@ public final class AccessSettingServiceImpl implements AccessSettingService {
     public AccessTimes current() {
         AccessTimes.Builder b = AccessTimes.builder();
 
-        for (AccessSetting s : AccessSetting.values()) {
-            Optional<String> stored = settings.get(s.key());
-
-            if (stored.isPresent()) {
-                b.set(s, parse(s, stored.get(), "stored setting " + s.key()));
-            }
+        for (Map.Entry<AccessSetting, SettingValue<Long>> e : settings().entrySet()) {
+            b.set(e.getKey(), e.getValue().value().orElseThrow());
         }
 
-        return withPresets(b).build();
+        return b.build();
     }
 
     @Override
-    public Set<AccessSetting> presets() {
-        return presets.isEmpty() ? Set.of() : EnumSet.copyOf(presets.keySet());
+    public Map<AccessSetting, SettingValue<Long>> settings() {
+        Map<AccessSetting, SettingValue<Long>> out = new EnumMap<>(AccessSetting.class);
+
+        for (AccessSetting s : AccessSetting.values()) {
+            out.put(s, setting(s));
+        }
+
+        return out;
     }
 
     @Override
@@ -83,47 +83,65 @@ public final class AccessSettingServiceImpl implements AccessSettingService {
             }
         }
 
-        AccessTimes now = current();
-        Map<AccessSetting, Long> changed = new EnumMap<>(AccessSetting.class);
+        database.inTransaction(() -> {
+            for (Map.Entry<AccessSetting, Long> e : changes.entrySet()) {
+                AccessSetting s = e.getKey();
+                SettingValue<Long> before = setting(s);
 
-        for (Map.Entry<AccessSetting, Long> e : changes.entrySet()) {
-            if (now.value(e.getKey()) == e.getValue()) {
-                continue;
-            }
-
-            if (presets.containsKey(e.getKey())) {
-                throw new RefusedException(
-                        RefusedException.Reason.PRESET,
-                        e.getKey().field() + " is set by " + e.getKey().property());
-            }
-
-            changed.put(e.getKey(), e.getValue());
-        }
-
-        if (!changed.isEmpty()) {
-            database.inTransaction(() -> {
-                for (Map.Entry<AccessSetting, Long> e : changed.entrySet()) {
-                    settings.put(e.getKey().key(), Long.toString(e.getValue()));
-                    audit.record(
-                            AuditEvent.builder(e.getKey().auditAction(), AuditOutcome.OK)
-                                    .target("settings")
-                                    .detail(e.getKey().key(), Long.toString(e.getValue()))
-                                    .build());
+                if (before.value().orElseThrow().equals(e.getValue())) {
+                    continue;
                 }
 
-                return null;
-            });
-        }
+                settings.put(s.key(), Long.toString(e.getValue()));
+                audit.record(
+                        SettingAudits.event(
+                                s.auditAction(),
+                                "settings",
+                                s.key(),
+                                before,
+                                setting(s),
+                                false,
+                                String::valueOf));
+            }
 
+            return null;
+        });
         return current();
     }
 
-    private AccessTimes.Builder withPresets(AccessTimes.Builder b) {
-        for (Map.Entry<AccessSetting, Long> e : presets.entrySet()) {
-            b.set(e.getKey(), e.getValue());
-        }
+    @Override
+    public AccessTimes reset(Set<AccessSetting> resets) {
+        database.inTransaction(() -> {
+            for (AccessSetting s : resets) {
+                SettingValue<Long> before = setting(s);
 
-        return b;
+                if (!before.isStored()) {
+                    continue;
+                }
+
+                settings.remove(s.key());
+                audit.record(
+                        SettingAudits.event(
+                                s.auditAction(),
+                                "settings",
+                                s.key(),
+                                before,
+                                setting(s),
+                                true,
+                                String::valueOf));
+            }
+
+            return null;
+        });
+        return current();
+    }
+
+    private SettingValue<Long> setting(AccessSetting s) {
+        Long stored =
+                settings.get(s.key())
+                        .map(v -> parse(s, v, "stored setting " + s.key()))
+                        .orElse(null);
+        return SettingValue.of(stored, properties.get(s), s.defaultValue());
     }
 
     private static long parse(AccessSetting setting, String value, String where) {

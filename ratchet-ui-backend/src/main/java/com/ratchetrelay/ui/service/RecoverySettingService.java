@@ -1,10 +1,11 @@
 package com.ratchetrelay.ui.service;
 
-import java.util.Optional;
+import com.ratchetrelay.ui.model.setting.SettingValue;
 
 /**
- * Whether recovery offers to clear the UI admins by default (wizard step 7). The property {@code
- * ratchet.ui.recovery.clear-admins-default} wins. Changes are audited.
+ * Whether recovery offers to clear the UI admins by default (wizard step 7): the value stored by
+ * the wizard or an admin, else the property {@code ratchet.ui.recovery.clear-admins-default}, else
+ * none. Changes and resets are audited.
  */
 public interface RecoverySettingService {
 
@@ -12,24 +13,25 @@ public interface RecoverySettingService {
     String CLEAR_ADMINS_DEFAULT = "recovery.clear-admins-default";
 
     /**
-     * The value in effect.
+     * The setting in effect.
      *
-     * @return the value, empty before step 7
+     * @return the value (none before step 7 when no property gives one), its source and what a
+     *     reset falls back to
      */
-    Optional<Boolean> clearAdminsByDefault();
+    SettingValue<Boolean> clearAdminsByDefault();
 
     /**
-     * Whether a property sets it.
-     *
-     * @return true when preset
-     */
-    boolean isPreset();
-
-    /**
-     * Sets it.
+     * Stores it; a value equal to the one in force is no change (nothing stored).
      *
      * @param value the value
-     * @throws com.ratchetrelay.ui.exception.RefusedException PRESET
      */
     void setClearAdminsByDefault(boolean value);
+
+    /**
+     * Deletes the stored value: the property applies again. Nothing happens when none is stored.
+     *
+     * @throws com.ratchetrelay.ui.exception.RefusedException STATE when no property gives a value
+     *     to fall back to
+     */
+    void reset();
 }

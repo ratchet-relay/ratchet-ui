@@ -10,14 +10,13 @@ import com.ratchetrelay.ui.service.AccessSettingService;
 import com.ratchetrelay.ui.service.AuditService;
 import java.nio.file.Path;
 import java.time.Duration;
-import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import tools.jackson.databind.JsonNode;
 
 /**
  * The access times under {@code /api/admin/settings}: defaults, changes (checked, audited, in force
- * at once, kept across a restart), and presets by property.
+ * at once, kept across a restart). Properties as defaults: {@link SettingDefaultsTest}.
  */
 public class AccessSettingsTest {
 
@@ -33,7 +32,7 @@ public class AccessSettingsTest {
             assertEquals(300, s.get("clusterIdleCloseSeconds").asLong());
             assertEquals(60, s.get("rightsCacheSeconds").asLong());
             assertEquals(24, s.get("adminProofHours").asLong());
-            assertEquals(0, s.get("presets").size());
+            assertEquals("built-in", s.get("sources").get("adminProofHours").asString());
 
             RunningUi.Reply bad =
                     ui.put(
@@ -78,29 +77,6 @@ public class AccessSettingsTest {
             assertEquals(
                     Duration.ofSeconds(120),
                     ui.bean(AccessSettingService.class).current().idleClose());
-        }
-    }
-
-    @Test
-    void aPropertyPresetsASetting() {
-        try (RunningUi ui =
-                RunningUi.start(
-                        temp.resolve("data"), Map.of("ratchet.ui.rights.cache-seconds", "10"))) {
-            ui.admins().grant(ClusterFixture.setUp(ui));
-            JsonNode s = expect(200, ui.get("/api/admin/settings")).json();
-            assertEquals(10, s.get("rightsCacheSeconds").asLong());
-            assertEquals("rightsCacheSeconds", s.get("presets").get(0).asString());
-            expect(200, ui.put("/api/admin/settings", "{\"rightsCacheSeconds\":10}"));
-            RunningUi.Reply changed =
-                    ui.put(
-                            "/api/admin/settings",
-                            "{\"rightsCacheSeconds\":20,\"adminProofHours\":2}");
-            assertEquals(409, changed.status(), changed.body());
-            assertEquals("preset", changed.json().get("reason").asString());
-            assertEquals(
-                    24,
-                    ui.get("/api/admin/settings").json().get("adminProofHours").asLong(),
-                    "nothing saved");
         }
     }
 }

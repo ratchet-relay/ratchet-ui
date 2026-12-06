@@ -189,19 +189,15 @@ public final class SetupServiceImpl implements SetupService, SmartInitializingSi
                 SetupStep.MASTER_KEY,
                 done(install, SetupStep.MASTER_KEY) ? StepState.DONE : StepState.TODO);
         steps.put(SetupStep.LOGIN_METHODS, loginMethodsState());
+        // Steps 6 and 7 are done once a value is in force, stored or from a property; the wizard
+        // may still change them (R3).
         Registration r = registration.current();
-        steps.put(
-                SetupStep.REGISTRATION,
-                r.modePreset()
-                        ? StepState.PRESET
-                        : r.mode().isPresent() ? StepState.DONE : StepState.TODO);
+        steps.put(SetupStep.REGISTRATION, r.mode().isPresent() ? StepState.DONE : StepState.TODO);
         steps.put(
                 SetupStep.RECOVERY,
-                recovery.isPreset()
-                        ? StepState.PRESET
-                        : recovery.clearAdminsByDefault().isPresent()
-                                ? StepState.DONE
-                                : StepState.TODO);
+                recovery.clearAdminsByDefault().value().isPresent()
+                        ? StepState.DONE
+                        : StepState.TODO);
         steps.put(
                 SetupStep.SMTP,
                 mail.isPreset()

@@ -272,8 +272,7 @@ public class SetupController {
     /** Step 7, read. */
     @GetMapping("/recovery")
     RecoveryResponse recovery() {
-        return new RecoveryResponse(
-                recovery.clearAdminsByDefault().orElse(null), recovery.isPreset());
+        return RecoveryResponse.of(recovery.clearAdminsByDefault());
     }
 
     /** Step 7: whether recovery offers to clear the admins by default. */
