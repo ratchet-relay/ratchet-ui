@@ -8,7 +8,7 @@ import java.util.Optional;
 public interface ClusterRepository {
 
     /**
-     * Stores a new cluster with its nodes and address map.
+     * Stores a new cluster with its state, nodes and address map.
      *
      * @param cluster the cluster (its id is ignored)
      * @return the cluster with its id
@@ -16,7 +16,8 @@ public interface ClusterRepository {
     Cluster insert(Cluster cluster);
 
     /**
-     * Replaces a cluster's definition (name, nodes, CA, identity, map) and update time.
+     * Replaces a cluster's definition (name, nodes, CA, identity, map) and update time; its mode
+     * and state stay.
      *
      * @param cluster the cluster
      * @return false when it is gone
@@ -41,6 +42,12 @@ public interface ClusterRepository {
      * @return every cluster, by name
      */
     List<Cluster> list();
+
+    /**
+     * @param userId a user
+     * @return the pending clusters the user added, oldest first
+     */
+    List<Cluster> pendingCreatedBy(long userId);
 
     /**
      * Whether a name is taken, ignoring case.

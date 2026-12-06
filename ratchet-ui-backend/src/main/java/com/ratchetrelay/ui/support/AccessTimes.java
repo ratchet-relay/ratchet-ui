@@ -66,6 +66,13 @@ public final class AccessTimes {
         return duration(AccessSetting.ADMIN_PROOF);
     }
 
+    /**
+     * @return how long before its intermediate ends a cluster shows the issuer banner
+     */
+    public Duration issuerBanner() {
+        return duration(AccessSetting.ISSUER_BANNER_DAYS);
+    }
+
     private Duration duration(AccessSetting setting) {
         return setting.duration(value(setting));
     }

@@ -77,6 +77,11 @@
         <version>${bouncycastle.version}</version>
       </dependency>
       <dependency>
+        <groupId>org.bouncycastle</groupId>
+        <artifactId>bcpkix-jdk18on</artifactId>
+        <version>${bouncycastle.version}</version>
+      </dependency>
+      <dependency>
         <groupId>com.ratchetrelay</groupId>
         <artifactId>ratchet-sdk</artifactId>
         <version>${ratchet-sdk.version}</version>

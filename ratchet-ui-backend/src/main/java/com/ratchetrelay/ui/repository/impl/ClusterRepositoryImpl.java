@@ -4,6 +4,7 @@ import com.ratchetrelay.ui.config.Database;
 import com.ratchetrelay.ui.model.cluster.AddressMapping;
 import com.ratchetrelay.ui.model.cluster.Cluster;
 import com.ratchetrelay.ui.model.cluster.ClusterMode;
+import com.ratchetrelay.ui.model.cluster.ClusterState;
 import com.ratchetrelay.ui.repository.ClusterRepository;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -18,7 +19,7 @@ import java.util.Optional;
 public final class ClusterRepositoryImpl implements ClusterRepository {
 
     private static final String COLUMNS =
-            "id, name, mode, server_ca, server_identity, created_by, created_at, updated_at";
+            "id, name, mode, state, server_ca, server_identity, created_by, created_at, updated_at";
 
     private final Database database;
 
@@ -35,12 +36,14 @@ public final class ClusterRepositoryImpl implements ClusterRepository {
             long id =
                     database.jdbc()
                             .sql(
-                                    "INSERT INTO cluster (name, mode, server_ca, server_identity, created_by, created_at, updated_at) "
-                                            + "VALUES (:name, :mode, :ca, :identity, :createdBy, :created, :updated) RETURNING id")
+                                    "INSERT INTO cluster (name, mode, state, server_ca, server_identity, created_by, "
+                                            + "created_at, updated_at) VALUES (:name, :mode, :state, :ca, :identity, "
+                                            + ":createdBy, :created, :updated) RETURNING id")
                             .param("name", c.name())
                             .param("mode", c.mode().id())
+                            .param("state", c.state().id())
                             .param("ca", c.serverCa())
-                            .param("identity", c.serverIdentity())
+                            .param("identity", c.serverIdentity().orElse(null), Types.VARCHAR)
                             .param("createdBy", c.createdBy().orElse(null), Types.BIGINT)
                             .param("created", c.createdAt().toEpochMilli())
                             .param("updated", c.updatedAt().toEpochMilli())
@@ -61,7 +64,7 @@ public final class ClusterRepositoryImpl implements ClusterRepository {
                                             + "updated_at = :updated WHERE id = :id")
                             .param("name", c.name())
                             .param("ca", c.serverCa())
-                            .param("identity", c.serverIdentity())
+                            .param("identity", c.serverIdentity().orElse(null), Types.VARCHAR)
                             .param("updated", c.updatedAt().toEpochMilli())
                             .param("id", c.id())
                             .update();
@@ -105,6 +108,28 @@ public final class ClusterRepositoryImpl implements ClusterRepository {
         List<Cluster.Builder> rows =
                 database.jdbc()
                         .sql("SELECT " + COLUMNS + " FROM cluster ORDER BY LOWER(name), id")
+                        .query((rs, row) -> read(rs))
+                        .list();
+        List<Cluster> out = new ArrayList<>();
+
+        for (Cluster.Builder b : rows) {
+            out.add(withChildren(b));
+        }
+
+        return out;
+    }
+
+    @Override
+    public List<Cluster> pendingCreatedBy(long userId) {
+        List<Cluster.Builder> rows =
+                database.jdbc()
+                        .sql(
+                                "SELECT "
+                                        + COLUMNS
+                                        + " FROM cluster WHERE state = :pending AND created_by = :user "
+                                        + "ORDER BY created_at, id")
+                        .param("pending", ClusterState.PENDING.id())
+                        .param("user", userId)
                         .query((rs, row) -> read(rs))
                         .list();
         List<Cluster> out = new ArrayList<>();
@@ -178,6 +203,7 @@ public final class ClusterRepositoryImpl implements ClusterRepository {
                 .id(rs.getLong("id"))
                 .name(rs.getString("name"))
                 .mode(ClusterMode.fromId(rs.getString("mode")))
+                .state(ClusterState.fromId(rs.getString("state")))
                 .serverCa(rs.getString("server_ca"))
                 .serverIdentity(rs.getString("server_identity"))
                 .createdBy(noCreator ? null : createdBy)

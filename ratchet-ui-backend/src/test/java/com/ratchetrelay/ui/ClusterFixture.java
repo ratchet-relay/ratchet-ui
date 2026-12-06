@@ -288,6 +288,27 @@ public final class ClusterFixture {
     }
 
     /**
+     * A cluster body for {@code POST /api/clusters} in mode {@code issued} (no certificate).
+     *
+     * @param name the name
+     * @param nodes the nodes
+     * @param serverCa the server CA, PEM
+     * @param trustDomain the trust domain, or null
+     * @return the JSON
+     */
+    public static String issuedBody(
+            String name, List<String> nodes, String serverCa, String trustDomain) {
+        return "{\"name\":"
+                + json(name)
+                + ",\"mode\":\"issued\",\"nodes\":"
+                + array(nodes)
+                + ",\"serverCa\":"
+                + json(serverCa)
+                + (trustDomain == null ? "" : ",\"trustDomain\":" + json(trustDomain))
+                + "}";
+    }
+
+    /**
      * A cluster body for {@code PUT /api/clusters/{id}}.
      *
      * @param name the name

@@ -6,9 +6,9 @@ import java.time.temporal.ChronoUnit;
 import java.util.Locale;
 
 /**
- * The settings of access to clusters that UI admins change under {@code /api/admin/settings}: each
- * with its name in the {@code setting} table, the property that gives its default, its unit, bounds
- * and built-in default.
+ * The settings of access to clusters that UI admins change under {@code /api/admin/settings} (the
+ * times of clients, rights and proofs, and the issuer banner): each with its name in the {@code
+ * setting} table, the property that gives its default, its unit, bounds and built-in default.
  */
 public enum AccessSetting {
 
@@ -38,7 +38,16 @@ public enum AccessSetting {
             ChronoUnit.HOURS,
             1,
             720,
-            24);
+            24),
+    /** How many days before its intermediate ends a cluster shows the issuer banner. */
+    ISSUER_BANNER_DAYS(
+            "issuer.banner-days",
+            "issuerBannerDays",
+            "settings.issuer-banner",
+            ChronoUnit.DAYS,
+            1,
+            365,
+            30);
 
     private final String key;
     private final String field;

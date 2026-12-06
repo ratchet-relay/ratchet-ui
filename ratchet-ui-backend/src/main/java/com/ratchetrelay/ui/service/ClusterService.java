@@ -11,23 +11,31 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * Cluster entries (u3.md section 2; mode {@code uploaded} only for now). Every active user lists
- * them all. A UI admin adds one with their own certificate for it, which must prove admin on {@code
- * *} there. A user proven admin on {@code *} on a cluster changes or removes it.
+ * Cluster entries (u3.md section 2, u5.md section 4.1). Every active user lists the active ones. A
+ * UI admin adds one: in mode {@code uploaded} with their own certificate for it, which must prove
+ * admin on {@code *} there; in mode {@code issued} as a pending cluster with a waiting issuer key
+ * and CSR, active once its creator enrols (a later version). A user proven admin on {@code *} on an
+ * active cluster changes or removes it; a pending one only its creator (any UI admin once the
+ * creator is gone), with no connection. Pending clusters are seen by UI admins and their creator
+ * only.
  */
 public interface ClusterService {
 
     /**
-     * @return every cluster, by name
+     * @param userId the reader
+     * @param admin whether the reader is a UI admin
+     * @return every cluster the reader sees, by name
      */
-    List<Cluster> list();
+    List<Cluster> list(long userId, boolean admin);
 
     /**
+     * @param userId the reader
+     * @param admin whether the reader is a UI admin
      * @param id the cluster
      * @return it
-     * @throws RefusedException NOT_FOUND
+     * @throws RefusedException NOT_FOUND, also for a pending cluster the reader does not see
      */
-    Cluster get(long id);
+    Cluster get(long userId, boolean admin, long id);
 
     /**
      * Adds a cluster: checks the definition and the certificate, connects with it, proves admin on
@@ -39,8 +47,8 @@ public interface ClusterService {
      * @param definition the definition
      * @param upload the adder's certificate and key; wiped here
      * @return the cluster and the adder's certificate
-     * @throws RefusedException INVALID, EXISTS, NOT_ADMIN, NO_UNLOCK_METHOD, the certificate
-     *     checks' reasons and the connection failures
+     * @throws RefusedException INVALID (also for mode {@code issued}), EXISTS, NOT_ADMIN,
+     *     NO_UNLOCK_METHOD, the certificate checks' reasons and the connection failures
      * @throws LockedException when the session is locked
      */
     default ClusterCreated create(
@@ -76,29 +84,47 @@ public interface ClusterService {
             Consumer<Cluster> alsoInTransaction);
 
     /**
-     * Changes a cluster, after connecting to the new definition with the caller's key. Its clients
-     * close.
+     * Adds a cluster in mode {@code issued}: checks the definition, then saves it pending with a
+     * waiting issuer key and CSR in one transaction. No connection: the operator signs the CSR
+     * first. Audited ({@code cluster.create}, {@code issuer.key-made}).
      *
-     * @param userId the caller, proven admin on {@code *} there
+     * @param userId the adder, a UI admin
+     * @param sessionId the adder's session, unlocked
+     * @param definition the definition (no server identity nor trust domain: set when it becomes
+     *     active)
+     * @return the cluster, pending
+     * @throws RefusedException INVALID, EXISTS, NO_UNLOCK_METHOD
+     * @throws LockedException when the session is locked
+     */
+    Cluster createIssued(long userId, String sessionId, ClusterDefinition definition);
+
+    /**
+     * Changes a cluster. An active one: after connecting to the new definition with the caller's
+     * key; its clients close. A pending one: by its creator, with no connection.
+     *
+     * @param userId the caller, proven admin on {@code *} there (or the pending cluster's creator)
      * @param sessionId the caller's session, unlocked
+     * @param admin whether the caller is a UI admin
      * @param id the cluster
      * @param definition the new definition (the identity left out keeps the stored one)
      * @return the cluster as saved
-     * @throws RefusedException NOT_FOUND, INVALID, EXISTS, NOT_ADMIN, NO_CERTIFICATE, and the
-     *     connection failures
+     * @throws RefusedException NOT_FOUND, INVALID, EXISTS, NOT_ADMIN, NO_CERTIFICATE,
+     *     CLUSTER_PENDING, and the connection failures
      * @throws LockedException when the session is locked
      */
-    Cluster update(long userId, String sessionId, long id, ClusterDefinition definition);
+    Cluster update(
+            long userId, String sessionId, boolean admin, long id, ClusterDefinition definition);
 
     /**
-     * Removes a cluster with every user's certificate for it. Its clients close.
+     * Removes a cluster with every user's certificate for it, and its issuers. Its clients close.
      *
-     * @param userId the caller, proven admin on {@code *} there
+     * @param userId the caller, proven admin on {@code *} there (or the pending cluster's creator)
      * @param sessionId the caller's session (unlocked unless a proof less than the cache time old
      *     is cached)
+     * @param admin whether the caller is a UI admin
      * @param id the cluster
-     * @throws RefusedException NOT_FOUND, NOT_ADMIN, NO_CERTIFICATE
+     * @throws RefusedException NOT_FOUND, NOT_ADMIN, NO_CERTIFICATE, CLUSTER_PENDING
      * @throws LockedException when a proof must be read and the session is locked
      */
-    void delete(long userId, String sessionId, long id);
+    void delete(long userId, String sessionId, boolean admin, long id);
 }

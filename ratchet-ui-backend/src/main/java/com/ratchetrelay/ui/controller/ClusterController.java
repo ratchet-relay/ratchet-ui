@@ -7,12 +7,17 @@ import com.ratchetrelay.ui.dto.cluster.ClusterListItemResponse;
 import com.ratchetrelay.ui.dto.cluster.ClusterRequest;
 import com.ratchetrelay.ui.dto.cluster.ClusterResponse;
 import com.ratchetrelay.ui.dto.cluster.MeResponse;
+import com.ratchetrelay.ui.dto.issuer.IssuerResponse;
 import com.ratchetrelay.ui.exception.RefusedException;
 import com.ratchetrelay.ui.model.certificate.UserCertificate;
 import com.ratchetrelay.ui.model.cluster.Cluster;
 import com.ratchetrelay.ui.model.cluster.ClusterCreated;
+import com.ratchetrelay.ui.model.cluster.ClusterMode;
+import com.ratchetrelay.ui.security.Authorities;
 import com.ratchetrelay.ui.security.SessionUser;
+import com.ratchetrelay.ui.security.Sessions;
 import com.ratchetrelay.ui.service.ClusterService;
+import com.ratchetrelay.ui.service.IssuerService;
 import com.ratchetrelay.ui.service.UserCertificateService;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Clock;
@@ -23,6 +28,7 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -33,9 +39,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Cluster entries: every active user lists and reads them (with their own certificate's state); a
- * UI admin adds one ({@code POST}, with their certificate proving admin on {@code *} there); a user
- * proven admin on {@code *} there changes or removes it.
+ * Cluster entries: every active user lists and reads the active ones (with their own certificate's
+ * state); UI admins and its creator also see a pending one. A UI admin adds one ({@code POST}: in
+ * mode {@code uploaded} with their certificate proving admin on {@code *} there; in mode {@code
+ * issued} pending, answered with its issuer's CSR); a user proven admin on {@code *} there changes
+ * or removes it, and on a pending one its creator.
  */
 @RestController
 @RequestMapping("/api/clusters")
@@ -43,11 +51,17 @@ public class ClusterController {
 
     private final ClusterService clusters;
     private final UserCertificateService certificates;
+    private final IssuerService issuers;
     private final Clock clock;
 
-    ClusterController(ClusterService clusters, UserCertificateService certificates, Clock clock) {
+    ClusterController(
+            ClusterService clusters,
+            UserCertificateService certificates,
+            IssuerService issuers,
+            Clock clock) {
         this.clusters = clusters;
         this.certificates = certificates;
+        this.issuers = issuers;
         this.clock = clock;
     }
 
@@ -62,13 +76,15 @@ public class ClusterController {
         Instant now = clock.instant();
         List<ClusterListItemResponse> out = new ArrayList<>();
 
-        for (Cluster c : clusters.list()) {
+        for (Cluster c : clusters.list(userId(), admin())) {
             UserCertificate mine = own.get(c.id());
             out.add(
                     new ClusterListItemResponse(
                             c.id(),
                             c.name(),
                             c.mode().id(),
+                            c.state().id(),
+                            issuer(c, now),
                             mine == null
                                     ? null
                                     : new CertificateStateResponse(
@@ -83,37 +99,73 @@ public class ClusterController {
     @PostMapping
     ResponseEntity<ClusterCreatedResponse> create(
             @RequestBody ClusterRequest body, HttpServletRequest request) {
+        String sessionId = request.getSession().getId();
+
+        if (body.clusterMode() == ClusterMode.ISSUED) {
+            if (body.certificate() != null) {
+                throw new RefusedException(
+                        RefusedException.Reason.INVALID,
+                        "certificate: a cluster in mode issued takes none; you enrol once its"
+                                + " issuer is signed");
+            }
+
+            Cluster pending = clusters.createIssued(userId(), sessionId, body.definition());
+            return ResponseEntity.status(HttpStatus.CREATED)
+                    .body(
+                            new ClusterCreatedResponse(
+                                    view(pending),
+                                    null,
+                                    null,
+                                    IssuerResponse.of(
+                                            issuers.status(userId(), admin(), pending.id()))));
+        }
+
         ClusterCreated created =
                 clusters.create(
-                        userId(),
-                        request.getSession().getId(),
-                        body.clusterMode(),
-                        body.definition(),
-                        body.upload());
+                        userId(), sessionId, body.clusterMode(), body.definition(), body.upload());
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(
                         new ClusterCreatedResponse(
-                                ClusterResponse.of(created.cluster()),
+                                view(created.cluster()),
                                 CertificateResponse.of(created.certificate().certificate()),
-                                MeResponse.of(created.certificate().rights())));
+                                MeResponse.of(created.certificate().rights()),
+                                null));
     }
 
     @GetMapping("/{id}")
     ClusterResponse get(@PathVariable long id) {
-        return ClusterResponse.of(clusters.get(id));
+        return view(clusters.get(userId(), admin(), id));
     }
 
     @PutMapping("/{id}")
     ClusterResponse update(
             @PathVariable long id, @RequestBody ClusterRequest body, HttpServletRequest request) {
-        return ClusterResponse.of(
-                clusters.update(userId(), request.getSession().getId(), id, body.definition()));
+        return view(
+                clusters.update(
+                        userId(), request.getSession().getId(), admin(), id, body.definition()));
     }
 
     @DeleteMapping("/{id}")
     ResponseEntity<Void> delete(@PathVariable long id, HttpServletRequest request) {
-        clusters.delete(userId(), request.getSession().getId(), id);
+        clusters.delete(userId(), request.getSession().getId(), admin(), id);
         return ResponseEntity.noContent().build();
+    }
+
+    private ClusterResponse view(Cluster c) {
+        return ClusterResponse.of(c, issuer(c, clock.instant()));
+    }
+
+    private ClusterResponse.IssuerSummary issuer(Cluster c, Instant now) {
+        if (c.mode() != ClusterMode.ISSUED) {
+            return null;
+        }
+
+        return ClusterResponse.IssuerSummary.of(c, issuers.active(c.id()).orElse(null), now);
+    }
+
+    private static boolean admin() {
+        return Sessions.has(
+                SecurityContextHolder.getContext().getAuthentication(), Authorities.ADMIN);
     }
 
     private static long userId() {

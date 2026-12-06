@@ -9,7 +9,9 @@ import java.security.cert.X509Certificate;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /** Checks a {@link ClusterDefinition} (u3.md section 2) and gives it in its stored form. */
 public final class ClusterChecks {
@@ -26,7 +28,11 @@ public final class ClusterChecks {
     /** The longest name. */
     public static final int MAX_NAME = 100;
 
+    /** The longest trust domain (the DNS limit). */
+    public static final int MAX_TRUST_DOMAIN = 253;
+
     private static final String SPIFFE = "spiffe://";
+    private static final Pattern TRUST_DOMAIN = Pattern.compile("[a-z0-9._-]+");
 
     private ClusterChecks() {}
 
@@ -86,13 +92,39 @@ public final class ClusterChecks {
             checkIdentity(identity);
         }
 
+        String domain = d.trustDomain().map(String::strip).filter(s -> !s.isEmpty()).orElse(null);
+
+        if (domain != null) {
+            checkTrustDomain(domain);
+
+            if (identity != null && !SpiffeIds.trustDomain(identity).equals(domain)) {
+                throw invalid(
+                        "trustDomain: "
+                                + domain
+                                + " is not the trust domain of serverIdentity ("
+                                + SpiffeIds.trustDomain(identity)
+                                + ")");
+            }
+        }
+
         return ClusterDefinition.builder()
                 .name(name)
                 .nodes(nodes)
                 .serverCa(Pem.encode(cas))
                 .serverIdentity(identity)
+                .trustDomain(domain)
                 .addressMap(map)
                 .build();
+    }
+
+    /**
+     * The server identity a checked definition gives: its own, else any node of its trust domain.
+     *
+     * @param d a checked definition
+     * @return the identity, empty when neither is given
+     */
+    public static Optional<String> identity(ClusterDefinition d) {
+        return d.serverIdentity().or(() -> d.trustDomain().map(t -> SPIFFE + t + "/node/*"));
     }
 
     /**
@@ -182,6 +214,19 @@ public final class ClusterChecks {
             if (c <= ' ' || c >= 0x7f) {
                 throw invalid("serverIdentity: printable ASCII without spaces only");
             }
+        }
+    }
+
+    /**
+     * A trust domain as SPIFFE names it: lower-case letters, digits, {@code .}, {@code -} and
+     * {@code _}.
+     */
+    private static void checkTrustDomain(String domain) {
+        if (domain.length() > MAX_TRUST_DOMAIN || !TRUST_DOMAIN.matcher(domain).matches()) {
+            throw invalid(
+                    "trustDomain: lower-case letters, digits, '.', '-' and '_', at most "
+                            + MAX_TRUST_DOMAIN
+                            + " characters (such as example.org)");
         }
     }
 

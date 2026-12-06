@@ -25,6 +25,7 @@ import com.ratchetrelay.ui.model.auth.LoginMethod;
 import com.ratchetrelay.ui.model.auth.LoginMethodChange;
 import com.ratchetrelay.ui.model.auth.LoginMethodKind;
 import com.ratchetrelay.ui.model.auth.SignInMode;
+import com.ratchetrelay.ui.model.cluster.ClusterMode;
 import com.ratchetrelay.ui.model.setup.PublicUrl;
 import com.ratchetrelay.ui.model.setup.SetupStep;
 import com.ratchetrelay.ui.model.setup.StepState;
@@ -372,6 +373,12 @@ public class SetupController {
             throw new RefusedException(
                     RefusedException.Reason.STATE,
                     "sign in as the first account (step 9) in this setup session first");
+        }
+
+        if (body.clusterMode() == ClusterMode.ISSUED) {
+            throw new RefusedException(
+                    RefusedException.Reason.INVALID,
+                    "mode issued: this step takes it in a later version; choose uploaded");
         }
 
         long userId = user.get().id();

@@ -25,6 +25,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param audit the audit log
  * @param registration registration (default)
  * @param recovery recovery (default)
+ * @param issuer the issuers of clusters in mode {@code issued}
  * @param github where GitHub is
  * @param login the login methods (presets of step 5)
  * @param smtp the mail server (preset of step 8)
@@ -42,6 +43,7 @@ public record RatchetUiConfiguration(
         @DefaultValue Audit audit,
         @DefaultValue Registration registration,
         @DefaultValue Recovery recovery,
+        @DefaultValue Issuer issuer,
         @DefaultValue GitHub github,
         @DefaultValue Login login,
         @DefaultValue Smtp smtp) {
@@ -60,6 +62,7 @@ public record RatchetUiConfiguration(
             case IDLE_CLOSE -> cluster.idleCloseSeconds();
             case RIGHTS_CACHE -> rights.cacheSeconds();
             case ADMIN_PROOF -> admin.proofHours();
+            case ISSUER_BANNER_DAYS -> issuer.bannerDays();
         };
     }
 
@@ -133,6 +136,13 @@ public record RatchetUiConfiguration(
      * @param clearAdminsDefault whether recovery offers to clear the UI admins (default)
      */
     public record Recovery(String clearAdminsDefault) {}
+
+    /**
+     * {@code ratchet.ui.issuer.*}: the UI's intermediate CAs (mode {@code issued}).
+     *
+     * @param bannerDays how many days before an intermediate ends its banner shows (default)
+     */
+    public record Issuer(String bannerDays) {}
 
     /**
      * {@code ratchet.ui.github.*}: GitHub's endpoints, for GitHub Enterprise or a test double.

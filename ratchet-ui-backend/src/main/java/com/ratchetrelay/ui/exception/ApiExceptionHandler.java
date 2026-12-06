@@ -37,7 +37,9 @@ public class ApiExceptionHandler {
                             KEY_MISMATCH,
                             NO_SPIFFE_ID,
                             EXPIRED,
-                            NOT_YET_VALID ->
+                            NOT_YET_VALID,
+                            ISSUER_INVALID,
+                            ISSUER_KEY_MISMATCH ->
                             HttpStatus.BAD_REQUEST;
                     case DENIED -> HttpStatus.FORBIDDEN;
                     case STALE_VERSION,
@@ -45,7 +47,9 @@ public class ApiExceptionHandler {
                             NODE_HOLDS_MEMBER_LIST,
                             GONE_AFTER_CREATE,
                             CONFIRM_REDUCTION,
-                            CERTIFICATE_EXPIRED ->
+                            CERTIFICATE_EXPIRED,
+                            CLUSTER_PENDING,
+                            NO_ISSUER ->
                             HttpStatus.CONFLICT;
                     case RETRY -> HttpStatus.SERVICE_UNAVAILABLE;
                     case SERVER_ERROR -> HttpStatus.BAD_GATEWAY;

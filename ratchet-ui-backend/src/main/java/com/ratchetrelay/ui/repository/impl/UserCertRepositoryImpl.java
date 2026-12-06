@@ -10,8 +10,10 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Types;
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /** The {@link UserCertRepository} over {@link Database#jdbc()}. */
 public final class UserCertRepositoryImpl implements UserCertRepository {
@@ -132,6 +134,21 @@ public final class UserCertRepositoryImpl implements UserCertRepository {
                         .query(Long.class)
                         .single()
                 > 0;
+    }
+
+    @Override
+    public Set<Long> adminProofClusters(long userId, Instant since, Instant now) {
+        return new HashSet<>(
+                database.jdbc()
+                        .sql(
+                                "SELECT cluster_id FROM user_cert WHERE user_id = :user AND admin_all = :yes "
+                                        + "AND rights_checked_at >= :since AND not_after > :now")
+                        .param("user", userId)
+                        .param("yes", true)
+                        .param("since", since.toEpochMilli())
+                        .param("now", now.toEpochMilli())
+                        .query(Long.class)
+                        .list());
     }
 
     @Override
