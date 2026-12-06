@@ -22,6 +22,8 @@ public final class AuditEvent {
     private final AuditOutcome outcome;
     private final String error;
     private final Map<String, String> details;
+    private final Long clusterId;
+    private final String principal;
 
     private AuditEvent(Builder b) {
         this.id = b.id;
@@ -33,6 +35,8 @@ public final class AuditEvent {
         this.outcome = Objects.requireNonNull(b.outcome, "outcome");
         this.error = b.error;
         this.details = Collections.unmodifiableMap(new TreeMap<>(b.details));
+        this.clusterId = b.clusterId;
+        this.principal = b.principal;
     }
 
     /**
@@ -94,6 +98,16 @@ public final class AuditEvent {
         return details;
     }
 
+    /** @return the cluster the event touches, if any */
+    public Optional<Long> clusterId() {
+        return Optional.ofNullable(clusterId);
+    }
+
+    /** @return the principal (SPIFFE ID) used on that cluster, if any */
+    public Optional<String> principal() {
+        return Optional.ofNullable(principal);
+    }
+
     /**
      * A copy with the fields the log fills in.
      *
@@ -127,6 +141,8 @@ public final class AuditEvent {
         b.target = target;
         b.error = error;
         b.details.putAll(details);
+        b.clusterId = clusterId;
+        b.principal = principal;
         return b;
     }
 
@@ -148,6 +164,8 @@ public final class AuditEvent {
         private final AuditOutcome outcome;
         private String error;
         private final Map<String, String> details = new TreeMap<>();
+        private Long clusterId;
+        private String principal;
 
         private Builder(String action, AuditOutcome outcome) {
             this.action = action;
@@ -208,6 +226,24 @@ public final class AuditEvent {
             if (value != null) {
                 details.put(name, value);
             }
+            return this;
+        }
+
+        /**
+         * @param value the cluster the event touches
+         * @return this builder
+         */
+        public Builder clusterId(Long value) {
+            this.clusterId = value;
+            return this;
+        }
+
+        /**
+         * @param value the principal (SPIFFE ID) used on that cluster
+         * @return this builder
+         */
+        public Builder principal(String value) {
+            this.principal = value;
             return this;
         }
 

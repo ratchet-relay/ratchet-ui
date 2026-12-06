@@ -12,6 +12,7 @@ import com.ratchetrelay.ui.crypto.PassphraseKdf;
 import com.ratchetrelay.ui.setup.FailureLimiter;
 import com.ratchetrelay.ui.store.Database;
 import com.ratchetrelay.ui.store.UnlockMethodRepository;
+import com.ratchetrelay.ui.store.UserCertRepository;
 import com.ratchetrelay.ui.store.UserRepository;
 import java.security.SecureRandom;
 import java.time.Clock;
@@ -22,6 +23,7 @@ import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import tools.jackson.databind.JsonNode;
 
@@ -56,6 +58,8 @@ public final class DefaultUnlockMethods implements UnlockMethods {
     private final FailureLimiter unlockByUser;
     private final FailureLimiter unlockByClient;
     private final FailureLimiter signInByClient;
+    private final UserCertRepository certificates;
+    private final ApplicationEventPublisher events;
 
     /**
      * @param database     the database (transactions)
@@ -69,11 +73,14 @@ public final class DefaultUnlockMethods implements UnlockMethods {
      * @param audit        the audit log
      * @param clock        the clock
      * @param random       the source of keys, salts and nonces
+     * @param certificates the users' certificates (a stored private key keeps the last unlock method)
+     * @param events       publishes {@link SessionLocked}
      */
     public DefaultUnlockMethods(Database database, UnlockMethodRepository methods, UserRepository users,
                                 PasskeyRelyingParty relyingParty, UnlockedKeys unlocked, Keyring keyring,
                                 PassphraseKdf kdf, PasswordEncoder encoder, AuditLog audit, Clock clock,
-                                SecureRandom random) {
+                                SecureRandom random, UserCertRepository certificates,
+                                ApplicationEventPublisher events) {
         this.database = database;
         this.methods = methods;
         this.users = users;
@@ -88,6 +95,8 @@ public final class DefaultUnlockMethods implements UnlockMethods {
         this.unlockByUser = new FailureLimiter(clock, 5, Duration.ofMinutes(1));
         this.unlockByClient = new FailureLimiter(clock, 5, Duration.ofMinutes(1));
         this.signInByClient = new FailureLimiter(clock, 5, Duration.ofMinutes(1));
+        this.certificates = certificates;
+        this.events = events;
     }
 
     @Override
@@ -187,6 +196,10 @@ public final class DefaultUnlockMethods implements UnlockMethods {
 
     @Override
     public void deletePasskey(long userId, long id) {
+        Optional<Passkey> passkey = methods.passkeys(userId).stream().filter(p -> p.id() == id).findFirst();
+        if (passkey.isPresent() && passkey.get().unlocks()) {
+            refuseLastUnlockMethod(userId, PASSKEY_DELETE, Long.toString(id));
+        }
         database.inTransaction(() -> {
             if (!methods.deletePasskey(id, userId)) {
                 throw new RefusedException(RefusedException.Reason.NOT_FOUND, "no passkey " + id);
@@ -241,6 +254,9 @@ public final class DefaultUnlockMethods implements UnlockMethods {
 
     @Override
     public void deletePassphrase(long userId) {
+        if (methods.passphrase(userId).isPresent()) {
+            refuseLastUnlockMethod(userId, PASSPHRASE_DELETE, Long.toString(userId));
+        }
         database.inTransaction(() -> {
             if (!methods.deletePassphrase(userId)) {
                 throw new RefusedException(RefusedException.Reason.NOT_FOUND, "no passphrase is set");
@@ -333,6 +349,18 @@ public final class DefaultUnlockMethods implements UnlockMethods {
     public void lock(long userId, String sessionId) {
         unlocked.drop(sessionId);
         audit.record(AuditEvent.builder(LOCK, AuditOutcome.OK).userId(userId).target(Long.toString(userId)).build());
+        events.publishEvent(new SessionLocked(sessionId));
+    }
+
+    @Override
+    public void requireUnlocked(long userId, String sessionId) {
+        if (!methods.hasUnlockMethod(userId)) {
+            throw new RefusedException(RefusedException.Reason.NO_UNLOCK_METHOD,
+                "enrol a passkey or set a passphrase first: it protects your private keys");
+        }
+        if (!unlocked.isUnlocked(sessionId, userId)) {
+            throw locked(userId);
+        }
     }
 
     @Override
@@ -424,6 +452,21 @@ public final class DefaultUnlockMethods implements UnlockMethods {
         } finally {
             KeyWrap.wipe(unlockKey);
             KeyWrap.wipe(dataKey);
+        }
+    }
+
+    /**
+     * Refuses to delete a method that unlocks when it is the user's last one and a private key is stored:
+     * that key would never open again. Audited as denied (outside any transaction, so the row stays).
+     */
+    private void refuseLastUnlockMethod(long userId, String action, String target) {
+        UnlockState s = state(userId, null);
+        int left = s.passkeys() + (s.passphrase() ? 1 : 0);
+        if (left <= 1 && certificates.hasPrivateKey(userId)) {
+            audit.record(AuditEvent.builder(action, AuditOutcome.DENIED).userId(userId).target(target)
+                .detail("reason", RefusedException.Reason.LAST_UNLOCK_METHOD.id()).build());
+            throw new RefusedException(RefusedException.Reason.LAST_UNLOCK_METHOD, "this is your last way to unlock "
+                + "and a private key is stored: add another passkey or a passphrase, or delete your certificates first");
         }
     }
 

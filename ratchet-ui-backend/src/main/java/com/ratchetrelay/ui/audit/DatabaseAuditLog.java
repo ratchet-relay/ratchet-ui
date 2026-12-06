@@ -82,11 +82,15 @@ public final class DatabaseAuditLog implements AuditLog {
             lock.unlock();
         }
         StringBuilder sql = new StringBuilder("SELECT id, occurred_at, user_id, client_address, action, target, "
-            + "outcome, error, details FROM audit_event WHERE 1 = 1");
+            + "outcome, error, details, cluster_id, principal FROM audit_event WHERE 1 = 1");
         Map<String, Object> params = new LinkedHashMap<>();
         query.userId().ifPresent(v -> {
             sql.append(" AND user_id = :user");
             params.put("user", v);
+        });
+        query.clusterId().ifPresent(v -> {
+            sql.append(" AND cluster_id = :cluster");
+            params.put("cluster", v);
         });
         query.action().ifPresent(v -> {
             if (v.endsWith(".")) {
@@ -155,7 +159,8 @@ public final class DatabaseAuditLog implements AuditLog {
         String error = e.error().map(s -> s.length() > MAX_ERROR ? s.substring(0, MAX_ERROR) : s).orElse(null);
         database.jdbc()
             .sql("INSERT INTO audit_event (occurred_at, user_id, client_address, action, target, outcome, error, "
-                + "details) VALUES (:at, :user, :client, :action, :target, :outcome, :error, :details)")
+                + "details, cluster_id, principal) VALUES (:at, :user, :client, :action, :target, :outcome, :error, "
+                + ":details, :cluster, :principal)")
             .param("at", e.at().orElseThrow().toEpochMilli())
             .param("user", e.userId().orElse(null))
             .param("client", e.client().orElse(null))
@@ -164,6 +169,8 @@ public final class DatabaseAuditLog implements AuditLog {
             .param("outcome", e.outcome().id())
             .param("error", error)
             .param("details", e.details().isEmpty() ? null : JSON.writeValueAsString(e.details()))
+            .param("cluster", e.clusterId().orElse(null))
+            .param("principal", e.principal().orElse(null))
             .update();
     }
 
@@ -174,7 +181,12 @@ public final class DatabaseAuditLog implements AuditLog {
             .userId(noUser ? null : user)
             .client(rs.getString("client_address"))
             .target(rs.getString("target"))
-            .error(rs.getString("error"));
+            .error(rs.getString("error"))
+            .principal(rs.getString("principal"));
+        long cluster = rs.getLong("cluster_id");
+        if (!rs.wasNull()) {
+            b.clusterId(cluster);
+        }
         String details = rs.getString("details");
         if (details != null) {
             for (Map.Entry<String, String> d : JSON.readValue(details, DETAILS).entrySet()) {

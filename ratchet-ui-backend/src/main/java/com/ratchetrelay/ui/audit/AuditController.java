@@ -19,8 +19,8 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * Reading the audit log, newest first, 100 events a page; {@code next} is the {@code before} of the next
  * page. Filters: {@code action} (a prefix when it ends with {@code .}), {@code outcome} (ok, denied,
- * failed), {@code from} and {@code to} (ISO-8601 instants; from inclusive, to exclusive), and for admins
- * {@code user}. Views are not audited.
+ * failed), {@code from} and {@code to} (ISO-8601 instants; from inclusive, to exclusive), {@code cluster}
+ * (a cluster id), and for admins {@code user}. Views are not audited.
  */
 @RestController
 public class AuditController {
@@ -37,8 +37,9 @@ public class AuditController {
     @GetMapping("/api/admin/audit")
     Page<AuditView> all(@RequestParam(required = false) String user, @RequestParam(required = false) String action,
                         @RequestParam(required = false) String outcome, @RequestParam(required = false) String from,
-                        @RequestParam(required = false) String to, @RequestParam(required = false) String before) {
-        AuditQuery.Builder query = query(action, outcome, from, to, before);
+                        @RequestParam(required = false) String to, @RequestParam(required = false) String before,
+                        @RequestParam(required = false) String cluster) {
+        AuditQuery.Builder query = query(action, outcome, from, to, before, cluster);
         if (user != null && !user.isBlank()) {
             query.userId(number(user, "user"));
         }
@@ -52,13 +53,18 @@ public class AuditController {
     @GetMapping("/api/session/audit")
     Page<AuditView> own(Authentication authentication, @RequestParam(required = false) String action,
                         @RequestParam(required = false) String outcome, @RequestParam(required = false) String from,
-                        @RequestParam(required = false) String to, @RequestParam(required = false) String before) {
+                        @RequestParam(required = false) String to, @RequestParam(required = false) String before,
+                        @RequestParam(required = false) String cluster) {
         long id = SessionUser.of(authentication).orElseThrow().id();
-        return page(audit.find(query(action, outcome, from, to, before).userId(id).build()));
+        return page(audit.find(query(action, outcome, from, to, before, cluster).userId(id).build()));
     }
 
-    private static AuditQuery.Builder query(String action, String outcome, String from, String to, String before) {
+    private static AuditQuery.Builder query(String action, String outcome, String from, String to, String before,
+                                            String cluster) {
         AuditQuery.Builder query = AuditQuery.builder();
+        if (cluster != null && !cluster.isBlank()) {
+            query.clusterId(number(cluster, "cluster"));
+        }
         if (action != null && !action.isBlank()) {
             query.action(action.strip());
         }
@@ -92,7 +98,8 @@ public class AuditController {
             Long userId = e.userId().orElse(null);
             out.add(new AuditView(e.id().orElseThrow(), e.at().orElseThrow().toString(), userId,
                 userId == null ? null : names.get(userId), e.client().orElse(null), e.action(),
-                e.target().orElse(null), e.outcome().id(), e.error().orElse(null), e.details()));
+                e.target().orElse(null), e.outcome().id(), e.error().orElse(null), e.details(),
+                e.clusterId().orElse(null), e.principal().orElse(null)));
         }
         Long next = events.size() == AuditQuery.MAX_LIMIT ? events.get(events.size() - 1).id().orElseThrow() : null;
         return new Page<>(out, next);
@@ -117,9 +124,10 @@ public class AuditController {
 
     /**
      * One event. {@code at}: ISO-8601 in UTC; {@code userName}: the user's name now, null when the user is
-     * gone or none is known; {@code details}: facts by name, never secrets.
+     * gone or none is known; {@code details}: facts by name, never secrets; {@code clusterId} and
+     * {@code principal}: the cluster an event touches and the SPIFFE ID used there.
      */
     record AuditView(long id, String at, Long userId, String userName, String client, String action, String target,
-                     String outcome, String error, Map<String, String> details) {
+                     String outcome, String error, Map<String, String> details, Long clusterId, String principal) {
     }
 }

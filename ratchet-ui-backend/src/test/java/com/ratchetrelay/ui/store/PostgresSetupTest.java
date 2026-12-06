@@ -120,8 +120,9 @@ class PostgresSetupTest {
             assertEquals(1, ui.bean(AuditLog.class).find(AuditQuery.builder().action("setup.session")
                 .outcome(AuditOutcome.OK).build()).size());
         }
-        assertEquals(List.of("app_user", "audit_event", "auth_provider", "email_token", "flyway_schema_history",
-            "install", "local_credential", "passkey", "setting", "unlock_passphrase", "user_login"), tables(url));
+        assertEquals(List.of("app_user", "audit_event", "auth_provider", "cluster", "cluster_address_map", "cluster_node",
+            "email_token", "flyway_schema_history", "install", "local_credential", "passkey", "setting",
+            "unlock_passphrase", "user_cert", "user_login"), tables(url));
         try (RunningUi ui = RunningUi.start(data)) {
             RunningUi.Reply status = ui.get("/api/setup");
             assertEquals("done", status.step("DATABASE"));
@@ -145,6 +146,8 @@ class PostgresSetupTest {
             UserStorageChecks.run(ui.bean(UserRepository.class));
             EmailTokenChecks.run(ui.bean(UserRepository.class), ui.bean(EmailTokenRepository.class));
             UnlockStorageChecks.run(ui.bean(UserRepository.class), ui.bean(UnlockMethodRepository.class));
+            ClusterStorageChecks.run(ui.bean(UserRepository.class), ui.bean(ClusterRepository.class),
+                ui.bean(UserCertRepository.class), ui.bean(AuditLog.class));
         }
     }
 

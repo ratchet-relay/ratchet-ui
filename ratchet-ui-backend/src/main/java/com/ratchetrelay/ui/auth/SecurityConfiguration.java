@@ -82,6 +82,7 @@ public class SecurityConfiguration {
                     "/api/session/unlock", "/api/session/unlock/**", "/api/session/lock").hasAuthority(Authorities.USER)
                 .requestMatchers("/api/session", "/api/session/**").authenticated()
                 .requestMatchers("/api/admin", "/api/admin/**").hasAuthority(Authorities.ADMIN)
+                .requestMatchers(HttpMethod.POST, "/api/clusters").hasAuthority(Authorities.ADMIN)
                 .requestMatchers("/api", "/api/**").hasAuthority(Authorities.USER)
                 .anyRequest().permitAll())
             .csrf(c -> c.spa().csrfTokenRepository(csrfTokens))

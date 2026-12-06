@@ -90,7 +90,7 @@ class AdminTest {
             assertEquals("active", approved.get("state").asString());
             assertEquals(root, approved.get("approvedBy").asLong());
             assertNotNull(Instant.parse(approved.get("approvedAt").asString()));
-            assertEquals(404, carol.get("/api/clusters").status(), "approved: an active user passes");
+            assertEquals(200, carol.get("/api/clusters").status(), "approved: an active user passes");
             assertEquals("state", ui.post("/api/admin/registrations/" + carolId + "/approve", "").json()
                 .get("reason").asString());
             assertEquals(404, ui.post("/api/admin/registrations/999999/approve", "").status());
@@ -202,7 +202,7 @@ class AdminTest {
                 "the same password");
             assertEquals(400, again.put("/api/session/password", change(TEMPORARY, "short")).status());
             expect(204, again.put("/api/session/password", change(TEMPORARY, CHOSEN)));
-            assertEquals(404, again.get("/api/clusters").status(), "full rights at the next request");
+            assertEquals(200, again.get("/api/clusters").status(), "full rights at the next request");
             assertEquals(401, frank.get("/api/clusters").status(), "the user's other sessions end (U2d)");
             assertFalse(again.get("/api/session").json().get("mustChangePassword").asBoolean());
             expect(200, ui.freshClient().post("/api/auth/login", account("frank", CHOSEN)));

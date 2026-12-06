@@ -40,6 +40,7 @@
     <greenmail.version>2.1.16</greenmail.version>
     <!-- Argon2id for the B unlock passphrases (U3a); U5 adds bcpkix for D. -->
     <bouncycastle.version>1.87</bouncycastle.version>
+    <ratchet-sdk.version>0.1.0</ratchet-sdk.version>
     <!-- The Node the frontend build downloads and uses (the LTS line); bump on purpose. -->
     <node.version>v26.3.1</node.version>
   </properties>
@@ -65,6 +66,16 @@
         <groupId>org.bouncycastle</groupId>
         <artifactId>bcprov-jdk18on</artifactId>
         <version>${bouncycastle.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.ratchetrelay</groupId>
+        <artifactId>ratchet-sdk</artifactId>
+        <version>${ratchet-sdk.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.ratchetrelay</groupId>
+        <artifactId>ratchet-test</artifactId>
+        <version>${ratchet-sdk.version}</version>
       </dependency>
       <dependency>
         <groupId>io.zonky.test.postgres</groupId>

@@ -15,6 +15,11 @@
   <name>Ratchet UI Backend</name>
   <description>The Ratchet UI application: a Spring Boot service that serves the single-page app and its REST API.</description>
 
+  <properties>
+    <!-- The server repository whose build has rrd and rr_certgen, for the *IT tests. -->
+    <ratchet.server>${maven.multiModuleProjectDirectory}/../ratchet-server</ratchet.server>
+  </properties>
+
   <dependencies>
     <dependency>
       <groupId>com.ratchetrelay</groupId>
@@ -50,6 +55,11 @@
     <dependency>
       <groupId>org.bouncycastle</groupId>
       <artifactId>bcprov-jdk18on</artifactId>
+    </dependency>
+    <!-- The client for the clusters: each user's own certificate, one client per session and cluster. -->
+    <dependency>
+      <groupId>com.ratchetrelay</groupId>
+      <artifactId>ratchet-sdk</artifactId>
     </dependency>
     <dependency>
       <groupId>org.springframework.boot</groupId>
@@ -123,6 +133,12 @@
         </exclusion>
       </exclusions>
     </dependency>
+    <!-- LocalRrd: a real server for the *IT tests (Failsafe). -->
+    <dependency>
+      <groupId>com.ratchetrelay</groupId>
+      <artifactId>ratchet-test</artifactId>
+      <scope>test</scope>
+    </dependency>
     <!-- embedded-postgres brings binaries for x86-64 only; these add Apple silicon and ARM Linux. -->
     <dependency>
       <groupId>io.zonky.test.postgres</groupId>
@@ -157,6 +173,29 @@
         <configuration>
           <argLine>--enable-native-access=ALL-UNNAMED</argLine>
         </configuration>
+      </plugin>
+      <plugin>
+        <!-- The *IT tests, against a real server (LocalRrd). They find rrd and rr_certgen under
+             -Dratchet.server (default: the server repository next to this one) and are skipped, with a
+             message, when those are not built. -->
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-failsafe-plugin</artifactId>
+        <configuration>
+          <argLine>--enable-native-access=ALL-UNNAMED</argLine>
+          <!-- The classes, not the jar that spring-boot-maven-plugin repackages. -->
+          <classesDirectory>${project.build.outputDirectory}</classesDirectory>
+          <systemPropertyVariables>
+            <ratchet.server>${ratchet.server}</ratchet.server>
+          </systemPropertyVariables>
+        </configuration>
+        <executions>
+          <execution>
+            <goals>
+              <goal>integration-test</goal>
+              <goal>verify</goal>
+            </goals>
+          </execution>
+        </executions>
       </plugin>
       <plugin>
         <groupId>io.github.git-commit-id</groupId>

@@ -130,7 +130,7 @@ class SignInTest {
             assertEquals("active", session.get("state").asString());
             assertEquals("bob@example.com", session.get("email").asString(), "stored in lower case");
             assertFalse(session.get("setup").asBoolean());
-            assertEquals(404, bob.get("/api/clusters").status(), "an active user passes; nothing is there yet");
+            assertEquals(200, bob.get("/api/clusters").status(), "an active user passes");
 
             // Signing out ends the session.
             expect(204, bob.post("/api/session/logout", ""));
@@ -156,7 +156,7 @@ class SignInTest {
 
             SignInFixture.makeAdmin(ui);
             expect(200, ui.post("/api/admin/registrations/" + id + "/approve", ""));
-            assertEquals(404, carol.get("/api/clusters").status(), "approved: the next request has USER");
+            assertEquals(200, carol.get("/api/clusters").status(), "approved: the next request has USER");
             assertEquals("active", carol.get("/api/session").json().get("state").asString());
 
             expect(200, ui.post("/api/admin/users/" + id + "/disable", ""));

@@ -9,6 +9,7 @@ import com.ratchetrelay.ui.crypto.Keyring;
 import com.ratchetrelay.ui.crypto.PassphraseKdf;
 import com.ratchetrelay.ui.store.SettingRepository;
 import com.ratchetrelay.ui.store.UnlockMethodRepository;
+import com.ratchetrelay.ui.store.UserCertRepository;
 import com.ratchetrelay.ui.store.UserRepository;
 import java.security.SecureRandom;
 import java.time.Clock;
@@ -88,9 +89,10 @@ public class UserConfiguration {
     UnlockMethods unlockMethods(Database database, UnlockMethodRepository methods, UserRepository users,
                                 PasskeyRelyingParty relyingParty, UnlockedKeys keys, Keyring keyring,
                                 PassphraseKdf kdf, PasswordEncoder encoder, AuditLog audit, Clock clock,
-                                SecureRandom random) {
+                                SecureRandom random, UserCertRepository certificates,
+                                ApplicationEventPublisher events) {
         return new DefaultUnlockMethods(database, methods, users, relyingParty, keys, keyring, kdf, encoder, audit,
-            clock, random);
+            clock, random, certificates, events);
     }
 
     @Bean

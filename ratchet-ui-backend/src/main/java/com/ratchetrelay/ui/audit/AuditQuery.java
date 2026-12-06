@@ -16,6 +16,7 @@ public final class AuditQuery {
     private final Instant to;
     private final Long beforeId;
     private final int limit;
+    private final Long clusterId;
 
     private AuditQuery(Builder b) {
         this.userId = b.userId;
@@ -25,6 +26,12 @@ public final class AuditQuery {
         this.to = b.to;
         this.beforeId = b.beforeId;
         this.limit = Math.max(1, Math.min(MAX_LIMIT, b.limit));
+        this.clusterId = b.clusterId;
+    }
+
+    /** @return only events touching this cluster */
+    public Optional<Long> clusterId() {
+        return Optional.ofNullable(clusterId);
     }
 
     /** @return a builder: every event, the newest page */
@@ -69,6 +76,17 @@ public final class AuditQuery {
 
     /** Builds an {@link AuditQuery}. */
     public static final class Builder {
+
+        private Long clusterId;
+
+        /**
+         * @param value only events touching this cluster; null for all
+         * @return this builder
+         */
+        public Builder clusterId(Long value) {
+            this.clusterId = value;
+            return this;
+        }
 
         private Long userId;
         private String action;

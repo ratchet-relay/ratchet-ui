@@ -120,12 +120,22 @@ public interface UnlockMethods {
     void unlockWithPassphrase(long userId, String sessionId, char[] passphrase, String client);
 
     /**
-     * Locks a session.
+     * Locks a session; publishes {@link SessionLocked}, which closes its clients.
      *
      * @param userId    the user
      * @param sessionId the session
      */
     void lock(long userId, String sessionId);
+
+    /**
+     * Checks that a session is unlocked.
+     *
+     * @param userId    the user
+     * @param sessionId the session
+     * @throws com.ratchetrelay.ui.api.RefusedException NO_UNLOCK_METHOD when the user has no method that unlocks
+     * @throws LockedException                         when the session is locked
+     */
+    void requireUnlocked(long userId, String sessionId);
 
     /**
      * Starts a passkey sign-in.

@@ -1,0 +1,64 @@
+package com.ratchetrelay.ui.store;
+
+import com.ratchetrelay.ui.cert.UserCertificate;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+
+/** The {@code user_cert} table: one certificate at most per user and cluster. */
+public interface UserCertRepository {
+
+    /**
+     * @param userId    the user
+     * @param clusterId the cluster
+     * @return the user's certificate there, if any
+     */
+    Optional<UserCertificate> find(long userId, long clusterId);
+
+    /**
+     * @param userId the user
+     * @return the user's certificates, by cluster id
+     */
+    List<UserCertificate> forUser(long userId);
+
+    /**
+     * Stores a certificate, replacing the user's one for that cluster.
+     *
+     * @param certificate the certificate
+     * @return true when one was replaced
+     */
+    boolean save(UserCertificate certificate);
+
+    /**
+     * Deletes a user's certificate for a cluster.
+     *
+     * @param userId    the user
+     * @param clusterId the cluster
+     * @return false when there was none
+     */
+    boolean delete(long userId, long clusterId);
+
+    /**
+     * @param clusterId the cluster
+     * @return how many users hold a certificate for it
+     */
+    int countForCluster(long clusterId);
+
+    /**
+     * Records a proof of admin on {@code *}.
+     *
+     * @param userId    the user
+     * @param clusterId the cluster
+     * @param adminAll  the answer
+     * @param at        when the rights were read
+     */
+    void recordProof(long userId, long clusterId, boolean adminAll, Instant at);
+
+    /**
+     * Whether a user has a stored private key on any cluster (then their last unlock method must stay).
+     *
+     * @param userId the user
+     * @return true when one is stored
+     */
+    boolean hasPrivateKey(long userId);
+}

@@ -36,4 +36,14 @@ public class StoreConfiguration {
     UnlockMethodRepository unlockMethodRepository(Database database) {
         return new JdbcUnlockMethodRepository(database);
     }
+
+    @Bean
+    ClusterRepository clusterRepository(Database database) {
+        return new JdbcClusterRepository(database);
+    }
+
+    @Bean
+    UserCertRepository userCertRepository(Database database) {
+        return new JdbcUserCertRepository(database);
+    }
 }

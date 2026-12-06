@@ -25,10 +25,15 @@ public class ApiExceptionHandler {
     @ExceptionHandler(RefusedException.class)
     ProblemDetail refused(RefusedException e) {
         HttpStatus status = switch (e.reason()) {
-            case INVALID, TOKEN_INVALID, CODE_WRONG, UNLOCK_FAILED, WEBAUTHN_FAILED -> HttpStatus.BAD_REQUEST;
+            case INVALID, TOKEN_INVALID, CODE_WRONG, UNLOCK_FAILED, WEBAUTHN_FAILED, CERTIFICATE_INVALID,
+                KEY_MISMATCH, NO_SPIFFE_ID, EXPIRED, NOT_YET_VALID -> HttpStatus.BAD_REQUEST;
             case NOT_FOUND -> HttpStatus.NOT_FOUND;
             case EXISTS, PRESET, STATE, SELF, LAST_METHOD, NO_LOCAL_ACCOUNT, EMAIL_TAKEN, NOT_AVAILABLE,
-                NO_UNLOCK_METHOD, LAST_UNLOCK_METHOD -> HttpStatus.CONFLICT;
+                NO_UNLOCK_METHOD, LAST_UNLOCK_METHOD, NO_CERTIFICATE -> HttpStatus.CONFLICT;
+            case NOT_ADMIN -> HttpStatus.FORBIDDEN;
+            case TLS_REFUSED -> HttpStatus.UNPROCESSABLE_CONTENT;
+            case CONNECTION_FAILED -> HttpStatus.BAD_GATEWAY;
+            case TIMEOUT -> HttpStatus.GATEWAY_TIMEOUT;
             case LIMITED -> HttpStatus.TOO_MANY_REQUESTS;
         };
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, e.getMessage());
