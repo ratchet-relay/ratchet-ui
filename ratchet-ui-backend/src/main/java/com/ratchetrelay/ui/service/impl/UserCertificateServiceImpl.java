@@ -228,7 +228,10 @@ public final class UserCertificateServiceImpl implements UserCertificateService 
             if (cluster.mode() != ClusterMode.UPLOADED) {
                 throw new RefusedException(
                         RefusedException.Reason.INVALID,
-                        "cluster " + clusterId + " does not take uploaded certificates");
+                        "cluster "
+                                + clusterId
+                                + " issues certificates: enroll yours (format enrollment)"
+                                + " instead of uploading a certificate and key");
             }
 
             unlockMethods.requireUnlocked(userId, sessionId);

@@ -9,10 +9,14 @@ import com.ratchetrelay.ui.repository.UserCertRepository;
 import com.ratchetrelay.ui.service.AuditService;
 import com.ratchetrelay.ui.service.CertificateUploadService;
 import com.ratchetrelay.ui.service.ClientCredentialService;
+import com.ratchetrelay.ui.service.EnrollmentService;
+import com.ratchetrelay.ui.service.SetupService;
+import com.ratchetrelay.ui.service.UiAdminService;
 import com.ratchetrelay.ui.service.UnlockMethodService;
 import com.ratchetrelay.ui.service.UserCertificateService;
 import com.ratchetrelay.ui.service.impl.CertificateUploadServiceImpl;
 import com.ratchetrelay.ui.service.impl.ClientCredentialServiceImpl;
+import com.ratchetrelay.ui.service.impl.EnrollmentServiceImpl;
 import com.ratchetrelay.ui.service.impl.UserCertificateServiceImpl;
 import java.security.SecureRandom;
 import java.time.Clock;
@@ -20,7 +24,10 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-/** Users' certificates for clusters. */
+/**
+ * Users' certificates for clusters: uploads (mode {@code uploaded}) and enrollments (mode {@code
+ * issued}).
+ */
 @Configuration(proxyBeanMethods = false)
 public class CertificateConfiguration {
 
@@ -84,5 +91,40 @@ public class CertificateConfiguration {
                 clock,
                 events,
                 acls);
+    }
+
+    @Bean
+    EnrollmentService enrollments(
+            Database database,
+            ClusterRepository clusters,
+            UserCertRepository certificates,
+            IssuerRepository issuers,
+            EnrollmentChallenges challenges,
+            SessionCertificates sessionCertificates,
+            ClientFactory factory,
+            ClientPool pool,
+            AclRepository acls,
+            UnlockMethodService unlockMethods,
+            UiAdminService admins,
+            SetupService setup,
+            AuditService audit,
+            Clock clock,
+            ApplicationEventPublisher events) {
+        return new EnrollmentServiceImpl(
+                database,
+                clusters,
+                certificates,
+                issuers,
+                challenges,
+                sessionCertificates,
+                factory,
+                pool,
+                acls,
+                unlockMethods,
+                admins,
+                setup,
+                audit,
+                clock,
+                events);
     }
 }

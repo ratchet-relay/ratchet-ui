@@ -39,7 +39,11 @@ public class ApiExceptionHandler {
                             EXPIRED,
                             NOT_YET_VALID,
                             ISSUER_INVALID,
-                            ISSUER_KEY_MISMATCH ->
+                            ISSUER_KEY_MISMATCH,
+                            CHALLENGE_INVALID,
+                            SIGNATURE_INVALID,
+                            UNTRUSTED_CERTIFICATE,
+                            OUTSIDE_TRUST_DOMAIN ->
                             HttpStatus.BAD_REQUEST;
                     case DENIED -> HttpStatus.FORBIDDEN;
                     case STALE_VERSION,

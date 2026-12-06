@@ -14,6 +14,7 @@ import com.ratchetrelay.ui.repository.UserCertRepository;
 import com.ratchetrelay.ui.service.AccessSettingService;
 import com.ratchetrelay.ui.service.AuditService;
 import com.ratchetrelay.ui.service.IssuerService;
+import com.ratchetrelay.ui.service.impl.CertificateUploadServiceImpl;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -81,7 +82,7 @@ public final class SessionCertificatesImpl implements SessionCertificates {
             boolean first = c == null || c.userId() != userId;
 
             try {
-                SessionCertificate made = make(userId, cluster, now, first);
+                SessionCertificate made = make(userId, cluster, first);
                 slot.certificate = made;
                 return made;
             } catch (RuntimeException e) {
@@ -150,7 +151,38 @@ public final class SessionCertificatesImpl implements SessionCertificates {
         return n;
     }
 
-    private SessionCertificate make(long userId, Cluster cluster, Instant now, boolean first) {
+    @Override
+    public SessionCertificate mint(
+            long userId, long clusterId, String spiffeId, Instant enrolledNotAfter) {
+        Instant now = clock.instant();
+        IssuerSigner signer = issuers.signer(clusterId);
+        Instant notAfter = now.plus(settings.current().sessionCertificate());
+        notAfter = earliest(notAfter, enrolledNotAfter);
+        notAfter = earliest(notAfter, signer.notAfter());
+
+        if (!notAfter.isAfter(now)) {
+            throw new RefusedException(
+                    RefusedException.Reason.CERTIFICATE_EXPIRED,
+                    "your certificate for cluster " + clusterId + " has expired: enroll again",
+                    Map.of("notAfter", enrolledNotAfter.toString()));
+        }
+
+        ClientKey key =
+                minter.sessionCertificate(signer.key(), signer.intermediate(), spiffeId, notAfter);
+        Duration life = Duration.between(now, notAfter);
+        return SessionCertificate.builder()
+                .userId(userId)
+                .clusterId(clusterId)
+                .spiffeId(spiffeId)
+                .privateKey(key.privateKey())
+                .chain(key.chain())
+                .serial(key.chain().get(0).getSerialNumber())
+                .notAfter(notAfter)
+                .renewAt(now.plus(life.multipliedBy(2).dividedBy(3)))
+                .build();
+    }
+
+    private SessionCertificate make(long userId, Cluster cluster, boolean first) {
         long clusterId = cluster.id();
 
         try {
@@ -162,49 +194,18 @@ public final class SessionCertificatesImpl implements SessionCertificates {
                                             RefusedException.Reason.NO_CERTIFICATE,
                                             "you have not enrolled on cluster " + clusterId,
                                             Map.of("enroll", true)));
-            IssuerSigner signer = issuers.signer(clusterId);
-            Instant notAfter = now.plus(settings.current().sessionCertificate());
-            notAfter = earliest(notAfter, enrolled.info().notAfter());
-            notAfter = earliest(notAfter, signer.notAfter());
-
-            if (!notAfter.isAfter(now)) {
-                throw new RefusedException(
-                        RefusedException.Reason.CERTIFICATE_EXPIRED,
-                        "your certificate for cluster " + clusterId + " has expired: enroll again",
-                        Map.of("notAfter", enrolled.info().notAfter().toString()));
-            }
-
-            String spiffeId = enrolled.info().spiffeId();
-            ClientKey key =
-                    minter.sessionCertificate(
-                            signer.key(), signer.intermediate(), spiffeId, notAfter);
-            Duration life = Duration.between(now, notAfter);
             SessionCertificate made =
-                    SessionCertificate.builder()
-                            .userId(userId)
-                            .clusterId(clusterId)
-                            .spiffeId(spiffeId)
-                            .privateKey(key.privateKey())
-                            .chain(key.chain())
-                            .serial(key.chain().get(0).getSerialNumber())
-                            .notAfter(notAfter)
-                            .renewAt(now.plus(life.multipliedBy(2).dividedBy(3)))
-                            .build();
+                    mint(userId, clusterId, enrolled.info().spiffeId(), enrolled.info().notAfter());
 
             if (first) {
-                audit.record(
-                        event(AuditOutcome.OK, userId, clusterId, spiffeId)
-                                .detail("serial", made.serialHex())
-                                .detail("not-after", notAfter.toString())
-                                .detail("issuer-fingerprint", signer.fingerprint())
-                                .build());
+                audit.record(issued(made));
             } else {
                 LOG.info(
                         "Session certificate renewed: user {}, cluster {}, serial {}, until {}",
                         userId,
                         clusterId,
                         made.serialHex(),
-                        notAfter);
+                        made.notAfter());
             }
 
             return made;
@@ -229,6 +230,22 @@ public final class SessionCertificatesImpl implements SessionCertificates {
 
             throw e;
         }
+    }
+
+    /**
+     * The audit row of a (session, cluster)'s first certificate.
+     *
+     * @param made the certificate
+     * @return {@code certificate.session-issued}, ok
+     */
+    public static AuditEvent issued(SessionCertificate made) {
+        return event(AuditOutcome.OK, made.userId(), made.clusterId(), made.spiffeId())
+                .detail("serial", made.serialHex())
+                .detail("not-after", made.notAfter().toString())
+                .detail(
+                        "issuer-fingerprint",
+                        CertificateUploadServiceImpl.fingerprint(made.intermediate()))
+                .build();
     }
 
     private void removeIf(SlotMatch match) {

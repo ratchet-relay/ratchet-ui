@@ -4,18 +4,21 @@ import java.util.Arrays;
 import java.util.Optional;
 
 /**
- * A certificate with its private key, as the browser sends it: PEM (chain, leaf first, and an
- * unencrypted PKCS#8 key) or PKCS#12 (with its password). Holds secrets: {@link #wipe()} when done;
- * never logged.
+ * A certificate as the browser sends it: with its private key, as PEM (chain, leaf first, and an
+ * unencrypted PKCS#8 key) or PKCS#12 (with its password), for a cluster in mode {@code uploaded};
+ * or, for a cluster in mode {@code issued}, an enrollment: the chain and a signature over a
+ * challenge, with no key. Holds secrets: {@link #wipe()} when done; never logged.
  */
 public final class CertificateUpload {
 
-    /** The two forms. */
+    /** The forms. */
     public enum Format {
         /** PEM chain and PKCS#8 key. */
         PEM,
         /** A PKCS#12 file and its password. */
-        PKCS12
+        PKCS12,
+        /** An enrollment: PEM chain, a challenge's id and the signature over it; no key. */
+        ENROLLMENT
     }
 
     private final Format format;
@@ -23,14 +26,24 @@ public final class CertificateUpload {
     private final String privateKey;
     private final byte[] pkcs12;
     private final char[] password;
+    private final String challengeId;
+    private final String signature;
 
     private CertificateUpload(
-            Format format, String certificate, String privateKey, byte[] pkcs12, char[] password) {
+            Format format,
+            String certificate,
+            String privateKey,
+            byte[] pkcs12,
+            char[] password,
+            String challengeId,
+            String signature) {
         this.format = format;
         this.certificate = certificate;
         this.privateKey = privateKey;
         this.pkcs12 = pkcs12;
         this.password = password;
+        this.challengeId = challengeId;
+        this.signature = signature;
     }
 
     /**
@@ -46,6 +59,8 @@ public final class CertificateUpload {
                 certificate == null ? "" : certificate,
                 privateKey == null ? "" : privateKey,
                 null,
+                null,
+                null,
                 null);
     }
 
@@ -58,7 +73,33 @@ public final class CertificateUpload {
      */
     public static CertificateUpload pkcs12(byte[] pkcs12, char[] password) {
         return new CertificateUpload(
-                Format.PKCS12, null, null, pkcs12, password == null ? new char[0] : password);
+                Format.PKCS12,
+                null,
+                null,
+                pkcs12,
+                password == null ? new char[0] : password,
+                null,
+                null);
+    }
+
+    /**
+     * An enrollment (mode {@code issued}): no key.
+     *
+     * @param challengeId the challenge's id
+     * @param certificate the chain, leaf first
+     * @param signature the signature over the challenge's bytes, base64url
+     * @return the upload
+     */
+    public static CertificateUpload enrollment(
+            String challengeId, String certificate, String signature) {
+        return new CertificateUpload(
+                Format.ENROLLMENT,
+                certificate == null ? "" : certificate,
+                null,
+                null,
+                null,
+                challengeId == null ? "" : challengeId,
+                signature == null ? "" : signature);
     }
 
     /**
@@ -97,12 +138,28 @@ public final class CertificateUpload {
     }
 
     /**
+     * @return the challenge's id (enrollment only)
+     */
+    public Optional<String> challengeId() {
+        return Optional.ofNullable(challengeId);
+    }
+
+    /**
+     * @return the signature over the challenge, base64url (enrollment only)
+     */
+    public Optional<String> signature() {
+        return Optional.ofNullable(signature);
+    }
+
+    /**
      * @return the size in characters or bytes, for the 64 KiB limit
      */
     public int size() {
-        return format == Format.PEM
-                ? certificate.length() + privateKey.length()
-                : pkcs12.length + password.length;
+        return switch (format) {
+            case PEM -> certificate.length() + privateKey.length();
+            case PKCS12 -> pkcs12.length + password.length;
+            case ENROLLMENT -> certificate.length() + challengeId.length() + signature.length();
+        };
     }
 
     /** Zeroes what can be zeroed: the PKCS#12 bytes and password. */
