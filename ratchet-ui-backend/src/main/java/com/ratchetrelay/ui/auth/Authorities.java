@@ -3,7 +3,7 @@ package com.ratchetrelay.ui.auth;
 /** The authorities a session can hold. */
 public final class Authorities {
 
-    /** A setup session, opened with the setup token. Kept when that session signs in (wizard step 8). */
+    /** A setup session, opened with the setup token. Kept when that session signs in (wizard step 9). */
     public static final String SETUP = "SETUP";
     /** A signed-in, active user: every {@code /api} path once setup is finished. */
     public static final String USER = "USER";

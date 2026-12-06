@@ -1,8 +1,11 @@
 package com.ratchetrelay.ui.auth;
 
+import com.ratchetrelay.ui.mail.Mailer;
 import com.ratchetrelay.ui.setup.SetupService;
 import com.ratchetrelay.ui.store.UserRepository;
 import com.ratchetrelay.ui.user.AppUser;
+import com.ratchetrelay.ui.user.EmailAddresses;
+import com.ratchetrelay.ui.user.PasswordResets;
 import com.ratchetrelay.ui.user.RegistrationMode;
 import com.ratchetrelay.ui.user.RegistrationSettings;
 import com.ratchetrelay.ui.user.SignInMode;
@@ -12,6 +15,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -23,8 +27,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Signing in: the methods for the sign-in page, and local accounts (sign-in and registration). OIDC and
- * GitHub sign in through {@code /oauth2/authorization/<slug>} (Spring Security).
+ * Signing in: the methods for the sign-in page, and local accounts (sign-in, registration, address
+ * confirmation, password reset by mail). OIDC and GitHub sign in through {@code /oauth2/authorization/<slug>}
+ * (Spring Security).
  */
 @RestController
 @RequestMapping("/api/auth")
@@ -38,9 +43,16 @@ public class AuthController {
     private final UserRepository users;
     private final SecurityContextRepository contexts;
     private final UiAdmins admins;
+    private final EmailAddresses addresses;
+    private final PasswordResets resets;
+    private final Mailer mailer;
 
     AuthController(LoginMethods loginMethods, RegistrationSettings registration, SetupService setup, SignIns signIns,
-                   SignInGate gate, UserRepository users, SecurityContextRepository contexts, UiAdmins admins) {
+                   SignInGate gate, UserRepository users, SecurityContextRepository contexts, UiAdmins admins,
+                   EmailAddresses addresses, PasswordResets resets, Mailer mailer) {
+        this.addresses = addresses;
+        this.resets = resets;
+        this.mailer = mailer;
         this.admins = admins;
         this.loginMethods = loginMethods;
         this.registration = registration;
@@ -65,8 +77,10 @@ public class AuthController {
             out.add(new MethodView(m.slug(), m.kind().id(), m.displayName(),
                 isLocal ? null : "/oauth2/authorization/" + m.slug()));
         }
+        boolean mail = mailer.isOn();
         return new MethodsResponse(out, local, local && setup.isDone(),
-            registration.current().mode().map(RegistrationMode::id).orElse(null));
+            registration.current().mode().map(RegistrationMode::id).orElse(null), local && mail && setup.isDone(),
+            local && mail);
     }
 
     /** Local sign-in. 401 for a wrong user name or password (the same for both), 429 when limited. */
@@ -77,22 +91,56 @@ public class AuthController {
         requireLocal();
         AppUser user = signIns.local(body.userName(), body.password(), request.getRemoteAddr());
         Sessions.signIn(user, request, response, contexts);
-        return SessionResponse.of(user, current, users, loginMethods, admins);
+        return SessionResponse.of(user, current, users, loginMethods, admins,
+            addresses.pending(user.id()).orElse(null));
     }
 
-    /** Local registration, once setup is finished (the first account is wizard step 8). Signs in. */
+    /** Local registration, once setup is finished (the first account is wizard step 9). Signs in. */
     @PostMapping("/register")
     ResponseEntity<SessionResponse> register(@RequestBody RegisterRequest body, Authentication current,
                                              HttpServletRequest request, HttpServletResponse response) {
         if (gate.mode(current, LoginMethod.LOCAL_SLUG) != SignInMode.NORMAL) {
             throw new SignInRefusedException(SignInRefusedException.Reason.SETUP,
-                "setup is not finished: make the first account in the setup wizard (step 8)");
+                "setup is not finished: make the first account in the setup wizard (step 9)");
         }
         requireLocal();
+        Optional<String> email = addresses.forNewAccount(body.email());
         AppUser user = signIns.registerLocal(body.userName(), body.password(), body.name(), SignInMode.NORMAL);
+        email.ifPresent(e -> addresses.sendConfirmation(user.id(), e));
         Sessions.signIn(user, request, response, contexts);
         return ResponseEntity.status(HttpStatus.CREATED)
-            .body(SessionResponse.of(user, current, users, loginMethods, admins));
+            .body(SessionResponse.of(user, current, users, loginMethods, admins,
+            addresses.pending(user.id()).orElse(null)));
+    }
+
+    /**
+     * Confirms an address through the link's token (open: the link may be opened signed out). 204; 400
+     * {@code token-invalid}; 409 {@code email-taken}; 429 after five bad links a minute.
+     */
+    @PostMapping("/email/confirm")
+    ResponseEntity<Void> confirmEmail(@RequestBody TokenRequest body, HttpServletRequest request) {
+        addresses.confirm(body.token(), request.getRemoteAddr());
+        return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * Asks for a password reset link. Always 202 and no body, whether or not a mail goes out; 409
+     * {@code not-available} while mail is off; 429 when this client asked too often.
+     */
+    @PostMapping("/password-reset")
+    ResponseEntity<Void> passwordReset(@RequestBody ResetRequest body, HttpServletRequest request) {
+        resets.request(body.email(), request.getRemoteAddr());
+        return ResponseEntity.accepted().build();
+    }
+
+    /**
+     * Sets a new password through the link's token; every session of the user ends; no sign-in. 204; 400
+     * {@code token-invalid} or {@code invalid} (the password rules); 429 after five bad links a minute.
+     */
+    @PostMapping("/password-reset/confirm")
+    ResponseEntity<Void> passwordResetConfirm(@RequestBody ResetConfirmRequest body, HttpServletRequest request) {
+        resets.confirm(body.token(), body.newPassword(), request.getRemoteAddr());
+        return ResponseEntity.noContent().build();
     }
 
     private void requireLocal() {
@@ -101,9 +149,35 @@ public class AuthController {
         }
     }
 
-    /** The sign-in page's methods. {@code registration}: open or approval, null before setup step 6. */
+    /**
+     * The sign-in page's methods. {@code registration}: open or approval, null before setup step 6.
+     * {@code passwordReset}: local accounts can reset their password by mail. {@code emailRequired}: a local
+     * account must give an e-mail address (mail is on).
+     */
     record MethodsResponse(List<MethodView> methods, boolean localSignIn, boolean localRegistration,
-                           String registration) {
+                           String registration, boolean passwordReset, boolean emailRequired) {
+    }
+
+    /** {@code POST /api/auth/email/confirm} input. */
+    record TokenRequest(String token) {
+
+        @Override
+        public String toString() {
+            return "TokenRequest{(hidden)}";
+        }
+    }
+
+    /** {@code POST /api/auth/password-reset} input. */
+    record ResetRequest(String email) {
+    }
+
+    /** {@code POST /api/auth/password-reset/confirm} input. */
+    record ResetConfirmRequest(String token, String newPassword) {
+
+        @Override
+        public String toString() {
+            return "ResetConfirmRequest{(hidden)}";
+        }
     }
 
     /** A method; {@code signInUrl} is where the browser goes (null for local accounts). */
@@ -119,8 +193,11 @@ public class AuthController {
         }
     }
 
-    /** Local registration input; {@code name} is the name shown, the user name when left out. */
-    record RegisterRequest(String userName, String password, String name) {
+    /**
+     * Local registration input; {@code name} is the name shown, the user name when left out; {@code email}
+     * needed while mail is on (a confirmation link goes to it), refused while it is off.
+     */
+    record RegisterRequest(String userName, String password, String name, String email) {
 
         @Override
         public String toString() {

@@ -18,7 +18,7 @@ import java.util.Optional;
 public interface UserRepository {
 
     /**
-     * Whether any user exists (wizard step 8 is done).
+     * Whether any user exists (wizard step 9 is done).
      *
      * @return true when one does; false before the database exists
      */
@@ -142,7 +142,7 @@ public interface UserRepository {
     void setPasswordHash(long userId, String passwordHash, Instant at);
 
     /**
-     * Sets a new password.
+     * Sets a new password, and deletes the user's password reset links (a new password ends them).
      *
      * @param userId       the user
      * @param passwordHash the hash
@@ -151,6 +151,14 @@ public interface UserRepository {
      * @return false when the user has no local account
      */
     boolean setPassword(long userId, String passwordHash, boolean mustChange, Instant at);
+
+    /**
+     * Ends every session of a user: raises its session version.
+     *
+     * @param userId the user
+     * @return the new version
+     */
+    int bumpSessionVersion(long userId);
 
     /**
      * Whether a user must set a new password before anything else.

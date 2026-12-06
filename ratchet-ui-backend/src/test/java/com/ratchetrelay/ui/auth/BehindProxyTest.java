@@ -115,7 +115,7 @@ class BehindProxyTest {
 
     /** Steps 2 to 8 with the UI's own (http) address as the public URL, then setup finished by hand. */
     private void setUp(RunningUi ui) {
-        SignInFixture.setupThroughRecovery(ui, idp, github, "open", List.of());
+        SignInFixture.setupThroughMail(ui, idp, github, "open", List.of());
         expect(201, ui.post("/api/setup/first-account", login("root", PASSWORD)));
         SignInFixture.finishSetup(ui);
     }

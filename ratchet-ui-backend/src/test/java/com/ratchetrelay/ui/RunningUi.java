@@ -73,7 +73,7 @@ public final class RunningUi implements AutoCloseable {
             args.add("--" + e.getKey() + "=" + e.getValue());
         }
         ConfigurableApplicationContext context = new SpringApplicationBuilder(RatchetUiApplication.class,
-            TestAdminsSource.class).run(args.toArray(new String[0]));
+            TestAdminsSource.class, TestSmtpTlsSource.class).run(args.toArray(new String[0]));
         return new RunningUi(context, log);
     }
 

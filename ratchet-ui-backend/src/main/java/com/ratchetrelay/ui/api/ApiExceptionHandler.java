@@ -1,5 +1,6 @@
 package com.ratchetrelay.ui.api;
 
+import com.ratchetrelay.ui.mail.SmtpFailedException;
 import com.ratchetrelay.ui.setup.SetupException;
 import com.ratchetrelay.ui.user.SignInRefusedException;
 import java.util.Locale;
@@ -23,12 +24,22 @@ public class ApiExceptionHandler {
     @ExceptionHandler(RefusedException.class)
     ProblemDetail refused(RefusedException e) {
         HttpStatus status = switch (e.reason()) {
-            case INVALID -> HttpStatus.BAD_REQUEST;
+            case INVALID, TOKEN_INVALID, CODE_WRONG -> HttpStatus.BAD_REQUEST;
             case NOT_FOUND -> HttpStatus.NOT_FOUND;
-            case EXISTS, PRESET, STATE, SELF, LAST_METHOD, NO_LOCAL_ACCOUNT -> HttpStatus.CONFLICT;
+            case EXISTS, PRESET, STATE, SELF, LAST_METHOD, NO_LOCAL_ACCOUNT, EMAIL_TAKEN, NOT_AVAILABLE ->
+                HttpStatus.CONFLICT;
         };
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, e.getMessage());
         problem.setProperty("reason", e.reason().id());
+        return problem;
+    }
+
+    /** The SMTP server could not be reached or refused: 502, with its reply (never what was sent). */
+    @ExceptionHandler(SmtpFailedException.class)
+    ProblemDetail smtpFailed(SmtpFailedException e) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY, e.getMessage());
+        problem.setProperty("reason", "smtp-failed");
+        problem.setProperty("smtpReply", e.reply().orElse(null));
         return problem;
     }
 

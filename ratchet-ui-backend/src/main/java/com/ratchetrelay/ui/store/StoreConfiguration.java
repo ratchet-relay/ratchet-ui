@@ -26,4 +26,9 @@ public class StoreConfiguration {
     UserRepository userRepository(Database database) {
         return new JdbcUserRepository(database);
     }
+
+    @Bean
+    EmailTokenRepository emailTokenRepository(Database database) {
+        return new JdbcEmailTokenRepository(database);
+    }
 }

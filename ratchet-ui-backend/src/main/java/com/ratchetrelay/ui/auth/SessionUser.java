@@ -7,19 +7,25 @@ import java.util.Optional;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 
-/** The principal of a signed-in session: the user's id. Everything else is read from the database. */
+/**
+ * The principal of a signed-in session: the user's id, and the session version it signed in under (a
+ * raised version ends the session). Everything else is read from the database.
+ */
 public final class SessionUser implements Principal, Serializable {
 
     @Serial
-    private static final long serialVersionUID = 1L;
+    private static final long serialVersionUID = 2L;
 
     private final long id;
+    private final int version;
 
     /**
-     * @param id the user's id
+     * @param id      the user's id
+     * @param version the user's session version at sign-in
      */
-    public SessionUser(long id) {
+    public SessionUser(long id, int version) {
         this.id = id;
+        this.version = version;
     }
 
     /**
@@ -43,6 +49,11 @@ public final class SessionUser implements Principal, Serializable {
         return id;
     }
 
+    /** @return the session version it signed in under */
+    public int version() {
+        return version;
+    }
+
     @Override
     public String getName() {
         return "user-" + id;
@@ -50,12 +61,12 @@ public final class SessionUser implements Principal, Serializable {
 
     @Override
     public boolean equals(Object o) {
-        return o instanceof SessionUser other && other.id == id;
+        return o instanceof SessionUser other && other.id == id && other.version == version;
     }
 
     @Override
     public int hashCode() {
-        return Long.hashCode(id);
+        return Long.hashCode(id) * 31 + version;
     }
 
     @Override

@@ -20,6 +20,7 @@ class UserStorageTest {
             ui.setupThroughMasterKey();
             assertFalse(ui.bean(UserRepository.class).any());
             UserStorageChecks.run(ui.bean(UserRepository.class));
+            EmailTokenChecks.run(ui.bean(UserRepository.class), ui.bean(EmailTokenRepository.class));
         }
     }
 }

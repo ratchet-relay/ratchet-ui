@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.ratchetrelay.ui.RunningUi;
+import com.ratchetrelay.ui.TestMail;
 import com.ratchetrelay.ui.audit.AuditEvent;
 import com.ratchetrelay.ui.audit.AuditLog;
 import com.ratchetrelay.ui.audit.AuditOutcome;
@@ -119,8 +120,8 @@ class PostgresSetupTest {
             assertEquals(1, ui.bean(AuditLog.class).find(AuditQuery.builder().action("setup.session")
                 .outcome(AuditOutcome.OK).build()).size());
         }
-        assertEquals(List.of("app_user", "audit_event", "auth_provider", "flyway_schema_history", "install",
-            "local_credential", "setting", "user_login"), tables(url));
+        assertEquals(List.of("app_user", "audit_event", "auth_provider", "email_token", "flyway_schema_history",
+            "install", "local_credential", "setting", "user_login"), tables(url));
         try (RunningUi ui = RunningUi.start(data)) {
             RunningUi.Reply status = ui.get("/api/setup");
             assertEquals("done", status.step("DATABASE"));
@@ -142,6 +143,7 @@ class PostgresSetupTest {
             ui.put("/api/setup/public-url", "{\"url\":\"https://ui.example.com\"}");
             RunningUi.expect(200, ui.put("/api/setup/database", body(url, password)));
             UserStorageChecks.run(ui.bean(UserRepository.class));
+            EmailTokenChecks.run(ui.bean(UserRepository.class), ui.bean(EmailTokenRepository.class));
         }
     }
 
@@ -160,6 +162,7 @@ class PostgresSetupTest {
             RunningUi.expect(201, ui.post("/api/setup/login-methods", "{\"kind\":\"local\"}"));
             RunningUi.expect(200, ui.put("/api/setup/registration", "{\"mode\":\"approval\"}"));
             RunningUi.expect(200, ui.put("/api/setup/recovery", "{\"clearAdminsByDefault\":false}"));
+            RunningUi.expect(200, ui.put("/api/setup/smtp", "{\"enabled\":false}"));
             idp.nextUser(FakeOidcProvider.User.of("root", "root@example.com", true));
             assertEquals("/", ui.browser().signIn("corp"));
             assertEquals("done", ui.get("/api/setup").step("FIRST_ACCOUNT"));
@@ -200,6 +203,7 @@ class PostgresSetupTest {
             RunningUi.expect(201, ui.post("/api/setup/login-methods", "{\"kind\":\"local\"}"));
             RunningUi.expect(200, ui.put("/api/setup/registration", "{\"mode\":\"approval\"}"));
             RunningUi.expect(200, ui.put("/api/setup/recovery", "{\"clearAdminsByDefault\":false}"));
+            RunningUi.expect(200, ui.put("/api/setup/smtp", "{\"enabled\":false}"));
             idp.nextUser(FakeOidcProvider.User.of("root", "root@example.com", true));
             assertEquals("/", ui.browser().signIn("corp"));
             ui.bean(Database.class).jdbc().sql("UPDATE install SET state = 'DONE' WHERE id = 1").update();
@@ -237,6 +241,39 @@ class PostgresSetupTest {
             assertEquals(1, ui.bean(AuditRetention.class).deleteExpired());
             assertEquals("1", audit.find(AuditQuery.builder().action("audit.retention").build()).get(0).details()
                 .get("deleted"));
+        }
+    }
+
+    @Test
+    void mailAndPasswordResetOnPostgresql() throws SQLException {
+        String url = newDatabase();
+        String pw = "correct horse battery";
+        try (TestMail mail = TestMail.start();
+             RunningUi ui = RunningUi.start(temp.resolve("data"))) {
+            ui.openSetupSession();
+            RunningUi.expect(200, ui.put("/api/setup/public-url", "{\"url\":\"" + ui.baseUrl() + "\"}"));
+            RunningUi.expect(200, ui.put("/api/setup/database", body(url, password)));
+            RunningUi.expect(200, ui.put("/api/setup/master-key", "{\"source\":\"file\"}"));
+            RunningUi.expect(201, ui.post("/api/setup/login-methods", "{\"kind\":\"local\"}"));
+            RunningUi.expect(200, ui.put("/api/setup/registration", "{\"mode\":\"open\"}"));
+            RunningUi.expect(200, ui.put("/api/setup/recovery", "{\"clearAdminsByDefault\":false}"));
+            RunningUi.expect(202, ui.put("/api/setup/smtp", mail.settings("starttls", TestMail.PASSWORD, "admin@example.com")));
+            RunningUi.expect(200, ui.post("/api/setup/smtp/confirm",
+                "{\"code\":\"" + TestMail.code(mail.last(1, "admin@example.com")) + "\"}"));
+            RunningUi.expect(201, ui.post("/api/setup/first-account", "{\"userName\":\"root\",\"password\":\"" + pw
+                + "\",\"email\":\"root@example.com\"}"));
+            RunningUi.expect(204, ui.freshClient().post("/api/auth/email/confirm",
+                "{\"token\":\"" + TestMail.token(mail.last(2, "root@example.com")) + "\"}"));
+            ui.bean(Database.class).jdbc().sql("UPDATE install SET state = 'DONE' WHERE id = 1").update();
+
+            RunningUi.expect(202, ui.freshClient().post("/api/auth/password-reset", "{\"email\":\"root@example.com\"}"));
+            String token = TestMail.token(mail.last(3, "root@example.com"));
+            RunningUi.expect(204, ui.freshClient().post("/api/auth/password-reset/confirm",
+                "{\"token\":\"" + token + "\",\"newPassword\":\"a brand new password\"}"));
+            assertEquals(401, ui.get("/api/session").status(), "the reset ends every session");
+            RunningUi.expect(200, ui.freshClient().post("/api/auth/login",
+                "{\"userName\":\"root\",\"password\":\"a brand new password\"}"));
+            assertEquals("Your Ratchet UI password was reset", TestMail.subject(mail.last(4, "root@example.com")));
         }
     }
 

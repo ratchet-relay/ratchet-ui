@@ -13,6 +13,7 @@ import com.ratchetrelay.ui.crypto.FileMasterKeySource;
 import com.ratchetrelay.ui.crypto.Keyring;
 import com.ratchetrelay.ui.crypto.MasterKey;
 import com.ratchetrelay.ui.crypto.MasterKeySource;
+import com.ratchetrelay.ui.mail.MailSettings;
 import com.ratchetrelay.ui.store.Database;
 import com.ratchetrelay.ui.store.DatabaseConfig;
 import com.ratchetrelay.ui.store.DatabaseKind;
@@ -70,6 +71,7 @@ public final class DefaultSetupService implements SetupService, SmartInitializin
     private final RecoverySettings recovery;
     private final AuditLog audit;
     private final UserRepository users;
+    private final MailSettings mail;
     private final ReentrantLock lock = new ReentrantLock();
 
     private volatile SetupToken token;
@@ -89,13 +91,14 @@ public final class DefaultSetupService implements SetupService, SmartInitializin
      * @param registration   the registration settings (step 6)
      * @param recovery       the recovery setting (step 7)
      * @param audit          the audit log
-     * @param users          the users (step 8)
+     * @param users          the users (step 9)
+     * @param mail           the mail settings (step 8)
      */
     public DefaultSetupService(BootstrapSettings settings, DataDirectory dataDirectory, Database database,
                                InstallRepository installs, Keyring keyring, EnvironmentMasterKeySource environmentKey,
                                FileMasterKeySource fileKey, Clock clock, SecureRandom random, LoginMethods loginMethods,
                                RegistrationSettings registration, RecoverySettings recovery, AuditLog audit,
-                               UserRepository users) {
+                               UserRepository users, MailSettings mail) {
         this.settings = settings;
         this.dataDirectory = dataDirectory;
         this.database = database;
@@ -111,6 +114,7 @@ public final class DefaultSetupService implements SetupService, SmartInitializin
         this.recovery = recovery;
         this.audit = audit;
         this.users = users;
+        this.mail = mail;
     }
 
     /** Runs at start, before the web server opens: a failure stops the start. */
@@ -149,6 +153,8 @@ public final class DefaultSetupService implements SetupService, SmartInitializin
             : r.mode().isPresent() ? StepState.DONE : StepState.TODO);
         steps.put(SetupStep.RECOVERY, recovery.isPreset() ? StepState.PRESET
             : recovery.clearAdminsByDefault().isPresent() ? StepState.DONE : StepState.TODO);
+        steps.put(SetupStep.SMTP, mail.isPreset() ? StepState.PRESET
+            : mail.enabled().isPresent() ? StepState.DONE : StepState.TODO);
         steps.put(SetupStep.FIRST_ACCOUNT, install.isPresent() && users.any() ? StepState.DONE : StepState.TODO);
         return new SetupStatus(isDone(), steps);
     }
@@ -280,7 +286,7 @@ public final class DefaultSetupService implements SetupService, SmartInitializin
     @Override
     public void requireStepOpen(SetupStep step) {
         if (!step.atOrBefore(SetupStep.FIRST_ACCOUNT) || step.atOrBefore(SetupStep.MASTER_KEY)) {
-            throw new IllegalArgumentException("only steps 5 to 8 are checked here");
+            throw new IllegalArgumentException("only steps 5 to 9 are checked here");
         }
         requireNotFinished();
         SetupStatus status = status();
@@ -289,7 +295,7 @@ public final class DefaultSetupService implements SetupService, SmartInitializin
                 "the first account exists: admins change this in the admin pages");
         }
         for (SetupStep before : List.of(SetupStep.MASTER_KEY, SetupStep.LOGIN_METHODS, SetupStep.REGISTRATION,
-            SetupStep.RECOVERY)) {
+            SetupStep.RECOVERY, SetupStep.SMTP)) {
             if (before.ordinal() < step.ordinal() && status.state(before) == StepState.TODO) {
                 throw new SetupException(SetupException.Reason.OUT_OF_ORDER, "do step " + before.number()
                     + " first (" + before.name().toLowerCase(Locale.ROOT).replace('_', ' ') + ")");

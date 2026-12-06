@@ -73,8 +73,10 @@ public class SecurityConfiguration {
                 .requestMatchers(HttpMethod.POST, "/api/setup/session").permitAll()
                 .requestMatchers("/api/setup/**").hasAuthority(Authorities.SETUP)
                 .requestMatchers(HttpMethod.GET, "/api/auth/methods").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/register").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/register", "/api/auth/email/confirm",
+                    "/api/auth/password-reset", "/api/auth/password-reset/confirm").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/session/audit").hasAuthority(Authorities.USER)
+                .requestMatchers(HttpMethod.PUT, "/api/session/email").hasAuthority(Authorities.USER)
                 .requestMatchers("/api/session", "/api/session/**").authenticated()
                 .requestMatchers("/api/admin", "/api/admin/**").hasAuthority(Authorities.ADMIN)
                 .requestMatchers("/api", "/api/**").hasAuthority(Authorities.USER)

@@ -15,10 +15,12 @@ public enum SetupStep {
     REGISTRATION(6),
     /** Step 7: whether recovery offers to clear the admins. */
     RECOVERY(7),
-    /** Step 8: the first account and its passkey. */
-    FIRST_ACCOUNT(8),
-    /** Step 9: the first cluster, with a proven admin certificate. */
-    FIRST_CLUSTER(9);
+    /** Step 8: mail (SMTP), on after a check code came back, or off. */
+    SMTP(8),
+    /** Step 9: the first account and its passkey. */
+    FIRST_ACCOUNT(9),
+    /** Step 10: the first cluster, with a proven admin certificate. */
+    FIRST_CLUSTER(10);
 
     private final int number;
 
@@ -29,7 +31,7 @@ public enum SetupStep {
     /**
      * The step number in the wizard.
      *
-     * @return 2 to 9
+     * @return 2 to 10
      */
     public int number() {
         return number;

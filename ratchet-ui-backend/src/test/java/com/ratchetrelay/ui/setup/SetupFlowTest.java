@@ -32,7 +32,7 @@ class SetupFlowTest {
             assertEquals(200, status.status());
             assertEquals("setup", status.json().get("mode").asString());
             assertEquals("PUBLIC_URL", status.json().get("next").asString());
-            assertEquals(8, status.json().get("steps").size());
+            assertEquals(9, status.json().get("steps").size());
 
             RunningUi.Reply other = ui.get("/api/clusters");
             assertEquals(503, other.status());

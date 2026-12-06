@@ -9,7 +9,8 @@ public interface SignIns {
 
     /**
      * A sign-in through OIDC or GitHub. A known identity signs in its user; a new one with a verified
-     * e-mail that a user already holds is linked to that user (whose state does not change); otherwise a
+     * e-mail that a user without a local account already holds verified is linked to that user (whose state
+     * does not change); otherwise a
      * user is made: active with open registration or in {@link SignInMode#FIRST_ACCOUNT}, pending with
      * approval. With allowed domains set, only a verified e-mail in one of them signs in.
      *
@@ -47,7 +48,21 @@ public interface SignIns {
     AppUser local(String userName, String password, String client);
 
     /**
-     * A signed-in user changes its own password; clears "must change". Wrong current passwords count
+     * Checks a signed-in user's current password before a change to the account (its e-mail address).
+     * Wrong passwords count against the same limits as local sign-ins and are audited under the action.
+     *
+     * @param userId   the user
+     * @param password the current password; never kept, logged or audited
+     * @param client   the client address
+     * @param action   the audit action of a refusal
+     * @throws SignInRefusedException WRONG_CREDENTIALS or LIMITED
+     * @throws com.ratchetrelay.ui.api.RefusedException NO_LOCAL_ACCOUNT
+     */
+    void checkPassword(long userId, String password, String client, String action);
+
+    /**
+     * A signed-in user changes its own password; clears "must change" and raises the user's session
+     * version (its other sessions end; the caller keeps its own). Wrong current passwords count
      * against the same limits as local sign-ins.
      *
      * @param userId          the user

@@ -55,7 +55,7 @@ class AdminTest {
     @Test
     void registrationsAndUsers() {
         try (RunningUi ui = SignInFixture.start(temp.resolve("data"), github)) {
-            SignInFixture.setupThroughRecovery(ui, idp, github, "approval", List.of());
+            SignInFixture.setupThroughMail(ui, idp, github, "approval", List.of());
             idp.nextUser(FakeOidcProvider.User.of("root", "root@example.com", true));
             assertEquals("/", ui.browser().signIn("corp"));
             SignInFixture.finishSetup(ui);
@@ -163,7 +163,7 @@ class AdminTest {
     @Test
     void anAdminSetsAPasswordAndTheUserMustChangeIt() {
         try (RunningUi ui = SignInFixture.start(temp.resolve("data"), github)) {
-            SignInFixture.setupThroughRecovery(ui, idp, github, "open", List.of());
+            SignInFixture.setupThroughMail(ui, idp, github, "open", List.of());
             expect(201, ui.post("/api/setup/first-account", account("root", PASSWORD)));
             SignInFixture.finishSetup(ui);
             long root = SignInFixture.makeAdmin(ui);
@@ -203,7 +203,7 @@ class AdminTest {
             assertEquals(400, again.put("/api/session/password", change(TEMPORARY, "short")).status());
             expect(204, again.put("/api/session/password", change(TEMPORARY, CHOSEN)));
             assertEquals(404, again.get("/api/clusters").status(), "full rights at the next request");
-            assertEquals(404, frank.get("/api/clusters").status(), "in every session");
+            assertEquals(401, frank.get("/api/clusters").status(), "the user's other sessions end (U2d)");
             assertFalse(again.get("/api/session").json().get("mustChangePassword").asBoolean());
             expect(200, ui.freshClient().post("/api/auth/login", account("frank", CHOSEN)));
 
@@ -240,7 +240,7 @@ class AdminTest {
         Map<String, String> properties = new HashMap<>(github.properties());
         properties.put("ratchet.ui.registration.mode", "open");
         try (RunningUi ui = RunningUi.start(temp.resolve("data"), properties)) {
-            SignInFixture.setupThroughRecovery(ui, idp, github, "open", List.of());
+            SignInFixture.setupThroughMail(ui, idp, github, "open", List.of());
             idp.nextUser(FakeOidcProvider.User.of("root", "root@example.com", true));
             assertEquals("/", ui.browser().signIn("corp"));
             SignInFixture.finishSetup(ui);

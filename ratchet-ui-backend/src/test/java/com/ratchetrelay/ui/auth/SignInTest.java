@@ -46,12 +46,12 @@ class SignInTest {
     }
 
     @Test
-    void stepEightThroughOidcKeepsSetupAndClosesStepsFiveToSeven() {
+    void stepNineThroughOidcKeepsSetupAndClosesStepsFiveToSeven() {
         try (RunningUi ui = SignInFixture.start(temp.resolve("data"), github)) {
             RunningUi.Browser stranger = ui.freshClient();
             assertEquals("/?signin=failed", stranger.signIn("corp"), "no such method yet");
 
-            SignInFixture.setupThroughRecovery(ui, idp, github, "approval", List.of());
+            SignInFixture.setupThroughMail(ui, idp, github, "approval", List.of());
             assertEquals("FIRST_ACCOUNT", ui.get("/api/setup").json().get("next").asString());
             assertEquals("/?signin=refused&reason=setup", stranger.signIn("corp"), "still no setup session");
             assertEquals(401, ui.get("/api/session").status(), "a setup session alone is no user");
@@ -80,7 +80,7 @@ class SignInTest {
             assertEquals("FIRST_CLUSTER", status.json().get("next").asString());
             expect(200, ui.get("/api/setup/registration"));
             assertEquals("already_done", ui.put("/api/setup/registration", "{\"mode\":\"open\"}").json()
-                .get("reason").asString(), "steps 5 to 7 are closed after step 8");
+                .get("reason").asString(), "steps 5 to 8 are closed after step 9");
             assertEquals(409, ui.post("/api/setup/first-account",
                 "{\"userName\":\"other\",\"password\":\"a-long-password-1\"}").status());
             assertEquals(503, ui.get("/api/clusters").status(), "setup is not finished");
@@ -102,7 +102,7 @@ class SignInTest {
     @Test
     void openRegistrationMakesActiveUsersAndEveryApiPathNeedsOne() {
         try (RunningUi ui = SignInFixture.start(temp.resolve("data"), github)) {
-            SignInFixture.setupThroughRecovery(ui, idp, github, "open", List.of());
+            SignInFixture.setupThroughMail(ui, idp, github, "open", List.of());
             assertEquals("/", ui.browser().signIn("corp"));
             SignInFixture.finishSetup(ui);
 
@@ -140,7 +140,7 @@ class SignInTest {
     @Test
     void approvalMakesPendingUsersAndStateChangesReachTheSession() {
         try (RunningUi ui = SignInFixture.start(temp.resolve("data"), github)) {
-            SignInFixture.setupThroughRecovery(ui, idp, github, "approval", List.of());
+            SignInFixture.setupThroughMail(ui, idp, github, "approval", List.of());
             assertEquals("/", ui.browser().signIn("corp"));
             SignInFixture.finishSetup(ui);
 
@@ -178,7 +178,7 @@ class SignInTest {
     @Test
     void theDomainListTakesOnlyVerifiedAddresses() {
         try (RunningUi ui = SignInFixture.start(temp.resolve("data"), github)) {
-            SignInFixture.setupThroughRecovery(ui, idp, github, "open", List.of("example.com"));
+            SignInFixture.setupThroughMail(ui, idp, github, "open", List.of("example.com"));
             idp.nextUser(FakeOidcProvider.User.of("root", "root@example.com", true));
             assertEquals("/", ui.browser().signIn("corp"));
             SignInFixture.finishSetup(ui);
@@ -226,7 +226,7 @@ class SignInTest {
     @Test
     void aVerifiedEmailLinksLoginsAndNeverChangesState() {
         try (RunningUi ui = SignInFixture.start(temp.resolve("data"), github)) {
-            SignInFixture.setupThroughRecovery(ui, idp, github, "approval", List.of());
+            SignInFixture.setupThroughMail(ui, idp, github, "approval", List.of());
             idp.nextUser(FakeOidcProvider.User.of("root", "root@example.com", true));
             assertEquals("/", ui.browser().signIn("corp"));
             SignInFixture.finishSetup(ui);
@@ -287,7 +287,7 @@ class SignInTest {
     @Test
     void oneUserPerAddress() {
         try (RunningUi ui = SignInFixture.start(temp.resolve("data"), github)) {
-            SignInFixture.setupThroughRecovery(ui, idp, github, "open", List.of());
+            SignInFixture.setupThroughMail(ui, idp, github, "open", List.of());
             idp.nextUser(FakeOidcProvider.User.of("root", "root@example.com", true));
             assertEquals("/", ui.browser().signIn("corp"));
             SignInFixture.finishSetup(ui);
@@ -333,7 +333,7 @@ class SignInTest {
     @Test
     void aHungTokenEndpointFailsTheSignInAfterTheReadTimeout() {
         try (RunningUi ui = SignInFixture.start(temp.resolve("data"), github)) {
-            SignInFixture.setupThroughRecovery(ui, idp, github, "open", List.of());
+            SignInFixture.setupThroughMail(ui, idp, github, "open", List.of());
             idp.nextUser(FakeOidcProvider.User.of("root", "root@example.com", true));
             idp.delayToken(Duration.ofSeconds(12));
             long start = System.nanoTime();

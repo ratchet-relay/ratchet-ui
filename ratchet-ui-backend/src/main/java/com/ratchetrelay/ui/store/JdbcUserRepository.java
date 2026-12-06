@@ -1,6 +1,7 @@
 package com.ratchetrelay.ui.store;
 
 import com.ratchetrelay.ui.user.AppUser;
+import com.ratchetrelay.ui.user.EmailTokenPurpose;
 import com.ratchetrelay.ui.user.LocalCredential;
 import com.ratchetrelay.ui.user.UserLogin;
 import com.ratchetrelay.ui.user.UserState;
@@ -22,7 +23,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 public final class JdbcUserRepository implements UserRepository {
 
     private static final String USER_COLUMNS = "id, display_name, email, email_verified, state, created_at, "
-        + "approved_by, approved_at, last_sign_in_at";
+        + "approved_by, approved_at, last_sign_in_at, session_version";
 
     private final Database database;
 
@@ -190,6 +191,10 @@ public final class JdbcUserRepository implements UserRepository {
 
     @Override
     public boolean setPassword(long userId, String passwordHash, boolean mustChange, Instant at) {
+        database.jdbc().sql("DELETE FROM email_token WHERE user_id = :user AND purpose = :reset")
+            .param("user", userId)
+            .param("reset", EmailTokenPurpose.RESET.id())
+            .update();
         return database.jdbc()
             .sql("UPDATE local_credential SET password_hash = :hash, must_change = :mustChange, updated_at = :at "
                 + "WHERE user_id = :user")
@@ -198,6 +203,17 @@ public final class JdbcUserRepository implements UserRepository {
             .param("at", at.toEpochMilli())
             .param("user", userId)
             .update() == 1;
+    }
+
+    @Override
+    public int bumpSessionVersion(long userId) {
+        database.jdbc().sql("UPDATE app_user SET session_version = session_version + 1 WHERE id = :id")
+            .param("id", userId)
+            .update();
+        return database.jdbc().sql("SELECT session_version FROM app_user WHERE id = :id")
+            .param("id", userId)
+            .query(Integer.class)
+            .single();
     }
 
     @Override
@@ -282,6 +298,7 @@ public final class JdbcUserRepository implements UserRepository {
             .createdAt(Instant.ofEpochMilli(rs.getLong("created_at")))
             .approved(noApprover ? null : approvedBy, instant(rs, "approved_at"))
             .lastSignInAt(instant(rs, "last_sign_in_at"))
+            .sessionVersion(rs.getInt("session_version"))
             .build();
     }
 

@@ -26,7 +26,15 @@ public final class RefusedException extends RuntimeException {
         /** This would leave no enabled login method (409). */
         LAST_METHOD,
         /** The user has no local account (409). */
-        NO_LOCAL_ACCOUNT;
+        NO_LOCAL_ACCOUNT,
+        /** Another user holds this e-mail address (409). */
+        EMAIL_TAKEN,
+        /** Mail is off, so this is not available (409). */
+        NOT_AVAILABLE,
+        /** A link's token is unknown, used or expired: one answer for all three (400). */
+        TOKEN_INVALID,
+        /** The mail check code is wrong (400). */
+        CODE_WRONG;
 
         /** @return the form in problem details, lower case */
         public String id() {

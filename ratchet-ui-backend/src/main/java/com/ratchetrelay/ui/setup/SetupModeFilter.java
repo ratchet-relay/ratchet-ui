@@ -11,7 +11,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
  * While setup is not finished, every {@code /api} path but {@code /api/setup}, {@code /api/auth} and
- * {@code /api/session} (signing in, for step 8) answers 503. The app's static files are served, so the
+ * {@code /api/session} (signing in, for step 9) answers 503. The app's static files are served, so the
  * browser can show the wizard. Part of the security filter chain, not a
  * bean (a bean would also be registered as a plain servlet filter).
  */

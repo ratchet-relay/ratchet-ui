@@ -95,8 +95,11 @@ public final class DefaultSignIns implements SignIns {
             Profile profile = updateProfile(user, identity);
             return signedIn(profile.user, identity.method(), now, profile.emailTaken);
         }
+        // A confirmed address of a local account counts as verified but never links: local accounts stay apart.
         Optional<AppUser> holder = identity.emailVerified()
-            ? users.findByVerifiedEmail(identity.email().orElseThrow()) : Optional.empty();
+            ? users.findByVerifiedEmail(identity.email().orElseThrow())
+                .filter(u -> users.localUserName(u.id()).isEmpty())
+            : Optional.empty();
         if (holder.isPresent()) {
             AppUser user = requireNotDisabled(holder.get(), identity);
             users.addLogin(user.id(), identity.method(), identity.provider(), identity.subject(), now);
@@ -226,11 +229,16 @@ public final class DefaultSignIns implements SignIns {
     }
 
     @Override
-    public void changePassword(long userId, String currentPassword, String newPassword, String client) {
+    public void checkPassword(long userId, String password, String client, String action) {
+        verifyCurrent(userId, password, client, action);
+    }
+
+    /** Checks the current password; returns the credential. */
+    private LocalCredential verifyCurrent(long userId, String currentPassword, String client, String action) {
         String userName = users.localUserName(userId).orElseThrow(() -> new RefusedException(
             RefusedException.Reason.NO_LOCAL_ACCOUNT, "this account has no password: it signs in through a login method"));
         if (!byName.allowed(userName) || !byClient.allowed(client)) {
-            audit.record(AuditEvent.builder(PASSWORD_CHANGE, AuditOutcome.DENIED).userId(userId)
+            audit.record(AuditEvent.builder(action, AuditOutcome.DENIED).userId(userId)
                 .target(Long.toString(userId)).client(client).error("too many wrong passwords; wait a minute").build());
             throw new SignInRefusedException(SignInRefusedException.Reason.LIMITED,
                 "too many wrong passwords; wait a minute");
@@ -241,11 +249,18 @@ public final class DefaultSignIns implements SignIns {
         if (!matches) {
             byName.failed(userName);
             byClient.failed(client);
-            audit.record(AuditEvent.builder(PASSWORD_CHANGE, AuditOutcome.FAILED).userId(userId)
+            audit.record(AuditEvent.builder(action, AuditOutcome.FAILED).userId(userId)
                 .target(Long.toString(userId)).client(client).error("wrong current password").build());
             throw new SignInRefusedException(SignInRefusedException.Reason.WRONG_CREDENTIALS,
                 "the current password is wrong");
         }
+        return credential;
+    }
+
+    @Override
+    public void changePassword(long userId, String currentPassword, String newPassword, String client) {
+        LocalCredential credential = verifyCurrent(userId, currentPassword, client, PASSWORD_CHANGE);
+        String userName = credential.userName();
         try {
             LocalAccountRules.password(newPassword, userName);
         } catch (IllegalArgumentException e) {
@@ -257,6 +272,7 @@ public final class DefaultSignIns implements SignIns {
         String hash = encoder.encode(newPassword);
         database.inTransaction(() -> {
             users.setPassword(userId, hash, false, clock.instant());
+            users.bumpSessionVersion(userId);
             audit.record(AuditEvent.builder(PASSWORD_CHANGE, AuditOutcome.OK).userId(userId)
                 .target(Long.toString(userId)).client(client)
                 .detail("was-set-by-admin", credential.mustChange() ? "true" : null).build());

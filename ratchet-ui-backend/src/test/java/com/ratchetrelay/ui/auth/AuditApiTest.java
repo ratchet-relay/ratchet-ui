@@ -47,7 +47,7 @@ class AuditApiTest {
     @Test
     void adminsSearchEverythingAndUsersSeeTheirOwn() {
         try (RunningUi ui = SignInFixture.start(temp.resolve("data"), github)) {
-            SignInFixture.setupThroughRecovery(ui, idp, github, "open", List.of());
+            SignInFixture.setupThroughMail(ui, idp, github, "open", List.of());
             idp.nextUser(FakeOidcProvider.User.of("root", "root@example.com", true));
             assertEquals("/", ui.browser().signIn("corp"));
             SignInFixture.finishSetup(ui);
@@ -142,7 +142,7 @@ class AuditApiTest {
             AuditRetention retention = ui.bean(AuditRetention.class);
             assertEquals(0, retention.deleteExpired(), "no database yet");
             assertEquals(365, retention.days());
-            SignInFixture.setupThroughRecovery(ui, idp, github, "open", List.of());
+            SignInFixture.setupThroughMail(ui, idp, github, "open", List.of());
             idp.nextUser(FakeOidcProvider.User.of("root", "root@example.com", true));
             assertEquals("/", ui.browser().signIn("corp"));
             SignInFixture.finishSetup(ui);

@@ -88,7 +88,7 @@ public final class Sessions {
      * @return the authentication
      */
     public static Authentication authentication(AppUser user, boolean setup) {
-        return UsernamePasswordAuthenticationToken.authenticated(new SessionUser(user.id()), null,
+        return UsernamePasswordAuthenticationToken.authenticated(new SessionUser(user.id(), user.sessionVersion()), null,
             authorities(user.state(), setup));
     }
 
@@ -107,6 +107,22 @@ public final class Sessions {
         request.getSession(true);
         request.changeSessionId();
         save(authentication(user, setup), request, response, contexts);
+    }
+
+    /**
+     * Keeps the request's session signed in as a user whose session version was just raised (an own
+     * password change), so this session stays while the user's other sessions end.
+     *
+     * @param user     the user as it is now
+     * @param request  the request
+     * @param response the response
+     * @param contexts where security contexts are kept
+     */
+    public static void keep(AppUser user, HttpServletRequest request, HttpServletResponse response,
+                            SecurityContextRepository contexts) {
+        Authentication current = SecurityContextHolder.getContext().getAuthentication();
+        save(UsernamePasswordAuthenticationToken.authenticated(new SessionUser(user.id(), user.sessionVersion()), null,
+            current == null ? authorities(user.state(), false) : current.getAuthorities()), request, response, contexts);
     }
 
     /**

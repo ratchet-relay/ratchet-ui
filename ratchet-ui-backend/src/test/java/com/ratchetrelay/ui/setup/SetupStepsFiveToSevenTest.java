@@ -91,9 +91,9 @@ class SetupStepsFiveToSevenTest {
             RunningUi.Reply status = ui.get("/api/setup");
             assertEquals("done", status.step("REGISTRATION"));
             assertEquals("done", status.step("RECOVERY"));
-            assertEquals("FIRST_ACCOUNT", status.json().get("next").asString());
+            assertEquals("SMTP", status.json().get("next").asString());
 
-            // Steps can be gone back to before step 8; with no enabled method, step 5 is to do again.
+            // Steps can be gone back to before step 9; with no enabled method, step 5 is to do again.
             expect(200, ui.put("/api/setup/registration", "{\"mode\":\"open\"}"));
             assertEquals("[\"eu.example.com\",\"example.com\"]",
                 ui.get("/api/setup/registration").json().get("allowedDomains").toString(), "domains kept");
@@ -207,7 +207,7 @@ class SetupStepsFiveToSevenTest {
             assertEquals("preset", status.step("RECOVERY"));
             assertEquals("PUBLIC_URL", status.json().get("next").asString());
             ui.setupThroughMasterKey();
-            assertEquals("FIRST_ACCOUNT", ui.get("/api/setup").json().get("next").asString());
+            assertEquals("SMTP", ui.get("/api/setup").json().get("next").asString());
 
             JsonNode corp = expect(200, ui.get("/api/setup/login-methods")).json().get(0);
             assertTrue(corp.get("preset").asBoolean());

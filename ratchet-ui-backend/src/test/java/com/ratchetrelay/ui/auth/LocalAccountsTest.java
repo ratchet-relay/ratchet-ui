@@ -25,7 +25,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import tools.jackson.databind.JsonNode;
 
-/** Local accounts: wizard step 8, registration, sign-in, the limiter, the audit log; whole app on SQLite. */
+/** Local accounts: wizard step 9, registration, sign-in, the limiter, the audit log; whole app on SQLite. */
 class LocalAccountsTest {
 
     private static final String PASSWORD = "correct horse battery";
@@ -49,7 +49,7 @@ class LocalAccountsTest {
     }
 
     @Test
-    void stepEightMakesAnActiveLocalAccount() throws SQLException {
+    void stepNineMakesAnActiveLocalAccount() throws SQLException {
         Path data = temp.resolve("data");
         try (RunningUi ui = SignInFixture.start(data, github)) {
             ui.setupThroughMasterKey(ui.baseUrl());
@@ -60,6 +60,7 @@ class LocalAccountsTest {
                 + idp.issuer() + "\",\"clientId\":\"ratchet-ui\",\"clientSecret\":\"" + SignInFixture.SECRET + "\"}"));
             expect(200, ui.put("/api/setup/registration", "{\"mode\":\"approval\"}"));
             expect(200, ui.put("/api/setup/recovery", "{\"clearAdminsByDefault\":false}"));
+            expect(200, ui.put("/api/setup/smtp", "{\"enabled\":false}"));
             assertEquals("invalid", ui.post("/api/setup/first-account", account("root", PASSWORD)).json()
                 .get("reason").asString(), "local accounts are off");
             expect(201, ui.post("/api/setup/login-methods", "{\"kind\":\"local\"}"));
@@ -105,7 +106,7 @@ class LocalAccountsTest {
     @Test
     void registerSignInAndTheLimiter() {
         try (RunningUi ui = SignInFixture.start(temp.resolve("data"), github)) {
-            SignInFixture.setupThroughRecovery(ui, idp, github, "approval", List.of("example.com"));
+            SignInFixture.setupThroughMail(ui, idp, github, "approval", List.of("example.com"));
             expect(201, ui.post("/api/setup/first-account", account("root", PASSWORD)));
             SignInFixture.finishSetup(ui);
 

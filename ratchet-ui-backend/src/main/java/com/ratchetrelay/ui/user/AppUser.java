@@ -16,6 +16,7 @@ public final class AppUser {
     private final Long approvedBy;
     private final Instant approvedAt;
     private final Instant lastSignInAt;
+    private final int sessionVersion;
 
     private AppUser(Builder b) {
         this.id = b.id;
@@ -27,6 +28,7 @@ public final class AppUser {
         this.approvedBy = b.approvedBy;
         this.approvedAt = b.approvedAt;
         this.lastSignInAt = b.lastSignInAt;
+        this.sessionVersion = b.sessionVersion;
     }
 
     /**
@@ -86,6 +88,11 @@ public final class AppUser {
         return Optional.ofNullable(lastSignInAt);
     }
 
+    /** @return the version its sessions must have signed in under: raised to end them all */
+    public int sessionVersion() {
+        return sessionVersion;
+    }
+
     @Override
     public String toString() {
         return "AppUser{" + id + " " + state.id() + "}";
@@ -103,6 +110,7 @@ public final class AppUser {
         private Long approvedBy;
         private Instant approvedAt;
         private Instant lastSignInAt;
+        private int sessionVersion;
 
         private Builder(long id, String displayName, UserState state) {
             this.id = id;
@@ -147,6 +155,15 @@ public final class AppUser {
          */
         public Builder lastSignInAt(Instant value) {
             this.lastSignInAt = value;
+            return this;
+        }
+
+        /**
+         * @param value the session version
+         * @return this builder
+         */
+        public Builder sessionVersion(int value) {
+            this.sessionVersion = value;
             return this;
         }
 

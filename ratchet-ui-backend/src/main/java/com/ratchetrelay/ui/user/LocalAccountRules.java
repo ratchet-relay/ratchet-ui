@@ -1,5 +1,7 @@
 package com.ratchetrelay.ui.user;
 
+import jakarta.mail.internet.AddressException;
+import jakarta.mail.internet.InternetAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.Optional;
@@ -98,6 +100,30 @@ public final class LocalAccountRules {
             return Optional.empty();
         }
         return Optional.of(e);
+    }
+
+    /**
+     * An address a user typed for mail to go to, in the stored form: one plain address (no name, no
+     * spaces), lower case, with a valid domain.
+     *
+     * @param email the address, or null
+     * @return the stored form; empty when it is not such an address
+     */
+    public static Optional<String> mailAddress(String email) {
+        Optional<String> normal = normalizeEmail(email);
+        if (normal.isEmpty() || AllowedDomains.domainOf(normal.get()).isEmpty()) {
+            return Optional.empty();
+        }
+        try {
+            InternetAddress parsed = new InternetAddress(normal.get(), true);
+            parsed.validate();
+            if (parsed.getPersonal() != null || !normal.get().equals(parsed.getAddress())) {
+                return Optional.empty();
+            }
+        } catch (AddressException e) {
+            return Optional.empty();
+        }
+        return normal;
     }
 
     /**

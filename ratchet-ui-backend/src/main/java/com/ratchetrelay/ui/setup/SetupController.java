@@ -10,6 +10,12 @@ import com.ratchetrelay.ui.auth.LoginMethodTestView;
 import com.ratchetrelay.ui.auth.LoginMethodView;
 import com.ratchetrelay.ui.auth.LoginMethods;
 import com.ratchetrelay.ui.auth.Sessions;
+import com.ratchetrelay.ui.mail.MailSettings;
+import com.ratchetrelay.ui.mail.MailSetup;
+import com.ratchetrelay.ui.mail.SmtpForms;
+import com.ratchetrelay.ui.mail.SmtpRequest;
+import com.ratchetrelay.ui.mail.SmtpView;
+import com.ratchetrelay.ui.user.EmailAddresses;
 import com.ratchetrelay.ui.store.UserRepository;
 import com.ratchetrelay.ui.user.AppUser;
 import com.ratchetrelay.ui.user.SignInMode;
@@ -27,6 +33,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -44,7 +51,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** The wizard's REST API, steps 1 to 8 (setup mode only). */
+/** The wizard's REST API, steps 1 to 9 (setup mode only). */
 @RestController
 @RequestMapping("/api/setup")
 public class SetupController {
@@ -56,10 +63,14 @@ public class SetupController {
     private final RecoverySettings recovery;
     private final SignIns signIns;
     private final UserRepository users;
+    private final SmtpForms smtp;
+    private final EmailAddresses addresses;
 
     SetupController(SetupService setup, SecurityContextRepository contexts, LoginMethods loginMethods,
                     RegistrationSettings registration, RecoverySettings recovery, SignIns signIns,
-                    UserRepository users) {
+                    UserRepository users, MailSettings mailSettings, MailSetup mailSetup, EmailAddresses addresses) {
+        this.smtp = new SmtpForms(mailSettings, mailSetup);
+        this.addresses = addresses;
         this.setup = setup;
         this.contexts = contexts;
         this.loginMethods = loginMethods;
@@ -222,8 +233,31 @@ public class SetupController {
         return recovery();
     }
 
+    /** Step 8, read; never the password. */
+    @GetMapping("/smtp")
+    SmtpView smtp(HttpServletRequest request) {
+        return smtp.view(request);
+    }
+
     /**
-     * Step 8 with a local account: makes the first user, active whatever the registration mode, and signs
+     * Step 8: mail off (200, the step is done), or new settings (202): a code goes to {@code testTo}, and
+     * the step is done when it comes back ({@code POST /api/setup/smtp/confirm}).
+     */
+    @PutMapping("/smtp")
+    ResponseEntity<SmtpView> setSmtp(@RequestBody SmtpRequest body, HttpServletRequest request) {
+        setup.requireStepOpen(SetupStep.SMTP);
+        return smtp.put(body, request);
+    }
+
+    /** Step 8: the code from the check mail turns mail on. */
+    @PostMapping("/smtp/confirm")
+    SmtpView confirmSmtp(@RequestBody SmtpForms.SmtpCodeRequest body, HttpServletRequest request) {
+        setup.requireStepOpen(SetupStep.SMTP);
+        return smtp.confirm(body, request);
+    }
+
+    /**
+     * Step 9 with a local account: makes the first user, active whatever the registration mode, and signs
      * this setup session in as it (the session keeps its setup authority). The other way is to sign in
      * through a method from this session.
      */
@@ -238,7 +272,9 @@ public class SetupController {
             throw new SetupException(SetupException.Reason.INVALID,
                 "local accounts are off: turn them on in step 5, or sign in through a login method");
         }
+        Optional<String> email = addresses.forNewAccount(body.email());
         AppUser user = signIns.registerLocal(body.userName(), body.password(), body.name(), SignInMode.FIRST_ACCOUNT);
+        email.ifPresent(e -> addresses.sendConfirmation(user.id(), e));
         Sessions.signIn(user, request, response, contexts);
         return ResponseEntity.status(HttpStatus.CREATED).body(SetupResponse.of(setup.status()));
     }
@@ -337,8 +373,11 @@ public class SetupController {
         }
     }
 
-    /** Step 8 input: a local account; {@code name} is the name shown, the user name when left out. */
-    record FirstAccountRequest(String userName, String password, String name) {
+    /**
+     * Step 9 input: a local account; {@code name} is the name shown, the user name when left out;
+     * {@code email} needed while mail is on (a confirmation link goes to it), refused while it is off.
+     */
+    record FirstAccountRequest(String userName, String password, String name, String email) {
 
         @Override
         public String toString() {

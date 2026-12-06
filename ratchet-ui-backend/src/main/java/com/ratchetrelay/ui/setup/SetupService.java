@@ -82,12 +82,12 @@ public interface SetupService {
     void setMasterKey(MasterKeyChoice choice);
 
     /**
-     * Checks that the wizard may do step 5, 6, 7 or 8 now: setup not finished, the steps before done.
-     * Steps 5 to 7 can be gone back to until step 8 made the first account; step 8 stays open (the first
+     * Checks that the wizard may do step 5, 6, 7, 8 or 9 now: setup not finished, the steps before done.
+     * Steps 5 to 8 can be gone back to until step 9 made the first account; step 9 stays open (the first
      * user signs in again) until setup finishes.
      *
-     * @param step {@link SetupStep#LOGIN_METHODS}, {@link SetupStep#REGISTRATION}, {@link SetupStep#RECOVERY}
-     *             or {@link SetupStep#FIRST_ACCOUNT}
+     * @param step {@link SetupStep#LOGIN_METHODS}, {@link SetupStep#REGISTRATION}, {@link SetupStep#RECOVERY},
+     *             {@link SetupStep#SMTP} or {@link SetupStep#FIRST_ACCOUNT}
      * @throws SetupException OUT_OF_ORDER or ALREADY_DONE
      */
     void requireStepOpen(SetupStep step);
