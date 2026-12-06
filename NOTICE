@@ -1,4 +1,10 @@
 Ratchet UI
 Copyright 2026 Will Fitch
 
-This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+Ratchet UI is licensed under the GNU Affero General Public License, version 3 only
+(see LICENSE).
+
+The Maven Wrapper (mvnw, mvnw.cmd, .mvn/wrapper/) is by the Apache Software Foundation, under
+the Apache License, Version 2.0, as their headers state.
+
+Ratchet Relay is a trademark of Will Fitch (see TRADEMARKS.md).
