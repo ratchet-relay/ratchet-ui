@@ -83,7 +83,7 @@ public record ClusterResponse(
                 issuer,
                 c.nodes(),
                 c.serverCa(),
-                c.serverIdentity().orElse(null),
+                c.serverIdentity(),
                 map,
                 c.createdBy().orElse(null),
                 c.createdAt(),

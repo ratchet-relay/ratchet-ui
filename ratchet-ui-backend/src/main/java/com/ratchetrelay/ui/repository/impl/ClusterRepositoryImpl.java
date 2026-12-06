@@ -43,7 +43,7 @@ public final class ClusterRepositoryImpl implements ClusterRepository {
                             .param("mode", c.mode().id())
                             .param("state", c.state().id())
                             .param("ca", c.serverCa())
-                            .param("identity", c.serverIdentity().orElse(null), Types.VARCHAR)
+                            .param("identity", c.serverIdentity())
                             .param("createdBy", c.createdBy().orElse(null), Types.BIGINT)
                             .param("created", c.createdAt().toEpochMilli())
                             .param("updated", c.updatedAt().toEpochMilli())
@@ -64,7 +64,7 @@ public final class ClusterRepositoryImpl implements ClusterRepository {
                                             + "updated_at = :updated WHERE id = :id")
                             .param("name", c.name())
                             .param("ca", c.serverCa())
-                            .param("identity", c.serverIdentity().orElse(null), Types.VARCHAR)
+                            .param("identity", c.serverIdentity())
                             .param("updated", c.updatedAt().toEpochMilli())
                             .param("id", c.id())
                             .update();

@@ -34,13 +34,7 @@ public final class ClientFactoryImpl implements ClientFactory {
                         .tls(
                                 TlsConfig.fromKeyStore(
                                         keyStore(key), NO_PASSWORD, trustStore(cluster)))
-                        .serverIdentity(
-                                cluster.serverIdentity()
-                                        .orElseThrow(() ->
-                                                new IllegalStateException(
-                                                        "cluster "
-                                                                + cluster.id()
-                                                                + " has no server identity yet")))
+                        .serverIdentity(cluster.serverIdentity())
                         .addressResolver(resolver(cluster.addressMap()));
 
         for (String node : cluster.nodes()) {
