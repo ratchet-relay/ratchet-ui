@@ -6,9 +6,9 @@ import java.time.temporal.ChronoUnit;
 import java.util.Locale;
 
 /**
- * The settings of access to clusters and certificates that UI admins change under {@code
- * /api/admin/settings}: each with its name in the {@code setting} table, the property that presets
- * it, its unit, bounds and default.
+ * The settings of access to clusters that UI admins change under {@code /api/admin/settings}: each
+ * with its name in the {@code setting} table, the property that presets it, its unit, bounds and
+ * default.
  */
 public enum AccessSetting {
 
@@ -38,16 +38,7 @@ public enum AccessSetting {
             ChronoUnit.HOURS,
             1,
             720,
-            24),
-    /** How many days before its end a user's certificate shows in the pending indicator. */
-    CERT_EXPIRY_WARNING_DAYS(
-            "cert.expiry-warning-days",
-            "certExpiryWarningDays",
-            "settings.expiry-warning",
-            ChronoUnit.DAYS,
-            1,
-            365,
-            30);
+            24);
 
     private final String key;
     private final String field;

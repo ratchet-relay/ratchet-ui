@@ -19,11 +19,9 @@ import com.ratchetrelay.ui.ClusterFixture;
 import com.ratchetrelay.ui.FakeCluster;
 import com.ratchetrelay.ui.FakeClusterSource;
 import com.ratchetrelay.ui.RunningUi;
-import com.ratchetrelay.ui.model.audit.AuditQuery;
 import com.ratchetrelay.ui.model.user.UserState;
 import com.ratchetrelay.ui.repository.ClusterRepository;
 import com.ratchetrelay.ui.repository.UserRepository;
-import com.ratchetrelay.ui.service.AuditService;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
@@ -34,10 +32,10 @@ import org.junit.jupiter.api.io.TempDir;
 import tools.jackson.databind.JsonNode;
 
 /**
- * {@code GET /api/pending} through the whole app on SQLite: registrations for UI admins only, the
- * user's certificates within {@code cert.expiry-warning-days} (the setting and its preset), and the
- * per-session marks of shrunk rights (set after a denial and at the recheck at unlock, kept while
- * locked, cleared by {@code /me}); never a cluster call.
+ * {@code GET /api/pending} through the whole app on SQLite: registrations for UI admins only, no
+ * certificate expiry warnings (the UI is not where certificates are issued), and the per-session
+ * marks of shrunk rights (set after a denial and at the recheck at unlock, kept while locked,
+ * cleared by {@code /me}); never a cluster call.
  */
 public class PendingApiTest {
 
@@ -55,7 +53,7 @@ public class PendingApiTest {
             JsonNode plain = expect(200, ui.get("/api/pending")).json();
             assertNull(plain.get("registrations"), "root is no UI admin yet");
             assertEquals(0, plain.get("total").asInt());
-            assertEquals(0, plain.get("certificates").size());
+            assertFalse(plain.has("certificates"), "no expiry warnings");
             assertEquals(0, plain.get("rightsChanged").size());
 
             ui.admins().grant(root);
@@ -69,68 +67,19 @@ public class PendingApiTest {
     }
 
     @Test
-    void certificatesWithinTheWarningDays() {
+    void noCertificateWarningsAndNoSetting() {
         try (RunningUi ui = RunningUi.start(temp.resolve("data"))) {
             long root = ClusterFixture.setUp(ui);
             ui.admins().grant(root);
-            Instant now = Instant.now();
-            long soon = clusterWithCertificate(ui, root, "soon", now.plus(Duration.ofDays(10)));
-            long gone = clusterWithCertificate(ui, root, "gone", now.minusSeconds(3600));
-            clusterWithCertificate(ui, root, "later", now.plus(Duration.ofDays(40)));
-            clusterWithCertificate(ui, root, "none", null);
+            clusterWithCertificate(ui, root, "soon", Instant.now().plus(Duration.ofDays(10)));
+            clusterWithCertificate(ui, root, "gone", Instant.now().minusSeconds(3600));
 
             JsonNode pending = expect(200, ui.get("/api/pending")).json();
-            JsonNode certs = pending.get("certificates");
-            assertEquals(2, certs.size(), pending.toString());
-            assertEquals(2, pending.get("total").asInt(), "no registrations, two certificates");
-            assertEquals(gone, certs.get(0).get("clusterId").asLong(), "soonest end first");
-            assertEquals("gone", certs.get(0).get("cluster").asString());
-            assertTrue(certs.get(0).get("expired").asBoolean());
-            assertEquals(0, certs.get(0).get("daysLeft").asLong());
-            assertEquals(soon, certs.get(1).get("clusterId").asLong());
-            assertEquals(ANN, certs.get(1).get("spiffeId").asString());
-            assertFalse(certs.get(1).get("expired").asBoolean());
-            assertEquals(9, certs.get(1).get("daysLeft").asLong(), "rounded down");
+            assertFalse(pending.has("certificates"), pending.toString());
             assertEquals(
-                    Instant.parse(certs.get(1).get("notAfter").asString()).getEpochSecond(),
-                    now.plus(Duration.ofDays(10)).getEpochSecond());
-
-            assertEquals(
-                    30,
-                    expect(200, ui.get("/api/admin/settings"))
-                            .json()
-                            .get("certExpiryWarningDays")
-                            .asLong());
-            reason(
-                    400,
-                    "invalid",
-                    ui.put("/api/admin/settings", "{\"certExpiryWarningDays\":366}"));
-            reason(400, "invalid", ui.put("/api/admin/settings", "{\"certExpiryWarningDays\":0}"));
-            expect(200, ui.put("/api/admin/settings", "{\"certExpiryWarningDays\":45}"));
-            assertEquals(3, expect(200, ui.get("/api/pending")).json().get("certificates").size());
-            assertEquals(
-                    1,
-                    ui.bean(AuditService.class)
-                            .find(AuditQuery.builder().action("settings.expiry-warning").build())
-                            .size());
-        }
-    }
-
-    @Test
-    void aPropertyPresetsTheWarningDays() {
-        try (RunningUi ui =
-                RunningUi.start(
-                        temp.resolve("data"), Map.of("ratchet.ui.cert.expiry-warning-days", "5"))) {
-            long root = ClusterFixture.setUp(ui);
-            ui.admins().grant(root);
-            clusterWithCertificate(ui, root, "soon", Instant.now().plus(Duration.ofDays(10)));
-            assertEquals(0, expect(200, ui.get("/api/pending")).json().get("certificates").size());
-
-            JsonNode s = expect(200, ui.get("/api/admin/settings")).json();
-            assertEquals(5, s.get("certExpiryWarningDays").asLong());
-            assertEquals("certExpiryWarningDays", s.get("presets").get(0).asString());
-            expect(200, ui.put("/api/admin/settings", "{\"certExpiryWarningDays\":5}"));
-            reason(409, "preset", ui.put("/api/admin/settings", "{\"certExpiryWarningDays\":6}"));
+                    0, pending.get("total").asInt(), "expiring certificates count for nothing");
+            assertFalse(
+                    expect(200, ui.get("/api/admin/settings")).json().has("certExpiryWarningDays"));
         }
     }
 
@@ -160,8 +109,7 @@ public class PendingApiTest {
             assertEquals(id, marks.get(0).get("clusterId").asLong());
             assertEquals("prod", marks.get(0).get("cluster").asString());
             assertTrue(marks.get(0).has("at"));
-            assertEquals(
-                    2, pending.get("total").asInt(), "the mark and the certificate ending soon");
+            assertEquals(1, pending.get("total").asInt(), "the mark");
             assertEquals(lists, fake.aclLists(), "no cluster call");
             assertEquals(connects, fake.connects(), "no cluster call");
 

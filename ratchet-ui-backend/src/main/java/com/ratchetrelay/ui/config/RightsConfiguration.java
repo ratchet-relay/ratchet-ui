@@ -79,12 +79,7 @@ public class RightsConfiguration {
     /** The pending indicator ({@code GET /api/pending}). */
     @Bean
     PendingService pendingService(
-            UserAdminService users,
-            UserCertRepository certificates,
-            ClusterRepository clusters,
-            RightsService rights,
-            AccessSettingService settings,
-            Clock clock) {
-        return new PendingServiceImpl(users, certificates, clusters, rights, settings, clock);
+            UserAdminService users, ClusterRepository clusters, RightsService rights) {
+        return new PendingServiceImpl(users, clusters, rights);
     }
 }

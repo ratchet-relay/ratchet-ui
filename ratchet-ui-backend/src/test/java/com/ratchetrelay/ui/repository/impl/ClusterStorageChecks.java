@@ -10,7 +10,6 @@ import com.ratchetrelay.ui.model.audit.AuditEvent;
 import com.ratchetrelay.ui.model.audit.AuditOutcome;
 import com.ratchetrelay.ui.model.audit.AuditQuery;
 import com.ratchetrelay.ui.model.certificate.CertificateInfo;
-import com.ratchetrelay.ui.model.certificate.ExpiringCertificate;
 import com.ratchetrelay.ui.model.certificate.UserCertificate;
 import com.ratchetrelay.ui.model.cluster.AddressMapping;
 import com.ratchetrelay.ui.model.cluster.Cluster;
@@ -26,7 +25,7 @@ import java.util.List;
 
 /**
  * The {@code cluster}, {@code cluster_node}, {@code cluster_address_map} and {@code user_cert}
- * tables and the audit's cluster columns (V7), run against whichever database a test opened.
+ * tables and the audit's cluster columns, run against whichever database a test opened.
  */
 public final class ClusterStorageChecks {
 
@@ -144,54 +143,6 @@ public final class ClusterStorageChecks {
         assertEquals(1, certs.forUser(ann.id()).size());
         assertEquals(1, certs.countForCluster(prod.id()));
 
-        // The pending indicator's query: one user's certificates ending by a time, with the
-        // cluster's name, soonest first; expired ones included, the end itself counts.
-        Cluster third = clusters.insert(read.toBuilder().name("Third").build());
-        certs.save(
-                UserCertificate.builder(ann.id(), third.id())
-                        .info(
-                                CertificateInfo.builder()
-                                        .spiffeId("spiffe://example.org/user/ann")
-                                        .subject("CN=x")
-                                        .issuer("CN=x")
-                                        .serialNumber("2")
-                                        .notBefore(now.minusSeconds(3600))
-                                        .notAfter(now.minusMillis(1))
-                                        .fingerprintSha256("cd".repeat(32))
-                                        .chainLength(1)
-                                        .keyAlgorithm("EC P-256")
-                                        .build())
-                        .certificate(ca)
-                        .adminAll(false)
-                        .createdAt(now)
-                        .updatedAt(now)
-                        .build());
-        List<ExpiringCertificate> expiring = certs.expiringFor(ann.id(), now.plusSeconds(3600));
-        assertEquals(
-                List.of(
-                        new ExpiringCertificate(
-                                third.id(),
-                                "Third",
-                                "spiffe://example.org/user/ann",
-                                now.minusMillis(1)),
-                        new ExpiringCertificate(
-                                prod.id(),
-                                "Production",
-                                "spiffe://example.org/user/ann",
-                                now.plusSeconds(3600))),
-                expiring);
-        assertEquals(
-                List.of(third.id()),
-                certs.expiringFor(ann.id(), now.plusSeconds(3599)).stream()
-                        .map(ExpiringCertificate::clusterId)
-                        .toList());
-        assertEquals(
-                List.of("Another"),
-                certs.expiringFor(gone.id(), now.plusSeconds(3600)).stream()
-                        .map(ExpiringCertificate::clusterName)
-                        .toList(),
-                "another user's own only");
-        assertTrue(clusters.delete(third.id()));
         int pending = users.count(UserState.PENDING);
         assertTrue(pending >= 1);
 

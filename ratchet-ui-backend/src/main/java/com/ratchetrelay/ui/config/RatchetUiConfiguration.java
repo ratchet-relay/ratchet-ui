@@ -23,7 +23,6 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param cluster calls to clusters
  * @param rights the rights cache
  * @param admin the UI admins' proof
- * @param cert the users' certificates
  * @param registration registration (preset)
  * @param recovery recovery (preset)
  * @param github where GitHub is
@@ -41,7 +40,6 @@ public record RatchetUiConfiguration(
         @DefaultValue Cluster cluster,
         @DefaultValue Rights rights,
         @DefaultValue Admin admin,
-        @DefaultValue Cert cert,
         @DefaultValue Registration registration,
         @DefaultValue Recovery recovery,
         @DefaultValue GitHub github,
@@ -62,7 +60,6 @@ public record RatchetUiConfiguration(
             case IDLE_CLOSE -> cluster.idleCloseSeconds();
             case RIGHTS_CACHE -> rights.cacheSeconds();
             case ADMIN_PROOF -> admin.proofHours();
-            case CERT_EXPIRY_WARNING_DAYS -> cert.expiryWarningDays();
         };
     }
 
@@ -115,14 +112,6 @@ public record RatchetUiConfiguration(
      * @param proofHours how long a stored proof of admin on {@code *} counts (preset)
      */
     public record Admin(String proofHours) {}
-
-    /**
-     * {@code ratchet.ui.cert.*}.
-     *
-     * @param expiryWarningDays how many days before its end a certificate shows as expiring
-     *     (preset)
-     */
-    public record Cert(String expiryWarningDays) {}
 
     /**
      * {@code ratchet.ui.registration.*}.

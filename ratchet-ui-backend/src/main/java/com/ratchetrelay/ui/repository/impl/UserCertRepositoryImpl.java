@@ -2,7 +2,6 @@ package com.ratchetrelay.ui.repository.impl;
 
 import com.ratchetrelay.ui.config.Database;
 import com.ratchetrelay.ui.model.certificate.CertificateInfo;
-import com.ratchetrelay.ui.model.certificate.ExpiringCertificate;
 import com.ratchetrelay.ui.model.certificate.UserCertificate;
 import com.ratchetrelay.ui.repository.UserCertRepository;
 import com.ratchetrelay.ui.support.Pem;
@@ -133,25 +132,6 @@ public final class UserCertRepositoryImpl implements UserCertRepository {
                         .query(Long.class)
                         .single()
                 > 0;
-    }
-
-    @Override
-    public List<ExpiringCertificate> expiringFor(long userId, Instant until) {
-        return database.jdbc()
-                .sql(
-                        "SELECT uc.cluster_id, c.name, uc.spiffe_id, uc.not_after "
-                                + "FROM user_cert uc JOIN cluster c ON c.id = uc.cluster_id "
-                                + "WHERE uc.user_id = :user AND uc.not_after <= :until "
-                                + "ORDER BY uc.not_after, uc.cluster_id")
-                .param("user", userId)
-                .param("until", until.toEpochMilli())
-                .query((rs, row) ->
-                        new ExpiringCertificate(
-                                rs.getLong("cluster_id"),
-                                rs.getString("name"),
-                                rs.getString("spiffe_id"),
-                                Instant.ofEpochMilli(rs.getLong("not_after"))))
-                .list();
     }
 
     @Override

@@ -1,8 +1,6 @@
 package com.ratchetrelay.ui.model.pending;
 
 import com.ratchetrelay.ui.model.acl.RightsChange;
-import com.ratchetrelay.ui.model.certificate.ExpiringCertificate;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -10,29 +8,23 @@ import java.util.OptionalInt;
 
 /**
  * What waits on a user (the pending indicator, u4.md section 6): registrations to approve (UI
- * admins only), the user's own certificates expiring soon or expired, and the clusters where the
- * session's rights shrank.
+ * admins only), and the clusters where the session's rights shrank.
  */
 public final class PendingActions {
 
     private final Integer registrations;
-    private final List<ExpiringCertificate> certificates;
     private final List<ChangedCluster> rightsChanged;
-    private final Instant checkedAt;
 
     private PendingActions(Builder b) {
         this.registrations = b.registrations;
-        this.certificates = List.copyOf(b.certificates);
         this.rightsChanged = List.copyOf(b.rightsChanged);
-        this.checkedAt = Objects.requireNonNull(b.checkedAt, "checkedAt");
     }
 
     /**
-     * @param checkedAt when it was worked out (days left count from it)
      * @return a builder
      */
-    public static Builder builder(Instant checkedAt) {
-        return new Builder(checkedAt);
+    public static Builder builder() {
+        return new Builder();
     }
 
     /**
@@ -43,13 +35,6 @@ public final class PendingActions {
     }
 
     /**
-     * @return the user's certificates expiring soon or expired, soonest first
-     */
-    public List<ExpiringCertificate> certificates() {
-        return certificates;
-    }
-
-    /**
      * @return the clusters where the session's rights shrank, by cluster id
      */
     public List<ChangedCluster> rightsChanged() {
@@ -57,27 +42,16 @@ public final class PendingActions {
     }
 
     /**
-     * @return when it was worked out
-     */
-    public Instant checkedAt() {
-        return checkedAt;
-    }
-
-    /**
-     * @return how many things wait: registrations, certificates and clusters
+     * @return how many things wait: registrations and clusters
      */
     public int total() {
-        return (registrations == null ? 0 : registrations)
-                + certificates.size()
-                + rightsChanged.size();
+        return (registrations == null ? 0 : registrations) + rightsChanged.size();
     }
 
     @Override
     public String toString() {
         return "PendingActions{registrations "
                 + registrations
-                + ", certificates "
-                + certificates
                 + ", rights changed "
                 + rightsChanged
                 + "}";
@@ -133,14 +107,10 @@ public final class PendingActions {
     /** Builds {@link PendingActions}. */
     public static final class Builder {
 
-        private final Instant checkedAt;
         private Integer registrations;
-        private List<ExpiringCertificate> certificates = new ArrayList<>();
         private List<ChangedCluster> rightsChanged = new ArrayList<>();
 
-        private Builder(Instant checkedAt) {
-            this.checkedAt = checkedAt;
-        }
+        private Builder() {}
 
         /**
          * @param value the users waiting for approval (UI admins only)
@@ -148,15 +118,6 @@ public final class PendingActions {
          */
         public Builder registrations(int value) {
             this.registrations = value;
-            return this;
-        }
-
-        /**
-         * @param value the certificates expiring soon or expired
-         * @return this builder
-         */
-        public Builder certificates(List<ExpiringCertificate> value) {
-            this.certificates = value;
             return this;
         }
 

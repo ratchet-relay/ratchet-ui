@@ -7,5 +7,4 @@ public record AdminSettingsRequest(
         Integer auditRetentionDays,
         Long clusterIdleCloseSeconds,
         Long rightsCacheSeconds,
-        Long adminProofHours,
-        Long certExpiryWarningDays) {}
+        Long adminProofHours) {}

@@ -1,6 +1,5 @@
 package com.ratchetrelay.ui.repository;
 
-import com.ratchetrelay.ui.model.certificate.ExpiringCertificate;
 import com.ratchetrelay.ui.model.certificate.UserCertificate;
 import java.time.Instant;
 import java.util.List;
@@ -65,16 +64,6 @@ public interface UserCertRepository {
      * @return true for at least one such certificate
      */
     boolean hasAdminProof(long userId, Instant since, Instant now);
-
-    /**
-     * A user's certificates whose end of validity is at or before a time, expired ones included,
-     * with their cluster's name.
-     *
-     * @param userId the user
-     * @param until the latest end of validity listed
-     * @return the certificates, soonest end first (then by cluster id)
-     */
-    List<ExpiringCertificate> expiringFor(long userId, Instant until);
 
     /**
      * Whether a user has a stored private key on any cluster (then their last unlock method must
