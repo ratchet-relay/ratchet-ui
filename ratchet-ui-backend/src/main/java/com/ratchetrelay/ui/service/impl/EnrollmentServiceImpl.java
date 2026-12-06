@@ -48,6 +48,7 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 import org.springframework.context.ApplicationEventPublisher;
 
 /**
@@ -143,7 +144,11 @@ public final class EnrollmentServiceImpl implements EnrollmentService {
 
     @Override
     public StoredUpload enroll(
-            long userId, String sessionId, long clusterId, CertificateUpload upload) {
+            long userId,
+            String sessionId,
+            long clusterId,
+            CertificateUpload upload,
+            Consumer<Cluster> onActivated) {
         if (upload.format() != CertificateUpload.Format.ENROLLMENT) {
             throw new IllegalArgumentException("not an enrollment: " + upload.format());
         }
@@ -279,6 +284,13 @@ public final class EnrollmentServiceImpl implements EnrollmentService {
                                                     "rights-known",
                                                     Boolean.toString(rights.rightsKnown()))
                                             .build());
+                            onActivated.accept(
+                                    clusters.find(clusterId)
+                                            .orElseThrow(() ->
+                                                    new IllegalStateException(
+                                                            "cluster "
+                                                                    + clusterId
+                                                                    + " went while activating")));
                         }
 
                         return r;

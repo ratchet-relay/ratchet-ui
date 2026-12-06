@@ -26,7 +26,9 @@ import com.ratchetrelay.ui.config.EnrollmentChallenges;
 import com.ratchetrelay.ui.config.SessionCertificates;
 import com.ratchetrelay.ui.model.audit.AuditEvent;
 import com.ratchetrelay.ui.model.audit.AuditOutcome;
+import com.ratchetrelay.ui.model.certificate.CertificateUpload;
 import com.ratchetrelay.ui.model.certificate.SessionCertificate;
+import com.ratchetrelay.ui.service.EnrollmentService;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.security.cert.X509Certificate;
@@ -35,6 +37,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import tools.jackson.databind.JsonNode;
@@ -162,6 +165,65 @@ public class EnrollmentApiTest {
                     reason(409, "no-certificate", ui.get("/api/clusters/" + id + "/groups"))
                             .get("enroll")
                             .asBoolean());
+        }
+    }
+
+    /**
+     * The work given to run at activation shares the storing transaction (wizard step 10 finishes
+     * setup there): when it throws, nothing is stored, the cluster stays pending, and the check's
+     * certificate and client are dropped.
+     */
+    @Test
+    void workAtActivationSharesItsTransaction() {
+        try (RunningUi ui = start()) {
+            long root = ClusterFixture.setUp(ui);
+            ui.admins().grant(root);
+            FakeCluster fake = ui.bean(FakeCluster.class);
+            fake.acls(1, List.of(rule(ANN, "*", "admin")));
+            long id = pendingWithIssuer(ui, "prod");
+            JsonNode challenge = TestEnrollments.challenge(ui.browser(), id);
+            TestEnrollments.Leaf ann = TestEnrollments.leaf(CLIENT_CA, ANN).make();
+            CertificateUpload upload =
+                    CertificateUpload.enrollment(
+                            challenge.get("challengeId").asString(),
+                            ann.pem(),
+                            TestEnrollments.sign(
+                                    ann.key().getPrivate(), TestEnrollments.bytes(challenge)));
+            String session = ui.browser().cookie("JSESSIONID");
+            List<Long> seen = new ArrayList<>();
+
+            IllegalStateException thrown =
+                    Assertions.assertThrows(
+                            IllegalStateException.class,
+                            () ->
+                                    ui.bean(EnrollmentService.class)
+                                            .enroll(
+                                                    root,
+                                                    session,
+                                                    id,
+                                                    upload,
+                                                    activated -> {
+                                                        seen.add(activated.id());
+                                                        assertEquals(
+                                                                "active", activated.state().id());
+                                                        throw new IllegalStateException("no");
+                                                    }));
+            assertEquals("no", thrown.getMessage());
+            assertEquals(List.of(id), seen);
+            assertEquals(
+                    "pending",
+                    expect(200, ui.get("/api/clusters/" + id)).json().get("state").asString());
+            assertEquals(0, count(ui, "SELECT COUNT(*) FROM user_cert WHERE cluster_id = " + id));
+            assertTrue(find(ui, "certificate.enroll").isEmpty(), "rolled back");
+            assertTrue(find(ui, "cluster.activate").isEmpty(), "rolled back");
+            assertTrue(find(ui, "certificate.session-issued").isEmpty());
+            assertEquals(0, ui.bean(SessionCertificates.class).size());
+
+            // Without the work, the next enrollment activates it.
+            expect(201, TestEnrollments.enroll(ui.browser(), id, ann));
+            assertEquals(
+                    "active",
+                    expect(200, ui.get("/api/clusters/" + id)).json().get("state").asString());
         }
     }
 

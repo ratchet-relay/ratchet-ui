@@ -2,6 +2,7 @@ package com.ratchetrelay.ui.config;
 
 import com.ratchetrelay.ui.crypto.Keyring;
 import com.ratchetrelay.ui.crypto.MasterKeySource;
+import com.ratchetrelay.ui.repository.ClusterRepository;
 import com.ratchetrelay.ui.repository.InstallRepository;
 import com.ratchetrelay.ui.repository.SettingRepository;
 import com.ratchetrelay.ui.repository.UnlockMethodRepository;
@@ -37,7 +38,8 @@ public class SetupConfiguration {
             AuditService audit,
             UserRepository users,
             MailSettingService mail,
-            UnlockMethodRepository unlockMethods) {
+            UnlockMethodRepository unlockMethods,
+            ClusterRepository clusters) {
         return new SetupServiceImpl(
                 ui,
                 database,
@@ -52,7 +54,8 @@ public class SetupConfiguration {
                 audit,
                 users,
                 mail,
-                unlockMethods);
+                unlockMethods,
+                clusters);
     }
 
     @Bean

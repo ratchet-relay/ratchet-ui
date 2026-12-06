@@ -3,11 +3,17 @@ package com.ratchetrelay.ui.controller;
 import com.ratchetrelay.ui.dto.auth.LoginMethodRequest;
 import com.ratchetrelay.ui.dto.auth.LoginMethodResponse;
 import com.ratchetrelay.ui.dto.auth.LoginMethodTestResponse;
+import com.ratchetrelay.ui.dto.certificate.CertificateRequest;
+import com.ratchetrelay.ui.dto.certificate.EnrollmentChallengeResponse;
 import com.ratchetrelay.ui.dto.cluster.ClusterRequest;
+import com.ratchetrelay.ui.dto.cluster.ClusterResponse;
+import com.ratchetrelay.ui.dto.issuer.IssuerChainRequest;
+import com.ratchetrelay.ui.dto.issuer.IssuerResponse;
 import com.ratchetrelay.ui.dto.mail.SmtpRequest;
 import com.ratchetrelay.ui.dto.mail.SmtpResponse;
 import com.ratchetrelay.ui.dto.setup.DatabaseResponse;
 import com.ratchetrelay.ui.dto.setup.FirstAccountRequest;
+import com.ratchetrelay.ui.dto.setup.FirstClusterRequest;
 import com.ratchetrelay.ui.dto.setup.FirstClusterResponse;
 import com.ratchetrelay.ui.dto.setup.MasterKeyRequest;
 import com.ratchetrelay.ui.dto.setup.MasterKeyResponse;
@@ -25,7 +31,11 @@ import com.ratchetrelay.ui.model.auth.LoginMethod;
 import com.ratchetrelay.ui.model.auth.LoginMethodChange;
 import com.ratchetrelay.ui.model.auth.LoginMethodKind;
 import com.ratchetrelay.ui.model.auth.SignInMode;
+import com.ratchetrelay.ui.model.certificate.CertificateUpload;
+import com.ratchetrelay.ui.model.certificate.StoredUpload;
+import com.ratchetrelay.ui.model.cluster.Cluster;
 import com.ratchetrelay.ui.model.cluster.ClusterMode;
+import com.ratchetrelay.ui.model.setting.AccessSetting;
 import com.ratchetrelay.ui.model.setup.PublicUrl;
 import com.ratchetrelay.ui.model.setup.SetupStep;
 import com.ratchetrelay.ui.model.setup.StepState;
@@ -36,21 +46,27 @@ import com.ratchetrelay.ui.model.user.RegistrationMode;
 import com.ratchetrelay.ui.security.Authorities;
 import com.ratchetrelay.ui.security.SessionUser;
 import com.ratchetrelay.ui.security.Sessions;
+import com.ratchetrelay.ui.service.AccessSettingService;
 import com.ratchetrelay.ui.service.ClusterService;
 import com.ratchetrelay.ui.service.EmailAddressService;
+import com.ratchetrelay.ui.service.EnrollmentService;
+import com.ratchetrelay.ui.service.IssuerService;
 import com.ratchetrelay.ui.service.LoginMethodService;
 import com.ratchetrelay.ui.service.MailSettingService;
 import com.ratchetrelay.ui.service.MailSetupService;
 import com.ratchetrelay.ui.service.RecoverySettingService;
 import com.ratchetrelay.ui.service.RegistrationSettingService;
+import com.ratchetrelay.ui.service.RightsService;
 import com.ratchetrelay.ui.service.SetupService;
 import com.ratchetrelay.ui.service.SignInService;
 import com.ratchetrelay.ui.service.UserService;
 import com.ratchetrelay.ui.support.SmtpForms;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -77,7 +93,13 @@ public class SetupController {
 
     private static final String FIRST_CLUSTER_REQUIRES =
             "an ACL rule with admin on * for your certificate's SPIFFE ID: "
-                    + "rr_acl create-principal --grant='*:all'";
+                    + "rr_acl create-principal --grant='*:all'. In mode issued, the operator"
+                    + " first signs the UI's CSR with the cluster's client CA: rr_certgen"
+                    + " intermediate --csr=ratchet-ui-NAME.csr --name=ratchet-ui-NAME"
+                    + " --domain=TRUST-DOMAIN, and ratchet-ui-NAME-chain.pem is uploaded";
+
+    /** The largest chain taken, as {@code PUT /api/clusters/{id}/issuer}. */
+    private static final int MAX_CHAIN = 64 * 1024;
 
     private final SetupService setup;
     private final SecurityContextRepository contexts;
@@ -89,6 +111,11 @@ public class SetupController {
     private final SmtpForms smtp;
     private final EmailAddressService addresses;
     private final ClusterService clusters;
+    private final IssuerService issuers;
+    private final EnrollmentService enrollments;
+    private final AccessSettingService accessSettings;
+    private final RightsService rights;
+    private final Clock clock;
 
     SetupController(
             SetupService setup,
@@ -101,8 +128,18 @@ public class SetupController {
             MailSettingService mailSettings,
             MailSetupService mailSetup,
             EmailAddressService addresses,
-            ClusterService clusters) {
+            ClusterService clusters,
+            IssuerService issuers,
+            EnrollmentService enrollments,
+            AccessSettingService accessSettings,
+            RightsService rights,
+            Clock clock) {
         this.clusters = clusters;
+        this.issuers = issuers;
+        this.enrollments = enrollments;
+        this.accessSettings = accessSettings;
+        this.rights = rights;
+        this.clock = clock;
         this.smtp = new SmtpForms(mailSettings, mailSetup);
         this.addresses = addresses;
         this.setup = setup;
@@ -348,24 +385,199 @@ public class SetupController {
         return ResponseEntity.status(HttpStatus.CREATED).body(SetupResponse.of(setup.status()));
     }
 
-    /** Step 10, read: whether it is done, and what the cluster must hold first. */
+    /**
+     * Step 10, read: where it stands, from the database (a restart finds a pending cluster), and
+     * what the cluster must hold first. The pending cluster and its issuer (the CSR and the
+     * operator's command) are shown to the first account only.
+     */
     @GetMapping("/first-cluster")
     FirstClusterResponse firstCluster() {
+        if (setup.status().state(SetupStep.FIRST_CLUSTER) == StepState.DONE) {
+            return new FirstClusterResponse("done", FIRST_CLUSTER_REQUIRES, null, null);
+        }
+
+        Optional<Cluster> pending = setup.pendingFirstCluster();
+
+        if (pending.isEmpty()) {
+            return new FirstClusterResponse("todo", FIRST_CLUSTER_REQUIRES, null, null);
+        }
+
+        Cluster c = pending.get();
+        String state = issuers.active(c.id()).isPresent() ? "enroll" : "issuer";
+        Optional<SessionUser> user =
+                SessionUser.of(SecurityContextHolder.getContext().getAuthentication());
+
+        if (user.isEmpty() || !c.createdBy().map(id -> id == user.get().id()).orElse(false)) {
+            return new FirstClusterResponse(state, FIRST_CLUSTER_REQUIRES, null, null);
+        }
+
         return new FirstClusterResponse(
-                setup.status().state(SetupStep.FIRST_CLUSTER) == StepState.DONE ? "done" : "todo",
-                FIRST_CLUSTER_REQUIRES);
+                state,
+                FIRST_CLUSTER_REQUIRES,
+                view(c),
+                IssuerResponse.of(issuers.status(user.get().id(), false, c.id())));
     }
 
     /**
-     * Step 10: the first cluster, with the first user's certificate for it, which must prove admin
-     * on {@code *} there (as {@code POST /api/clusters}). The cluster, the certificate and the end
-     * of setup are saved in one transaction; a refusal saves nothing. This session leaves setup at
-     * its next request and is then an admin.
+     * Step 10: the first cluster. Mode {@code uploaded}: with the first user's certificate for it,
+     * which must prove admin on {@code *} there (as {@code POST /api/clusters}); the cluster, the
+     * certificate and the end of setup are saved in one transaction; a refusal saves nothing. This
+     * session leaves setup at its next request and is then an admin. Mode {@code issued}: the
+     * cluster is saved pending with a waiting issuer key and CSR (201 with the step's state), and
+     * {@code sessionCertMinutes} is stored as an admin's value of the setting; the operator signs
+     * the CSR, then {@code PUT /first-cluster/issuer} and the enrollment finish the step.
      */
     @PostMapping("/first-cluster")
-    ResponseEntity<SetupResponse> addFirstCluster(
-            @RequestBody ClusterRequest body, HttpServletRequest request) {
+    ResponseEntity<?> addFirstCluster(
+            @RequestBody FirstClusterRequest body, HttpServletRequest request) {
         setup.requireStepOpen(SetupStep.FIRST_CLUSTER);
+        long userId = firstAccount();
+
+        if (setup.pendingFirstCluster().isPresent()) {
+            throw new RefusedException(
+                    RefusedException.Reason.STATE,
+                    "a first cluster in mode issued is pending: finish it, or remove it first"
+                            + " (DELETE /api/setup/first-cluster)");
+        }
+
+        ClusterRequest cluster = body.cluster();
+
+        if (cluster.clusterMode() == ClusterMode.ISSUED) {
+            return addIssued(userId, body, request);
+        }
+
+        clusters.create(
+                userId,
+                request.getSession().getId(),
+                cluster.clusterMode(),
+                cluster.definition(),
+                cluster.upload(),
+                saved -> setup.finishSetup(userId, saved.id()));
+        return ResponseEntity.status(HttpStatus.CREATED).body(SetupResponse.of(setup.status()));
+    }
+
+    /** Step 10 in mode issued: the operator's signed chain for the pending cluster's key. */
+    @PutMapping("/first-cluster/issuer")
+    FirstClusterResponse uploadFirstIssuer(
+            @RequestBody IssuerChainRequest body, HttpServletRequest request) {
+        setup.requireStepOpen(SetupStep.FIRST_CLUSTER);
+        long userId = firstAccount();
+        Cluster c = pendingFirstCluster();
+
+        if (body.chain() == null || body.chain().isBlank()) {
+            throw new RefusedException(
+                    RefusedException.Reason.INVALID,
+                    "chain: the signed chain is needed (NAME-chain.pem)");
+        }
+
+        if (body.chain().length() > MAX_CHAIN) {
+            throw new RefusedException(RefusedException.Reason.INVALID, "chain: at most 64 KiB");
+        }
+
+        IssuerResponse issuer =
+                IssuerResponse.of(
+                        issuers.upload(
+                                userId, request.getSession().getId(), false, c.id(), body.chain()));
+        return new FirstClusterResponse("enroll", FIRST_CLUSTER_REQUIRES, view(c), issuer);
+    }
+
+    /** Step 10 in mode issued: a challenge for the first user's enrollment. */
+    @PostMapping("/first-cluster/challenge")
+    ResponseEntity<EnrollmentChallengeResponse> firstClusterChallenge(HttpServletRequest request) {
+        setup.requireStepOpen(SetupStep.FIRST_CLUSTER);
+        long userId = firstAccount();
+        Cluster c = pendingFirstCluster();
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(
+                        EnrollmentChallengeResponse.of(
+                                enrollments.challenge(
+                                        userId, request.getSession().getId(), c.id())));
+    }
+
+    /**
+     * Step 10 in mode issued, its end: the first user's enrollment, which must prove admin on
+     * {@code *}. The enrollment, the cluster's activation and the end of setup are saved in one
+     * transaction; a refusal saves nothing and the step stays at {@code enroll}. This session
+     * leaves setup at its next request and is then an admin.
+     */
+    @PutMapping("/first-cluster/certificate")
+    ResponseEntity<SetupResponse> enrollFirstCluster(
+            @RequestBody CertificateRequest body, HttpServletRequest request) {
+        setup.requireStepOpen(SetupStep.FIRST_CLUSTER);
+        long userId = firstAccount();
+        Cluster c = pendingFirstCluster();
+        CertificateUpload upload = body.toUpload();
+
+        if (upload.format() != CertificateUpload.Format.ENROLLMENT) {
+            throw new RefusedException(
+                    RefusedException.Reason.INVALID,
+                    "this cluster issues certificates: enroll yours (format enrollment) with a"
+                            + " challenge signed by your key");
+        }
+
+        String sessionId = request.getSession().getId();
+        StoredUpload stored =
+                enrollments.enroll(
+                        userId,
+                        sessionId,
+                        c.id(),
+                        upload,
+                        activated -> setup.finishSetup(userId, activated.id()));
+        rights.remember(userId, sessionId, stored.rights());
+        return ResponseEntity.status(HttpStatus.CREATED).body(SetupResponse.of(setup.status()));
+    }
+
+    /**
+     * Step 10 in mode issued: removes the pending cluster and its issuer, to start over or to
+     * choose mode uploaded. No connection.
+     */
+    @DeleteMapping("/first-cluster")
+    ResponseEntity<Void> removeFirstCluster(HttpServletRequest request) {
+        setup.requireStepOpen(SetupStep.FIRST_CLUSTER);
+        long userId = firstAccount();
+        Cluster c = pendingFirstCluster();
+        clusters.delete(userId, request.getSession().getId(), false, c.id());
+        return ResponseEntity.noContent().build();
+    }
+
+    private ResponseEntity<FirstClusterResponse> addIssued(
+            long userId, FirstClusterRequest body, HttpServletRequest request) {
+        ClusterRequest cluster = body.cluster();
+
+        if (cluster.certificate() != null) {
+            throw new RefusedException(
+                    RefusedException.Reason.INVALID,
+                    "certificate: a cluster in mode issued takes none; you enroll once its"
+                            + " issuer is signed");
+        }
+
+        Long minutes = body.sessionCertMinutes();
+        AccessSetting setting = AccessSetting.SESSION_CERT_MINUTES;
+
+        // Checked before anything is saved: a refusal saves nothing.
+        if (minutes != null && !setting.allows(minutes)) {
+            throw new RefusedException(
+                    RefusedException.Reason.INVALID, setting.field() + " is " + setting.range());
+        }
+
+        Cluster pending =
+                clusters.createIssued(userId, request.getSession().getId(), cluster.definition());
+
+        if (minutes != null) {
+            accessSettings.change(Map.of(setting, minutes));
+        }
+
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(
+                        new FirstClusterResponse(
+                                "issuer",
+                                FIRST_CLUSTER_REQUIRES,
+                                view(pending),
+                                IssuerResponse.of(issuers.status(userId, false, pending.id()))));
+    }
+
+    /** The signed-in first account of this setup session. */
+    private static long firstAccount() {
         Authentication current = SecurityContextHolder.getContext().getAuthentication();
         Optional<SessionUser> user = SessionUser.of(current);
 
@@ -375,21 +587,24 @@ public class SetupController {
                     "sign in as the first account (step 9) in this setup session first");
         }
 
-        if (body.clusterMode() == ClusterMode.ISSUED) {
-            throw new RefusedException(
-                    RefusedException.Reason.INVALID,
-                    "mode issued: this step takes it in a later version; choose uploaded");
-        }
+        return user.get().id();
+    }
 
-        long userId = user.get().id();
-        clusters.create(
-                userId,
-                request.getSession().getId(),
-                body.clusterMode(),
-                body.definition(),
-                body.upload(),
-                saved -> setup.finishSetup(userId, saved.id()));
-        return ResponseEntity.status(HttpStatus.CREATED).body(SetupResponse.of(setup.status()));
+    /** Step 10's pending cluster in mode issued. */
+    private Cluster pendingFirstCluster() {
+        return setup.pendingFirstCluster()
+                .orElseThrow(() ->
+                        new RefusedException(
+                                RefusedException.Reason.STATE,
+                                "no first cluster in mode issued is pending: add one first"
+                                        + " (POST /api/setup/first-cluster with mode issued)"));
+    }
+
+    private ClusterResponse view(Cluster c) {
+        return ClusterResponse.of(
+                c,
+                ClusterResponse.IssuerSummary.of(
+                        c, issuers.active(c.id()).orElse(null), clock.instant()));
     }
 
     private LoginMethodResponse view(LoginMethod m) {

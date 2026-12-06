@@ -1,6 +1,7 @@
 package com.ratchetrelay.ui.service;
 
 import com.ratchetrelay.ui.exception.SetupException;
+import com.ratchetrelay.ui.model.cluster.Cluster;
 import com.ratchetrelay.ui.model.setup.DatabaseServer;
 import com.ratchetrelay.ui.model.setup.MasterKeyInfo;
 import com.ratchetrelay.ui.model.setup.PublicUrl;
@@ -114,4 +115,13 @@ public interface SetupService {
      * @throws SetupException ALREADY_DONE (the transaction then saves nothing)
      */
     void finishSetup(long userId, long clusterId);
+
+    /**
+     * Step 10 in mode {@code issued}: the pending cluster the first account added, waiting for its
+     * signed chain or for the first account's enrollment. Read from the database, so a restart
+     * finds it. No one else can add a cluster before setup finishes, so there is at most one.
+     *
+     * @return it; empty when none waits, or once setup finished
+     */
+    Optional<Cluster> pendingFirstCluster();
 }
