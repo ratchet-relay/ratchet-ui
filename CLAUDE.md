@@ -28,6 +28,7 @@ The backend talks to Ratchet servers only through the Java SDK (`com.ratchetrela
 - No blank line between a comment (Javadoc, block or `//`) and the code it describes.
 - A control structure statement (`if`, `switch`, `for`, `while`, `do`, `try`, `synchronized`) has a blank line before and after it, unless it starts or ends its block. An `if`/`else` chain, `try`/`catch`/`finally` and `do`/`while` count as one; a comment above a structure goes with it, so the blank line goes above the comment. These two rules are checked by Checkstyle (`ratchet-ui-build`); nothing fixes them for you.
 - A commit that only reformats goes in `.git-blame-ignore-revs` (its full hash, after the owner commits it).
+- Packages by layer under `com.ratchetrelay.ui` (`backend.md` section 2): `config` (`*Configuration`, and plumbing under its own names), `controller` (`*Controller`), `dto.<area>` (`*Request`/`*Response`), `model.<area>`, `exception`, `service` (`*Service`), `repository` (`*Repository`: the database and the SDK; called only by services), `security`, `event` (`*Event`), `job`, `crypto`, `mail`, `support`. Implementations go in `.impl` as `<Interface>Impl`. Ask the owner where any other kind of class goes.
 - Services are interfaces; values are final classes. Builders are nested final classes. The one exception: REST request and response bodies are records.
 - Unchecked exceptions only.
 - Storage through JDBC (`JdbcClient`) and Flyway; no JPA. SQL must run on both SQLite and PostgreSQL; a database-specific migration only where unavoidable.

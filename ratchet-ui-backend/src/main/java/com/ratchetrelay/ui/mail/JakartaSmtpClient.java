@@ -1,5 +1,9 @@
 package com.ratchetrelay.ui.mail;
 
+import com.ratchetrelay.ui.exception.SmtpFailedException;
+import com.ratchetrelay.ui.model.mail.MailMessage;
+import com.ratchetrelay.ui.model.mail.SmtpSecurity;
+import com.ratchetrelay.ui.model.mail.SmtpSettings;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 import java.nio.charset.StandardCharsets;
@@ -15,7 +19,7 @@ import org.springframework.mail.javamail.MimeMessageHelper;
  * The {@link SmtpClient} over Spring's {@link JavaMailSenderImpl} (Jakarta Mail), a new sender for
  * each mail so a settings change counts at once.
  */
-final class JakartaSmtpClient implements SmtpClient {
+public final class JakartaSmtpClient implements SmtpClient {
 
     /** Connect timeout, milliseconds. */
     static final int CONNECT_TIMEOUT = 5_000;
@@ -27,7 +31,7 @@ final class JakartaSmtpClient implements SmtpClient {
 
     private final SmtpTls tls;
 
-    JakartaSmtpClient(SmtpTls tls) {
+    public JakartaSmtpClient(SmtpTls tls) {
         this.tls = tls;
     }
 

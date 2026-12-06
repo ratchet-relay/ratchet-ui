@@ -1,5 +1,7 @@
 package com.ratchetrelay.ui.crypto;
 
+import com.ratchetrelay.ui.exception.CryptoException;
+
 /** Where the master key comes from. Chosen in setup step 4; KMS and PKCS#11 sources come later. */
 public interface MasterKeySource {
 

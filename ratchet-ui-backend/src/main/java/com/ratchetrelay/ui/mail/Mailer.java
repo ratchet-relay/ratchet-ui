@@ -1,5 +1,7 @@
 package com.ratchetrelay.ui.mail;
 
+import com.ratchetrelay.ui.model.mail.MailMessage;
+
 /**
  * Sends the mails of users' actions (confirmations, resets, notices) in the background: the request
  * that asks for one answers at once, in the same time whether or not a mail goes out, and a slow

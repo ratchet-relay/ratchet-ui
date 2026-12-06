@@ -10,7 +10,7 @@ import java.util.HexFormat;
 import org.junit.jupiter.api.Test;
 
 /** Argon2id and its stored parameters. */
-class PassphraseKdfTest {
+public class PassphraseKdfTest {
 
     @Test
     void parametersParseAndFormat() {

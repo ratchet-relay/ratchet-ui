@@ -1,5 +1,7 @@
 package com.ratchetrelay.ui.crypto;
 
+import com.ratchetrelay.ui.exception.CryptoException;
+
 /**
  * Seals and opens secrets with the master key (AES-256-GCM). A sealed value is: version (1 byte,
  * 1), key id (8), nonce (12), ciphertext with the 16-byte tag. The context (for example {@code

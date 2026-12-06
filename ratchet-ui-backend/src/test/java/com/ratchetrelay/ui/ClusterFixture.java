@@ -9,7 +9,7 @@ import com.ratchetrelay.client.admin.AclRule;
 import com.ratchetrelay.client.admin.Acls;
 import com.ratchetrelay.test.LocalCluster;
 import com.ratchetrelay.test.LocalRrd;
-import com.ratchetrelay.ui.store.Database;
+import com.ratchetrelay.ui.config.Database;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;

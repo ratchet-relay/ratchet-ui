@@ -4,9 +4,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.ratchetrelay.ui.audit.AuditEvent;
-import com.ratchetrelay.ui.audit.AuditLog;
-import com.ratchetrelay.ui.audit.AuditQuery;
+import com.ratchetrelay.ui.exception.SmtpFailedException;
+import com.ratchetrelay.ui.model.audit.AuditEvent;
+import com.ratchetrelay.ui.model.audit.AuditQuery;
+import com.ratchetrelay.ui.model.mail.MailMessage;
+import com.ratchetrelay.ui.model.mail.SmtpSettings;
+import com.ratchetrelay.ui.service.AuditService;
+import com.ratchetrelay.ui.service.MailSettingService;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -15,7 +19,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 
-class OutboxMailerTest {
+public class OutboxMailerTest {
 
     private static final SmtpSettings SETTINGS =
             SmtpSettings.builder().host("h").from("a@b.c").build();
@@ -103,7 +107,7 @@ class OutboxMailerTest {
     }
 
     /** Mail on, with {@link #SETTINGS}. */
-    private static final class On implements MailSettings {
+    private static final class On implements MailSettingService {
 
         @Override
         public Optional<Boolean> enabled() {
@@ -133,7 +137,7 @@ class OutboxMailerTest {
     }
 
     /** Keeps the events. */
-    private static final class Audit implements AuditLog {
+    private static final class Audit implements AuditService {
 
         private final List<AuditEvent> events = new CopyOnWriteArrayList<>();
 

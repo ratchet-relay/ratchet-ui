@@ -1,7 +1,8 @@
 package com.ratchetrelay.ui.crypto;
 
-import com.ratchetrelay.ui.DataDirectory;
-import com.ratchetrelay.ui.PrivateFiles;
+import com.ratchetrelay.ui.exception.CryptoException;
+import com.ratchetrelay.ui.support.DataDirectory;
+import com.ratchetrelay.ui.support.PrivateFiles;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;

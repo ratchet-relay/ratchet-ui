@@ -1,6 +1,7 @@
 package com.ratchetrelay.ui.crypto;
 
-import com.ratchetrelay.ui.BootstrapSettings;
+import com.ratchetrelay.ui.config.BootstrapSettings;
+import com.ratchetrelay.ui.exception.CryptoException;
 import java.util.Optional;
 
 /**

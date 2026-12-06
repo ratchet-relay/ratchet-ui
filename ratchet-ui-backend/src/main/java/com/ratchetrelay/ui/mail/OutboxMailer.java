@@ -1,9 +1,13 @@
 package com.ratchetrelay.ui.mail;
 
-import com.ratchetrelay.ui.audit.AuditEvent;
-import com.ratchetrelay.ui.audit.AuditLog;
-import com.ratchetrelay.ui.audit.AuditOutcome;
-import com.ratchetrelay.ui.user.AllowedDomains;
+import com.ratchetrelay.ui.exception.SmtpFailedException;
+import com.ratchetrelay.ui.model.audit.AuditEvent;
+import com.ratchetrelay.ui.model.audit.AuditOutcome;
+import com.ratchetrelay.ui.model.mail.MailMessage;
+import com.ratchetrelay.ui.model.mail.SmtpSettings;
+import com.ratchetrelay.ui.model.user.AllowedDomains;
+import com.ratchetrelay.ui.service.AuditService;
+import com.ratchetrelay.ui.service.MailSettingService;
 import java.util.Optional;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
@@ -16,19 +20,19 @@ import org.slf4j.LoggerFactory;
  * The {@link Mailer}: one sending thread and a queue of 100 mails, in memory (a restart loses what
  * is queued; the user asks again).
  */
-final class OutboxMailer implements Mailer, AutoCloseable {
+public final class OutboxMailer implements Mailer, AutoCloseable {
 
     /** Mails that may wait. */
     static final int QUEUE = 100;
 
     private static final Logger LOG = LoggerFactory.getLogger(OutboxMailer.class);
 
-    private final MailSettings settings;
+    private final MailSettingService settings;
     private final SmtpClient smtp;
-    private final AuditLog audit;
+    private final AuditService audit;
     private final ThreadPoolExecutor outbox;
 
-    OutboxMailer(MailSettings settings, SmtpClient smtp, AuditLog audit) {
+    public OutboxMailer(MailSettingService settings, SmtpClient smtp, AuditService audit) {
         this.settings = settings;
         this.smtp = smtp;
         this.audit = audit;

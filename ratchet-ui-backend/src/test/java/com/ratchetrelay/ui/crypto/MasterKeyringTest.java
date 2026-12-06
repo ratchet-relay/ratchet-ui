@@ -6,13 +6,14 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.ratchetrelay.ui.exception.CryptoException;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.util.Arrays;
 import java.util.Base64;
 import org.junit.jupiter.api.Test;
 
-class MasterKeyringTest {
+public class MasterKeyringTest {
 
     private static final byte[] SECRET = "client secret".getBytes(StandardCharsets.UTF_8);
 

@@ -1,5 +1,7 @@
 package com.ratchetrelay.ui.mail;
 
+import com.ratchetrelay.ui.model.mail.MailMessage;
+
 /**
  * The mails' words: plain text, English. Each names the UI's public URL. Links carry their token in
  * the fragment ({@code #token=}), which a browser never sends to a server.

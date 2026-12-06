@@ -1,5 +1,9 @@
 package com.ratchetrelay.ui.mail;
 
+import com.ratchetrelay.ui.exception.SmtpFailedException;
+import com.ratchetrelay.ui.model.mail.MailMessage;
+import com.ratchetrelay.ui.model.mail.SmtpSettings;
+
 /** Sends one mail now, over SMTP. */
 public interface SmtpClient {
 

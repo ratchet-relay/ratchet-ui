@@ -9,7 +9,7 @@ import org.springframework.context.annotation.Primary;
  * to Spring as a source by {@link RunningUi}; not a {@code @Configuration}, so component scanning
  * skips it.
  */
-final class TestSmtpTlsSource {
+public final class TestSmtpTlsSource {
 
     @Bean
     @Primary

@@ -1,24 +1,24 @@
 package com.ratchetrelay.ui;
 
-import com.ratchetrelay.ui.auth.UiAdmins;
+import com.ratchetrelay.ui.service.UiAdminService;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * The tests' {@link UiAdmins}: the real check, plus whoever a test names ({@link #grant}). Tests
- * without a server have no proven certificates, so they name their admins here; tests against a
- * server name nobody and get the real answer. {@link RunningUi} puts this one in place of the real
- * one.
+ * The tests' {@link UiAdminService}: the real check, plus whoever a test names ({@link #grant}).
+ * Tests without a server have no proven certificates, so they name their admins here; tests against
+ * a server name nobody and get the real answer. {@link RunningUi} puts this one in place of the
+ * real one.
  */
-public final class TestUiAdmins implements UiAdmins {
+public final class TestUiAdmins implements UiAdminService {
 
-    private final UiAdmins real;
+    private final UiAdminService real;
     private final Set<Long> admins = ConcurrentHashMap.newKeySet();
 
     /**
      * @param real the real check
      */
-    public TestUiAdmins(UiAdmins real) {
+    public TestUiAdmins(UiAdminService real) {
         this.real = real;
     }
 

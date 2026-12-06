@@ -1,5 +1,6 @@
 package com.ratchetrelay.ui.crypto;
 
+import com.ratchetrelay.ui.exception.CryptoException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;

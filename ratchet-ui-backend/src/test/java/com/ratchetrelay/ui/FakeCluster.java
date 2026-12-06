@@ -4,31 +4,31 @@ import com.ratchetrelay.client.RatchetClient;
 import com.ratchetrelay.client.exception.ErrorCode;
 import com.ratchetrelay.client.exception.ServerException;
 import com.ratchetrelay.client.exception.StaleVersionException;
-import com.ratchetrelay.ui.cluster.Cluster;
-import com.ratchetrelay.ui.connect.ClientFactory;
-import com.ratchetrelay.ui.connect.ClientKey;
-import com.ratchetrelay.ui.message.MessageGateway;
-import com.ratchetrelay.ui.message.PublishedView;
-import com.ratchetrelay.ui.node.ClusterHealthView;
-import com.ratchetrelay.ui.node.ClusterSetting;
-import com.ratchetrelay.ui.node.ClusterSettingsView;
-import com.ratchetrelay.ui.node.GroupView;
-import com.ratchetrelay.ui.node.NodeGateway;
-import com.ratchetrelay.ui.node.NodeHealthView;
-import com.ratchetrelay.ui.node.NodeView;
-import com.ratchetrelay.ui.rights.AclEdit;
-import com.ratchetrelay.ui.rights.AclGateway;
-import com.ratchetrelay.ui.rights.AclTableView;
-import com.ratchetrelay.ui.rights.RuleView;
-import com.ratchetrelay.ui.topic.AlterImpactView;
-import com.ratchetrelay.ui.topic.DropImpactView;
-import com.ratchetrelay.ui.topic.ExtensionEdit;
-import com.ratchetrelay.ui.topic.ExtensionImpactView;
-import com.ratchetrelay.ui.topic.SampleView;
-import com.ratchetrelay.ui.topic.TopicEdit;
-import com.ratchetrelay.ui.topic.TopicGateway;
-import com.ratchetrelay.ui.topic.TopicSpec;
-import com.ratchetrelay.ui.topic.TopicView;
+import com.ratchetrelay.ui.config.ClientFactory;
+import com.ratchetrelay.ui.model.acl.AclEdit;
+import com.ratchetrelay.ui.model.acl.AclRuleEntry;
+import com.ratchetrelay.ui.model.acl.AclRuleSet;
+import com.ratchetrelay.ui.model.certificate.ClientKey;
+import com.ratchetrelay.ui.model.cluster.Cluster;
+import com.ratchetrelay.ui.model.message.Published;
+import com.ratchetrelay.ui.model.node.ClusterHealthStatus;
+import com.ratchetrelay.ui.model.node.ClusterSetting;
+import com.ratchetrelay.ui.model.node.ClusterSettingValues;
+import com.ratchetrelay.ui.model.node.DataGroup;
+import com.ratchetrelay.ui.model.node.Node;
+import com.ratchetrelay.ui.model.node.NodeHealthStatus;
+import com.ratchetrelay.ui.model.topic.AlterImpactReport;
+import com.ratchetrelay.ui.model.topic.DropImpactReport;
+import com.ratchetrelay.ui.model.topic.ExtensionEdit;
+import com.ratchetrelay.ui.model.topic.ExtensionImpactReport;
+import com.ratchetrelay.ui.model.topic.Topic;
+import com.ratchetrelay.ui.model.topic.TopicEdit;
+import com.ratchetrelay.ui.model.topic.TopicSample;
+import com.ratchetrelay.ui.model.topic.TopicSpec;
+import com.ratchetrelay.ui.repository.AclRepository;
+import com.ratchetrelay.ui.repository.MessageRepository;
+import com.ratchetrelay.ui.repository.NodeRepository;
+import com.ratchetrelay.ui.repository.TopicRepository;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -57,18 +57,22 @@ import java.util.concurrent.atomic.AtomicInteger;
  * lists every write method called (dry runs included), so a test can tell that none was.
  */
 public final class FakeCluster
-        implements ClientFactory, AclGateway, NodeGateway, TopicGateway, MessageGateway {
+        implements ClientFactory,
+                AclRepository,
+                NodeRepository,
+                TopicRepository,
+                MessageRepository {
 
     private final Map<String, Deque<RuntimeException>> failures = new HashMap<>();
     private final AtomicInteger aclLists = new AtomicInteger();
     private final AtomicInteger connects = new AtomicInteger();
-    private AclTableView acls = new AclTableView(1, List.of());
-    private List<NodeView> nodes = List.of();
-    private Map<String, NodeHealthView> nodeHealth = Map.of();
-    private List<GroupView> groups = List.of();
-    private ClusterSettingsView settings = new ClusterSettingsView(1, 1, 1, 1);
-    private final Map<String, TopicView> topics = new LinkedHashMap<>();
-    private final Map<String, SampleView> samples = new HashMap<>();
+    private AclRuleSet acls = new AclRuleSet(1, List.of());
+    private List<Node> nodes = List.of();
+    private Map<String, NodeHealthStatus> nodeHealth = Map.of();
+    private List<DataGroup> groups = List.of();
+    private ClusterSettingValues settings = new ClusterSettingValues(1, 1, 1, 1);
+    private final Map<String, Topic> topics = new LinkedHashMap<>();
+    private final Map<String, TopicSample> samples = new HashMap<>();
     private int lastBudget;
     private final List<String> calls = new ArrayList<>();
     private final Map<String, List<String>> published = new HashMap<>();
@@ -92,15 +96,15 @@ public final class FakeCluster
      * @param version the table's version
      * @param rules the rules every caller sees
      */
-    public synchronized void acls(long version, List<RuleView> rules) {
-        this.acls = new AclTableView(version, rules);
+    public synchronized void acls(long version, List<AclRuleEntry> rules) {
+        this.acls = new AclRuleSet(version, rules);
     }
 
     /**
      * @param value the nodes
      * @param health each node's own health, by address
      */
-    public synchronized void nodes(List<NodeView> value, Map<String, NodeHealthView> health) {
+    public synchronized void nodes(List<Node> value, Map<String, NodeHealthStatus> health) {
         this.nodes = List.copyOf(value);
         this.nodeHealth = Map.copyOf(health);
     }
@@ -108,14 +112,14 @@ public final class FakeCluster
     /**
      * @param value the groups
      */
-    public synchronized void groups(List<GroupView> value) {
+    public synchronized void groups(List<DataGroup> value) {
         this.groups = List.copyOf(value);
     }
 
     /**
      * @param value the settings
      */
-    public synchronized void settings(ClusterSettingsView value) {
+    public synchronized void settings(ClusterSettingValues value) {
         this.settings = value;
     }
 
@@ -123,7 +127,7 @@ public final class FakeCluster
      * @param value a topic, and the message a sample gives (or null)
      * @param sample the sample
      */
-    public synchronized void topic(TopicView value, SampleView sample) {
+    public synchronized void topic(Topic value, TopicSample sample) {
         topics.put(value.name(), value);
 
         if (sample != null) {
@@ -172,71 +176,71 @@ public final class FakeCluster
     }
 
     @Override
-    public synchronized AclTableView list(RatchetClient client) {
+    public synchronized AclRuleSet list(RatchetClient client) {
         aclLists.incrementAndGet();
         maybeFail("acls");
         return acls;
     }
 
     @Override
-    public synchronized AclTableView list(RatchetClient client, String principal) {
+    public synchronized AclRuleSet list(RatchetClient client, String principal) {
         aclLists.incrementAndGet();
         maybeFail("acls");
-        List<RuleView> rules = new ArrayList<>();
+        List<AclRuleEntry> rules = new ArrayList<>();
 
-        for (RuleView r : acls.rules()) {
+        for (AclRuleEntry r : acls.rules()) {
             if (r.principal().equals(principal)) {
                 rules.add(r);
             }
         }
 
-        return new AclTableView(acls.version(), rules);
+        return new AclRuleSet(acls.version(), rules);
     }
 
     @Override
-    public synchronized List<NodeView> nodes(RatchetClient client) {
+    public synchronized List<Node> nodes(RatchetClient client) {
         maybeFail("nodes");
         return nodes;
     }
 
     @Override
-    public synchronized ClusterHealthView health(RatchetClient client) {
+    public synchronized ClusterHealthStatus health(RatchetClient client) {
         maybeFail("health");
         String worst = "OK";
 
-        for (NodeView n : nodes) {
+        for (Node n : nodes) {
             if (!n.health().state().equals("OK")) {
                 worst = n.health().state();
             }
         }
 
-        return new ClusterHealthView(worst, nodes);
+        return new ClusterHealthStatus(worst, nodes);
     }
 
     @Override
-    public synchronized NodeHealthView nodeHealth(RatchetClient client, String address) {
+    public synchronized NodeHealthStatus nodeHealth(RatchetClient client, String address) {
         maybeFail("nodeHealth");
         return nodeHealth.get(address);
     }
 
     @Override
-    public synchronized List<GroupView> groups(RatchetClient client) {
+    public synchronized List<DataGroup> groups(RatchetClient client) {
         maybeFail("groups");
         return groups;
     }
 
     @Override
-    public synchronized ClusterSettingsView settings(RatchetClient client) {
+    public synchronized ClusterSettingValues settings(RatchetClient client) {
         maybeFail("settings");
         return settings;
     }
 
     @Override
-    public synchronized List<TopicView> topics(RatchetClient client, String pattern) {
+    public synchronized List<Topic> topics(RatchetClient client, String pattern) {
         maybeFail("topics");
-        List<TopicView> out = new ArrayList<>();
+        List<Topic> out = new ArrayList<>();
 
-        for (TopicView t : topics.values()) {
+        for (Topic t : topics.values()) {
             if (pattern == null
                     || (pattern.endsWith("*")
                             ? t.name().startsWith(pattern.substring(0, pattern.length() - 1))
@@ -249,13 +253,13 @@ public final class FakeCluster
     }
 
     @Override
-    public synchronized Optional<TopicView> topic(RatchetClient client, String name) {
+    public synchronized Optional<Topic> topic(RatchetClient client, String name) {
         maybeFail("topic");
         return Optional.ofNullable(topics.get(name));
     }
 
     @Override
-    public synchronized Optional<SampleView> sample(
+    public synchronized Optional<TopicSample> sample(
             RatchetClient client, String name, int budgetBytes) {
         maybeFail("sample");
         lastBudget = budgetBytes;
@@ -309,41 +313,41 @@ public final class FakeCluster
      * @param name a topic
      * @return the topic as the fake holds it
      */
-    public synchronized Optional<TopicView> topicNamed(String name) {
+    public synchronized Optional<Topic> topicNamed(String name) {
         return Optional.ofNullable(topics.get(name));
     }
 
     /**
      * @return the ACL table as the fake holds it
      */
-    public synchronized AclTableView aclTable() {
+    public synchronized AclRuleSet aclTable() {
         return acls;
     }
 
     /**
      * @return the nodes as the fake holds them
      */
-    public synchronized List<NodeView> nodeList() {
+    public synchronized List<Node> nodeList() {
         return nodes;
     }
 
     /**
      * @return the settings as the fake holds them
      */
-    public synchronized ClusterSettingsView settingsNow() {
+    public synchronized ClusterSettingValues settingsNow() {
         return settings;
     }
 
     @Override
-    public synchronized TopicView create(RatchetClient client, TopicSpec spec) {
+    public synchronized Topic create(RatchetClient client, TopicSpec spec) {
         write("create");
 
         if (topics.containsKey(spec.name())) {
             throw new ServerException(ErrorCode.TOPIC_EXISTS, 1, "topic exists: " + spec.name());
         }
 
-        TopicView.Builder b =
-                TopicView.builder(spec.name(), nextTopicId++, spec.group().orElse("default"))
+        Topic.Builder b =
+                Topic.builder(spec.name(), nextTopicId++, spec.group().orElse("default"))
                         .partitions(spec.partitions().orElse(1))
                         .maxMessageBytes(spec.maxMessageBytes().orElse(1048576L))
                         .segmentBytes(spec.segmentBytes().orElse(67108864L))
@@ -358,23 +362,23 @@ public final class FakeCluster
             spec.retention().ifPresent(b::retention);
         }
 
-        TopicView t = b.build();
+        Topic t = b.build();
         topics.put(t.name(), t);
         return t;
     }
 
     @Override
-    public synchronized AlterImpactView previewAlter(RatchetClient client, TopicEdit edit) {
+    public synchronized AlterImpactReport previewAlter(RatchetClient client, TopicEdit edit) {
         write("previewAlter");
         return impact(current(edit.name(), edit.settingsVersion(), true), edit);
     }
 
     @Override
-    public synchronized AlterImpactView alter(RatchetClient client, TopicEdit edit) {
+    public synchronized AlterImpactReport alter(RatchetClient client, TopicEdit edit) {
         write("alter");
-        TopicView t = current(edit.name(), edit.settingsVersion(), true);
-        AlterImpactView impact = impact(t, edit);
-        TopicView.Builder b =
+        Topic t = current(edit.name(), edit.settingsVersion(), true);
+        AlterImpactReport impact = impact(t, edit);
+        Topic.Builder b =
                 copy(t).settingsVersion(impact.settingsVersion())
                         .maxMessageBytes(impact.newMaxMessageBytes())
                         .segmentBytes(impact.newSegmentBytes())
@@ -391,33 +395,33 @@ public final class FakeCluster
     }
 
     @Override
-    public synchronized DropImpactView previewDrop(RatchetClient client, String name) {
+    public synchronized DropImpactReport previewDrop(RatchetClient client, String name) {
         write("previewDrop");
         return dropImpact(existing(name));
     }
 
     @Override
-    public synchronized DropImpactView drop(RatchetClient client, String name) {
+    public synchronized DropImpactReport drop(RatchetClient client, String name) {
         write("drop");
-        DropImpactView d = dropImpact(existing(name));
+        DropImpactReport d = dropImpact(existing(name));
         topics.remove(name);
         samples.remove(name);
         return d;
     }
 
     @Override
-    public synchronized ExtensionImpactView previewExtensions(
+    public synchronized ExtensionImpactReport previewExtensions(
             RatchetClient client, ExtensionEdit edit) {
         write("previewExtensions");
         return extensionImpact(current(edit.name(), edit.extensionVersion(), false), edit);
     }
 
     @Override
-    public synchronized ExtensionImpactView changeExtensions(
+    public synchronized ExtensionImpactReport changeExtensions(
             RatchetClient client, ExtensionEdit edit) {
         write("changeExtensions");
-        TopicView t = current(edit.name(), edit.extensionVersion(), false);
-        ExtensionImpactView impact = extensionImpact(t, edit);
+        Topic t = current(edit.name(), edit.extensionVersion(), false);
+        ExtensionImpactReport impact = extensionImpact(t, edit);
         List<String> now = new ArrayList<>(t.extensions());
         now.removeAll(edit.disable());
 
@@ -441,7 +445,7 @@ public final class FakeCluster
             throw new StaleVersionException("ACL table version " + acls.version());
         }
 
-        List<RuleView> rules = new ArrayList<>(acls.rules());
+        List<AclRuleEntry> rules = new ArrayList<>(acls.rules());
 
         for (AclEdit.Row row : edit.rows()) {
             switch (row.op()) {
@@ -451,12 +455,12 @@ public final class FakeCluster
             }
         }
 
-        acls = new AclTableView(acls.version() + 1, rules);
+        acls = new AclRuleSet(acls.version() + 1, rules);
         return acls.version();
     }
 
     @Override
-    public synchronized NodeView add(
+    public synchronized Node add(
             RatchetClient client,
             String address,
             boolean readOnly,
@@ -465,32 +469,32 @@ public final class FakeCluster
         write("add");
         int id = 1;
 
-        for (NodeView n : nodes) {
+        for (Node n : nodes) {
             id = Math.max(id, n.id() + 1);
         }
 
-        NodeView added =
-                NodeView.builder(id, address)
+        Node added =
+                Node.builder(id, address)
                         .readOnly(readOnly)
                         .voting(waitForVoter)
-                        .health(new NodeHealthView("OK", List.of(), 0))
+                        .health(new NodeHealthStatus("OK", List.of(), 0))
                         .build();
-        List<NodeView> next = new ArrayList<>(nodes);
+        List<Node> next = new ArrayList<>(nodes);
         next.add(added);
         nodes = List.copyOf(next);
         return added;
     }
 
     @Override
-    public synchronized NodeView promote(RatchetClient client, String address, Duration wait) {
+    public synchronized Node promote(RatchetClient client, String address, Duration wait) {
         write("promote");
-        List<NodeView> next = new ArrayList<>();
-        NodeView promoted = null;
+        List<Node> next = new ArrayList<>();
+        Node promoted = null;
 
-        for (NodeView n : nodes) {
+        for (Node n : nodes) {
             if (n.address().equals(address)) {
                 promoted =
-                        NodeView.builder(n.id(), n.address())
+                        Node.builder(n.id(), n.address())
                                 .voting(true)
                                 .answering(n.answering())
                                 .health(n.health())
@@ -508,17 +512,17 @@ public final class FakeCluster
     @Override
     public synchronized void remove(RatchetClient client, String address, Duration wait) {
         write("remove");
-        List<NodeView> next = new ArrayList<>(nodes);
+        List<Node> next = new ArrayList<>(nodes);
         next.removeIf(n -> n.address().equals(address));
         nodes = List.copyOf(next);
     }
 
     @Override
-    public synchronized NodeView transferLeader(
+    public synchronized Node transferLeader(
             RatchetClient client, String group, String to, Duration wait) {
         write("transferLeader");
 
-        for (NodeView n : nodes) {
+        for (Node n : nodes) {
             if (to == null ? n.voting() && !n.answering() : n.address().equals(to)) {
                 return n;
             }
@@ -539,7 +543,7 @@ public final class FakeCluster
             RatchetClient client, ClusterSetting setting, long value, Duration wait) {
         write("setSetting");
         settings =
-                new ClusterSettingsView(
+                new ClusterSettingValues(
                         setting == ClusterSetting.MAX_FRAME_BYTES
                                 ? value
                                 : settings.maxFrameBytes(),
@@ -558,7 +562,7 @@ public final class FakeCluster
     }
 
     @Override
-    public synchronized PublishedView publish(
+    public synchronized Published publish(
             RatchetClient client, String topic, UUID id, byte[] value) {
         write("publish");
         lastPublishedValue = new String(value, StandardCharsets.UTF_8);
@@ -570,7 +574,7 @@ public final class FakeCluster
             ids.add(id.toString());
         }
 
-        return new PublishedView(id.toString(), "PUBLISHED");
+        return new Published(id.toString(), "PUBLISHED");
     }
 
     @Override
@@ -590,8 +594,8 @@ public final class FakeCluster
         maybeFail(operation);
     }
 
-    private TopicView existing(String name) {
-        TopicView t = topics.get(name);
+    private Topic existing(String name) {
+        Topic t = topics.get(name);
 
         if (t == null) {
             throw new ServerException(ErrorCode.UNKNOWN_TOPIC, 1, "no topic " + name);
@@ -601,8 +605,8 @@ public final class FakeCluster
     }
 
     /** The topic, its settings (or extensions) version checked as the SDK gateway checks it. */
-    private TopicView current(String name, long version, boolean settings) {
-        TopicView t = existing(name);
+    private Topic current(String name, long version, boolean settings) {
+        Topic t = existing(name);
         long now = settings ? t.settingsVersion() : t.extensionVersion();
 
         if (now != version) {
@@ -612,7 +616,7 @@ public final class FakeCluster
         return t;
     }
 
-    private AlterImpactView impact(TopicView t, TopicEdit edit) {
+    private AlterImpactReport impact(Topic t, TopicEdit edit) {
         List<String> changed = new ArrayList<>();
         List<String> reductions = new ArrayList<>();
         Long oldMs = t.retainForever() ? -1L : t.retention().map(Duration::toMillis).orElse(null);
@@ -644,7 +648,7 @@ public final class FakeCluster
         }
 
         long removed = reductions.contains("RETENTION") ? removedOnAlter : 0;
-        return AlterImpactView.builder(t.id(), t.settingsVersion() + 1)
+        return AlterImpactReport.builder(t.id(), t.settingsVersion() + 1)
                 .changed(changed)
                 .reductions(reductions)
                 .retentionMs(oldMs, newMs)
@@ -654,15 +658,15 @@ public final class FakeCluster
                 .build();
     }
 
-    private static DropImpactView dropImpact(TopicView t) {
-        return DropImpactView.builder(t.id())
+    private static DropImpactReport dropImpact(Topic t) {
+        return DropImpactReport.builder(t.id())
                 .partitions(t.partitions())
                 .messageCount(t.messageCount())
                 .bytes(t.messageCount() * 10)
                 .build();
     }
 
-    private static ExtensionImpactView extensionImpact(TopicView t, ExtensionEdit edit) {
+    private static ExtensionImpactReport extensionImpact(Topic t, ExtensionEdit edit) {
         long added = 0;
 
         for (String e : edit.enable()) {
@@ -679,7 +683,7 @@ public final class FakeCluster
             }
         }
 
-        return new ExtensionImpactView(
+        return new ExtensionImpactReport(
                 t.id(),
                 t.extensionVersion() + 1,
                 added,
@@ -687,9 +691,9 @@ public final class FakeCluster
                 t.extensions().size() + added - removed);
     }
 
-    private static TopicView.Builder copy(TopicView t) {
-        TopicView.Builder b =
-                TopicView.builder(t.name(), t.id(), t.group())
+    private static Topic.Builder copy(Topic t) {
+        Topic.Builder b =
+                Topic.builder(t.name(), t.id(), t.group())
                         .partitions(t.partitions())
                         .maxMessageBytes(t.maxMessageBytes())
                         .segmentBytes(t.segmentBytes())
@@ -708,11 +712,11 @@ public final class FakeCluster
         return b;
     }
 
-    private static List<RuleView> grant(List<RuleView> rules, AclEdit.Row row) {
-        List<RuleView> out = new ArrayList<>();
+    private static List<AclRuleEntry> grant(List<AclRuleEntry> rules, AclEdit.Row row) {
+        List<AclRuleEntry> out = new ArrayList<>();
         boolean found = false;
 
-        for (RuleView r : rules) {
+        for (AclRuleEntry r : rules) {
             if (r.principal().equals(row.principal()) && r.topic().equals(row.topic())) {
                 List<String> actions = new ArrayList<>(r.actions());
 
@@ -722,7 +726,7 @@ public final class FakeCluster
                     }
                 }
 
-                out.add(new RuleView(r.principal(), r.topic(), actions));
+                out.add(new AclRuleEntry(r.principal(), r.topic(), actions));
                 found = true;
             } else {
                 out.add(r);
@@ -730,22 +734,22 @@ public final class FakeCluster
         }
 
         if (!found) {
-            out.add(new RuleView(row.principal(), row.topic(), row.actions()));
+            out.add(new AclRuleEntry(row.principal(), row.topic(), row.actions()));
         }
 
         return out;
     }
 
-    private static List<RuleView> revoke(List<RuleView> rules, AclEdit.Row row) {
-        List<RuleView> out = new ArrayList<>();
+    private static List<AclRuleEntry> revoke(List<AclRuleEntry> rules, AclEdit.Row row) {
+        List<AclRuleEntry> out = new ArrayList<>();
 
-        for (RuleView r : rules) {
+        for (AclRuleEntry r : rules) {
             if (r.principal().equals(row.principal()) && r.topic().equals(row.topic())) {
                 List<String> actions = new ArrayList<>(r.actions());
                 actions.removeAll(row.actions());
 
                 if (!actions.isEmpty()) {
-                    out.add(new RuleView(r.principal(), r.topic(), actions));
+                    out.add(new AclRuleEntry(r.principal(), r.topic(), actions));
                 }
             } else {
                 out.add(r);

@@ -1,0 +1,48 @@
+package com.ratchetrelay.ui.repository;
+
+import com.ratchetrelay.ui.model.setup.Install;
+import java.time.Instant;
+import java.util.Optional;
+
+/** The {@code install} table: one row, id 1. */
+public interface InstallRepository {
+
+    /**
+     * Reads the row.
+     *
+     * @return the row, empty before setup step 3 completed
+     */
+    Optional<Install> find();
+
+    /**
+     * Makes the row when there is none.
+     *
+     * @param stepDone the step just done
+     * @param createdAt now
+     * @return the row (the existing one when there was one)
+     */
+    Install createIfMissing(String stepDone, Instant createdAt);
+
+    /**
+     * Records a step done.
+     *
+     * @param stepDone the step
+     */
+    void stepDone(String stepDone);
+
+    /**
+     * Records the master key and its check value, with the step done.
+     *
+     * @param stepDone the step
+     * @param masterKeyId the key id
+     * @param keyCheck the sealed check value, base64
+     */
+    void masterKey(String stepDone, String masterKeyId, String keyCheck);
+
+    /**
+     * Marks setup finished.
+     *
+     * @return false when it was finished already
+     */
+    boolean finish();
+}

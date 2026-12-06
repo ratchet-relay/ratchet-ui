@@ -1,5 +1,6 @@
 package com.ratchetrelay.ui.crypto;
 
+import com.ratchetrelay.ui.exception.CryptoException;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
