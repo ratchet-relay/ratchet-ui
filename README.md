@@ -73,6 +73,61 @@ start the setup wizard.
 Other settings are Spring Boot properties under `ratchet.ui.*`, documented in
 `ratchet-ui-backend/src/main/resources/application.properties`.
 
+## Run with Docker
+
+Two images are built from the one `Dockerfile`, and published with each release to
+`ghcr.io/ratchet-relay/ratchet-ui` (none is published yet):
+
+| Image | Tag | For |
+|-------|-----|-----|
+| local | `X.Y.Z-local`, `local` | trying the UI on your own machine: PostgreSQL and the UI in one container, nothing else to install |
+| server | `X.Y.Z`, `latest` | production: the UI alone, the database and the master key from your platform |
+
+### Local
+
+```sh
+docker run -d --name ratchet-ui -p 8080:8080 -v ratchet-ui:/var/lib/ratchet-ui \
+  ghcr.io/ratchet-relay/ratchet-ui:local
+docker logs ratchet-ui    # the setup token
+```
+
+Open <http://localhost:8080> and give it the setup token. The first start makes a PostgreSQL
+database, its password and a master key in the volume `ratchet-ui`; later starts reuse them, so
+keep the volume: removing it removes the installation. `docker stop` stops the UI, then PostgreSQL.
+
+**For local use only:** the master key is kept in the same volume as the database it protects.
+
+The public URL is preset to `http://localhost:8080`. To use another address or port, set it at the
+first start with `-e RATCHET_UI_PUBLIC_URL=...`: passkeys are bound to it.
+
+A Ratchet Relay server running on your machine, outside Docker, is not at `127.0.0.1` from inside
+the container. When you add the cluster, map each node address the server reports (such as
+`127.0.0.1:<port>`) to `host.docker.internal:<port>`, in the cluster's address map. On
+Linux, start the container with `--add-host=host.docker.internal:host-gateway` too.
+
+### Server
+
+```sh
+docker run -d -p 8080:8080 \
+  -e RATCHET_UI_DB_URL=jdbc:postgresql://db.example.com:5432/ratchet_ui \
+  -e RATCHET_UI_DB_USERNAME=ratchet_ui \
+  -e RATCHET_UI_DB_PASSWORD=file:/run/secrets/db-password \
+  -e RATCHET_UI_MASTER_KEY=file:/run/secrets/master-key \
+  -v /path/to/secrets:/run/secrets:ro \
+  ghcr.io/ratchet-relay/ratchet-ui:latest
+```
+
+The same variables as [Run](#run), injected by your platform (a Kubernetes secret, a secret
+store's agent). It runs as user `ratchet` (uid 10001): secret files must be readable by it.
+
+### Build the images yourself
+
+```sh
+./mvnw package -DskipTests
+docker build --target local -t ratchet-ui:local .
+docker build --target server -t ratchet-ui:server .
+```
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). Contributors sign the Contributor License Agreement
