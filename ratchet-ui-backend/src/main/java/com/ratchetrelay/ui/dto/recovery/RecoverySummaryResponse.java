@@ -28,6 +28,9 @@ import java.util.List;
  * @param disabledCount how many users are disabled
  * @param disabled the first 100 of them
  * @param clearAdminsDefault whether finishing clears the other UI admins by default
+ * @param claimed the run's recovery account, left out before a sign-in claimed it
+ * @param claimedIsAdmin whether the recovery account holds a current proof of admin on {@code *}
+ *     (finishing may then clear the other UI admins)
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record RecoverySummaryResponse(
@@ -43,7 +46,9 @@ public record RecoverySummaryResponse(
     List<UserResponse> pending,
     Integer disabledCount,
     List<UserResponse> disabled,
-    Boolean clearAdminsDefault) {
+    Boolean clearAdminsDefault,
+    UserResponse claimed,
+    Boolean claimedIsAdmin) {
 
   /**
    * The answer without a recovery session.
@@ -53,7 +58,8 @@ public record RecoverySummaryResponse(
    */
   public static RecoverySummaryResponse running(boolean running) {
     return new RecoverySummaryResponse(
-        running, null, null, null, null, null, null, null, null, null, null, null, null);
+        running, null, null, null, null, null, null, null, null, null, null, null, null, null,
+        null);
   }
 
   /**
@@ -91,7 +97,9 @@ public record RecoverySummaryResponse(
         views(summary.pending(), users, loginMethods),
         summary.disabledCount(),
         views(summary.disabled(), users, loginMethods),
-        summary.clearAdminsDefault().orElse(null));
+        summary.clearAdminsDefault().orElse(null),
+        summary.claimed().map(u -> UserResponse.of(users.account(u), loginMethods)).orElse(null),
+        summary.claimedIsAdmin());
   }
 
   private static List<UserResponse> views(

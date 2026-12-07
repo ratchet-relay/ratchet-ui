@@ -9,8 +9,8 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * What a recovery session sees: the run, the UI admins, how people sign in, and the users waiting
- * or disabled.
+ * What a recovery session sees: the run, the UI admins, how people sign in, the users waiting or
+ * disabled, and the run's recovery account once claimed.
  */
 public final class RecoverySummary {
 
@@ -23,6 +23,8 @@ public final class RecoverySummary {
   private final int disabledCount;
   private final List<AppUser> disabled;
   private final Boolean clearAdminsDefault;
+  private final AppUser claimed;
+  private final boolean claimedIsAdmin;
 
   private RecoverySummary(Builder b) {
     this.run = b.run;
@@ -34,6 +36,8 @@ public final class RecoverySummary {
     this.disabledCount = b.disabledCount;
     this.disabled = List.copyOf(b.disabled);
     this.clearAdminsDefault = b.clearAdminsDefault;
+    this.claimed = b.claimed;
+    this.claimedIsAdmin = b.claimedIsAdmin;
   }
 
   /**
@@ -106,6 +110,21 @@ public final class RecoverySummary {
    */
   public Optional<Boolean> clearAdminsDefault() {
     return Optional.ofNullable(clearAdminsDefault);
+  }
+
+  /**
+   * @return the run's recovery account, empty before a sign-in claimed it
+   */
+  public Optional<AppUser> claimed() {
+    return Optional.ofNullable(claimed);
+  }
+
+  /**
+   * @return whether the recovery account holds a current proof of admin on {@code *} (then
+   *     finishing may clear the other UI admins)
+   */
+  public boolean claimedIsAdmin() {
+    return claimedIsAdmin;
   }
 
   /** A user holding a certificate with {@code admin} on {@code *} on at least one cluster. */
@@ -210,6 +229,8 @@ public final class RecoverySummary {
     private int disabledCount;
     private List<AppUser> disabled = List.of();
     private Boolean clearAdminsDefault;
+    private AppUser claimed;
+    private boolean claimedIsAdmin;
 
     private Builder(RecoveryRun run, Registration registration) {
       this.run = run;
@@ -262,6 +283,17 @@ public final class RecoverySummary {
      */
     public Builder clearAdminsDefault(Boolean value) {
       this.clearAdminsDefault = value;
+      return this;
+    }
+
+    /**
+     * @param user the recovery account, null when not claimed
+     * @param admin whether it holds a current proof of admin on {@code *}
+     * @return this builder
+     */
+    public Builder claimed(AppUser user, boolean admin) {
+      this.claimed = user;
+      this.claimedIsAdmin = user != null && admin;
       return this;
     }
 

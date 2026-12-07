@@ -24,7 +24,9 @@ public final class SignInRefusedException extends RuntimeException {
     /** Setup is not finished: only the setup session signs in, for the first account (403). */
     SETUP,
     /** The login method is off (403). */
-    METHOD_OFF;
+    METHOD_OFF,
+    /** Recovery is running and the session is not a recovery session (503). */
+    RECOVERY;
 
     /**
      * @return the form in problem details and redirects, lower case with {@code -}

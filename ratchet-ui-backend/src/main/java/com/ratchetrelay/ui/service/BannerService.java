@@ -1,6 +1,8 @@
 package com.ratchetrelay.ui.service;
 
+import com.ratchetrelay.ui.exception.RefusedException;
 import com.ratchetrelay.ui.model.banner.Banner;
+import com.ratchetrelay.ui.model.banner.RecoveryBanner;
 import java.util.List;
 
 /**
@@ -19,4 +21,23 @@ public interface BannerService {
    * @return the banners, soonest end first
    */
   List<Banner> banners(long userId, boolean admin);
+
+  /**
+   * The recovery runs a UI admin has not dismissed: every run that ended (finished, or ended
+   * without finishing at a restart) but those the user claimed. The caller asks only for UI admins.
+   *
+   * @param userId the user, a UI admin
+   * @return the banners, oldest run first
+   */
+  List<RecoveryBanner> recoveryBanners(long userId);
+
+  /**
+   * Dismisses a recovery run's banner for a user; again is fine. Not audited ({@code recovery_seen}
+   * keeps who and when).
+   *
+   * @param runId the run
+   * @param userId the user
+   * @throws RefusedException NOT_FOUND for an unknown run
+   */
+  void dismissRecovery(long runId, long userId);
 }

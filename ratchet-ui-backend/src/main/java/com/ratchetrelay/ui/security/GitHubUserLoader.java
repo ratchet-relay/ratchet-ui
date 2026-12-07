@@ -1,6 +1,7 @@
 package com.ratchetrelay.ui.security;
 
 import com.ratchetrelay.ui.config.GitHubEndpoints;
+import com.ratchetrelay.ui.exception.RefusedException;
 import com.ratchetrelay.ui.exception.SignInRefusedException;
 import com.ratchetrelay.ui.model.auth.ExternalIdentity;
 import com.ratchetrelay.ui.model.auth.SignInMode;
@@ -71,9 +72,10 @@ public final class GitHubUserLoader implements OAuth2UserService<OAuth2UserReque
           ExternalIdentity.builder(slug, github.provider(), id.asString()).displayName(name);
       primaryEmail(identity, get("/user/emails", token));
       AppUser signedIn = signIns.external(identity.build(), mode);
-      return new SignedInOAuth2User(
-          id.asString(), Sessions.authentication(signedIn, Sessions.hasSetup(before)));
+      return new SignedInOAuth2User(id.asString(), Sessions.authentication(signedIn, before, mode));
     } catch (SignInRefusedException e) {
+      throw OidcUserLoader.refused(e);
+    } catch (RefusedException e) {
       throw OidcUserLoader.refused(e);
     }
   }

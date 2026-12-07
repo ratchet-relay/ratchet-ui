@@ -3,6 +3,7 @@ package com.ratchetrelay.ui.security;
 import com.ratchetrelay.ui.model.setup.InstallState;
 import com.ratchetrelay.ui.model.user.AppUser;
 import com.ratchetrelay.ui.model.user.UserState;
+import com.ratchetrelay.ui.service.RecoveryService;
 import com.ratchetrelay.ui.service.SetupService;
 import com.ratchetrelay.ui.service.UiAdminService;
 import com.ratchetrelay.ui.service.UserService;
@@ -30,8 +31,10 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * its state, whether it must confirm its e-mail address (local accounts need one), whether it must
  * change its password (an admin set it), whether {@link UiAdminService} names it, and whether it is
  * the first account while the cluster step waits ({@link Authorities#CLUSTER_STEP}); a setup
- * session keeps its setup authority only in setup mode. Part of the security filter chain, not a
- * bean.
+ * session keeps its setup authority only in setup mode. A session that signed in from a recovery
+ * session holds {@link Authorities#RECOVERY} while that run is the running one and its user is the
+ * run's recovery account; it then skips the e-mail confirmation (mail may be what is broken; the
+ * token is the proof). Part of the security filter chain, not a bean.
  */
 public final class SessionUserFilter extends OncePerRequestFilter {
 
@@ -39,16 +42,19 @@ public final class SessionUserFilter extends OncePerRequestFilter {
   private final UiAdminService admins;
   private final SecurityContextRepository contexts;
   private final SetupService setup;
+  private final RecoveryService recovery;
 
   public SessionUserFilter(
       UserService users,
       UiAdminService admins,
       SecurityContextRepository contexts,
-      SetupService setup) {
+      SetupService setup,
+      RecoveryService recovery) {
     this.users = users;
     this.admins = admins;
     this.contexts = contexts;
     this.setup = setup;
+    this.recovery = recovery;
   }
 
   @Override
@@ -75,7 +81,8 @@ public final class SessionUserFilter extends OncePerRequestFilter {
         boolean inSetup = Sessions.hasSetup(current) && state == InstallState.SETUP;
         long id = user.get().id();
         boolean active = user.get().state() == UserState.ACTIVE;
-        boolean mustConfirm = users.mustConfirmEmail(id);
+        boolean recovering = recoveryAccount(signedIn.get());
+        boolean mustConfirm = !recovering && users.mustConfirmEmail(id);
         boolean mustChange = active && !mustConfirm && users.mustChangePassword(id);
         boolean admin = active && !mustConfirm && !mustChange && admins.isAdmin(id);
         boolean clusterStep =
@@ -83,7 +90,13 @@ public final class SessionUserFilter extends OncePerRequestFilter {
                 && setup.firstUserId().map(first -> first == id).orElse(false);
         List<GrantedAuthority> expected =
             Sessions.authorities(
-                user.get().state(), mustConfirm, mustChange, admin, clusterStep, inSetup);
+                user.get().state(),
+                mustConfirm,
+                mustChange,
+                admin,
+                clusterStep,
+                inSetup,
+                recovering);
 
         if (!names(expected).equals(names(current.getAuthorities()))) {
           Sessions.save(
@@ -96,6 +109,17 @@ public final class SessionUserFilter extends OncePerRequestFilter {
     }
 
     chain.doFilter(request, response);
+  }
+
+  /** Whether the session is the running recovery's recovery account. */
+  private boolean recoveryAccount(SessionUser user) {
+    Optional<Long> run = user.recoveryRunId();
+
+    if (run.isEmpty() || !run.equals(recovery.runId())) {
+      return false;
+    }
+
+    return recovery.claimedUserId().map(claimed -> claimed == user.id()).orElse(false);
   }
 
   private static Set<String> names(Iterable<? extends GrantedAuthority> authorities) {

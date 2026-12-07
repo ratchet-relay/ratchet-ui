@@ -2,17 +2,24 @@ package com.ratchetrelay.ui.controller;
 
 import com.ratchetrelay.ui.dto.banner.BannerListResponse;
 import com.ratchetrelay.ui.exception.RefusedException;
+import com.ratchetrelay.ui.model.banner.RecoveryBanner;
 import com.ratchetrelay.ui.security.Authorities;
 import com.ratchetrelay.ui.security.SessionUser;
 import com.ratchetrelay.ui.security.Sessions;
 import com.ratchetrelay.ui.service.BannerService;
+import java.util.List;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * {@code GET /api/banners}: the banners every page shows, for any signed-in user. No cluster call;
- * the browser polls it. Not audited (a view).
+ * {@code GET /api/banners}: the banners every page shows, for any signed-in user (recovery runs to
+ * UI admins only). No cluster call; the browser polls it. {@code POST
+ * /api/banners/recovery/{id}/dismiss}: a UI admin dismisses a recovery run's banner (204; 404 for
+ * an unknown run). Neither is audited.
  */
 @RestController
 public class BannerController {
@@ -25,13 +32,23 @@ public class BannerController {
 
   @GetMapping("/api/banners")
   BannerListResponse banners() {
-    long userId =
-        SessionUser.current()
-            .orElseThrow(() ->
-                new RefusedException(RefusedException.Reason.STATE, "a signed-in user is needed"))
-            .id();
+    long userId = userId();
     boolean admin =
         Sessions.has(SecurityContextHolder.getContext().getAuthentication(), Authorities.ADMIN);
-    return BannerListResponse.of(banners.banners(userId, admin));
+    List<RecoveryBanner> runs = admin ? banners.recoveryBanners(userId) : List.of();
+    return BannerListResponse.of(runs, banners.banners(userId, admin));
+  }
+
+  @PostMapping("/api/banners/recovery/{id}/dismiss")
+  ResponseEntity<Void> dismissRecovery(@PathVariable long id) {
+    banners.dismissRecovery(id, userId());
+    return ResponseEntity.noContent().build();
+  }
+
+  private static long userId() {
+    return SessionUser.current()
+        .orElseThrow(
+            () -> new RefusedException(RefusedException.Reason.STATE, "a signed-in user is needed"))
+        .id();
   }
 }

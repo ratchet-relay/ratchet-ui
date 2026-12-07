@@ -56,19 +56,78 @@ public final class RecoveryRepositoryImpl implements RecoveryRepository {
   }
 
   @Override
-  public boolean finish(long id, Instant at, String clientAddress) {
+  public boolean claim(long runId, long userId) {
     return database
             .jdbc()
             .sql(
                 """
-                UPDATE recovery_run SET finished_at = :at, client_address = :client
+                UPDATE recovery_run SET claimed_user_id = :user
+                WHERE id = :id AND finished_at IS NULL
+                    AND (claimed_user_id IS NULL OR claimed_user_id = :user)\
+                """)
+            .param("user", userId)
+            .param("id", runId)
+            .update()
+        == 1;
+  }
+
+  @Override
+  public boolean finish(long id, Instant at, String clientAddress, List<Long> clearedUserIds) {
+    Long[] cleared = clearedUserIds == null ? new Long[0] : clearedUserIds.toArray(new Long[0]);
+    return database
+            .jdbc()
+            .sql(
+                """
+                UPDATE recovery_run SET finished_at = :at, client_address = :client,
+                    cleared = :cleared, cleared_user_ids = :ids
                 WHERE id = :id AND finished_at IS NULL\
                 """)
             .param("at", at.toEpochMilli())
             .param("client", clientAddress, Types.VARCHAR)
+            .param("cleared", clearedUserIds != null)
+            .param("ids", cleared)
             .param("id", id)
             .update()
         == 1;
+  }
+
+  @Override
+  public List<RecoveryRun> unseen(long userId) {
+    return database
+        .jdbc()
+        .sql(
+            """
+            SELECT r.id, r.started_at, r.finished_at, r.claimed_user_id, r.cleared,
+                r.cleared_user_ids, r.client_address
+            FROM recovery_run r
+            WHERE r.claimed_user_id IS DISTINCT FROM :user
+                AND NOT EXISTS (
+                    SELECT 1 FROM recovery_seen s WHERE s.run_id = r.id AND s.user_id = :user)
+            ORDER BY r.id\
+            """)
+        .param("user", userId)
+        .query((rs, row) -> readRun(rs))
+        .list();
+  }
+
+  @Override
+  public boolean markSeen(long runId, long userId, Instant at) {
+    if (find(runId).isEmpty()) {
+      return false;
+    }
+
+    database
+        .jdbc()
+        .sql(
+            """
+            INSERT INTO recovery_seen (run_id, user_id, seen_at) VALUES (:run, :user, :at)
+            ON CONFLICT (run_id, user_id) DO NOTHING\
+            """)
+        .param("run", runId)
+        .param("user", userId)
+        .param("at", at.toEpochMilli())
+        .update();
+    return true;
   }
 
   @Override

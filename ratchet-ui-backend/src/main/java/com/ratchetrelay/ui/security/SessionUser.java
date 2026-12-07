@@ -3,28 +3,42 @@ package com.ratchetrelay.ui.security;
 import java.io.Serial;
 import java.io.Serializable;
 import java.security.Principal;
+import java.util.Objects;
 import java.util.Optional;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 /**
- * The principal of a signed-in session: the user's id, and the session version it signed in under
- * (a raised version ends the session). Everything else is read from the database.
+ * The principal of a signed-in session: the user's id, the session version it signed in under (a
+ * raised version ends the session), and the recovery run it signed in from, if it signed in from a
+ * recovery session (then it is that run's recovery account while the run lasts). Everything else is
+ * read from the database.
  */
 public final class SessionUser implements Principal, Serializable {
 
-  @Serial private static final long serialVersionUID = 2L;
+  @Serial private static final long serialVersionUID = 3L;
 
   private final long id;
   private final int version;
+  private final Long recoveryRunId;
 
   /**
    * @param id the user's id
    * @param version the user's session version at sign-in
    */
   public SessionUser(long id, int version) {
+    this(id, version, null);
+  }
+
+  /**
+   * @param id the user's id
+   * @param version the user's session version at sign-in
+   * @param recoveryRunId the recovery run the session signed in from, or null
+   */
+  public SessionUser(long id, int version, Long recoveryRunId) {
     this.id = id;
     this.version = version;
+    this.recoveryRunId = recoveryRunId;
   }
 
   /**
@@ -60,6 +74,13 @@ public final class SessionUser implements Principal, Serializable {
     return version;
   }
 
+  /**
+   * @return the recovery run the session signed in from, empty for a normal sign-in
+   */
+  public Optional<Long> recoveryRunId() {
+    return Optional.ofNullable(recoveryRunId);
+  }
+
   @Override
   public String getName() {
     return "user-" + id;
@@ -67,12 +88,15 @@ public final class SessionUser implements Principal, Serializable {
 
   @Override
   public boolean equals(Object o) {
-    return o instanceof SessionUser other && other.id == id && other.version == version;
+    return o instanceof SessionUser other
+        && other.id == id
+        && other.version == version
+        && Objects.equals(other.recoveryRunId, recoveryRunId);
   }
 
   @Override
   public int hashCode() {
-    return Long.hashCode(id) * 31 + version;
+    return Objects.hash(id, version, recoveryRunId);
   }
 
   @Override

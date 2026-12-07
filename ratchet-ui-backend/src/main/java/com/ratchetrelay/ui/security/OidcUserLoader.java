@@ -1,5 +1,6 @@
 package com.ratchetrelay.ui.security;
 
+import com.ratchetrelay.ui.exception.RefusedException;
 import com.ratchetrelay.ui.exception.SignInRefusedException;
 import com.ratchetrelay.ui.model.auth.ExternalIdentity;
 import com.ratchetrelay.ui.model.auth.LoginMethod;
@@ -60,8 +61,10 @@ public final class OidcUserLoader implements OAuth2UserService<OidcUserRequest, 
                   oidc.getFullName() != null ? oidc.getFullName() : oidc.getPreferredUsername())
               .build();
       AppUser user = signIns.external(identity, mode);
-      return new SignedInOidcUser(oidc, Sessions.authentication(user, Sessions.hasSetup(before)));
+      return new SignedInOidcUser(oidc, Sessions.authentication(user, before, mode));
     } catch (SignInRefusedException e) {
+      throw refused(e);
+    } catch (RefusedException e) {
       throw refused(e);
     }
   }
@@ -83,6 +86,12 @@ public final class OidcUserLoader implements OAuth2UserService<OidcUserRequest, 
   }
 
   static OAuth2AuthenticationException refused(SignInRefusedException e) {
+    return new OAuth2AuthenticationException(
+        new OAuth2Error(e.reason().id(), e.getMessage(), null), e.getMessage(), e);
+  }
+
+  /** A refusal of the sign-in's service (a recovery run's second account), already audited. */
+  static OAuth2AuthenticationException refused(RefusedException e) {
     return new OAuth2AuthenticationException(
         new OAuth2Error(e.reason().id(), e.getMessage(), null), e.getMessage(), e);
   }

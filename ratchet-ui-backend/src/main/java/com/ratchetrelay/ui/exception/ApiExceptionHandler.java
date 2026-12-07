@@ -136,6 +136,7 @@ public class ApiExceptionHandler {
           case WRONG_CREDENTIALS -> HttpStatus.UNAUTHORIZED;
           case LIMITED -> HttpStatus.TOO_MANY_REQUESTS;
           case DISABLED, DOMAIN, EMAIL_NOT_VERIFIED, SETUP, METHOD_OFF -> HttpStatus.FORBIDDEN;
+          case RECOVERY -> HttpStatus.SERVICE_UNAVAILABLE;
         };
     ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, e.getMessage());
     problem.setProperty("reason", e.reason().id());

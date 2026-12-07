@@ -1,22 +1,29 @@
 package com.ratchetrelay.ui.dto.banner;
 
 import com.ratchetrelay.ui.model.banner.Banner;
+import com.ratchetrelay.ui.model.banner.RecoveryBanner;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
  * {@code GET /api/banners}: what every page shows.
  *
- * @param banners the banners, soonest end first
+ * @param banners the banners: recovery runs first (oldest first), then intermediates (soonest end
+ *     first)
  */
 public record BannerListResponse(List<BannerResponse> banners) {
 
   /**
-   * @param banners the banners
+   * @param recoveryRuns the recovery runs' banners
+   * @param banners the intermediates' banners
    * @return the response
    */
-  public static BannerListResponse of(List<Banner> banners) {
+  public static BannerListResponse of(List<RecoveryBanner> recoveryRuns, List<Banner> banners) {
     List<BannerResponse> out = new ArrayList<>();
+
+    for (RecoveryBanner b : recoveryRuns) {
+      out.add(BannerResponse.of(b));
+    }
 
     for (Banner b : banners) {
       out.add(BannerResponse.of(b));

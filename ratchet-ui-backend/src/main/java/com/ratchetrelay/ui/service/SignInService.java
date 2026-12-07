@@ -18,19 +18,23 @@ public interface SignInService {
    * e-mail that a user without a local account already holds verified is linked to that user (whose
    * state does not change); otherwise a user is made: active with open registration or in {@link
    * SignInMode#FIRST_ACCOUNT}, pending with approval. With allowed domains set, only a verified
-   * e-mail in one of them signs in.
+   * e-mail in one of them signs in. In {@link SignInMode#RECOVERY} a new user is made active, a
+   * disabled one signs in, and the user becomes the run's recovery account (made active).
    *
    * @param identity who the provider says signed in
    * @param mode the rules
    * @return the user, active or pending
    * @throws SignInRefusedException DOMAIN, EMAIL_NOT_VERIFIED, DISABLED, or SETUP (a second user
    *     during setup)
+   * @throws com.ratchetrelay.ui.exception.RefusedException STATE (the recovery run has another
+   *     recovery account)
    */
   AppUser external(ExternalIdentity identity, SignInMode mode);
 
   /**
    * Makes a local account and its user: active with open registration or in {@link
-   * SignInMode#FIRST_ACCOUNT}, pending with approval. The allowed domains do not apply.
+   * SignInMode#FIRST_ACCOUNT} or {@link SignInMode#RECOVERY} (then the run's recovery account),
+   * pending with approval. The allowed domains do not apply.
    *
    * @param userName the user name
    * @param password the password; never kept, logged or audited
@@ -38,34 +42,43 @@ public interface SignInService {
    * @param mode the rules
    * @return the user
    * @throws com.ratchetrelay.ui.exception.RefusedException INVALID (name or password rules), EXISTS
-   *     (name taken)
+   *     (name taken), STATE (the recovery run has another recovery account)
    * @throws SignInRefusedException SETUP (a second user during setup)
    */
   AppUser registerLocal(String userName, String password, String displayName, SignInMode mode);
 
   /**
    * A local sign-in. An unknown user name and a wrong password get the same answer. Five failures a
-   * minute per user name, and per client address, then {@code LIMITED}.
+   * minute per user name, and per client address, then {@code LIMITED}. In {@link
+   * SignInMode#RECOVERY} a disabled user signs in too, and the user becomes the run's recovery
+   * account (made active).
    *
    * @param userName the user name as typed
    * @param password the password; never kept, logged or audited
    * @param client the client address
+   * @param mode the rules
    * @return the user, active or pending
-   * @throws SignInRefusedException WRONG_CREDENTIALS, LIMITED or DISABLED
+   * @throws SignInRefusedException WRONG_CREDENTIALS, LIMITED, DISABLED or SETUP
+   * @throws com.ratchetrelay.ui.exception.RefusedException STATE (the recovery run has another
+   *     recovery account)
    */
-  AppUser local(String userName, String password, String client);
+  AppUser local(String userName, String password, String client, SignInMode mode);
 
   /**
    * Signs in through a passkey already checked ({@link UnlockMethodService#signIn}): the user's
-   * state decides.
+   * state decides. In {@link SignInMode#RECOVERY} a disabled user signs in too, and the user
+   * becomes the run's recovery account (made active).
    *
    * @param userId the passkey's user
    * @param passkeyId the passkey
    * @param client the client address
+   * @param mode the rules
    * @return the user, active or pending
-   * @throws SignInRefusedException DISABLED
+   * @throws SignInRefusedException DISABLED or SETUP
+   * @throws com.ratchetrelay.ui.exception.RefusedException STATE (the recovery run has another
+   *     recovery account)
    */
-  AppUser passkey(long userId, long passkeyId, String client);
+  AppUser passkey(long userId, long passkeyId, String client, SignInMode mode);
 
   /**
    * Checks a signed-in user's current password before a change to the account (its e-mail address).
