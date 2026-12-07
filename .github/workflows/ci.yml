@@ -170,6 +170,12 @@ jobs:
           apt-get install -y --no-install-recommends \
             openssl ca-certificates curl unzip git libatomic1 softhsm2
 
+      # Maven's JVM takes its home from /etc/passwd (/root in this container), not from $HOME
+      # (/github/home), where the cache steps look: without this nothing under ~/.m2 is saved
+      # or restored.
+      - name: Point Maven at $HOME
+        run: echo "MAVEN_OPTS=-Duser.home=$HOME" >> "$GITHUB_ENV"
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-java@v4
@@ -255,6 +261,12 @@ jobs:
           apt-get update
           apt-get install -y --no-install-recommends \
             openssl ca-certificates curl unzip git libatomic1
+
+      # Maven's JVM takes its home from /etc/passwd (/root in this container), not from $HOME
+      # (/github/home), where the cache steps look: without this nothing under ~/.m2 is saved
+      # or restored.
+      - name: Point Maven at $HOME
+        run: echo "MAVEN_OPTS=-Duser.home=$HOME" >> "$GITHUB_ENV"
 
       - uses: actions/checkout@v4
 
