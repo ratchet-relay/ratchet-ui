@@ -158,6 +158,23 @@ public final class AuditEvent {
     return b.build();
   }
 
+  /**
+   * A copy with one more detail, unless it has that detail already.
+   *
+   * @param name the detail's name
+   * @param value its value
+   * @return the copy, or this event when it has the detail
+   */
+  public AuditEvent withDetail(String name, String value) {
+    if (details.containsKey(name)) {
+      return this;
+    }
+
+    Builder b = toBuilder();
+    b.detail(name, value);
+    return b.build();
+  }
+
   private Builder toBuilder() {
     Builder b = new Builder(action, outcome);
     b.id = id;

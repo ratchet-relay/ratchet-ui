@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
@@ -52,6 +53,49 @@ public final class Sessions {
     }
 
     return false;
+  }
+
+  /**
+   * The user an admin route's lock-out guard protects: the signed-in user, or none for a recovery
+   * session (there may be no admin left to protect).
+   *
+   * @param authentication the authentication of an admin route
+   * @return the user, empty for a session holding {@link Authorities#RECOVERY}
+   * @throws IllegalStateException when the session is neither signed in nor a recovery session
+   */
+  public static Optional<Long> guardedUser(Authentication authentication) {
+    if (has(authentication, Authorities.RECOVERY)) {
+      return Optional.empty();
+    }
+
+    return Optional.of(actor(authentication));
+  }
+
+  /**
+   * The admin making a change through an admin route.
+   *
+   * @param authentication the authentication of an admin route
+   * @return the signed-in user, null for a recovery session that signed in as nobody
+   * @throws IllegalStateException when the session is neither signed in nor a recovery session
+   */
+  public static Long adminId(Authentication authentication) {
+    Optional<SessionUser> user = SessionUser.of(authentication);
+
+    if (user.isPresent()) {
+      return user.get().id();
+    }
+
+    if (has(authentication, Authorities.RECOVERY)) {
+      return null;
+    }
+
+    throw new IllegalStateException("an admin route without a user");
+  }
+
+  private static long actor(Authentication authentication) {
+    return SessionUser.of(authentication)
+        .map(SessionUser::id)
+        .orElseThrow(() -> new IllegalStateException("an admin route without a user"));
   }
 
   /**

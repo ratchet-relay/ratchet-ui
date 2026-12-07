@@ -42,42 +42,42 @@ public interface UserAdminService {
    * Approves a pending user: it becomes active.
    *
    * @param id the user
-   * @param adminId the admin
+   * @param adminId the admin, null for a recovery session
    * @return the user
    * @throws com.ratchetrelay.ui.exception.RefusedException NOT_FOUND, or STATE when not pending
    */
-  AppUser approve(long id, long adminId);
+  AppUser approve(long id, Long adminId);
 
   /**
    * Refuses a pending user: deletes it, with its logins and local account.
    *
    * @param id the user
-   * @param adminId the admin
+   * @param adminId the admin, null for a recovery session
    * @throws com.ratchetrelay.ui.exception.RefusedException NOT_FOUND, or STATE when not pending
    */
-  void refuse(long id, long adminId);
+  void refuse(long id, Long adminId);
 
   /**
    * Disables an active or pending user; its sessions end at their next request.
    *
    * @param id the user
-   * @param adminId the admin
+   * @param adminId the admin, null for a recovery session
    * @return the user
    * @throws com.ratchetrelay.ui.exception.RefusedException NOT_FOUND, SELF, or STATE when already
    *     disabled
    */
-  AppUser disable(long id, long adminId);
+  AppUser disable(long id, Long adminId);
 
   /**
    * Enables a disabled user: it becomes active (approved by this admin when nobody had approved
    * it).
    *
    * @param id the user
-   * @param adminId the admin
+   * @param adminId the admin, null for a recovery session
    * @return the user
    * @throws com.ratchetrelay.ui.exception.RefusedException NOT_FOUND, or STATE when not disabled
    */
-  AppUser enable(long id, long adminId);
+  AppUser enable(long id, Long adminId);
 
   /**
    * Sets a user's local password; the user must set another before anything else. Sessions are not

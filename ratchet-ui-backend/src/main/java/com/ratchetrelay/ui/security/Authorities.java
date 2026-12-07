@@ -44,5 +44,12 @@ public final class Authorities {
    */
   public static final String CLUSTER_STEP = "CLUSTER_STEP";
 
+  /**
+   * A recovery session, opened with the recovery token while recovery runs ({@link RecoverySession}
+   * is its principal): the recovery routes and the admin routes that fix sign-in. Ends when the run
+   * finishes.
+   */
+  public static final String RECOVERY = "RECOVERY";
+
   private Authorities() {}
 }

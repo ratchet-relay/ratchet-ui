@@ -10,7 +10,7 @@ import com.ratchetrelay.ui.model.setting.SettingValue;
 import com.ratchetrelay.ui.model.user.AllowedDomains;
 import com.ratchetrelay.ui.model.user.Registration;
 import com.ratchetrelay.ui.model.user.RegistrationMode;
-import com.ratchetrelay.ui.security.SessionUser;
+import com.ratchetrelay.ui.security.Sessions;
 import com.ratchetrelay.ui.service.AccessSettingService;
 import com.ratchetrelay.ui.service.AuditRetentionService;
 import com.ratchetrelay.ui.service.LockoutGuardService;
@@ -23,6 +23,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -42,7 +43,7 @@ import org.springframework.web.bind.annotation.RestController;
  * AccessSetting}). A property gives a setting's default; an admin's value is stored and wins; a
  * reset deletes it. The same services and rules as wizard; each change and reset audited. A change
  * to the domains or the verification that would stop the admin making it from signing in is refused
- * ({@link LockoutGuardService}).
+ * ({@link LockoutGuardService}); a recovery session may use these routes too, without that guard.
  */
 @RestController
 @RequestMapping("/api/admin")
@@ -97,7 +98,12 @@ public class AdminSettingsController {
       throw new RefusedException(RefusedException.Reason.INVALID, e.getMessage());
     }
 
-    guard.checkDomains(caller(), domains);
+    Optional<Long> caller = guarded();
+
+    if (caller.isPresent()) {
+      guard.checkDomains(caller.get(), domains);
+    }
+
     registration.set(null, domains);
     return domains();
   }
@@ -108,8 +114,10 @@ public class AdminSettingsController {
   void resetDomains() {
     SettingValue<AllowedDomains> now = registration.current().allowedDomainsSetting();
 
-    if (now.isStored()) {
-      guard.checkDomains(caller(), now.fallback().orElseGet(AllowedDomains::any));
+    Optional<Long> caller = guarded();
+
+    if (now.isStored() && caller.isPresent()) {
+      guard.checkDomains(caller.get(), now.fallback().orElseGet(AllowedDomains::any));
     }
 
     registration.resetDomains();
@@ -228,8 +236,10 @@ public class AdminSettingsController {
                 ? registration.localEmailVerificationFallback()
                 : before.localEmailVerification();
 
-    if (verificationAfter && !before.localEmailVerification()) {
-      guard.checkLocalEmailVerification(caller(), true);
+    Optional<Long> caller = guarded();
+
+    if (verificationAfter && !before.localEmailVerification() && caller.isPresent()) {
+      guard.checkLocalEmailVerification(caller.get(), true);
     }
 
     // First: turning it on needs mail on, and a refusal then leaves every other field as it
@@ -338,11 +348,9 @@ public class AdminSettingsController {
     }
   }
 
-  /** The admin making the change. */
-  private static long caller() {
-    return SessionUser.of(SecurityContextHolder.getContext().getAuthentication())
-        .map(SessionUser::id)
-        .orElseThrow(() -> new IllegalStateException("an admin route without a user"));
+  /** The admin the lock-out guard protects; none for a recovery session. */
+  private static Optional<Long> guarded() {
+    return Sessions.guardedUser(SecurityContextHolder.getContext().getAuthentication());
   }
 
   private static void put(Map<AccessSetting, Long> into, AccessSetting setting, Long value) {

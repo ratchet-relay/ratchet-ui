@@ -181,11 +181,11 @@ public interface UserRepository {
    *
    * @param id the user
    * @param from the state it must be in
-   * @param by the admin
+   * @param by the admin, null for a recovery session
    * @param at now
    * @return false when the user is gone or not in {@code from}
    */
-  boolean activate(long id, UserState from, long by, Instant at);
+  boolean activate(long id, UserState from, Long by, Instant at);
 
   /**
    * Disables a user that is not disabled.

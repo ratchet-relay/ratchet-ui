@@ -8,6 +8,7 @@ import com.ratchetrelay.ui.repository.EmailTokenRepository;
 import com.ratchetrelay.ui.repository.InstallRepository;
 import com.ratchetrelay.ui.repository.IssuerRepository;
 import com.ratchetrelay.ui.repository.LoginMethodRepository;
+import com.ratchetrelay.ui.repository.RecoveryRepository;
 import com.ratchetrelay.ui.repository.SettingRepository;
 import com.ratchetrelay.ui.repository.UnlockMethodRepository;
 import com.ratchetrelay.ui.repository.UserCertRepository;
@@ -18,6 +19,7 @@ import com.ratchetrelay.ui.repository.impl.EmailTokenRepositoryImpl;
 import com.ratchetrelay.ui.repository.impl.InstallRepositoryImpl;
 import com.ratchetrelay.ui.repository.impl.IssuerRepositoryImpl;
 import com.ratchetrelay.ui.repository.impl.LoginMethodRepositoryImpl;
+import com.ratchetrelay.ui.repository.impl.RecoveryRepositoryImpl;
 import com.ratchetrelay.ui.repository.impl.SettingRepositoryImpl;
 import com.ratchetrelay.ui.repository.impl.UnlockMethodRepositoryImpl;
 import com.ratchetrelay.ui.repository.impl.UserCertRepositoryImpl;
@@ -136,5 +138,10 @@ public class DatabaseConfiguration {
   @Bean
   IssuerRepository issuerRepository(Database database) {
     return new IssuerRepositoryImpl(database);
+  }
+
+  @Bean
+  RecoveryRepository recoveryRepository(Database database) {
+    return new RecoveryRepositoryImpl(database);
   }
 }

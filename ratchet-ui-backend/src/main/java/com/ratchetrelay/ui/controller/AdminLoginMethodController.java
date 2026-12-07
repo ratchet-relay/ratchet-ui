@@ -8,12 +8,13 @@ import com.ratchetrelay.ui.model.auth.LoginMethod;
 import com.ratchetrelay.ui.model.auth.LoginMethodChange;
 import com.ratchetrelay.ui.model.auth.LoginMethodKind;
 import com.ratchetrelay.ui.model.setup.PublicUrl;
-import com.ratchetrelay.ui.security.SessionUser;
+import com.ratchetrelay.ui.security.Sessions;
 import com.ratchetrelay.ui.service.LockoutGuardService;
 import com.ratchetrelay.ui.service.LoginMethodService;
 import com.ratchetrelay.ui.service.SetupService;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -29,7 +30,8 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * The login methods after setup, for UI admins: the same bodies and rules as the wizard's
  * authentication step, and one more: the last enabled method cannot be disabled or deleted ({@code
- * last-method} 409), as nobody could sign in.
+ * last-method} 409), as nobody could sign in. A recovery session may use them too, without the
+ * lock-out guard.
  */
 @RestController
 @RequestMapping("/api/admin/providers")
@@ -82,7 +84,7 @@ public class AdminLoginMethodController {
 
     if (Boolean.FALSE.equals(body.enabled())) {
       requireAnotherEnabled(slug);
-      guard.checkMethod(caller(), slug, false);
+      guardMethod(slug);
     }
 
     return view(loginMethods.update(slug, change.build()));
@@ -92,7 +94,7 @@ public class AdminLoginMethodController {
   @DeleteMapping("/{slug}")
   ResponseEntity<Void> delete(@PathVariable String slug) {
     requireAnotherEnabled(slug);
-    guard.checkMethod(caller(), slug, false);
+    guardMethod(slug);
     loginMethods.delete(slug);
     return ResponseEntity.noContent().build();
   }
@@ -126,11 +128,14 @@ public class AdminLoginMethodController {
     }
   }
 
-  /** The admin making the change. */
-  private static long caller() {
-    return SessionUser.of(SecurityContextHolder.getContext().getAuthentication())
-        .map(SessionUser::id)
-        .orElseThrow(() -> new IllegalStateException("an admin route without a user"));
+  /** The lock-out guard before a method goes off, skipped for a recovery session. */
+  private void guardMethod(String slug) {
+    Optional<Long> caller =
+        Sessions.guardedUser(SecurityContextHolder.getContext().getAuthentication());
+
+    if (caller.isPresent()) {
+      guard.checkMethod(caller.get(), slug, false);
+    }
   }
 
   private LoginMethodResponse view(LoginMethod m) {

@@ -169,6 +169,8 @@ public class SetupFlowTest {
             "install",
             "local_credential",
             "passkey",
+            "recovery_run",
+            "recovery_seen",
             "setting",
             "unlock_passphrase",
             "user_cert",

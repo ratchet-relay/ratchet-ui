@@ -34,7 +34,7 @@ import com.ratchetrelay.ui.service.RecoverySettingService;
 import com.ratchetrelay.ui.service.RegistrationSettingService;
 import com.ratchetrelay.ui.service.SetupService;
 import com.ratchetrelay.ui.support.FailureLimiter;
-import com.ratchetrelay.ui.support.SetupToken;
+import com.ratchetrelay.ui.support.LogToken;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
@@ -79,7 +79,7 @@ public final class SetupServiceImpl implements SetupService, SmartInitializingSi
   private final MailSettingService mail;
   private final ReentrantLock lock = new ReentrantLock();
 
-  private volatile SetupToken token;
+  private volatile LogToken token;
   private volatile MasterKey loadedKey;
 
   /**
@@ -152,8 +152,8 @@ public final class SetupServiceImpl implements SetupService, SmartInitializingSi
       }
 
       if (install.state() == InstallState.SETUP) {
-        String text = SetupToken.newText(random);
-        token = SetupToken.of(text);
+        String text = LogToken.newText(random);
+        token = LogToken.of(text);
         LOG.info(
             "Setup is not finished. Setup token: {} (valid until setup finishes or the next restart)",
             text);
@@ -251,7 +251,7 @@ public final class SetupServiceImpl implements SetupService, SmartInitializingSi
 
   @Override
   public TokenCheck checkToken(String input, String client) {
-    SetupToken current = token;
+    LogToken current = token;
 
     if (current == null || state() != InstallState.SETUP) {
       return TokenCheck.SETUP_DONE;

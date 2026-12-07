@@ -7,12 +7,13 @@ import java.security.SecureRandom;
 import java.util.Locale;
 
 /**
- * The setup token: 128 random bits, printed in the log at each start in setup mode as 26 Crockford
- * base32 characters ({@code XXXXX-XXXXX-XXXXX-XXXXX-XXXXXX}). Only its SHA-256 is kept, in memory.
- * Input is read leniently: any case, dashes and spaces ignored, {@code O} as {@code 0}, {@code I}
- * and {@code L} as {@code 1}.
+ * A token printed in the log: the setup token (each start in setup mode) and the recovery token
+ * (each start in recovery). 128 random bits, printed as 26 Crockford base32 characters ({@code
+ * XXXXX-XXXXX-XXXXX-XXXXX-XXXXXX}). Only its SHA-256 is kept, in memory. Input is read leniently:
+ * any case, dashes and spaces ignored, {@code O} as {@code 0}, {@code I} and {@code L} as {@code
+ * 1}.
  */
-public final class SetupToken {
+public final class LogToken {
 
   private static final char[] ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ".toCharArray();
   private static final int BYTES = 16;
@@ -20,7 +21,7 @@ public final class SetupToken {
 
   private final byte[] hash;
 
-  private SetupToken(byte[] hash) {
+  private LogToken(byte[] hash) {
     this.hash = hash;
   }
 
@@ -62,8 +63,8 @@ public final class SetupToken {
    * @param text the token text
    * @return the token
    */
-  public static SetupToken of(String text) {
-    return new SetupToken(sha256(normalize(text)));
+  public static LogToken of(String text) {
+    return new LogToken(sha256(normalize(text)));
   }
 
   /**
@@ -82,7 +83,7 @@ public final class SetupToken {
 
   @Override
   public String toString() {
-    return "SetupToken{hidden}";
+    return "LogToken{hidden}";
   }
 
   static String normalize(String text) {
