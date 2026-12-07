@@ -197,6 +197,13 @@ jobs:
         working-directory: ratchet-sdk-java
         run: ./mvnw -B -ntp install -DskipTests -pl ratchet-sdk,ratchet-test -am
 
+      # npm's download cache: npm ci fetches every package otherwise (Node itself is in ~/.m2).
+      - name: Restore the npm download cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: npm-${{ hashFiles('ratchet-ui-frontend/package-lock.json') }}
+
       - uses: actions/download-artifact@v4
         with:
           name: rrd

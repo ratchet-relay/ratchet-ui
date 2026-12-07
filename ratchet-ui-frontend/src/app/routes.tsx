@@ -1,0 +1,85 @@
+import type { QueryClient } from "@tanstack/react-query";
+import type { RouteObject } from "react-router";
+import { BarePage } from "../layout/BarePage";
+import { Shell } from "../layout/Shell";
+import { BootError } from "../routes/BootError";
+import { Loading } from "../routes/Loading";
+import { NotFound } from "../routes/NotFound";
+import { Placeholder } from "../routes/Placeholder";
+import { BOOT_KEY, fetchBoot, LIMITED_PATH } from "../session/boot";
+import { ROOT_ROUTE } from "../session/useBoot";
+import { Gate } from "./Gate";
+
+/** A route that shows a placeholder page until its slice builds it. */
+function later(path: string, title: string, slice: string): RouteObject {
+    return { path, element: <Placeholder title={title} slice={slice} /> };
+}
+
+/** The pages outside the app: setup, recovery, sign-in and a limited session's page. */
+const BARE_ROUTES: RouteObject[] = [
+    later("setup", "Setup", "F2"),
+    later("setup/cluster", "First cluster", "F2"),
+    later("setup/:step", "Setup", "F2"),
+    later("recovery", "Recovery", "F8"),
+    later("sign-in", "Sign in", "F3"),
+    later("register", "Register", "F3"),
+    later("forgot-password", "Forgot password", "F3"),
+    later("reset-password", "Reset password", "F3"),
+    later("confirm-email", "Confirm e-mail address", "F3"),
+    later(LIMITED_PATH.slice(1), "Account", "F3"),
+];
+
+/** The signed-in app's pages (`f1.md` section 2). */
+const SHELL_ROUTES: RouteObject[] = [
+    { index: true, element: <Placeholder title="Ratchet UI" slice="F4 and F5" /> },
+    later("account", "Account", "F3"),
+    later("clusters", "Clusters", "F4"),
+    later("clusters/:id", "Cluster", "F4"),
+    later("clusters/:id/certificate", "Certificate", "F4"),
+    later("clusters/:id/issuer", "Issuer", "F4"),
+    later("c/:clusterId", "Overview", "F5"),
+    later("c/:clusterId/nodes", "Nodes", "F5"),
+    later("c/:clusterId/groups", "Groups", "F5"),
+    later("c/:clusterId/topics", "Topics", "F5"),
+    later("c/:clusterId/topics/:name", "Topic", "F5"),
+    later("c/:clusterId/acls", "ACLs", "F5"),
+    later("c/:clusterId/settings", "Cluster settings", "F5"),
+    later("c/:clusterId/transactions", "Transactions", "F6"),
+    later("admin/users", "Users", "F7"),
+    later("admin/registrations", "Registrations", "F7"),
+    later("admin/login-methods", "Login methods", "F7"),
+    later("admin/domains", "Domains", "F7"),
+    later("admin/settings", "Settings", "F7"),
+    later("admin/smtp", "SMTP", "F7"),
+    later("admin/audit", "Audit", "F7"),
+    { path: "*", element: <NotFound /> },
+];
+
+/**
+ * The route tree. The root route's loader is boot (`f1.md` section 3); {@link Gate} then sends each
+ * address to where the app's state allows.
+ *
+ * @param queryClient holds boot's answer until a problem shows the mode changed
+ */
+export function routes(queryClient: QueryClient): RouteObject[] {
+    return [
+        {
+            id: ROOT_ROUTE,
+            path: "/",
+            loader: () =>
+                queryClient.query({
+                    queryKey: BOOT_KEY,
+                    queryFn: fetchBoot,
+                    staleTime: Infinity,
+                    retry: false,
+                }),
+            element: <Gate />,
+            errorElement: <BootError />,
+            hydrateFallbackElement: <Loading />,
+            children: [
+                { element: <BarePage />, children: BARE_ROUTES },
+                { element: <Shell />, children: SHELL_ROUTES },
+            ],
+        },
+    ];
+}

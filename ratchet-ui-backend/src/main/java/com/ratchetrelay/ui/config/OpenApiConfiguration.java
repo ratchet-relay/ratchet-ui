@@ -6,12 +6,14 @@ import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.Operation;
 import io.swagger.v3.oas.models.PathItem;
+import io.swagger.v3.oas.models.Paths;
 import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.info.License;
 import io.swagger.v3.oas.models.media.Content;
 import io.swagger.v3.oas.models.media.MediaType;
 import io.swagger.v3.oas.models.media.Schema;
 import io.swagger.v3.oas.models.responses.ApiResponse;
+import io.swagger.v3.oas.models.responses.ApiResponses;
 import io.swagger.v3.oas.models.servers.Server;
 import java.util.ArrayList;
 import java.util.List;
@@ -29,13 +31,19 @@ import org.springframework.context.annotation.Configuration;
  * controllers' {@code @Tag}, {@code @Operation} and {@code @ApiResponse} annotations say the rest;
  * an error answer is annotated with its status and when it happens, and gets its body here. Errors
  * any endpoint may answer (401 and 403 from Spring Security, 503 from setup and recovery mode) are
- * said once, in the document's description, not on each endpoint.
+ * said once, in the document's description, not on each endpoint. Sign-out, which Spring Security's
+ * logout filter answers and no controller declares, is added here.
  */
 @Configuration(proxyBeanMethods = false)
 public class OpenApiConfiguration {
 
   /** The problem-details media type. */
   static final String PROBLEM_JSON = "application/problem+json";
+
+  /**
+   * Sign-out's path, answered by Spring Security's logout filter ({@code SecurityConfiguration}).
+   */
+  static final String SIGN_OUT = "/api/session/logout";
 
   /** The version when the build left no build information (a run from an IDE). */
   static final String NO_VERSION = "development";
@@ -78,9 +86,33 @@ public class OpenApiConfiguration {
     return api -> {
       ModelConverters converters = new ModelConverters(true);
       nullable.ifAvailable(converters::addConverter);
+      addSignOut(api);
       addProblemBodies(api, converters);
       markRequired(api);
     };
+  }
+
+  /**
+   * Adds {@code POST /api/session/logout}: Spring Security's logout filter answers it, so no
+   * controller declares it. It answers 204 with or without a session; without the CSRF token, 403.
+   *
+   * @param api the document
+   */
+  static void addSignOut(OpenAPI api) {
+    if (api.getPaths() == null) {
+      api.setPaths(new Paths());
+    }
+
+    ApiResponses responses =
+        new ApiResponses().addApiResponse("204", new ApiResponse().description("Signed out."));
+    Operation signOut =
+        new Operation()
+            .tags(List.of("Session"))
+            .summary("Sign out")
+            .description("Ends the session, signed in or not; its data key goes with it.")
+            .operationId("logout")
+            .responses(responses);
+    api.getPaths().addPathItem(SIGN_OUT, new PathItem().post(signOut));
   }
 
   /**

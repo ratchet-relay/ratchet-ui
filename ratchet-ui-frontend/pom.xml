@@ -15,15 +15,18 @@
   <name>Ratchet UI Frontend</name>
   <description>The Ratchet UI single-page app, built with Vite and packed under META-INF/resources for Spring Boot to serve.</description>
 
-  <build>
-    <resources>
-      <!-- Vite's output (see vite.config.ts) becomes static content of the boot jar. -->
-      <resource>
-        <directory>${project.basedir}/target/dist</directory>
-        <targetPath>META-INF/resources</targetPath>
-      </resource>
-    </resources>
+  <properties>
+    <!-- Set by -Dmaven.test.skip; skips the unit tests here as -DskipTests does. -->
+    <maven.test.skip>false</maven.test.skip>
+  </properties>
 
+  <build>
+    <!--
+      The phases mirror a Java module: Node and the packages in initialize, the API types in
+      generate-sources, tsc and Vite in compile (Vite writes straight into
+      target/classes/META-INF/resources, so the jar holds the app with no resource copy), Vitest in
+      test, ESLint and Prettier in verify (as Spotless and Checkstyle in the backend).
+    -->
     <plugins>
       <plugin>
         <groupId>com.github.eirslett</groupId>
@@ -36,27 +39,62 @@
         <executions>
           <execution>
             <id>install-node-and-npm</id>
+            <phase>initialize</phase>
             <goals>
               <goal>install-node-and-npm</goal>
             </goals>
           </execution>
           <execution>
             <id>npm-ci</id>
+            <phase>initialize</phase>
             <goals>
               <goal>npm</goal>
             </goals>
             <configuration>
-              <!-- No package install scripts: Vite needs none, and they are a supply-chain risk. -->
+              <!-- No package install scripts: nothing here needs one, and they are a supply-chain risk. -->
               <arguments>ci --ignore-scripts</arguments>
             </configuration>
           </execution>
           <execution>
+            <id>npm-generate</id>
+            <phase>generate-sources</phase>
+            <goals>
+              <goal>npm</goal>
+            </goals>
+            <configuration>
+              <arguments>run generate</arguments>
+            </configuration>
+          </execution>
+          <execution>
             <id>npm-build</id>
+            <phase>compile</phase>
             <goals>
               <goal>npm</goal>
             </goals>
             <configuration>
               <arguments>run build</arguments>
+            </configuration>
+          </execution>
+          <execution>
+            <id>npm-test</id>
+            <phase>test</phase>
+            <goals>
+              <goal>npm</goal>
+            </goals>
+            <configuration>
+              <!-- -DskipTests is honored by the plugin in this phase. -->
+              <skip>${maven.test.skip}</skip>
+              <arguments>test</arguments>
+            </configuration>
+          </execution>
+          <execution>
+            <id>npm-lint</id>
+            <phase>verify</phase>
+            <goals>
+              <goal>npm</goal>
+            </goals>
+            <configuration>
+              <arguments>run lint</arguments>
             </configuration>
           </execution>
         </executions>

@@ -53,6 +53,34 @@ rewritten:
 ./mvnw -pl ratchet-ui-backend -am test -Dtest=OpenApiDocumentTest -Dsurefire.failIfNoSpecifiedTests=false -Dopenapi.write=true
 ```
 
+### Frontend
+
+The single-page app is in `ratchet-ui-frontend` (React and TypeScript, built with Vite). The Maven
+build does all of it with a Node of its own: the API types generated from `openapi.json`, `tsc` and
+the Vite build, the unit tests (Vitest; `-DskipTests` skips them) and, in `verify`, ESLint and
+Prettier, which fail the build as Checkstyle and Spotless do.
+
+To work on it with live reload, start the backend (see [Run](#run)) on port 8080, then Vite:
+
+```sh
+cd ratchet-ui-frontend
+npm ci
+npm run dev
+```
+
+The app is on `http://localhost:5173`; Vite forwards `/api` and the OAuth paths to the backend. Use
+`http://localhost:5173` as the public URL of a development install, so sign-in redirects and
+passkeys match. `npm` needs Node 26 (`.nvmrc`), or use the build's own after a Maven build:
+`export PATH="$PWD/target/node:$PATH"`.
+
+| Command | What it does |
+|---------|--------------|
+| `npm run dev` | generates the API types, then serves the app with live reload |
+| `npm test` | the unit tests |
+| `npm run lint` | ESLint and `prettier --check` |
+| `npm run format` | formats with Prettier, then applies ESLint's fixes |
+| `npm run generate` | the API types from `openapi.json` (`src/api/schema.gen.d.ts`, not committed) |
+
 ## Run
 
 The database and the master key come from the environment and are required: without them the UI
@@ -122,7 +150,7 @@ until they dismiss it, also for a recovery that a restart ended before it finish
 Until the recovery page is built, use the API: `POST /api/recovery/session` with
 `{"token": "..."}`, `GET /api/recovery`, the `/api/admin/*` routes, the sign-in routes under
 `/api/auth`, and `POST /api/recovery/finish` with `{"clearAdmins": true}` or `false`; the banner
-is in `GET /api/banners` (kind `recovery-run`), dismissed by `POST
+is in `GET /api/banners` (kind `recoveryRun`), dismissed by `POST
 /api/banners/recovery/{runId}/dismiss`.
 
 The switch is ignored, with a warning, while setup is not finished: the setup token serves then.

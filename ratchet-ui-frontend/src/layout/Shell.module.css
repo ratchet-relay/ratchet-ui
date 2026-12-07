@@ -1,0 +1,26 @@
+.shell {
+    display: flex;
+    min-height: 100vh;
+}
+
+.main {
+    min-width: 0;
+    flex: 1;
+}
+
+.banners:empty {
+    display: none;
+}
+
+.notice {
+    margin: 0;
+    padding: var(--space-2) var(--space-5);
+    border-bottom: 1px solid var(--color-border);
+    background: var(--color-notice-bg);
+    color: var(--color-notice-text);
+}
+
+.page {
+    max-width: var(--page-max-width);
+    padding: var(--space-5);
+}
