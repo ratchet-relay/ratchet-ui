@@ -14,10 +14,13 @@ import com.ratchetrelay.ui.model.certificate.CertificateInfo;
 import com.ratchetrelay.ui.model.certificate.UserCertificate;
 import com.ratchetrelay.ui.repository.UserCertRepository;
 import com.ratchetrelay.ui.service.impl.CertificateUploadServiceImpl;
+import com.ratchetrelay.ui.support.Pem;
 import com.ratchetrelay.ui.support.SpiffeIds;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
+import java.security.KeyPair;
+import java.security.PrivateKey;
 import java.security.cert.X509Certificate;
 import java.time.Duration;
 import java.time.Instant;
@@ -245,6 +248,20 @@ public final class ClusterFixture {
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }
+  }
+
+  /**
+   * {@link LocalRrd}'s client CA, the one {@code rrd} trusts, read from its files. It may sign one
+   * intermediate below it ({@code pathlen:1}, as the server's installer makes it).
+   *
+   * @param rrd the server
+   * @return the CA
+   */
+  public static TestIssuerChains.Ca clientCa(LocalRrd rrd) {
+    X509Certificate certificate = Pem.certificates(read(rrd, "tls/clients-ca.pem"), "CA").get(0);
+    byte[] der = Pem.blocks(read(rrd, "ca/clients-ca.key"), "CA key").get(0).der();
+    PrivateKey key = CertificateUploadServiceImpl.pkcs8(der);
+    return new TestIssuerChains.Ca(new KeyPair(certificate.getPublicKey(), key), certificate);
   }
 
   /**

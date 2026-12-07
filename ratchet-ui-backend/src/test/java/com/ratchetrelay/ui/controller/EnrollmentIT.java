@@ -13,7 +13,6 @@ import com.ratchetrelay.client.admin.AclAction;
 import com.ratchetrelay.test.LocalRrd;
 import com.ratchetrelay.ui.ClusterFixture;
 import com.ratchetrelay.ui.RunningUi;
-import com.ratchetrelay.ui.TestCertificates;
 import com.ratchetrelay.ui.TestEnrollments;
 import com.ratchetrelay.ui.TestIssuerChains;
 import com.ratchetrelay.ui.model.audit.AuditOutcome;
@@ -22,7 +21,6 @@ import com.ratchetrelay.ui.support.Pem;
 import com.ratchetrelay.ui.support.SpiffeIds;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -41,19 +39,13 @@ import tools.jackson.databind.JsonNode;
  * publishing; a certificate from another client CA refused; an admin whose rule is revoked losing
  * the UI admin at the recheck of the next unlock, over a D enrollment.
  *
- * <p>{@link LocalRrd}'s client CA has pathlen 0, as the server's installer makes it, which no
- * intermediate under it can pass (the issuer upload refuses such a chain). Until the server and
- * {@code ratchet-test} make client CAs with room for an intermediate, the test adds a client CA of
- * its own, without a path length, to the file {@code rrd} trusts (as {@code SessionCertificateIT}):
- * the tool signs the UI's intermediate with it, and the users' certificates are issued under it, so
- * that it is the cluster's anchor. Their ACL rules are granted through {@link LocalRrd}'s admin
- * client. Skipped, with a message, when {@code rrd} is not built or {@code rr_certgen} has no
- * {@code intermediate} command.
+ * <p>The tool signs the UI's intermediate with {@link LocalRrd}'s client CA, and the users'
+ * certificates are issued under it, so that it is the cluster's anchor. Their ACL rules are granted
+ * through {@link LocalRrd}'s admin client. Skipped, with a message, when {@code rrd} is not built
+ * or {@code rr_certgen} has no {@code intermediate} command.
  */
 public class EnrollmentIT {
 
-  private static final TestIssuerChains.Ca CA =
-      TestIssuerChains.clientCa("ui-test-clients-ca", Duration.ofDays(30));
   private static final String DOMAIN = SpiffeIds.trustDomain(LocalRrd.CLIENT_ID);
   private static final String PUBLISHER = "spiffe://" + DOMAIN + "/user/pat";
   private static final String DANA = "spiffe://" + DOMAIN + "/user/dana";
@@ -65,6 +57,7 @@ public class EnrollmentIT {
   private LocalRrd rrd;
   private Path caPem;
   private Path caKey;
+  private TestIssuerChains.Ca ca;
   private String certgen;
 
   @BeforeEach
@@ -78,18 +71,10 @@ public class EnrollmentIT {
         IssuerIT.run(List.of(certgen, "--help"), temp).contains("intermediate --csr"),
         "rr_certgen has no intermediate command (older than server 8f60c54):"
             + " EnrollmentIT skipped");
-    caPem = temp.resolve("test-clients-ca.pem");
-    caKey = temp.resolve("test-clients-ca.key");
     rrd = LocalRrd.start();
-    Files.writeString(caPem, TestIssuerChains.pem(CA.certificate()));
-    Files.writeString(
-        caKey, TestCertificates.block("PRIVATE KEY", CA.key().getPrivate().getEncoded()));
-    Files.setPosixFilePermissions(caKey, PosixFilePermissions.fromString("rw-------"));
-    Path served = rrd.file("tls/clients-ca.pem");
-    Files.writeString(served, Files.readString(served) + Files.readString(caPem));
-    // LocalRrd.restart() starts a stopped server only.
-    rrd.stop();
-    rrd.restart();
+    caPem = rrd.file("tls/clients-ca.pem");
+    caKey = rrd.file("ca/clients-ca.key");
+    ca = ClusterFixture.clientCa(rrd);
   }
 
   @AfterEach
@@ -113,9 +98,9 @@ public class EnrollmentIT {
       String path = "/api/clusters/" + id;
       sign(ui, id, created.get("issuer").get("waiting"));
 
-      // The creator enrolls: the same ID as LocalRrd's admin, under the test's client CA.
+      // The creator enrolls: the same ID as LocalRrd's admin, under LocalRrd's client CA.
       // Its rule (admin on *) makes the cluster active.
-      TestEnrollments.Leaf root = TestEnrollments.leaf(CA, LocalRrd.CLIENT_ID).make();
+      TestEnrollments.Leaf root = TestEnrollments.leaf(ca, LocalRrd.CLIENT_ID).make();
       JsonNode enrolled = expect(201, TestEnrollments.enroll(ui.browser(), id, root)).json();
       assertTrue(enrolled.get("certificate").get("enrolled").asBoolean());
       assertTrue(enrolled.get("me").get("admin").asBoolean(), enrolled.toString());
@@ -129,7 +114,7 @@ public class EnrollmentIT {
       ClusterFixture.grant(rrd, PUBLISHER, "orders.*", AclAction.PUBLISH);
       RunningUi.Browser pat = ClusterFixture.user(ui, "pat");
       JsonNode me =
-          expect(201, TestEnrollments.enroll(pat, id, TestEnrollments.leaf(CA, PUBLISHER).make()))
+          expect(201, TestEnrollments.enroll(pat, id, TestEnrollments.leaf(ca, PUBLISHER).make()))
               .json()
               .get("me");
       assertFalse(me.get("admin").asBoolean());
@@ -142,23 +127,21 @@ public class EnrollmentIT {
                   TestIssuerChains.clientCa("stranger", Duration.ofDays(10)), PUBLISHER)
               .make();
       reason(400, "untrusted-certificate", TestEnrollments.enroll(pat, id, stranger));
-      // LocalRrd's own client certificate chains to the server's CA, not to the anchor.
-      reason(
-          400,
-          "untrusted-certificate",
+      // LocalRrd's certificate under its other client CA: not under the anchor.
+      String otherCertificate = ClusterFixture.read(rrd, "client/stranger.crt");
+      byte[] otherKey =
+          Pem.blocks(ClusterFixture.read(rrd, "client/stranger.key"), "key").get(0).der();
+      RunningUi.Reply other =
           TestEnrollments.enroll(
-              pat,
-              id,
-              ClusterFixture.read(rrd, "client/peer.crt"),
-              CertificateUploadServiceImpl.pkcs8(
-                  Pem.blocks(ClusterFixture.read(rrd, "client/peer.key"), "key").get(0).der())));
+              pat, id, otherCertificate, CertificateUploadServiceImpl.pkcs8(otherKey));
+      reason(400, "untrusted-certificate", other);
 
       // An admin on * through a rule: a UI admin. Revoked, the recheck at the next
       // unlock (over the D enrollment) ends it without any other call.
       ClusterFixture.grant(rrd, DANA, "*", AclAction.ADMIN);
       RunningUi.Browser dana = ClusterFixture.user(ui, "dana");
       assertTrue(
-          expect(201, TestEnrollments.enroll(dana, id, TestEnrollments.leaf(CA, DANA).make()))
+          expect(201, TestEnrollments.enroll(dana, id, TestEnrollments.leaf(ca, DANA).make()))
               .json()
               .get("me")
               .get("admin")
@@ -177,8 +160,8 @@ public class EnrollmentIT {
   }
 
   /**
-   * The operator's side: signs the waiting CSR with {@code rr_certgen intermediate} and the test's
-   * client CA, running the command the UI gives, then uploads the chain.
+   * The operator's side: signs the waiting CSR with {@code rr_certgen intermediate} and {@link
+   * LocalRrd}'s client CA, running the command the UI gives, then uploads the chain.
    */
   private void sign(RunningUi ui, long id, JsonNode waiting) throws Exception {
     Path operator = Files.createDirectories(temp.resolve("operator"));
