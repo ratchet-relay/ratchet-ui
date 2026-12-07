@@ -2,6 +2,10 @@
 # the frontend, the tests and the integration tests (*IT) against an rrd built from the server
 # commit in .github/ratchet-server.ref. A new push to a pull request cancels its run in progress.
 #
+# The SDK is not released: the build job installs ratchet-sdk and ratchet-test from the SDK commit
+# in .github/ratchet-sdk.ref into the local Maven repository first, cached by that commit. Move
+# the commit there to take a new SDK.
+#
 # The tests run on PostgreSQL 14, the oldest the UI supports, in a service container (local
 # builds use the embedded PostgreSQL 18). They run in Debian trixie because the server needs
 # OpenSSL 3.5, and as root there, where the embedded PostgreSQL cannot start.
@@ -166,6 +170,31 @@ jobs:
           distribution: temurin
           java-version: 25
           cache: maven
+
+      - name: Read the SDK commit
+        id: sdk
+        run: echo "sha=$(tr -d '[:space:]' < .github/ratchet-sdk.ref)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore a build of this SDK commit
+        id: sdk-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/com/ratchetrelay
+          key: ratchet-sdk-${{ steps.sdk.outputs.sha }}
+
+      - name: Check out ratchet-sdk-java
+        if: steps.sdk-cache.outputs.cache-hit != 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: ratchet-relay/ratchet-sdk-java
+          ref: ${{ steps.sdk.outputs.sha }}
+          path: ratchet-sdk-java
+
+      # Only the modules the UI uses, and what they need.
+      - name: Install ratchet-sdk and ratchet-test
+        if: steps.sdk-cache.outputs.cache-hit != 'true'
+        working-directory: ratchet-sdk-java
+        run: ./mvnw -B -ntp install -DskipTests -pl ratchet-sdk,ratchet-test -am
 
       - uses: actions/download-artifact@v4
         with:
