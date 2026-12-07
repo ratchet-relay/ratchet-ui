@@ -37,7 +37,8 @@ public class MeController {
     long userId =
         SessionUser.current()
             .orElseThrow(() ->
-                new RefusedException(RefusedException.Reason.STATE, "a signed-in user is needed"))
+                new RefusedException(
+                    RefusedException.Reason.NOT_SIGNED_IN, "a signed-in user is needed"))
             .id();
     return MeResponse.of(rights.meForBrowser(userId, request.getSession().getId(), id, refresh));
   }

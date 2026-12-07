@@ -32,8 +32,8 @@ public interface EnrollmentService {
 
   /**
    * Enrolls, or replaces an enrollment: the challenge, the chain, the signature, the trust, the
-   * principal, the dates, {@code identity-in-use}; then a session certificate for the ID is made
-   * and the cluster is called once ({@code ACL_LIST} as the user). Stored on success; the session
+   * principal, the dates, {@code identityInUse}; then a session certificate for the ID is made and
+   * the cluster is called once ({@code ACL_LIST} as the user). Stored on success; the session
    * certificate is kept as the session's, and the client goes to the pool. Audited ({@code
    * certificate.enroll}, {@code certificate.replace}, {@code cluster.activate}).
    *

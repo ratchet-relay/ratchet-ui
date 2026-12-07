@@ -40,9 +40,9 @@ public class SettingDefaultsTest {
       ui.admins().grant(admin);
       JsonNode s = expect(200, ui.get("/api/admin/settings")).json();
       assertEquals(60, s.get("rightsCacheSeconds").asLong());
-      assertEquals("built-in", s.get("sources").get("rightsCacheSeconds").asString());
+      assertEquals("builtIn", s.get("sources").get("rightsCacheSeconds").asString());
       assertEquals(60, s.get("defaults").get("rightsCacheSeconds").asLong());
-      assertEquals("built-in", s.get("sources").get("auditRetentionDays").asString());
+      assertEquals("builtIn", s.get("sources").get("auditRetentionDays").asString());
       assertEquals(365, s.get("defaults").get("auditRetentionDays").asInt());
       assertEquals("admin", s.get("sources").get("recoveryClearAdminsDefault").asString());
       assertTrue(s.get("defaults").get("recoveryClearAdminsDefault").isNull());
@@ -126,7 +126,7 @@ public class SettingDefaultsTest {
       // A reset with no property: back to the built-in default.
       s = expect(200, ui.put("/api/admin/settings", "{\"reset\":[\"auditRetentionDays\"]}")).json();
       assertEquals(365, s.get("auditRetentionDays").asInt());
-      assertEquals("built-in", s.get("sources").get("auditRetentionDays").asString());
+      assertEquals("builtIn", s.get("sources").get("auditRetentionDays").asString());
     }
 
     // The property gone, nothing stored: the built-in default.
@@ -134,7 +134,7 @@ public class SettingDefaultsTest {
       signInAsRoot(ui, admin);
       JsonNode s = expect(200, ui.get("/api/admin/settings")).json();
       assertEquals(60, s.get("rightsCacheSeconds").asLong());
-      assertEquals("built-in", s.get("sources").get("rightsCacheSeconds").asString());
+      assertEquals("builtIn", s.get("sources").get("rightsCacheSeconds").asString());
     }
   }
 

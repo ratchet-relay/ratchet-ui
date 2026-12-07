@@ -101,7 +101,7 @@ public class AdminSettingsController {
   @ApiResponse(responseCode = "400", description = "`invalid`.")
   @ApiResponse(
       responseCode = "409",
-      description = "`locks-you-out`: the caller could not sign in any more.")
+      description = "`locksYouOut`: the caller could not sign in any more.")
   AllowedDomainsResponse setDomains(@RequestBody AllowedDomainsRequest body) {
     if (body.allowedDomains() == null) {
       throw new RefusedException(
@@ -135,7 +135,7 @@ public class AdminSettingsController {
   @ApiResponse(responseCode = "204", description = "Reset.")
   @ApiResponse(
       responseCode = "409",
-      description = "`locks-you-out`: the caller could not sign in any more.")
+      description = "`locksYouOut`: the caller could not sign in any more.")
   void resetDomains() {
     SettingValue<AllowedDomains> now = registration.current().allowedDomainsSetting();
 
@@ -208,8 +208,8 @@ public class AdminSettingsController {
   @ApiResponse(
       responseCode = "409",
       description =
-          "`state` (a reset with no default to fall back to), `not-available` (verification needs"
-              + " mail), `locks-you-out`.")
+          "`state` (a reset with no default to fall back to), `notAvailable` (verification needs"
+              + " mail), `locksYouOut`.")
   AdminSettingsResponse setSettings(@RequestBody AdminSettingsRequest body) {
     RegistrationMode mode;
 

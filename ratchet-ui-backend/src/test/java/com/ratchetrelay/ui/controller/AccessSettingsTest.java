@@ -32,7 +32,7 @@ public class AccessSettingsTest {
       assertEquals(300, s.get("clusterIdleCloseSeconds").asLong());
       assertEquals(60, s.get("rightsCacheSeconds").asLong());
       assertEquals(24, s.get("adminProofHours").asLong());
-      assertEquals("built-in", s.get("sources").get("adminProofHours").asString());
+      assertEquals("builtIn", s.get("sources").get("adminProofHours").asString());
 
       RunningUi.Reply bad =
           ui.put("/api/admin/settings", "{\"auditRetentionDays\":30,\"adminProofHours\":721}");

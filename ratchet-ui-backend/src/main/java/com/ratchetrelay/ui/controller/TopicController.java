@@ -49,22 +49,9 @@ public class TopicController {
       summary = "The topics",
       description = "As the cluster filters them for the certificate; `pattern` narrows the list.")
   @ApiResponse(responseCode = "200", description = "The topics, each with `can`.")
-  @ApiResponse(
-      responseCode = "403",
-      description = "`denied`: the certificate has no right to this (with `rightsChanged`).")
-  @ApiResponse(responseCode = "404", description = "`not-found`: no such cluster.")
-  @ApiResponse(responseCode = "409", description = "`no-certificate`, `certificate-expired`.")
-  @ApiResponse(
-      responseCode = "422",
-      description = "`tls-refused`: the cluster refused the certificate.")
-  @ApiResponse(
-      responseCode = "423",
-      description = "`locked`: unlock first (`unlockWith` names how).")
-  @ApiResponse(responseCode = "502", description = "`connection-failed` or `server-error`.")
-  @ApiResponse(
-      responseCode = "503",
-      description = "`retry`: the cluster is busy or between leaders; retryable.")
-  @ApiResponse(responseCode = "504", description = "`timeout`: the cluster did not answer in time.")
+  @ApiResponse(responseCode = "404", description = "`notFound`: no such cluster.")
+  @ApiResponse(responseCode = "409", description = "`noCertificate`, `certificateExpired`.")
+  @ClusterCallResponses
   TopicListResponse list(
       @PathVariable long id,
       @RequestParam(required = false) String pattern,
@@ -85,22 +72,9 @@ public class TopicController {
   @GetMapping("/api/clusters/{id}/topics/{name}")
   @Operation(summary = "One topic")
   @ApiResponse(responseCode = "200", description = "The topic, with `can`.")
-  @ApiResponse(
-      responseCode = "403",
-      description = "`denied`: the certificate has no right to this (with `rightsChanged`).")
-  @ApiResponse(responseCode = "404", description = "`not-found`: no such cluster or topic.")
-  @ApiResponse(responseCode = "409", description = "`no-certificate`, `certificate-expired`.")
-  @ApiResponse(
-      responseCode = "422",
-      description = "`tls-refused`: the cluster refused the certificate.")
-  @ApiResponse(
-      responseCode = "423",
-      description = "`locked`: unlock first (`unlockWith` names how).")
-  @ApiResponse(responseCode = "502", description = "`connection-failed` or `server-error`.")
-  @ApiResponse(
-      responseCode = "503",
-      description = "`retry`: the cluster is busy or between leaders; retryable.")
-  @ApiResponse(responseCode = "504", description = "`timeout`: the cluster did not answer in time.")
+  @ApiResponse(responseCode = "404", description = "`notFound`: no such cluster or topic.")
+  @ApiResponse(responseCode = "409", description = "`noCertificate`, `certificateExpired`.")
+  @ClusterCallResponses
   TopicResponse get(@PathVariable long id, @PathVariable String name, HttpServletRequest request) {
     long userId = userId();
     String sessionId = request.getSession().getId();
@@ -116,22 +90,9 @@ public class TopicController {
   @ApiResponse(responseCode = "200", description = "The message.")
   @ApiResponse(responseCode = "204", description = "The topic holds no message.")
   @ApiResponse(responseCode = "400", description = "`invalid`: the budget.")
-  @ApiResponse(
-      responseCode = "403",
-      description = "`denied`: the certificate has no right to this (with `rightsChanged`).")
-  @ApiResponse(responseCode = "404", description = "`not-found`: no such cluster or topic.")
-  @ApiResponse(responseCode = "409", description = "`no-certificate`, `certificate-expired`.")
-  @ApiResponse(
-      responseCode = "422",
-      description = "`tls-refused`: the cluster refused the certificate.")
-  @ApiResponse(
-      responseCode = "423",
-      description = "`locked`: unlock first (`unlockWith` names how).")
-  @ApiResponse(responseCode = "502", description = "`connection-failed` or `server-error`.")
-  @ApiResponse(
-      responseCode = "503",
-      description = "`retry`: the cluster is busy or between leaders; retryable.")
-  @ApiResponse(responseCode = "504", description = "`timeout`: the cluster did not answer in time.")
+  @ApiResponse(responseCode = "404", description = "`notFound`: no such cluster or topic.")
+  @ApiResponse(responseCode = "409", description = "`noCertificate`, `certificateExpired`.")
+  @ClusterCallResponses
   ResponseEntity<TopicSampleResponse> sample(
       @PathVariable long id,
       @PathVariable String name,
@@ -149,8 +110,9 @@ public class TopicController {
 
   private static long userId() {
     return SessionUser.current()
-        .orElseThrow(
-            () -> new RefusedException(RefusedException.Reason.STATE, "a signed-in user is needed"))
+        .orElseThrow(() ->
+            new RefusedException(
+                RefusedException.Reason.NOT_SIGNED_IN, "a signed-in user is needed"))
         .id();
   }
 }

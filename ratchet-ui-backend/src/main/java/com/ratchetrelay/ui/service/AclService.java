@@ -40,7 +40,7 @@ public interface AclService {
 
   /**
    * Changes the ACL table, all rows or none. The version is checked against a read first (409
-   * {@code stale-version}, nothing sent). The server decides: an admin on {@code *} may change any
+   * {@code staleVersion}, nothing sent). The server decides: an admin on {@code *} may change any
    * rule; a topic admin only rules whose topic pattern its admin patterns cover. On a topic admin's
    * {@code DENIED} the problem names the first row out of scope ({@code row}, {@code op}, {@code
    * principal}, {@code topic}). After a change the cached rights of the session are dropped: the

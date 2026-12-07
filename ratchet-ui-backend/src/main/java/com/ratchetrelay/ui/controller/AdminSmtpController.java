@@ -61,7 +61,7 @@ public class AdminSmtpController {
       responseCode = "409",
       description = "`preset` (set by properties), `state` (local accounts need mail).")
   @ApiResponse(responseCode = "429", description = "`limited`: too many check mails.")
-  @ApiResponse(responseCode = "502", description = "`smtp-failed`: the mail server refused.")
+  @ApiResponse(responseCode = "502", description = "`smtpFailed`: the mail server refused.")
   ResponseEntity<SmtpResponse> setSmtp(@RequestBody SmtpRequest body, HttpServletRequest request) {
     return smtp.put(body, request);
   }
@@ -69,7 +69,7 @@ public class AdminSmtpController {
   @PostMapping("/confirm")
   @Operation(summary = "Confirm the mail settings with the code from the check mail")
   @ApiResponse(responseCode = "200", description = "The settings are in use.")
-  @ApiResponse(responseCode = "400", description = "`code-wrong`.")
+  @ApiResponse(responseCode = "400", description = "`codeWrong`.")
   @ApiResponse(responseCode = "409", description = "`state`: no check waits.")
   SmtpResponse confirm(@RequestBody SmtpForms.SmtpCodeRequest body, HttpServletRequest request) {
     return smtp.confirm(body, request);

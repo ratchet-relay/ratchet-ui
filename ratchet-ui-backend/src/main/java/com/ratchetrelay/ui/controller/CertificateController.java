@@ -66,7 +66,7 @@ public class CertificateController {
   @ApiResponse(responseCode = "200", description = "The certificate.")
   @ApiResponse(
       responseCode = "404",
-      description = "`not-found`: no such cluster, or no certificate for it.")
+      description = "`notFound`: no such cluster, or no certificate for it.")
   CertificateResponse get(@PathVariable long id) {
     return CertificateResponse.of(
         certificates
@@ -86,10 +86,10 @@ public class CertificateController {
       responseCode = "201",
       description = "The challenge.",
       content = @Content(schema = @Schema(implementation = EnrollmentChallengeResponse.class)))
-  @ApiResponse(responseCode = "404", description = "`not-found`: no such cluster.")
+  @ApiResponse(responseCode = "404", description = "`notFound`: no such cluster.")
   @ApiResponse(
       responseCode = "409",
-      description = "`state`: the cluster is not in mode `issued`, `cluster-pending`.")
+      description = "`state`: the cluster is not in mode `issued`, `clusterPending`.")
   @ApiResponse(
       responseCode = "423",
       description = "`locked`: unlock first (`unlockWith` names how).")
@@ -119,26 +119,19 @@ public class CertificateController {
   @ApiResponse(
       responseCode = "400",
       description =
-          "`invalid`, `certificate-invalid`, `key-mismatch`, `no-spiffe-id`, `expired`, "
-              + "`not-yet-valid`, `challenge-invalid`, `signature-invalid`, "
-              + "`untrusted-certificate`, `outside-trust-domain`.")
+          "`invalid`, `certificateInvalid`, `keyMismatch`, `noSpiffeId`, `expired`, "
+              + "`notYetValid`, `challengeInvalid`, `signatureInvalid`, "
+              + "`untrustedCertificate`, `outsideTrustDomain`.")
   @ApiResponse(
       responseCode = "403",
-      description = "`not-admin`: the enrollment that ends the cluster step needs admin on `*`.")
-  @ApiResponse(responseCode = "404", description = "`not-found`: no such cluster.")
+      description = "`notAdmin`: the enrollment that ends the cluster step needs admin on `*`.")
+  @ApiResponse(responseCode = "404", description = "`notFound`: no such cluster.")
   @ApiResponse(
       responseCode = "409",
       description =
-          "`identity-in-use`: another user holds this SPIFFE ID, `cluster-pending`, "
-              + "`no-issuer`, `issuer-expired`, `state`.")
-  @ApiResponse(
-      responseCode = "422",
-      description = "`tls-refused`: the cluster refused the certificate.")
-  @ApiResponse(
-      responseCode = "423",
-      description = "`locked`: unlock first (`unlockWith` names how).")
-  @ApiResponse(responseCode = "502", description = "`connection-failed`.")
-  @ApiResponse(responseCode = "504", description = "`timeout`: the cluster did not answer in time.")
+          "`identityInUse`: another user holds this SPIFFE ID, `clusterPending`, "
+              + "`noIssuer`, `issuerExpired`, `state`.")
+  @ClusterCallResponses
   ResponseEntity<CertificateUploadResponse> put(
       @PathVariable long id, @RequestBody CertificateRequest body, HttpServletRequest request) {
     long userId = userId();
@@ -161,7 +154,7 @@ public class CertificateController {
   @ApiResponse(responseCode = "204", description = "Deleted.")
   @ApiResponse(
       responseCode = "404",
-      description = "`not-found`: no such cluster, or no certificate for it.")
+      description = "`notFound`: no such cluster, or no certificate for it.")
   ResponseEntity<Void> delete(@PathVariable long id) {
     certificates.delete(userId(), id);
     return ResponseEntity.noContent().build();
@@ -169,8 +162,9 @@ public class CertificateController {
 
   private static long userId() {
     return SessionUser.current()
-        .orElseThrow(
-            () -> new RefusedException(RefusedException.Reason.STATE, "a signed-in user is needed"))
+        .orElseThrow(() ->
+            new RefusedException(
+                RefusedException.Reason.NOT_SIGNED_IN, "a signed-in user is needed"))
         .id();
   }
 }

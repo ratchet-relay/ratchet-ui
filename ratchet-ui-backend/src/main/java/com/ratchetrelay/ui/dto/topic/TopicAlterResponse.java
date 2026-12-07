@@ -6,7 +6,7 @@ import java.util.List;
 
 /**
  * What a settings change does or did, as JSON: the answer of {@code PATCH /topics/{name}}, and the
- * {@code impact} of a 409 {@code confirm-reduction}. Retention in milliseconds: null for the
+ * {@code impact} of a 409 {@code confirmReduction}. Retention in milliseconds: null for the
  * server's default, -1 for forever.
  *
  * @param dryRun whether nothing changed

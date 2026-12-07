@@ -37,7 +37,8 @@ public class PendingController {
     long userId =
         SessionUser.current()
             .orElseThrow(() ->
-                new RefusedException(RefusedException.Reason.STATE, "a signed-in user is needed"))
+                new RefusedException(
+                    RefusedException.Reason.NOT_SIGNED_IN, "a signed-in user is needed"))
             .id();
     boolean admin =
         Sessions.has(SecurityContextHolder.getContext().getAuthentication(), Authorities.ADMIN);

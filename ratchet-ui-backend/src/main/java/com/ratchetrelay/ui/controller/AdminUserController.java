@@ -30,8 +30,8 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * Registrations and users, for UI admins ({@code /api/admin} needs {@link Authorities#ADMIN}).
  * While recovery runs, a recovery session may list, approve and refuse registrations and enable and
- * disable users; the rows then name no admin. Errors: {@code not-found} 404; {@code state}, {@code
- * self}, {@code no-local-account} 409; {@code invalid} 400.
+ * disable users; the rows then name no admin. Errors: {@code notFound} 404; {@code state}, {@code
+ * self}, {@code noLocalAccount} 409; {@code invalid} 400.
  */
 @RestController
 @RequestMapping("/api/admin")
@@ -60,7 +60,7 @@ public class AdminUserController {
   @PostMapping("/registrations/{id}/approve")
   @Operation(summary = "Approve a pending user")
   @ApiResponse(responseCode = "200", description = "The user, now active.")
-  @ApiResponse(responseCode = "404", description = "`not-found`.")
+  @ApiResponse(responseCode = "404", description = "`notFound`.")
   @ApiResponse(responseCode = "409", description = "`state`: the user is not pending.")
   UserResponse approve(@PathVariable long id, Authentication authentication) {
     return view(admin.approve(id, adminId(authentication)));
@@ -70,7 +70,7 @@ public class AdminUserController {
   @PostMapping("/registrations/{id}/refuse")
   @Operation(summary = "Refuse a pending user", description = "Deletes the user.")
   @ApiResponse(responseCode = "204", description = "Refused.")
-  @ApiResponse(responseCode = "404", description = "`not-found`.")
+  @ApiResponse(responseCode = "404", description = "`notFound`.")
   @ApiResponse(responseCode = "409", description = "`state`: the user is not pending.")
   ResponseEntity<Void> refuse(@PathVariable long id, Authentication authentication) {
     admin.refuse(id, adminId(authentication));
@@ -114,7 +114,7 @@ public class AdminUserController {
       summary = "Disable a user",
       description = "The user's sessions end at their next request.")
   @ApiResponse(responseCode = "200", description = "The user, now disabled.")
-  @ApiResponse(responseCode = "404", description = "`not-found`.")
+  @ApiResponse(responseCode = "404", description = "`notFound`.")
   @ApiResponse(
       responseCode = "409",
       description = "`self` (the own account), `state` (disabled already).")
@@ -126,7 +126,7 @@ public class AdminUserController {
   @PostMapping("/users/{id}/enable")
   @Operation(summary = "Enable a disabled user")
   @ApiResponse(responseCode = "200", description = "The user, now active.")
-  @ApiResponse(responseCode = "404", description = "`not-found`.")
+  @ApiResponse(responseCode = "404", description = "`notFound`.")
   @ApiResponse(responseCode = "409", description = "`state`: the user is not disabled.")
   UserResponse enable(@PathVariable long id, Authentication authentication) {
     return view(admin.enable(id, adminId(authentication)));
@@ -139,10 +139,10 @@ public class AdminUserController {
       description = "The user must change it before anything else.")
   @ApiResponse(responseCode = "204", description = "Set.")
   @ApiResponse(responseCode = "400", description = "`invalid`: the password breaks the rules.")
-  @ApiResponse(responseCode = "404", description = "`not-found`.")
+  @ApiResponse(responseCode = "404", description = "`notFound`.")
   @ApiResponse(
       responseCode = "409",
-      description = "`self` (use the own password change), `no-local-account`.")
+      description = "`self` (use the own password change), `noLocalAccount`.")
   ResponseEntity<Void> setPassword(
       @PathVariable long id, @RequestBody PasswordSetRequest body, Authentication authentication) {
     admin.setPassword(id, body.password(), adminId(authentication));

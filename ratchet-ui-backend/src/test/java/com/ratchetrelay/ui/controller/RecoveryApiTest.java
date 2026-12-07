@@ -143,7 +143,7 @@ public class RecoveryApiTest {
       assertFalse(expect(200, ui.get("/api/recovery")).json().get("running").asBoolean());
       assertEquals(401, other.get("/api/admin/providers").status());
       assertEquals(
-          "not-recovering",
+          "notRecovering",
           reason(expectStatus(409, ui.post("/api/recovery/session", token(token)))));
       expect(200, ui.freshClient().get("/api/auth/methods"));
       RunningUi.Browser bobs = ui.freshClient();
@@ -172,8 +172,7 @@ public class RecoveryApiTest {
           .sql("UPDATE install SET state = 'CLUSTER' WHERE id = 1")
           .update();
       assertEquals(
-          "not-recovering",
-          reason(expectStatus(409, ui.post("/api/recovery/session", token("X")))));
+          "notRecovering", reason(expectStatus(409, ui.post("/api/recovery/session", token("X")))));
       assertFalse(expect(200, ui.get("/api/recovery")).json().get("running").asBoolean());
     }
 
@@ -201,8 +200,7 @@ public class RecoveryApiTest {
       assertNotNull(ui.token(), "the setup token serves");
       assertFalse(expect(200, ui.get("/api/recovery")).json().get("running").asBoolean());
       assertEquals(
-          "not-recovering",
-          reason(expectStatus(409, ui.post("/api/recovery/session", token("X")))));
+          "notRecovering", reason(expectStatus(409, ui.post("/api/recovery/session", token("X")))));
       expect(200, ui.get("/api/setup"));
     }
   }

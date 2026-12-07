@@ -38,7 +38,7 @@ import org.springframework.web.bind.annotation.RestController;
  * Recovery ({@code u6.md}): whether it runs (open to anyone), the recovery token opening a recovery
  * session, the summary and finishing (a recovery session, or the recovery account's). Errors: wrong
  * token 401 {@code invalid}; too many 429 {@code limited}; recovery not running 409 {@code
- * not-recovering}; clearing the admins without a recovery account holding a current proof of admin
+ * notRecovering}; clearing the admins without a recovery account holding a current proof of admin
  * on {@code *} 409 {@code state}.
  */
 @RestController
@@ -88,7 +88,7 @@ public class RecoveryController {
           "The session is signed in as nobody; a sign-in from it claims the recovery" + " account.")
   @ApiResponse(responseCode = "204", description = "The recovery session is open.")
   @ApiResponse(responseCode = "401", description = "`invalid`: the token is wrong.")
-  @ApiResponse(responseCode = "409", description = "`not-recovering`: recovery is not running.")
+  @ApiResponse(responseCode = "409", description = "`notRecovering`: recovery is not running.")
   @ApiResponse(responseCode = "429", description = "`limited`: too many wrong tokens.")
   ResponseEntity<?> openSession(
       @RequestBody RecoveryTokenRequest body,
@@ -135,7 +135,7 @@ public class RecoveryController {
   @ApiResponse(
       responseCode = "409",
       description =
-          "`not-recovering`; `state`: clearing needs the recovery account's admin" + " proof.")
+          "`notRecovering`; `state`: clearing needs the recovery account's admin" + " proof.")
   ResponseEntity<Void> finish(
       @RequestBody(required = false) RecoveryFinishRequest body,
       HttpServletRequest request,

@@ -165,8 +165,8 @@ public final class ClientCredentialServiceImpl implements ClientCredentialServic
   }
 
   /**
-   * The stored certificate (B), refused with 409 {@code certificate-expired} once its not-after has
-   * passed: the handshake would fail as {@code tls-refused}, which tells the user nothing.
+   * The stored certificate (B), refused with 409 {@code certificateExpired} once its not-after has
+   * passed: the handshake would fail as {@code tlsRefused}, which tells the user nothing.
    */
   private UserCertificate stored(long userId, long clusterId) {
     UserCertificate c =

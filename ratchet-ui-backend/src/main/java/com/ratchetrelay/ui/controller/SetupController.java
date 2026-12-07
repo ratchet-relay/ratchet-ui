@@ -131,9 +131,11 @@ public class SetupController {
   @PostMapping("/session")
   @Operation(summary = "Open a setup session with the token from the log")
   @ApiResponse(responseCode = "204", description = "The setup session is open.")
-  @ApiResponse(responseCode = "401", description = "The token is wrong.")
-  @ApiResponse(responseCode = "409", description = "Setup is finished.")
-  @ApiResponse(responseCode = "429", description = "Too many wrong tokens; wait a minute.")
+  @ApiResponse(responseCode = "401", description = "`invalid`: the token is wrong.")
+  @ApiResponse(responseCode = "409", description = "`state`: setup is finished.")
+  @ApiResponse(
+      responseCode = "429",
+      description = "`limited`: too many wrong tokens; wait a minute.")
   ResponseEntity<?> openSession(
       @RequestBody SetupTokenRequest body,
       HttpServletRequest request,
@@ -154,13 +156,18 @@ public class SetupController {
       }
       case REFUSED -> {
         return problem(
-            HttpStatus.UNAUTHORIZED, "the setup token is wrong; it is in the server log");
+            HttpStatus.UNAUTHORIZED,
+            "the setup token is wrong; it is in the server log",
+            RefusedException.Reason.INVALID);
       }
       case LIMITED -> {
-        return problem(HttpStatus.TOO_MANY_REQUESTS, "too many wrong setup tokens; wait a minute");
+        return problem(
+            HttpStatus.TOO_MANY_REQUESTS,
+            "too many wrong setup tokens; wait a minute",
+            RefusedException.Reason.LIMITED);
       }
       default -> {
-        return problem(HttpStatus.CONFLICT, "setup is finished");
+        return problem(HttpStatus.CONFLICT, "setup is finished", RefusedException.Reason.STATE);
       }
     }
   }
@@ -185,7 +192,7 @@ public class SetupController {
   @ApiResponse(responseCode = "400", description = "`invalid`: not a usable URL.")
   @ApiResponse(
       responseCode = "409",
-      description = "`already_done`: setup finished; `preset`: a property sets it.")
+      description = "`alreadyDone`: setup finished; `preset`: a property sets it.")
   PublicUrlResponse setPublicUrl(@RequestBody PublicUrlRequest body) {
     return PublicUrlResponse.of(setup.setPublicUrl(body.url()));
   }
@@ -215,7 +222,7 @@ public class SetupController {
   @ApiResponse(responseCode = "400", description = "`invalid`: `keyStored` must be true.")
   @ApiResponse(
       responseCode = "409",
-      description = "`out_of_order`: an earlier step is not done; `already_done`: setup finished.")
+      description = "`outOfOrder`: an earlier step is not done; `alreadyDone`: setup finished.")
   SetupResponse confirmMasterKey(@RequestBody MasterKeyRequest body) {
     setup.confirmMasterKey(Boolean.TRUE.equals(body.keyStored()));
     return status();
@@ -248,7 +255,7 @@ public class SetupController {
   @ApiResponse(responseCode = "400", description = "`invalid`: the kind, slug or fields.")
   @ApiResponse(
       responseCode = "409",
-      description = "`exists`: the slug is taken; `out_of_order`; `already_done`.")
+      description = "`exists`: the slug is taken; `outOfOrder`; `alreadyDone`.")
   ResponseEntity<LoginMethodResponse> addLoginMethod(@RequestBody LoginMethodRequest body) {
     setup.requireStepOpen(SetupStep.AUTHENTICATION);
 
@@ -272,12 +279,12 @@ public class SetupController {
       description = "A client secret left out stays.")
   @ApiResponse(responseCode = "200", description = "The method changed.")
   @ApiResponse(responseCode = "400", description = "`invalid`.")
-  @ApiResponse(responseCode = "404", description = "`not-found`: no such method.")
+  @ApiResponse(responseCode = "404", description = "`notFound`: no such method.")
   @ApiResponse(
       responseCode = "409",
       description =
-          "`preset`: a property sets it; `locks-you-out`: the first account's last"
-              + " method; `last-method`; `out_of_order`; `already_done`.")
+          "`preset`: a property sets it; `locksYouOut`: the first account's last"
+              + " method; `lastMethod`; `outOfOrder`; `alreadyDone`.")
   LoginMethodResponse updateLoginMethod(
       @PathVariable String slug, @RequestBody LoginMethodRequest body) {
     setup.requireStepOpen(SetupStep.AUTHENTICATION);
@@ -301,12 +308,12 @@ public class SetupController {
   @DeleteMapping("/login-methods/{slug}")
   @Operation(summary = "Delete a stored login method")
   @ApiResponse(responseCode = "204", description = "Deleted.")
-  @ApiResponse(responseCode = "404", description = "`not-found`: no such method.")
+  @ApiResponse(responseCode = "404", description = "`notFound`: no such method.")
   @ApiResponse(
       responseCode = "409",
       description =
-          "`preset`; `locks-you-out`: the first account's last method; `last-method`;"
-              + " `out_of_order`; `already_done`.")
+          "`preset`; `locksYouOut`: the first account's last method; `lastMethod`;"
+              + " `outOfOrder`; `alreadyDone`.")
   ResponseEntity<Void> deleteLoginMethod(@PathVariable String slug) {
     setup.requireStepOpen(SetupStep.AUTHENTICATION);
     caller().ifPresent(id -> guard.checkMethod(id, slug, false));
@@ -320,7 +327,7 @@ public class SetupController {
       summary = "Test a login method now",
       description = "OIDC: reads the issuer's discovery document.")
   @ApiResponse(responseCode = "200", description = "Whether it works, and why not.")
-  @ApiResponse(responseCode = "404", description = "`not-found`: no such method.")
+  @ApiResponse(responseCode = "404", description = "`notFound`: no such method.")
   LoginMethodTestResponse testLoginMethod(@PathVariable String slug) {
     return LoginMethodTestResponse.of(loginMethods.test(slug));
   }
@@ -347,8 +354,8 @@ public class SetupController {
   @ApiResponse(
       responseCode = "409",
       description =
-          "`locks-you-out`: the first account could not sign in; `preset`;"
-              + " `state`: verification needs mail on; `out_of_order`; `already_done`.")
+          "`locksYouOut`: the first account could not sign in; `preset`;"
+              + " `state`: verification needs mail on; `outOfOrder`; `alreadyDone`.")
   AuthenticationResponse setAuthentication(@RequestBody AuthenticationRequest body) {
     setup.requireStepOpen(SetupStep.AUTHENTICATION);
     AllowedDomains domains;
@@ -397,7 +404,7 @@ public class SetupController {
   @ApiResponse(responseCode = "400", description = "`invalid`: the mode.")
   @ApiResponse(
       responseCode = "409",
-      description = "`preset`; `out_of_order`: an earlier step is not done; `already_done`.")
+      description = "`preset`; `outOfOrder`: an earlier step is not done; `alreadyDone`.")
   RegistrationResponse setRegistration(@RequestBody RegistrationRequest body) {
     setup.requireStepOpen(SetupStep.REGISTRATION);
 
@@ -432,7 +439,7 @@ public class SetupController {
   @ApiResponse(responseCode = "400", description = "`invalid`: `clearAdminsByDefault` is needed.")
   @ApiResponse(
       responseCode = "409",
-      description = "`preset`; `out_of_order`: an earlier step is not done; `already_done`.")
+      description = "`preset`; `outOfOrder`: an earlier step is not done; `alreadyDone`.")
   RecoveryResponse setRecovery(@RequestBody RecoveryRequest body) {
     setup.requireStepOpen(SetupStep.RECOVERY);
 
@@ -474,10 +481,10 @@ public class SetupController {
       responseCode = "409",
       description =
           "`preset`; `state`: local accounts need a confirmed address, so mail stays;"
-              + " `out_of_order`; `already_done`.")
+              + " `outOfOrder`; `alreadyDone`.")
   @ApiResponse(
       responseCode = "502",
-      description = "`smtp-failed`: the server could not be reached or refused (`smtpReply`).")
+      description = "`smtpFailed`: the server could not be reached or refused (`smtpReply`).")
   ResponseEntity<SmtpResponse> setSmtp(@RequestBody SmtpRequest body, HttpServletRequest request) {
     setup.requireStepOpen(SetupStep.SMTP);
     return smtp.put(body, request);
@@ -487,7 +494,7 @@ public class SetupController {
   @PostMapping("/smtp/confirm")
   @Operation(summary = "Turn mail on with the code from the check mail")
   @ApiResponse(responseCode = "200", description = "Mail is on.")
-  @ApiResponse(responseCode = "400", description = "`code-wrong`.")
+  @ApiResponse(responseCode = "400", description = "`codeWrong`.")
   @ApiResponse(responseCode = "409", description = "`state`: no settings wait for a code.")
   @ApiResponse(responseCode = "429", description = "`limited`: too many wrong codes.")
   SmtpResponse confirmSmtp(
@@ -515,7 +522,7 @@ public class SetupController {
   @ApiResponse(
       responseCode = "409",
       description =
-          "`already_done`: the first account exists; `exists`: the user name;" + " `out_of_order`.")
+          "`alreadyDone`: the first account exists; `exists`: the user name;" + " `outOfOrder`.")
   ResponseEntity<SetupResponse> firstAccount(
       @RequestBody FirstAccountRequest body,
       HttpServletRequest request,
@@ -557,7 +564,7 @@ public class SetupController {
   @ApiResponse(
       responseCode = "409",
       description =
-          "`state`: sign in as the first account first; `out_of_order`;" + " `already_done`.")
+          "`state`: sign in as the first account first; `outOfOrder`;" + " `alreadyDone`.")
   SetupResponse finish() {
     setup.requireStepOpen(SetupStep.CLUSTER);
     setup.endSetupMode(firstAccount());
@@ -603,7 +610,10 @@ public class SetupController {
     }
   }
 
-  private static ResponseEntity<ProblemDetail> problem(HttpStatus status, String detail) {
-    return ResponseEntity.status(status).body(ProblemDetail.forStatusAndDetail(status, detail));
+  private static ResponseEntity<ProblemDetail> problem(
+      HttpStatus status, String detail, RefusedException.Reason reason) {
+    ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
+    problem.setProperty("reason", reason.id());
+    return ResponseEntity.status(status).body(problem);
   }
 }

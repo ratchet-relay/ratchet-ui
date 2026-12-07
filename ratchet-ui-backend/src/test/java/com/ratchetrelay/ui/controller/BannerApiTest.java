@@ -64,7 +64,7 @@ public class BannerApiTest {
       assertTrue(taken.get("warnings").get(0).asString().contains("ends in 9 days"));
       assertEquals(0, expect(200, ui.get("/api/pending")).json().get("pendingClusters").size());
       JsonNode mine = banners(ui).get(0);
-      assertEquals("issuer-expiring", mine.get("kind").asString());
+      assertEquals("issuerExpiring", mine.get("kind").asString());
       assertEquals(id, mine.get("clusterId").asLong());
       assertEquals("prod", mine.get("cluster").asString());
       assertEquals(9, mine.get("daysLeft").asInt());
@@ -93,7 +93,7 @@ public class BannerApiTest {
               + Instant.now().minusSeconds(60).toEpochMilli()
               + " WHERE state = 'active'");
       JsonNode ended = banners(ui).get(0);
-      assertEquals("issuer-expired", ended.get("kind").asString());
+      assertEquals("issuerExpired", ended.get("kind").asString());
       assertEquals(0, ended.get("daysLeft").asInt());
       assertTrue(
           expect(200, ui.get(path)).json().get("warnings").get(0).asString().contains("ended"));
@@ -110,7 +110,7 @@ public class BannerApiTest {
       ui.admins().grant(root);
       JsonNode settings = expect(200, ui.get("/api/admin/settings")).json();
       assertEquals(30, settings.get("issuerBannerDays").asInt());
-      assertEquals("built-in", settings.get("sources").get("issuerBannerDays").asString());
+      assertEquals("builtIn", settings.get("sources").get("issuerBannerDays").asString());
 
       long id = pending(ui, "prod");
       String path = "/api/clusters/" + id + "/issuer";

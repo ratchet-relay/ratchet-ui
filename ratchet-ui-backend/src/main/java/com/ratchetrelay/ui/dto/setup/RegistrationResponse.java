@@ -5,7 +5,7 @@ import com.ratchetrelay.ui.model.user.Registration;
 import com.ratchetrelay.ui.model.user.RegistrationMode;
 
 /**
- * The registration step's output: the mode (null before it is set), its source ({@code built-in},
+ * The registration step's output: the mode (null before it is set), its source ({@code builtIn},
  * {@code property} or {@code admin}) and what a reset falls back to ({@code default}, null when no
  * property gives one).
  */

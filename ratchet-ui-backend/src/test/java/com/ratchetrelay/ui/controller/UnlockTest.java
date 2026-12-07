@@ -58,10 +58,10 @@ public class UnlockTest {
       JsonNode unlock = expect(200, b.get("/api/session")).json().get("unlock");
       assertFalse(unlock.get("unlocked").asBoolean());
       assertEquals(0, unlock.get("passkeys").asInt());
-      assertEquals("done", ui.get("/api/setup").step("first-account"));
+      assertEquals("done", ui.get("/api/setup").step("firstAccount"));
       assertEquals("todo", ui.get("/api/setup").step("unlock"));
       assertEquals(
-          "method-off",
+          "methodOff",
           ui.post("/api/auth/passkey/options", "").json().get("reason").asString(),
           "passkey sign-in is off unless turned on");
 
@@ -107,7 +107,7 @@ public class UnlockTest {
       // The passphrase opens the same data key.
       expect(204, b.post("/api/session/lock", ""));
       assertEquals(
-          "unlock-failed",
+          "unlockFailed",
           b.post("/api/session/unlock", unlockWith("not my passphrase at all"))
               .json()
               .get("reason")
@@ -121,9 +121,9 @@ public class UnlockTest {
       // A wrong PRF output, or none taken with user verification, does not unlock.
       expect(204, b.post("/api/session/lock", ""));
       key.wrongPrf(true);
-      assertEquals("unlock-failed", PasskeyFlows.unlock(b, key).json().get("reason").asString());
+      assertEquals("unlockFailed", PasskeyFlows.unlock(b, key).json().get("reason").asString());
       key.wrongPrf(false).userVerification(false);
-      assertEquals("webauthn-failed", PasskeyFlows.unlock(b, key).json().get("reason").asString());
+      assertEquals("webauthnFailed", PasskeyFlows.unlock(b, key).json().get("reason").asString());
       key.userVerification(true);
       expect(200, PasskeyFlows.unlock(b, key));
 

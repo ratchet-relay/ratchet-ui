@@ -58,7 +58,7 @@ public class LocalAccountsTest {
     try (RunningUi ui = SignInFixture.start(data, github)) {
       ui.setupThroughMasterKey(ui.baseUrl());
       assertEquals(
-          "out_of_order",
+          "outOfOrder",
           ui.post("/api/setup/first-account", account("root", PASSWORD))
               .json()
               .get("reason")
@@ -104,7 +104,7 @@ public class LocalAccountsTest {
           """
               .formatted(PASSWORD);
       RunningUi.Reply made = expect(201, ui.post("/api/setup/first-account", root));
-      assertEquals("done", made.step("first-account"));
+      assertEquals("done", made.step("firstAccount"));
       assertEquals("todo", made.step("unlock"), "the unlock step comes later");
       assertNotEquals(before, ui.browser().cookie("JSESSIONID"));
       expect(200, ui.put("/api/setup/registration", "{\"mode\":\"approval\"}"));
@@ -121,7 +121,7 @@ public class LocalAccountsTest {
       assertEquals("local", session.get("methods").get(0).get("slug").asString());
       assertTrue(session.get("setup").asBoolean());
       assertEquals(
-          "already_done",
+          "alreadyDone",
           ui.post("/api/setup/first-account", account("other", PASSWORD))
               .json()
               .get("reason")
@@ -180,7 +180,7 @@ public class LocalAccountsTest {
       assertEquals(401, unknown.status());
       assertEquals(unknown.status(), wrong.status());
       assertEquals(unknown.json().get("detail"), wrong.json().get("detail"));
-      assertEquals("wrong-credentials", wrong.json().get("reason").asString());
+      assertEquals("wrongCredentials", wrong.json().get("reason").asString());
       assertEquals(401, guess.get("/api/session").status());
 
       JsonNode signedIn =
@@ -219,7 +219,7 @@ public class LocalAccountsTest {
       ui.bean(LoginMethodService.class)
           .update("local", LoginMethodChange.builder().enabled(false).build());
       assertEquals(
-          "method-off",
+          "methodOff",
           ui.freshClient()
               .post("/api/auth/register", account("gina", PASSWORD))
               .json()

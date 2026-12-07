@@ -163,7 +163,7 @@ public class RecoveryIT {
     List<JsonNode> out = new ArrayList<>();
 
     for (JsonNode banner : expect(200, b.get("/api/banners")).json().get("banners")) {
-      if (banner.get("kind").asString().equals("recovery-run")) {
+      if (banner.get("kind").asString().equals("recoveryRun")) {
         out.add(banner);
       }
     }

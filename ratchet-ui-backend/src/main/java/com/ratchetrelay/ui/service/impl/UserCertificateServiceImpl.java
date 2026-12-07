@@ -327,7 +327,7 @@ public final class UserCertificateServiceImpl implements UserCertificateService 
     }
   }
 
-  /** The audit row of an upload refused as {@code identity-in-use}: it names the other user. */
+  /** The audit row of an upload refused as {@code identityInUse}: it names the other user. */
   private void recordIdentityInUse(long userId, long clusterId, CertificateInfo info) {
     Optional<Long> holder = certificates.holder(clusterId, info.spiffeId());
     audit.record(

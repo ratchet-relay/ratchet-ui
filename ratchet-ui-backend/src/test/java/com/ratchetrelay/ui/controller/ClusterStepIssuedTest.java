@@ -102,7 +102,7 @@ public class ClusterStepIssuedTest {
               .make();
       reason(
           400,
-          "issuer-key-mismatch",
+          "issuerKeyMismatch",
           b.put(path + "/issuer", chain(TestIssuerChains.pem(other, CLIENT_CA.certificate()))));
 
       String signed = chain(TestIssuerChains.pem(intermediate, CLIENT_CA.certificate()));
@@ -124,7 +124,7 @@ public class ClusterStepIssuedTest {
       // Root's rule is not admin on *: refused, nothing saved, the gate stays.
       fake.acls(1, List.of(rule(ROOT, "*", "monitor")));
       TestEnrollments.Leaf leaf = TestEnrollments.leaf(CLIENT_CA, ROOT).make();
-      JsonNode refused = reason(403, "not-admin", enroll(b, path, leaf));
+      JsonNode refused = reason(403, "notAdmin", enroll(b, path, leaf));
       assertTrue(refused.get("detail").asString().contains("rr_acl create-principal"));
       assertEquals("cluster", ui.get("/api/setup").json().get("mode").asString());
       assertEquals(0, count(ui, "SELECT COUNT(*) FROM user_cert"));
@@ -254,7 +254,7 @@ public class ClusterStepIssuedTest {
 
       // A bad chain: refused, still waiting.
       String path = CLUSTERS + "/" + id;
-      reason(400, "issuer-invalid", ui.put(path + "/issuer", chain("not a chain")));
+      reason(400, "issuerInvalid", ui.put(path + "/issuer", chain("not a chain")));
       assertEquals(1, count(ui, "SELECT COUNT(*) FROM cluster_issuer"));
       assertEquals("cluster", ui.get("/api/setup").json().get("mode").asString());
     }

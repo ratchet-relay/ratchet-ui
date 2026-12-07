@@ -6,12 +6,12 @@ import com.ratchetrelay.ui.model.banner.RecoveryBanner;
 import java.time.Instant;
 
 /**
- * One banner. A cluster's intermediate ({@code issuer-expiring}, {@code issuer-expired}) has the
- * cluster fields; a recovery run ({@code recovery-run}) has the run fields. Fields of the other
- * kind are left out, and so is {@code finishedAt} of a run that ended without finishing, and {@code
+ * One banner. A cluster's intermediate ({@code issuerExpiring}, {@code issuerExpired}) has the
+ * cluster fields; a recovery run ({@code recoveryRun}) has the run fields. Fields of the other kind
+ * are left out, and so is {@code finishedAt} of a run that ended without finishing, and {@code
  * claimedBy} of a run nobody claimed.
  *
- * @param kind {@code issuer-expiring}, {@code issuer-expired} or {@code recovery-run}
+ * @param kind {@code issuerExpiring}, {@code issuerExpired} or {@code recoveryRun}
  * @param clusterId the cluster
  * @param cluster its name
  * @param notAfter the end of its intermediate

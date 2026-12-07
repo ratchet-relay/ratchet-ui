@@ -105,7 +105,7 @@ public class AdminTest {
       assertEquals(404, ui.post("/api/admin/registrations/999999/approve", "").status());
       assertEquals(403, carol.get("/api/admin/users").status(), "an active user is not an admin");
       assertEquals(
-          "no-local-account",
+          "noLocalAccount",
           carol
               .put(
                   "/api/session/password",
@@ -114,7 +114,7 @@ public class AdminTest {
               .get("reason")
               .asString());
       assertEquals(
-          "no-local-account",
+          "noLocalAccount",
           ui.put(
                   "/api/admin/users/" + carolId + "/password",
                   "{\"password\":\"" + TEMPORARY + "\"}")
@@ -255,7 +255,7 @@ public class AdminTest {
       assertEquals(403, again.get("/api/clusters").status());
 
       assertEquals(
-          "wrong-credentials",
+          "wrongCredentials",
           again
               .put("/api/session/password", change("not the password", CHOSEN))
               .json()
@@ -362,20 +362,20 @@ public class AdminTest {
       expect(200, ui.put("/api/admin/providers/local", "{\"enabled\":false}"));
       expect(200, ui.put("/api/admin/providers/partner", "{\"enabled\":false}"));
       assertEquals(
-          "last-method",
+          "lastMethod",
           ui.put("/api/admin/providers/corp", "{\"enabled\":false}")
               .json()
               .get("reason")
               .asString());
       assertEquals(
-          "last-method", ui.delete("/api/admin/providers/corp").json().get("reason").asString());
+          "lastMethod", ui.delete("/api/admin/providers/corp").json().get("reason").asString());
       expect(204, ui.delete("/api/admin/providers/partner"));
       assertEquals(404, ui.delete("/api/admin/providers/partner").status());
 
       // Domains.
       JsonNode domains = expect(200, ui.get("/api/admin/domains")).json();
       assertEquals(0, domains.get("allowedDomains").size());
-      assertEquals("built-in", domains.get("source").asString());
+      assertEquals("builtIn", domains.get("source").asString());
       assertEquals(
           "[\"example.com\"]",
           expect(200, ui.put("/api/admin/domains", "{\"allowedDomains\":[\"Example.com\"]}"))

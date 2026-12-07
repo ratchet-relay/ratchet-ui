@@ -1,6 +1,5 @@
 package com.ratchetrelay.ui.exception;
 
-import java.util.Locale;
 import java.util.Map;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -18,7 +17,7 @@ public class ApiExceptionHandler {
     HttpStatus status =
         e.reason() == SetupException.Reason.INVALID ? HttpStatus.BAD_REQUEST : HttpStatus.CONFLICT;
     ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, e.getMessage());
-    problem.setProperty("reason", e.reason().name().toLowerCase(Locale.ROOT));
+    problem.setProperty("reason", Problems.reason(e.reason()));
     return problem;
   }
 
@@ -44,6 +43,7 @@ public class ApiExceptionHandler {
               UNTRUSTED_CERTIFICATE,
               OUTSIDE_TRUST_DOMAIN ->
               HttpStatus.BAD_REQUEST;
+          case NOT_SIGNED_IN -> HttpStatus.UNAUTHORIZED;
           case DENIED -> HttpStatus.FORBIDDEN;
           case STALE_VERSION,
               CONFLICT,
@@ -114,7 +114,7 @@ public class ApiExceptionHandler {
   ProblemDetail issuerUnavailable(IssuerUnavailableException e) {
     ProblemDetail problem =
         ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, e.getMessage());
-    problem.setProperty("reason", "issuer-unavailable");
+    problem.setProperty("reason", "issuerUnavailable");
     problem.setProperty("retryable", true);
     return problem;
   }
@@ -124,7 +124,7 @@ public class ApiExceptionHandler {
   ProblemDetail smtpFailed(SmtpFailedException e) {
     ProblemDetail problem =
         ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY, e.getMessage());
-    problem.setProperty("reason", "smtp-failed");
+    problem.setProperty("reason", "smtpFailed");
     problem.setProperty("smtpReply", e.reply().orElse(null));
     return problem;
   }

@@ -11,6 +11,7 @@ import static org.springframework.http.HttpMethod.POST;
 import static org.springframework.http.HttpMethod.PUT;
 
 import com.ratchetrelay.ui.exception.Problems;
+import com.ratchetrelay.ui.exception.RefusedException;
 import com.ratchetrelay.ui.model.audit.AuditEvent;
 import com.ratchetrelay.ui.model.audit.AuditOutcome;
 import com.ratchetrelay.ui.security.GitHubUserLoader;
@@ -193,7 +194,11 @@ public class SecurityConfiguration {
   private static void noSession(
       HttpServletRequest request, HttpServletResponse response, AuthenticationException e)
       throws IOException {
-    Problems.write(response, HttpStatus.UNAUTHORIZED, "a session is needed");
+    Problems.write(
+        response,
+        HttpStatus.UNAUTHORIZED,
+        "a session is needed",
+        Problems.reason(RefusedException.Reason.NOT_SIGNED_IN));
   }
 
   /** The session may not do this, or the request lacks its CSRF token. */

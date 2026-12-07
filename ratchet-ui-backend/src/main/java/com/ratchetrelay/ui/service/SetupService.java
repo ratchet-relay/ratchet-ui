@@ -32,7 +32,7 @@ public interface SetupService {
   String CLUSTER_STEP_SIGN_IN =
       "setup is not finished: only the first account signs in until it adds the first" + " cluster";
 
-  /** Why a request is refused while the cluster step waits (503, reason {@code cluster-step}). */
+  /** Why a request is refused while the cluster step waits (503, reason {@code clusterStep}). */
   String CLUSTER_STEP_REFUSED = "setup is not finished: the first account adds the first cluster";
 
   /** What step 4 and the log say about losing the master key. */

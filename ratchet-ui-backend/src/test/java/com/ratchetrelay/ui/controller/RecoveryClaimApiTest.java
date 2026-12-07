@@ -185,7 +185,7 @@ public class RecoveryClaimApiTest {
       expect(204, r.post("/api/banners/recovery/" + runId + "/dismiss", ""));
       assertTrue(recoveryBanners(r).isEmpty());
       assertEquals(
-          "not-found", reason(expectStatus(404, r.post("/api/banners/recovery/999/dismiss", ""))));
+          "notFound", reason(expectStatus(404, r.post("/api/banners/recovery/999/dismiss", ""))));
       RunningUi.Browser fay = ui.freshClient();
       expect(201, fay.post("/api/auth/register", account("fay")));
       assertEquals(403, fay.post("/api/banners/recovery/" + runId + "/dismiss", "").status());
@@ -391,7 +391,7 @@ public class RecoveryClaimApiTest {
     List<JsonNode> out = new ArrayList<>();
 
     for (JsonNode banner : expect(200, b.get("/api/banners")).json().get("banners")) {
-      if (banner.get("kind").asString().equals("recovery-run")) {
+      if (banner.get("kind").asString().equals("recoveryRun")) {
         out.add(banner);
       }
     }
