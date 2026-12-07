@@ -88,6 +88,10 @@ public final class BannerServiceImpl implements BannerService {
       }
 
       Instant end = i.notAfter().orElseThrow();
+      boolean canAct =
+          cluster.isPending()
+              ? creator || (admin && cluster.createdBy().isEmpty())
+              : proven.contains(cluster.id());
       out.add(
           Banner.builder()
               .kind(end.isAfter(now) ? BannerKind.ISSUER_EXPIRING : BannerKind.ISSUER_EXPIRED)
@@ -96,10 +100,7 @@ public final class BannerServiceImpl implements BannerService {
               .notAfter(end)
               .daysLeft(Math.max(0, Duration.between(now, end).toDays()))
               .waitingKey(issuers.find(cluster.id(), IssuerState.WAITING).isPresent())
-              .canAct(
-                  cluster.isPending()
-                      ? creator || (admin && cluster.createdBy().isEmpty())
-                      : proven.contains(cluster.id()))
+              .canAct(canAct)
               .build());
     }
 

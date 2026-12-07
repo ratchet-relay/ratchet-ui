@@ -240,44 +240,7 @@ public final class EnrollmentServiceImpl implements EnrollmentService {
     boolean replaced;
 
     try {
-      replaced =
-          database.inTransaction(() -> {
-            if (holdsOther(userId, clusterId, info.spiffeId())) {
-              throw identityInUse(clusterId);
-            }
-
-            boolean r = certificates.save(row);
-
-            if (activating && !clusters.activate(clusterId, now)) {
-              throw new RefusedException(
-                  RefusedException.Reason.STATE, "cluster " + clusterId + " is no longer pending");
-            }
-
-            audit.record(
-                describe(
-                        AuditEvent.builder(r ? REPLACE : ENROLL, AuditOutcome.OK),
-                        userId,
-                        clusterId,
-                        info)
-                    .detail("admin-all", Boolean.toString(rights.admin()))
-                    .detail("rights-known", Boolean.toString(rights.rightsKnown()))
-                    .build());
-
-            if (activating) {
-              audit.record(
-                  describe(AuditEvent.builder(ACTIVATE, AuditOutcome.OK), userId, clusterId, info)
-                      .detail("rights-known", Boolean.toString(rights.rightsKnown()))
-                      .build());
-              onActivated.accept(
-                  clusters
-                      .find(clusterId)
-                      .orElseThrow(() ->
-                          new IllegalStateException(
-                              "cluster " + clusterId + " went while activating")));
-            }
-
-            return r;
-          });
+      replaced = database.inTransaction(() -> saveEnrollment(row, rights, activating, onActivated));
     } catch (RuntimeException | Error e) {
       client.close();
 
@@ -392,18 +355,58 @@ public final class EnrollmentServiceImpl implements EnrollmentService {
         leaf, IssuerChains.trustDomain(cluster), active.nameConstraint().orElse(null));
   }
 
+  /**
+   * Stores the certificate and, if the cluster is pending, activates it: one transaction.
+   *
+   * @return whether the certificate replaced one
+   */
+  private boolean saveEnrollment(
+      UserCertificate row, Rights rights, boolean activating, Consumer<Cluster> onActivated) {
+    long userId = row.userId();
+    long clusterId = row.clusterId();
+    CertificateInfo info = row.info();
+
+    if (holdsOther(userId, clusterId, info.spiffeId())) {
+      throw identityInUse(clusterId);
+    }
+
+    boolean replaced = certificates.save(row);
+
+    if (activating && !clusters.activate(clusterId, row.createdAt())) {
+      throw new RefusedException(
+          RefusedException.Reason.STATE, "cluster " + clusterId + " is no longer pending");
+    }
+
+    AuditEvent.Builder enrolled = AuditEvent.builder(replaced ? REPLACE : ENROLL, AuditOutcome.OK);
+    audit.record(
+        describe(enrolled, userId, clusterId, info)
+            .detail("admin-all", Boolean.toString(rights.admin()))
+            .detail("rights-known", Boolean.toString(rights.rightsKnown()))
+            .build());
+
+    if (activating) {
+      AuditEvent.Builder activated = AuditEvent.builder(ACTIVATE, AuditOutcome.OK);
+      audit.record(
+          describe(activated, userId, clusterId, info)
+              .detail("rights-known", Boolean.toString(rights.rightsKnown()))
+              .build());
+      Cluster active = clusters.find(clusterId).orElseThrow(() -> goneWhileActivating(clusterId));
+      onActivated.accept(active);
+    }
+
+    return replaced;
+  }
+
+  private static IllegalStateException goneWhileActivating(long clusterId) {
+    return new IllegalStateException("cluster " + clusterId + " went while activating");
+  }
+
   /** The active issuer, in date. */
   private Issuer activeIssuer(long clusterId) {
     Issuer active =
         issuers
             .find(clusterId, IssuerState.ACTIVE)
-            .orElseThrow(() ->
-                new RefusedException(
-                    RefusedException.Reason.NO_ISSUER,
-                    "cluster "
-                        + clusterId
-                        + " has no signed issuer: its key waits for the"
-                        + " operator's chain"));
+            .orElseThrow(() -> IssuerServiceImpl.noSignedIssuer(clusterId));
     Instant end = active.notAfter().orElseThrow();
 
     if (!end.isAfter(clock.instant())) {

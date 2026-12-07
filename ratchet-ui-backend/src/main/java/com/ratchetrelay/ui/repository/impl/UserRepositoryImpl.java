@@ -144,8 +144,10 @@ public final class UserRepositoryImpl implements UserRepository {
     return database
         .jdbc()
         .sql(
-            "SELECT user_id, user_name, password_hash, must_change FROM local_credential "
-                + "WHERE user_name = :name")
+            """
+            SELECT user_id, user_name, password_hash, must_change FROM local_credential
+            WHERE user_name = :name\
+            """)
         .param("name", userName)
         .query((rs, row) ->
             new LocalCredential(
@@ -171,8 +173,10 @@ public final class UserRepositoryImpl implements UserRepository {
     return database
         .jdbc()
         .sql(
-            "SELECT user_id, method, provider, subject, created_at, last_used_at FROM user_login "
-                + "WHERE user_id = :id ORDER BY id")
+            """
+            SELECT user_id, method, provider, subject, created_at, last_used_at FROM user_login
+            WHERE user_id = :id ORDER BY id\
+            """)
         .param("id", userId)
         .query((rs, row) ->
             UserLogin.builder(
@@ -193,8 +197,10 @@ public final class UserRepositoryImpl implements UserRepository {
         database
             .jdbc()
             .sql(
-                "INSERT INTO app_user (display_name, email, email_verified, state, created_at) "
-                    + "VALUES (:name, :email, :verified, :state, :at) RETURNING id")
+                """
+                INSERT INTO app_user (display_name, email, email_verified, state, created_at)
+                VALUES (:name, :email, :verified, :state, :at) RETURNING id\
+                """)
             .param("name", displayName)
             .param("email", email, Types.VARCHAR)
             .param("verified", email != null && emailVerified)
@@ -210,8 +216,10 @@ public final class UserRepositoryImpl implements UserRepository {
     database
         .jdbc()
         .sql(
-            "INSERT INTO user_login (user_id, method, provider, subject, created_at, last_used_at) "
-                + "VALUES (:user, :method, :provider, :subject, :at, :at)")
+            """
+            INSERT INTO user_login (user_id, method, provider, subject, created_at, last_used_at)
+            VALUES (:user, :method, :provider, :subject, :at, :at)\
+            """)
         .param("user", userId)
         .param("method", method)
         .param("provider", provider)
@@ -225,8 +233,10 @@ public final class UserRepositoryImpl implements UserRepository {
     database
         .jdbc()
         .sql(
-            "INSERT INTO local_credential (user_id, user_name, password_hash, must_change, updated_at) "
-                + "VALUES (:user, :name, :hash, :mustChange, :at)")
+            """
+            INSERT INTO local_credential (user_id, user_name, password_hash, must_change, updated_at)
+            VALUES (:user, :name, :hash, :mustChange, :at)\
+            """)
         .param("user", userId)
         .param("name", userName)
         .param("hash", passwordHash)
@@ -258,8 +268,10 @@ public final class UserRepositoryImpl implements UserRepository {
     return database
             .jdbc()
             .sql(
-                "UPDATE local_credential SET password_hash = :hash, must_change = :mustChange, updated_at = :at "
-                    + "WHERE user_id = :user")
+                """
+                UPDATE local_credential SET password_hash = :hash, must_change = :mustChange, updated_at = :at
+                WHERE user_id = :user\
+                """)
             .param("hash", passwordHash)
             .param("mustChange", mustChange)
             .param("at", at.toEpochMilli())
@@ -299,8 +311,11 @@ public final class UserRepositoryImpl implements UserRepository {
     return database
             .jdbc()
             .sql(
-                "UPDATE app_user SET state = :active, approved_by = COALESCE(approved_by, :by), "
-                    + "approved_at = COALESCE(approved_at, :at) WHERE id = :id AND state = :from")
+                """
+                UPDATE app_user SET state = :active, approved_by = COALESCE(approved_by, :by),
+                    approved_at = COALESCE(approved_at, :at)
+                WHERE id = :id AND state = :from\
+                """)
             .param("active", UserState.ACTIVE.id())
             .param("by", by)
             .param("at", at.toEpochMilli())
@@ -339,8 +354,10 @@ public final class UserRepositoryImpl implements UserRepository {
     database
         .jdbc()
         .sql(
-            "UPDATE app_user SET display_name = :name, email = :email, email_verified = :verified "
-                + "WHERE id = :id")
+            """
+            UPDATE app_user SET display_name = :name, email = :email, email_verified = :verified
+            WHERE id = :id\
+            """)
         .param("name", displayName)
         .param("email", email, Types.VARCHAR)
         .param("verified", email != null && emailVerified)

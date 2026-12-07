@@ -212,17 +212,10 @@ public final class UnlockMethodServiceImpl implements UnlockMethodService {
       }
 
       if (prf == null) {
+        AuditEvent registered = registered(userId, p, client, false);
         database.inTransaction(() -> {
           methods.makeReady(id, null);
-          audit.record(
-              AuditEvent.builder(PASSKEY_REGISTER, AuditOutcome.OK)
-                  .userId(userId)
-                  .target(Long.toString(id))
-                  .client(client)
-                  .detail("label", p.label())
-                  .detail("unlocks", "false")
-                  .detail("backup-eligible", Boolean.toString(p.backupEligible()))
-                  .build());
+          audit.record(registered);
           return null;
         });
         return methods.passkey(id).orElseThrow();
@@ -232,21 +225,14 @@ public final class UnlockMethodServiceImpl implements UnlockMethodService {
 
       try {
         String wrapped = wrapForPasskey(userId, id, prf, dataKey);
+        AuditEvent registered = registered(userId, p, client, true);
         database.inTransaction(() -> {
           if (!methods.makeReady(id, wrapped)) {
             throw new RefusedException(
                 RefusedException.Reason.STATE, "the passkey is enrolled already");
           }
 
-          audit.record(
-              AuditEvent.builder(PASSKEY_REGISTER, AuditOutcome.OK)
-                  .userId(userId)
-                  .target(Long.toString(id))
-                  .client(client)
-                  .detail("label", p.label())
-                  .detail("unlocks", "true")
-                  .detail("backup-eligible", Boolean.toString(p.backupEligible()))
-                  .build());
+          audit.record(registered);
           return null;
         });
         unlocked.put(sessionId, userId, dataKey);
@@ -269,16 +255,17 @@ public final class UnlockMethodServiceImpl implements UnlockMethodService {
       refuseLastUnlockMethod(userId, PASSKEY_DELETE, Long.toString(id));
     }
 
+    AuditEvent deleted =
+        AuditEvent.builder(PASSKEY_DELETE, AuditOutcome.OK)
+            .userId(userId)
+            .target(Long.toString(id))
+            .build();
     database.inTransaction(() -> {
       if (!methods.deletePasskey(id, userId)) {
         throw new RefusedException(RefusedException.Reason.NOT_FOUND, "no passkey " + id);
       }
 
-      audit.record(
-          AuditEvent.builder(PASSKEY_DELETE, AuditOutcome.OK)
-              .userId(userId)
-              .target(Long.toString(id))
-              .build());
+      audit.record(deleted);
       return null;
     });
   }
@@ -312,28 +299,23 @@ public final class UnlockMethodServiceImpl implements UnlockMethodService {
       byte[] unlockKey = kdf.derive(passphrase, salt, parameters);
 
       try {
-        String wrapped =
-            seal(
-                KeyWrap.wrap(unlockKey, dataKey, passphraseAad(userId), random),
-                passphraseContext(userId));
+        byte[] wrappedKey = KeyWrap.wrap(unlockKey, dataKey, passphraseAad(userId), random);
+        String wrapped = seal(wrappedKey, passphraseContext(userId));
         Instant now = clock.instant();
         Instant created = methods.passphrase(userId).map(UnlockPassphrase::createdAt).orElse(now);
+        String encodedSalt = Base64.getUrlEncoder().withoutPadding().encodeToString(salt);
+        UnlockPassphrase stored =
+            new UnlockPassphrase(userId, parameters, encodedSalt, wrapped, created, now);
+        AuditEvent set =
+            AuditEvent.builder(PASSPHRASE_SET, AuditOutcome.OK)
+                .userId(userId)
+                .target(Long.toString(userId))
+                .client(client)
+                .detail("replaced", Boolean.toString(replaced))
+                .build();
         database.inTransaction(() -> {
-          methods.savePassphrase(
-              new UnlockPassphrase(
-                  userId,
-                  parameters,
-                  Base64.getUrlEncoder().withoutPadding().encodeToString(salt),
-                  wrapped,
-                  created,
-                  now));
-          audit.record(
-              AuditEvent.builder(PASSPHRASE_SET, AuditOutcome.OK)
-                  .userId(userId)
-                  .target(Long.toString(userId))
-                  .client(client)
-                  .detail("replaced", Boolean.toString(replaced))
-                  .build());
+          methods.savePassphrase(stored);
+          audit.record(set);
           return null;
         });
         unlocked.put(sessionId, userId, dataKey);
@@ -352,16 +334,17 @@ public final class UnlockMethodServiceImpl implements UnlockMethodService {
       refuseLastUnlockMethod(userId, PASSPHRASE_DELETE, Long.toString(userId));
     }
 
+    AuditEvent deleted =
+        AuditEvent.builder(PASSPHRASE_DELETE, AuditOutcome.OK)
+            .userId(userId)
+            .target(Long.toString(userId))
+            .build();
     database.inTransaction(() -> {
       if (!methods.deletePassphrase(userId)) {
         throw new RefusedException(RefusedException.Reason.NOT_FOUND, "no passphrase is set");
       }
 
-      audit.record(
-          AuditEvent.builder(PASSPHRASE_DELETE, AuditOutcome.OK)
-              .userId(userId)
-              .target(Long.toString(userId))
-              .build());
+      audit.record(deleted);
       return null;
     });
   }
@@ -804,5 +787,16 @@ public final class UnlockMethodServiceImpl implements UnlockMethodService {
   @Override
   public int deletePendingPasskeys(Instant before) {
     return methods.deletePendingBefore(before);
+  }
+
+  private static AuditEvent registered(long userId, Passkey p, String client, boolean unlocks) {
+    return AuditEvent.builder(PASSKEY_REGISTER, AuditOutcome.OK)
+        .userId(userId)
+        .target(Long.toString(p.id()))
+        .client(client)
+        .detail("label", p.label())
+        .detail("unlocks", Boolean.toString(unlocks))
+        .detail("backup-eligible", Boolean.toString(p.backupEligible()))
+        .build();
   }
 }

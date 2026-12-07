@@ -3,7 +3,10 @@
     "https://checkstyle.org/dtds/configuration_1_3.dtd">
 <!--
   The project's layout rules that google-java-format (run by Spotless) does not enforce:
-  a comment hugs its code, blank lines around control structures, and no var.
+  a comment hugs its code, blank lines around control structures, no var, no line of code indented
+  more than 20 spaces (restructure deep code instead), type parameters named as Google style says
+  (one capital letter but O and I, which read as digits, or a class name ending in T), and short
+  anonymous classes and lambda bodies.
 -->
 <module name="Checker">
   <property name="charset" value="UTF-8"/>
@@ -12,5 +15,24 @@
     <module name="com.ratchetrelay.ui.build.CommentHugsCodeCheck"/>
     <module name="com.ratchetrelay.ui.build.BlankLinesAroundControlCheck"/>
     <module name="com.ratchetrelay.ui.build.NoVarCheck"/>
+    <module name="com.ratchetrelay.ui.build.MaxIndentCheck"/>
+    <module name="ClassTypeParameterName">
+      <property name="format" value="^([A-HJ-NP-Z][0-9]?|[A-Z][a-zA-Z0-9]*T)$"/>
+    </module>
+    <module name="MethodTypeParameterName">
+      <property name="format" value="^([A-HJ-NP-Z][0-9]?|[A-Z][a-zA-Z0-9]*T)$"/>
+    </module>
+    <module name="InterfaceTypeParameterName">
+      <property name="format" value="^([A-HJ-NP-Z][0-9]?|[A-Z][a-zA-Z0-9]*T)$"/>
+    </module>
+    <module name="RecordTypeParameterName">
+      <property name="format" value="^([A-HJ-NP-Z][0-9]?|[A-Z][a-zA-Z0-9]*T)$"/>
+    </module>
+    <module name="AnonInnerLength">
+      <property name="max" value="20"/>
+    </module>
+    <module name="LambdaBodyLength">
+      <property name="max" value="10"/>
+    </module>
   </module>
 </module>

@@ -124,6 +124,11 @@ public final class PasskeyRelyingPartyImpl implements PasskeyRelyingParty {
             .name(name)
             .displayName(displayName)
             .build();
+    ImmutableAuthenticationExtensionsClientInput<Map<String, Object>> prf =
+        new ImmutableAuthenticationExtensionsClientInput<>("prf", Map.of());
+    ImmutableAuthenticationExtensionsClientInputs extensions =
+        new ImmutableAuthenticationExtensionsClientInputs(
+            ImmutableAuthenticationExtensionsClientInput.credProps, prf);
     PublicKeyCredentialCreationOptions options =
         PublicKeyCredentialCreationOptions.builder()
             .attestation(AttestationConveyancePreference.NONE)
@@ -137,11 +142,7 @@ public final class PasskeyRelyingPartyImpl implements PasskeyRelyingParty {
                     .residentKey(ResidentKeyRequirement.REQUIRED)
                     .build())
             .challenge(Bytes.random())
-            .extensions(
-                new ImmutableAuthenticationExtensionsClientInputs(
-                    ImmutableAuthenticationExtensionsClientInput.credProps,
-                    new ImmutableAuthenticationExtensionsClientInput<Map<String, Object>>(
-                        "prf", Map.of())))
+            .extensions(extensions)
             .timeout(TIMEOUT)
             .user(user)
             .rp(PublicKeyCredentialRpEntity.builder().id(rpId()).name(RP_NAME).build())
@@ -392,28 +393,21 @@ public final class PasskeyRelyingPartyImpl implements PasskeyRelyingParty {
         transports.add(t.getValue());
       }
 
-      methods.addPasskey(
-          Passkey.builder(
-                  userId,
-                  credentialId,
-                  new Bytes(record.getPublicKey().getBytes()).toBase64UrlString())
+      String publicKey = new Bytes(record.getPublicKey().getBytes()).toBase64UrlString();
+      Passkey passkey =
+          Passkey.builder(userId, credentialId, publicKey)
               .signCount(record.getSignatureCount())
               .uvInitialized(record.isUvInitialized())
               .backupEligible(record.isBackupEligible())
               .backupState(record.isBackupState())
               .transports(transports)
-              .attestationObject(
-                  record.getAttestationObject() == null
-                      ? null
-                      : record.getAttestationObject().toBase64UrlString())
-              .clientData(
-                  record.getAttestationClientDataJSON() == null
-                      ? null
-                      : record.getAttestationClientDataJSON().toBase64UrlString())
+              .attestationObject(base64Url(record.getAttestationObject()))
+              .clientData(base64Url(record.getAttestationClientDataJSON()))
               .label(record.getLabel())
               .state(PasskeyState.PENDING)
               .createdAt(clock.instant())
-              .build());
+              .build();
+      methods.addPasskey(passkey);
     }
 
     @Override
@@ -472,5 +466,9 @@ public final class PasskeyRelyingPartyImpl implements PasskeyRelyingParty {
     public void delete(Bytes id) {
       throw new UnsupportedOperationException("user handles are made by the UI's own calls");
     }
+  }
+
+  private static String base64Url(Bytes bytes) {
+    return bytes == null ? null : bytes.toBase64UrlString();
   }
 }

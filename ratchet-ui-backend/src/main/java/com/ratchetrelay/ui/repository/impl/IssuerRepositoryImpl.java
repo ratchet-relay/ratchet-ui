@@ -36,9 +36,12 @@ public final class IssuerRepositoryImpl implements IssuerRepository {
         database
             .jdbc()
             .sql(
-                "INSERT INTO cluster_issuer (cluster_id, state, key_store, key_ref, public_key_hash, "
-                    + "csr, created_by, created_at) VALUES (:cluster, :state, :store, :ref, "
-                    + ":hash, :csr, :createdBy, :created) RETURNING id")
+                """
+                INSERT INTO cluster_issuer (cluster_id, state, key_store, key_ref, public_key_hash, csr,
+                    created_by, created_at)
+                VALUES (:cluster, :state, :store, :ref, :hash, :csr, :createdBy, :created)
+                RETURNING id\
+                """)
             .param("cluster", i.clusterId())
             .param("state", i.state().id())
             .param("store", i.keyStore().id())
@@ -92,10 +95,12 @@ public final class IssuerRepositoryImpl implements IssuerRepository {
     return database
             .jdbc()
             .sql(
-                "UPDATE cluster_issuer SET state = :active, certificate = :certificate, chain = :chain, "
-                    + "fingerprint = :fingerprint, not_before = :notBefore, not_after = :notAfter, "
-                    + "name_constraint = :constraint, activated_at = :at "
-                    + "WHERE id = :id AND state = :waiting")
+                """
+                UPDATE cluster_issuer SET state = :active, certificate = :certificate, chain = :chain,
+                    fingerprint = :fingerprint, not_before = :notBefore, not_after = :notAfter,
+                    name_constraint = :constraint, activated_at = :at
+                WHERE id = :id AND state = :waiting\
+                """)
             .param("active", IssuerState.ACTIVE.id())
             .param("certificate", chain.certificatePem())
             .param("chain", chain.chainPem())

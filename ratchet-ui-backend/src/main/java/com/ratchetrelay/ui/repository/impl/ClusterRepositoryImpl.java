@@ -32,62 +32,12 @@ public final class ClusterRepositoryImpl implements ClusterRepository {
 
   @Override
   public Cluster insert(Cluster c) {
-    return database.inTransaction(() -> {
-      long id =
-          database
-              .jdbc()
-              .sql(
-                  "INSERT INTO cluster (name, mode, state, server_ca, server_identity, created_by, "
-                      + "created_at, updated_at) VALUES (:name, :mode, :state, :ca, :identity, "
-                      + ":createdBy, :created, :updated) RETURNING id")
-              .param("name", c.name())
-              .param("mode", c.mode().id())
-              .param("state", c.state().id())
-              .param("ca", c.serverCa())
-              .param("identity", c.serverIdentity())
-              .param("createdBy", c.createdBy().orElse(null), Types.BIGINT)
-              .param("created", c.createdAt().toEpochMilli())
-              .param("updated", c.updatedAt().toEpochMilli())
-              .query(Long.class)
-              .single();
-      writeChildren(id, c);
-      return c.toBuilder().id(id).build();
-    });
+    return database.inTransaction(() -> insertWithChildren(c));
   }
 
   @Override
   public boolean update(Cluster c) {
-    return database.inTransaction(() -> {
-      int rows =
-          database
-              .jdbc()
-              .sql(
-                  "UPDATE cluster SET name = :name, server_ca = :ca, server_identity = :identity, "
-                      + "updated_at = :updated WHERE id = :id")
-              .param("name", c.name())
-              .param("ca", c.serverCa())
-              .param("identity", c.serverIdentity())
-              .param("updated", c.updatedAt().toEpochMilli())
-              .param("id", c.id())
-              .update();
-
-      if (rows == 0) {
-        return false;
-      }
-
-      database
-          .jdbc()
-          .sql("DELETE FROM cluster_node WHERE cluster_id = :id")
-          .param("id", c.id())
-          .update();
-      database
-          .jdbc()
-          .sql("DELETE FROM cluster_address_map WHERE cluster_id = :id")
-          .param("id", c.id())
-          .update();
-      writeChildren(c.id(), c);
-      return true;
-    });
+    return database.inTransaction(() -> updateWithChildren(c));
   }
 
   @Override
@@ -95,8 +45,10 @@ public final class ClusterRepositoryImpl implements ClusterRepository {
     return database
             .jdbc()
             .sql(
-                "UPDATE cluster SET state = :active, updated_at = :at "
-                    + "WHERE id = :id AND state = :pending")
+                """
+                UPDATE cluster SET state = :active, updated_at = :at
+                WHERE id = :id AND state = :pending\
+                """)
             .param("active", ClusterState.ACTIVE.id())
             .param("pending", ClusterState.PENDING.id())
             .param("at", at.toEpochMilli())
@@ -172,6 +124,68 @@ public final class ClusterRepositoryImpl implements ClusterRepository {
             .query(Long.class)
             .single()
         > 0;
+  }
+
+  private Cluster insertWithChildren(Cluster c) {
+    String sql =
+        """
+        INSERT INTO cluster (name, mode, state, server_ca, server_identity, created_by,
+            created_at, updated_at)
+        VALUES (:name, :mode, :state, :ca, :identity, :createdBy, :created, :updated)
+        RETURNING id\
+        """;
+    long id =
+        database
+            .jdbc()
+            .sql(sql)
+            .param("name", c.name())
+            .param("mode", c.mode().id())
+            .param("state", c.state().id())
+            .param("ca", c.serverCa())
+            .param("identity", c.serverIdentity())
+            .param("createdBy", c.createdBy().orElse(null), Types.BIGINT)
+            .param("created", c.createdAt().toEpochMilli())
+            .param("updated", c.updatedAt().toEpochMilli())
+            .query(Long.class)
+            .single();
+    writeChildren(id, c);
+    return c.toBuilder().id(id).build();
+  }
+
+  private boolean updateWithChildren(Cluster c) {
+    String sql =
+        """
+        UPDATE cluster SET name = :name, server_ca = :ca, server_identity = :identity,
+            updated_at = :updated
+        WHERE id = :id\
+        """;
+    int rows =
+        database
+            .jdbc()
+            .sql(sql)
+            .param("name", c.name())
+            .param("ca", c.serverCa())
+            .param("identity", c.serverIdentity())
+            .param("updated", c.updatedAt().toEpochMilli())
+            .param("id", c.id())
+            .update();
+
+    if (rows == 0) {
+      return false;
+    }
+
+    database
+        .jdbc()
+        .sql("DELETE FROM cluster_node WHERE cluster_id = :id")
+        .param("id", c.id())
+        .update();
+    database
+        .jdbc()
+        .sql("DELETE FROM cluster_address_map WHERE cluster_id = :id")
+        .param("id", c.id())
+        .update();
+    writeChildren(c.id(), c);
+    return true;
   }
 
   private void writeChildren(long id, Cluster c) {

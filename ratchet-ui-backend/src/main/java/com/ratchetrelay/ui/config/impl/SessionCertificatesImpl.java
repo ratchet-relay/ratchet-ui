@@ -186,13 +186,7 @@ public final class SessionCertificatesImpl implements SessionCertificates {
 
     try {
       UserCertificate enrolled =
-          enrollments
-              .find(userId, clusterId)
-              .orElseThrow(() ->
-                  new RefusedException(
-                      RefusedException.Reason.NO_CERTIFICATE,
-                      "you have not enrolled on cluster " + clusterId,
-                      Map.of("enroll", true)));
+          enrollments.find(userId, clusterId).orElseThrow(() -> notEnrolled(clusterId));
       SessionCertificate made =
           mint(userId, clusterId, enrolled.info().spiffeId(), enrolled.info().notAfter());
 
@@ -283,5 +277,11 @@ public final class SessionCertificatesImpl implements SessionCertificates {
     private Slot(String sessionId) {
       this.sessionId = sessionId;
     }
+  }
+
+  private static RefusedException notEnrolled(long clusterId) {
+    String message = "you have not enrolled on cluster " + clusterId;
+    return new RefusedException(
+        RefusedException.Reason.NO_CERTIFICATE, message, Map.of("enroll", true));
   }
 }

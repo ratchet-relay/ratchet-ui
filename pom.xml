@@ -41,7 +41,7 @@
     <greenmail.version>2.1.16</greenmail.version>
     <!-- Argon2id for the B unlock passphrases (U3a); U5 adds bcpkix for D. -->
     <bouncycastle.version>1.87</bouncycastle.version>
-    <ratchet-sdk.version>0.1.0</ratchet-sdk.version>
+    <ratchet-sdk.version>0.1.1-SNAPSHOT</ratchet-sdk.version>
     <!-- The format (Google, 4-space indents) and the project's own layout checks (ratchet-ui-build). -->
     <google-java-format.version>2.0.0</google-java-format.version>
     <checkstyle.version>14.5.0</checkstyle.version>

@@ -359,27 +359,28 @@ public final class ClusterFixture {
       RunningUi ui, long userId, long clusterId, List<X509Certificate> chain, boolean admin) {
     X509Certificate leaf = chain.get(0);
     Instant now = Instant.now();
-    ui.bean(UserCertRepository.class)
-        .save(
-            UserCertificate.builder(userId, clusterId)
-                .info(
-                    CertificateInfo.builder()
-                        .spiffeId(SpiffeIds.principal(leaf).orElseThrow())
-                        .subject(leaf.getSubjectX500Principal().getName())
-                        .issuer(leaf.getIssuerX500Principal().getName())
-                        .serialNumber(leaf.getSerialNumber().toString(16))
-                        .notBefore(leaf.getNotBefore().toInstant())
-                        .notAfter(leaf.getNotAfter().toInstant())
-                        .fingerprintSha256(CertificateUploadServiceImpl.fingerprint(leaf))
-                        .chainLength(chain.size())
-                        .keyAlgorithm("EC P-256")
-                        .build())
-                .certificate(TestCertificates.pem(chain))
-                .adminAll(admin)
-                .rightsCheckedAt(admin ? now : null)
-                .createdAt(now)
-                .updatedAt(now)
-                .build());
+    CertificateInfo info =
+        CertificateInfo.builder()
+            .spiffeId(SpiffeIds.principal(leaf).orElseThrow())
+            .subject(leaf.getSubjectX500Principal().getName())
+            .issuer(leaf.getIssuerX500Principal().getName())
+            .serialNumber(leaf.getSerialNumber().toString(16))
+            .notBefore(leaf.getNotBefore().toInstant())
+            .notAfter(leaf.getNotAfter().toInstant())
+            .fingerprintSha256(CertificateUploadServiceImpl.fingerprint(leaf))
+            .chainLength(chain.size())
+            .keyAlgorithm("EC P-256")
+            .build();
+    UserCertificate enrolled =
+        UserCertificate.builder(userId, clusterId)
+            .info(info)
+            .certificate(TestCertificates.pem(chain))
+            .adminAll(admin)
+            .rightsCheckedAt(admin ? now : null)
+            .createdAt(now)
+            .updatedAt(now)
+            .build();
+    ui.bean(UserCertRepository.class).save(enrolled);
   }
 
   /**

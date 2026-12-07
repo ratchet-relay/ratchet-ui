@@ -70,15 +70,9 @@ public class ClusterApiTest {
               .json()
               .get("reason")
               .asString());
-      assertEquals(
-          "invalid",
-          ui.post(
-                  "/api/clusters",
-                  clusterBody(
-                      "prod", List.of("no-port"), CA, null, CERT.certificatePem(), CERT.keyPem()))
-              .json()
-              .get("reason")
-              .asString());
+      String noPort =
+          clusterBody("prod", List.of("no-port"), CA, null, CERT.certificatePem(), CERT.keyPem());
+      assertEquals("invalid", ui.post("/api/clusters", noPort).json().get("reason").asString());
       RunningUi.Reply encrypted =
           ui.post(
               "/api/clusters",
@@ -112,7 +106,11 @@ public class ClusterApiTest {
       String audit =
           ui.bean(Database.class)
               .jdbc()
-              .sql("SELECT COALESCE(details, '') || COALESCE(error, '') " + "FROM audit_event")
+              .sql(
+                  """
+                  SELECT COALESCE(details, '') || COALESCE(error, '')
+                  FROM audit_event\
+                  """)
               .query(String.class)
               .list()
               .toString();
@@ -125,18 +123,17 @@ public class ClusterApiTest {
     try (RunningUi ui = RunningUi.start(temp.resolve("data"))) {
       long root = ClusterFixture.setUp(ui);
       Instant now = Instant.now();
-      Cluster prod =
-          ui.bean(ClusterRepository.class)
-              .insert(
-                  Cluster.builder()
-                      .name("prod")
-                      .mode(ClusterMode.UPLOADED)
-                      .nodes(List.of("127.0.0.1:1"))
-                      .serverCa(CA)
-                      .serverIdentity("spiffe://example.org/node/*")
-                      .createdAt(now)
-                      .updatedAt(now)
-                      .build());
+      Cluster draft =
+          Cluster.builder()
+              .name("prod")
+              .mode(ClusterMode.UPLOADED)
+              .nodes(List.of("127.0.0.1:1"))
+              .serverCa(CA)
+              .serverIdentity("spiffe://example.org/node/*")
+              .createdAt(now)
+              .updatedAt(now)
+              .build();
+      Cluster prod = ui.bean(ClusterRepository.class).insert(draft);
       String path = "/api/clusters/" + prod.id();
 
       JsonCheck.reason(404, "not-found", ui.get("/api/clusters/999/me"));
@@ -167,20 +164,21 @@ public class ClusterApiTest {
       String session = ui.browser().cookie("JSESSIONID");
       byte[] dataKey = ui.bean(UnlockedKeys.class).dataKey(session, root).orElseThrow();
       String sealed = ui.bean(PrivateKeySeal.class).seal(root, prod.id(), CERT.key(), dataKey);
+      CertificateInfo info =
+          CertificateInfo.builder()
+              .spiffeId(ANN)
+              .subject("CN=x")
+              .issuer("CN=x")
+              .serialNumber("1")
+              .notBefore(now)
+              .notAfter(now.plusSeconds(3600))
+              .fingerprintSha256("ab".repeat(32))
+              .chainLength(2)
+              .keyAlgorithm("EC P-256")
+              .build();
       UserCertificate stored =
           UserCertificate.builder(root, prod.id())
-              .info(
-                  CertificateInfo.builder()
-                      .spiffeId(ANN)
-                      .subject("CN=x")
-                      .issuer("CN=x")
-                      .serialNumber("1")
-                      .notBefore(now)
-                      .notAfter(now.plusSeconds(3600))
-                      .fingerprintSha256("ab".repeat(32))
-                      .chainLength(2)
-                      .keyAlgorithm("EC P-256")
-                      .build())
+              .info(info)
               .certificate(CERT.certificatePem())
               .privateKey(sealed)
               .adminAll(false)

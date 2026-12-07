@@ -57,21 +57,7 @@ public final class RecoverySettingServiceImpl implements RecoverySettingService 
   @Override
   public void setClearAdminsByDefault(boolean value) {
     database.inTransaction(() -> {
-      SettingValue<Boolean> before = clearAdminsByDefault();
-
-      if (!before.value().equals(Optional.of(value))) {
-        settings.put(CLEAR_ADMINS_DEFAULT, Boolean.toString(value));
-        audit.record(
-            SettingAudits.event(
-                ACTION,
-                TARGET,
-                CLEAR_ADMINS_DEFAULT,
-                before,
-                clearAdminsByDefault(),
-                false,
-                String::valueOf));
-      }
-
+      store(value);
       return null;
     });
   }
@@ -79,27 +65,7 @@ public final class RecoverySettingServiceImpl implements RecoverySettingService 
   @Override
   public void reset() {
     database.inTransaction(() -> {
-      SettingValue<Boolean> before = clearAdminsByDefault();
-
-      if (before.isStored()) {
-        if (before.fallback().isEmpty()) {
-          throw new RefusedException(
-              RefusedException.Reason.STATE,
-              "no default to fall back to: " + PROPERTY + " is not set");
-        }
-
-        settings.remove(CLEAR_ADMINS_DEFAULT);
-        audit.record(
-            SettingAudits.event(
-                ACTION,
-                TARGET,
-                CLEAR_ADMINS_DEFAULT,
-                before,
-                clearAdminsByDefault(),
-                true,
-                String::valueOf));
-      }
-
+      removeStored();
       return null;
     });
   }
@@ -111,5 +77,36 @@ public final class RecoverySettingServiceImpl implements RecoverySettingService 
       default ->
           throw new IllegalStateException("Cannot start: " + PROPERTY + " must be true or false");
     };
+  }
+
+  private void store(boolean value) {
+    SettingValue<Boolean> before = clearAdminsByDefault();
+
+    if (!before.value().equals(Optional.of(value))) {
+      settings.put(CLEAR_ADMINS_DEFAULT, Boolean.toString(value));
+      recordChange(before, false);
+    }
+  }
+
+  private void removeStored() {
+    SettingValue<Boolean> before = clearAdminsByDefault();
+
+    if (before.isStored()) {
+      if (before.fallback().isEmpty()) {
+        throw new RefusedException(
+            RefusedException.Reason.STATE,
+            "no default to fall back to: " + PROPERTY + " is not set");
+      }
+
+      settings.remove(CLEAR_ADMINS_DEFAULT);
+      recordChange(before, true);
+    }
+  }
+
+  private void recordChange(SettingValue<Boolean> before, boolean reset) {
+    SettingValue<Boolean> after = clearAdminsByDefault();
+    audit.record(
+        SettingAudits.event(
+            ACTION, TARGET, CLEAR_ADMINS_DEFAULT, before, after, reset, String::valueOf));
   }
 }

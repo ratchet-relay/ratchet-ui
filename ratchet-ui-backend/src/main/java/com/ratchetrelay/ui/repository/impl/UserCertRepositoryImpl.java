@@ -57,30 +57,35 @@ public final class UserCertRepositoryImpl implements UserCertRepository {
   public boolean save(UserCertificate c) {
     return database.inTransaction(() -> {
       boolean replaced = delete(c.userId(), c.clusterId());
-      database
-          .jdbc()
-          .sql(
-              "INSERT INTO user_cert ("
-                  + COLUMNS
-                  + ") VALUES (:user, :cluster, :spiffe, :certificate, "
-                  + ":fingerprint, :algorithm, :notBefore, :notAfter, :key, :adminAll, :checked, :created, :updated)")
-          .param("user", c.userId())
-          .param("cluster", c.clusterId())
-          .param("spiffe", c.info().spiffeId())
-          .param("certificate", c.certificate())
-          .param("fingerprint", c.info().fingerprintSha256())
-          .param("algorithm", c.info().keyAlgorithm())
-          .param("notBefore", c.info().notBefore().toEpochMilli())
-          .param("notAfter", c.info().notAfter().toEpochMilli())
-          .param("key", c.privateKey().orElse(null), Types.VARCHAR)
-          .param("adminAll", c.adminAll())
-          .param(
-              "checked", c.rightsCheckedAt().map(Instant::toEpochMilli).orElse(null), Types.BIGINT)
-          .param("created", c.createdAt().toEpochMilli())
-          .param("updated", c.updatedAt().toEpochMilli())
-          .update();
+      insert(c);
       return replaced;
     });
+  }
+
+  private void insert(UserCertificate c) {
+    String sql =
+        "INSERT INTO user_cert ("
+            + COLUMNS
+            + ") VALUES (:user, :cluster, :spiffe, :certificate, :fingerprint, :algorithm,"
+            + " :notBefore, :notAfter, :key, :adminAll, :checked, :created, :updated)";
+    Long checked = c.rightsCheckedAt().map(Instant::toEpochMilli).orElse(null);
+    database
+        .jdbc()
+        .sql(sql)
+        .param("user", c.userId())
+        .param("cluster", c.clusterId())
+        .param("spiffe", c.info().spiffeId())
+        .param("certificate", c.certificate())
+        .param("fingerprint", c.info().fingerprintSha256())
+        .param("algorithm", c.info().keyAlgorithm())
+        .param("notBefore", c.info().notBefore().toEpochMilli())
+        .param("notAfter", c.info().notAfter().toEpochMilli())
+        .param("key", c.privateKey().orElse(null), Types.VARCHAR)
+        .param("adminAll", c.adminAll())
+        .param("checked", checked, Types.BIGINT)
+        .param("created", c.createdAt().toEpochMilli())
+        .param("updated", c.updatedAt().toEpochMilli())
+        .update();
   }
 
   @Override
@@ -110,8 +115,9 @@ public final class UserCertRepositoryImpl implements UserCertRepository {
     database
         .jdbc()
         .sql(
-            "SELECT pg_advisory_xact_lock(hashtextextended("
-                + "'user_cert:' || :cluster || ':' || :spiffe, 0))")
+            """
+            SELECT pg_advisory_xact_lock(hashtextextended('user_cert:' || :cluster || ':' || :spiffe, 0))\
+            """)
         .param("cluster", clusterId)
         .param("spiffe", spiffeId)
         .query((rs, row) -> Boolean.TRUE)
@@ -119,8 +125,10 @@ public final class UserCertRepositoryImpl implements UserCertRepository {
     return database
         .jdbc()
         .sql(
-            "SELECT MIN(user_id) FROM user_cert "
-                + "WHERE cluster_id = :cluster AND spiffe_id = :spiffe")
+            """
+            SELECT MIN(user_id) FROM user_cert
+            WHERE cluster_id = :cluster AND spiffe_id = :spiffe\
+            """)
         .param("cluster", clusterId)
         .param("spiffe", spiffeId)
         .query((rs, row) -> {
@@ -135,8 +143,10 @@ public final class UserCertRepositoryImpl implements UserCertRepository {
     database
         .jdbc()
         .sql(
-            "UPDATE user_cert SET admin_all = :adminAll, rights_checked_at = :at "
-                + "WHERE user_id = :user AND cluster_id = :cluster")
+            """
+            UPDATE user_cert SET admin_all = :adminAll, rights_checked_at = :at
+            WHERE user_id = :user AND cluster_id = :cluster\
+            """)
         .param("adminAll", adminAll)
         .param("at", at.toEpochMilli())
         .param("user", userId)
@@ -149,8 +159,10 @@ public final class UserCertRepositoryImpl implements UserCertRepository {
     return database
             .jdbc()
             .sql(
-                "SELECT COUNT(*) FROM user_cert WHERE user_id = :user AND admin_all = :yes "
-                    + "AND rights_checked_at >= :since AND not_after > :now")
+                """
+                SELECT COUNT(*) FROM user_cert
+                WHERE user_id = :user AND admin_all = :yes AND rights_checked_at >= :since AND not_after > :now\
+                """)
             .param("user", userId)
             .param("yes", true)
             .param("since", since.toEpochMilli())
@@ -166,8 +178,10 @@ public final class UserCertRepositoryImpl implements UserCertRepository {
         database
             .jdbc()
             .sql(
-                "SELECT cluster_id FROM user_cert WHERE user_id = :user AND admin_all = :yes "
-                    + "AND rights_checked_at >= :since AND not_after > :now")
+                """
+                SELECT cluster_id FROM user_cert
+                WHERE user_id = :user AND admin_all = :yes AND rights_checked_at >= :since AND not_after > :now\
+                """)
             .param("user", userId)
             .param("yes", true)
             .param("since", since.toEpochMilli())

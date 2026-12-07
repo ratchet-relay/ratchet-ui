@@ -84,13 +84,11 @@ public class SetupStepsFiveToSevenTest {
       assertEquals(
           400,
           ui.put("/api/setup/authentication", "{\"allowedDomains\":[\"*.example.com\"]}").status());
-      JsonNode auth =
-          expect(
-                  200,
-                  ui.put(
-                      "/api/setup/authentication",
-                      "{\"allowedDomains\":[\"Example.com\",\"eu.example.com\"]}"))
-              .json();
+      String domains =
+          """
+          {"allowedDomains": ["Example.com", "eu.example.com"]}
+          """;
+      JsonNode auth = expect(200, ui.put("/api/setup/authentication", domains)).json();
       assertEquals("[\"eu.example.com\",\"example.com\"]", auth.get("allowedDomains").toString());
       assertEquals("admin", auth.get("sources").get("allowedDomains").asString());
       assertFalse(auth.get("localEmailVerification").asBoolean());
@@ -162,13 +160,11 @@ public class SetupStepsFiveToSevenTest {
       ui.setupThroughMasterKey();
       expect(201, ui.post("/api/setup/login-methods", oidc("Corp", SECRET)));
       assertEquals("exists", reason(ui.post("/api/setup/login-methods", oidc("Corp", SECRET))));
-      JsonNode gh =
-          expect(
-                  201,
-                  ui.post(
-                      "/api/setup/login-methods",
-                      "{\"kind\":\"github\",\"clientId\":\"gh-id\",\"clientSecret\":\"gh-secret\"}"))
-              .json();
+      String github =
+          """
+          {"kind": "github", "clientId": "gh-id", "clientSecret": "gh-secret"}
+          """;
+      JsonNode gh = expect(201, ui.post("/api/setup/login-methods", github)).json();
       assertEquals("github", gh.get("slug").asString());
       assertEquals("GitHub", gh.get("name").asString());
       assertEquals(
@@ -191,36 +187,31 @@ public class SetupStepsFiveToSevenTest {
           "invalid",
           reason(ui.post("/api/setup/login-methods", "{\"name\":\"x\"}")),
           "kind needed");
+      String noSecret =
+          """
+          {"kind": "oidc", "name": "x", "issuer": "%s", "clientId": "a"}
+          """
+              .formatted(idp.issuer());
       assertEquals(
-          "invalid",
-          reason(
-              ui.post(
-                  "/api/setup/login-methods",
-                  "{\"kind\":\"oidc\",\"name\":\"x\",\"issuer\":\""
-                      + idp.issuer()
-                      + "\",\"clientId\":\"a\"}")),
-          "secret needed");
-      assertEquals(
-          "invalid",
-          reason(
-              ui.post(
-                  "/api/setup/login-methods",
-                  "{\"kind\":\"oidc\",\"slug\":\"Bad Slug\",\"issuer\":\""
-                      + idp.issuer()
-                      + "\",\"clientId\":\"a\",\"clientSecret\":\"b\"}")));
-      assertEquals(
-          "invalid",
-          reason(
-              ui.post(
-                  "/api/setup/login-methods",
-                  "{\"kind\":\"oidc\",\"slug\":\"local\",\"issuer\":\""
-                      + idp.issuer()
-                      + "\",\"clientId\":\"a\",\"clientSecret\":\"b\"}")));
-      RunningUi.Reply plain =
-          ui.post(
-              "/api/setup/login-methods",
-              "{\"kind\":\"oidc\",\"name\":\"x\",\"issuer\":\"http://login.example.com\",\"clientId\":\"a\","
-                  + "\"clientSecret\":\"b\"}");
+          "invalid", reason(ui.post("/api/setup/login-methods", noSecret)), "secret needed");
+      String badSlug =
+          """
+          {"kind": "oidc", "slug": "Bad Slug", "issuer": "%s", "clientId": "a", "clientSecret": "b"}
+          """
+              .formatted(idp.issuer());
+      assertEquals("invalid", reason(ui.post("/api/setup/login-methods", badSlug)));
+      String localSlug =
+          """
+          {"kind": "oidc", "slug": "local", "issuer": "%s", "clientId": "a", "clientSecret": "b"}
+          """
+              .formatted(idp.issuer());
+      assertEquals("invalid", reason(ui.post("/api/setup/login-methods", localSlug)));
+      String plainHttp =
+          """
+          {"kind": "oidc", "name": "x", "issuer": "http://login.example.com", "clientId": "a",
+           "clientSecret": "b"}
+          """;
+      RunningUi.Reply plain = ui.post("/api/setup/login-methods", plainHttp);
       assertTrue(plain.json().get("detail").asString().contains("https"), plain.body());
       idp.claimIssuer("https://other.example.com");
       RunningUi.Reply lie = ui.post("/api/setup/login-methods", oidc("Liar", SECRET));
@@ -229,13 +220,11 @@ public class SetupStepsFiveToSevenTest {
       idp.claimIssuer(null);
 
       // Update: the secret stays unless given, the slug and kind are fixed.
-      JsonNode changed =
-          expect(
-                  200,
-                  ui.put(
-                      "/api/setup/login-methods/corp",
-                      "{\"name\":\"Corporate\",\"verifiesEmail\":true}"))
-              .json();
+      String rename =
+          """
+          {"name": "Corporate", "verifiesEmail": true}
+          """;
+      JsonNode changed = expect(200, ui.put("/api/setup/login-methods/corp", rename)).json();
       assertEquals("Corporate", changed.get("name").asString());
       assertTrue(changed.get("verifiesEmail").asBoolean());
       assertEquals(SECRET, ui.bean(LoginMethodService.class).clientSecret("corp").orElseThrow());

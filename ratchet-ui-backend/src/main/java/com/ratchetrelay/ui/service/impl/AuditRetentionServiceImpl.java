@@ -75,15 +75,7 @@ public final class AuditRetentionServiceImpl implements AuditRetentionService {
     }
 
     database.inTransaction(() -> {
-      SettingValue<Integer> before = daysSetting();
-
-      if (before.value().orElseThrow() != days) {
-        settings.put(DAYS, Integer.toString(days));
-        audit.record(
-            SettingAudits.event(
-                ACTION, TARGET, DAYS, before, daysSetting(), false, String::valueOf));
-      }
-
+      saveDays(days);
       return null;
     });
   }
@@ -91,15 +83,7 @@ public final class AuditRetentionServiceImpl implements AuditRetentionService {
   @Override
   public void resetDays() {
     database.inTransaction(() -> {
-      SettingValue<Integer> before = daysSetting();
-
-      if (before.isStored()) {
-        settings.remove(DAYS);
-        audit.record(
-            SettingAudits.event(
-                ACTION, TARGET, DAYS, before, daysSetting(), true, String::valueOf));
-      }
-
+      resetStored();
       return null;
     });
   }
@@ -108,20 +92,7 @@ public final class AuditRetentionServiceImpl implements AuditRetentionService {
   public int deleteExpired() {
     int days = days();
     Instant cut = clock.instant().minus(Duration.ofDays(days));
-    return database.inTransaction(() -> {
-      int deleted = audit.deleteBefore(cut);
-
-      if (deleted > 0) {
-        audit.record(
-            AuditEvent.builder("audit.retention", AuditOutcome.OK)
-                .target("audit")
-                .detail("deleted", Integer.toString(deleted))
-                .detail("days", Integer.toString(days))
-                .build());
-      }
-
-      return deleted;
-    });
+    return database.inTransaction(() -> deleteAndRecord(cut, days));
   }
 
   private static boolean allows(int days) {
@@ -143,5 +114,40 @@ public final class AuditRetentionServiceImpl implements AuditRetentionService {
     }
 
     return parsed;
+  }
+
+  private void saveDays(int days) {
+    SettingValue<Integer> before = daysSetting();
+
+    if (before.value().orElseThrow() != days) {
+      settings.put(DAYS, Integer.toString(days));
+      audit.record(
+          SettingAudits.event(ACTION, TARGET, DAYS, before, daysSetting(), false, String::valueOf));
+    }
+  }
+
+  private void resetStored() {
+    SettingValue<Integer> before = daysSetting();
+
+    if (before.isStored()) {
+      settings.remove(DAYS);
+      audit.record(
+          SettingAudits.event(ACTION, TARGET, DAYS, before, daysSetting(), true, String::valueOf));
+    }
+  }
+
+  private int deleteAndRecord(Instant cut, int days) {
+    int deleted = audit.deleteBefore(cut);
+
+    if (deleted > 0) {
+      audit.record(
+          AuditEvent.builder("audit.retention", AuditOutcome.OK)
+              .target("audit")
+              .detail("deleted", Integer.toString(deleted))
+              .detail("days", Integer.toString(days))
+              .build());
+    }
+
+    return deleted;
   }
 }

@@ -74,13 +74,11 @@ public class SettingDefaultsTest {
       assertEquals(0, events(ui, "settings.rights-cache").size());
 
       // An admin's value wins over the property.
-      s =
-          expect(
-                  200,
-                  ui.put(
-                      "/api/admin/settings",
-                      "{\"rightsCacheSeconds\":20,\"auditRetentionDays\":30}"))
-              .json();
+      String adminValues =
+          """
+          {"rightsCacheSeconds": 20, "auditRetentionDays": 30}
+          """;
+      s = expect(200, ui.put("/api/admin/settings", adminValues)).json();
       assertEquals(20, s.get("rightsCacheSeconds").asLong());
       assertEquals("admin", s.get("sources").get("rightsCacheSeconds").asString());
       assertEquals(10, s.get("defaults").get("rightsCacheSeconds").asLong());
@@ -197,13 +195,11 @@ public class SettingDefaultsTest {
       assertEquals("admin", d.get("source").asString());
       assertEquals("[\"example.com\"]", d.get("default").toString());
 
-      s =
-          expect(
-                  200,
-                  ui.put(
-                      "/api/admin/settings",
-                      "{\"reset\":[\"registrationMode\",\"recoveryClearAdminsDefault\"]}"))
-              .json();
+      String reset =
+          """
+          {"reset": ["registrationMode", "recoveryClearAdminsDefault"]}
+          """;
+      s = expect(200, ui.put("/api/admin/settings", reset)).json();
       assertEquals("approval", s.get("registrationMode").asString());
       assertEquals("property", s.get("sources").get("registrationMode").asString());
       assertTrue(s.get("recoveryClearAdminsDefault").asBoolean());

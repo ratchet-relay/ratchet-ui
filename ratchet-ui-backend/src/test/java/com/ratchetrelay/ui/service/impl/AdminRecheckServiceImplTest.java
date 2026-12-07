@@ -14,6 +14,7 @@ import com.ratchetrelay.ui.model.issuer.IssuerState;
 import com.ratchetrelay.ui.repository.IssuerRepository;
 import com.ratchetrelay.ui.service.RightsService;
 import com.ratchetrelay.ui.service.UserCertificateService;
+import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.time.Clock;
 import java.time.Duration;
@@ -81,35 +82,38 @@ public class AdminRecheckServiceImplTest {
         Proxy.newProxyInstance(
             getClass().getClassLoader(),
             new Class<?>[] {IssuerRepository.class},
-            (proxy, method, args) -> {
-              if (!method.getName().equals("find") || args[1] != IssuerState.ACTIVE) {
-                throw new UnsupportedOperationException(method.getName());
-              }
+            (proxy, method, args) -> activeIssuer(method, args));
+  }
 
-              long cluster = (Long) args[0];
+  private static Optional<Issuer> activeIssuer(Method method, Object[] args) {
+    if (!method.getName().equals("find") || args[1] != IssuerState.ACTIVE) {
+      throw new UnsupportedOperationException(method.getName());
+    }
 
-              if (cluster == 7) {
-                return Optional.empty();
-              }
+    long cluster = (Long) args[0];
 
-              Instant end = cluster == 4 ? NOW.plusSeconds(3600) : NOW;
-              return Optional.of(
-                  Issuer.builder()
-                      .id(cluster)
-                      .clusterId(cluster)
-                      .state(IssuerState.ACTIVE)
-                      .keyStore(IssuerKeyStore.DATABASE)
-                      .publicKeySha256("ab".repeat(32))
-                      .csr("csr")
-                      .certificate("cert")
-                      .chain("chain")
-                      .fingerprint("cd".repeat(32))
-                      .notBefore(NOW.minusSeconds(3600))
-                      .notAfter(end)
-                      .createdAt(NOW.minusSeconds(3600))
-                      .activatedAt(NOW.minusSeconds(3600))
-                      .build());
-            });
+    if (cluster == 7) {
+      return Optional.empty();
+    }
+
+    Instant end = cluster == 4 ? NOW.plusSeconds(3600) : NOW;
+    Issuer issuer =
+        Issuer.builder()
+            .id(cluster)
+            .clusterId(cluster)
+            .state(IssuerState.ACTIVE)
+            .keyStore(IssuerKeyStore.DATABASE)
+            .publicKeySha256("ab".repeat(32))
+            .csr("csr")
+            .certificate("cert")
+            .chain("chain")
+            .fingerprint("cd".repeat(32))
+            .notBefore(NOW.minusSeconds(3600))
+            .notAfter(end)
+            .createdAt(NOW.minusSeconds(3600))
+            .activatedAt(NOW.minusSeconds(3600))
+            .build();
+    return Optional.of(issuer);
   }
 
   private UserCertificateService certificates(List<UserCertificate> list) {
@@ -132,26 +136,29 @@ public class AdminRecheckServiceImplTest {
         Proxy.newProxyInstance(
             getClass().getClassLoader(),
             new Class<?>[] {RightsService.class},
-            (proxy, method, args) -> {
-              if (!method.getName().equals("me")) {
-                throw new UnsupportedOperationException(method.getName());
-              }
+            (proxy, method, args) -> rightsAnswer(method, args, bothStarted));
+  }
 
-              long cluster = (Long) args[2];
-              asked.add(cluster);
+  private Rights rightsAnswer(Method method, Object[] args, CountDownLatch bothStarted)
+      throws InterruptedException {
+    if (!method.getName().equals("me")) {
+      throw new UnsupportedOperationException(method.getName());
+    }
 
-              if (cluster == 2) {
-                throw new RefusedException(RefusedException.Reason.CONNECTION_FAILED, "down");
-              }
+    long cluster = (Long) args[2];
+    asked.add(cluster);
 
-              bothStarted.countDown();
+    if (cluster == 2) {
+      throw new RefusedException(RefusedException.Reason.CONNECTION_FAILED, "down");
+    }
 
-              if (cluster == 3) {
-                release.await(10, TimeUnit.SECONDS);
-              }
+    bothStarted.countDown();
 
-              return Rights.unknown(cluster, "spiffe://example.org/u", NOW);
-            });
+    if (cluster == 3) {
+      release.await(10, TimeUnit.SECONDS);
+    }
+
+    return Rights.unknown(cluster, "spiffe://example.org/u", NOW);
   }
 
   private static UserCertificate certificate(long cluster, boolean key, Instant notAfter) {

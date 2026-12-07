@@ -106,17 +106,9 @@ public class EnrollmentIT {
       long b = ClusterFixture.setUpThroughFirstCluster(ui, rrd);
       String bPath = "/api/clusters/" + b;
       expect(201, ui.post(bPath + "/topics", "{\"name\":\"orders.eu\"}"));
-      JsonNode created =
-          expect(
-                  201,
-                  ui.post(
-                      "/api/clusters",
-                      issuedBody(
-                          "issued",
-                          List.of(rrd.address().toString()),
-                          ClusterFixture.read(rrd, "client/server-ca.crt"),
-                          DOMAIN)))
-              .json();
+      String serverCa = ClusterFixture.read(rrd, "client/server-ca.crt");
+      String body = issuedBody("issued", List.of(rrd.address().toString()), serverCa, DOMAIN);
+      JsonNode created = expect(201, ui.post("/api/clusters", body)).json();
       long id = created.get("cluster").get("id").asLong();
       String path = "/api/clusters/" + id;
       sign(ui, id, created.get("issuer").get("waiting"));
@@ -145,15 +137,11 @@ public class EnrollmentIT {
       expect(201, pat.post(path + "/topics/orders.eu/messages", "{\"value\":\"x\"}"));
 
       // A certificate from another client CA: not under this cluster's.
-      reason(
-          400,
-          "untrusted-certificate",
-          TestEnrollments.enroll(
-              pat,
-              id,
-              TestEnrollments.leaf(
-                      TestIssuerChains.clientCa("stranger", Duration.ofDays(10)), PUBLISHER)
-                  .make()));
+      TestEnrollments.Leaf stranger =
+          TestEnrollments.leaf(
+                  TestIssuerChains.clientCa("stranger", Duration.ofDays(10)), PUBLISHER)
+              .make();
+      reason(400, "untrusted-certificate", TestEnrollments.enroll(pat, id, stranger));
       // LocalRrd's own client certificate chains to the server's CA, not to the anchor.
       reason(
           400,

@@ -105,13 +105,8 @@ public class ClusterStepIssuedTest {
           "issuer-key-mismatch",
           b.put(path + "/issuer", chain(TestIssuerChains.pem(other, CLIENT_CA.certificate()))));
 
-      JsonNode taken =
-          expect(
-                  200,
-                  b.put(
-                      path + "/issuer",
-                      chain(TestIssuerChains.pem(intermediate, CLIENT_CA.certificate()))))
-              .json();
+      String signed = chain(TestIssuerChains.pem(intermediate, CLIENT_CA.certificate()));
+      JsonNode taken = expect(200, b.put(path + "/issuer", signed)).json();
       assertTrue(taken.get("active").has("notAfter"), taken.toString());
     }
 

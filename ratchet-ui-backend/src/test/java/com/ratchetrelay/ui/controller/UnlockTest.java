@@ -139,39 +139,27 @@ public class UnlockTest {
 
       AuditService audit = ui.bean(AuditService.class);
       assertEquals(2, audit.find(AuditQuery.builder().action("passkey.register").build()).size());
-      assertEquals(
-          1,
-          audit
-              .find(AuditQuery.builder().action("passphrase.set").outcome(AuditOutcome.OK).build())
-              .size());
-      assertEquals(
-          1,
-          audit
-              .find(
-                  AuditQuery.builder()
-                      .action("passphrase.set")
-                      .outcome(AuditOutcome.FAILED)
-                      .build())
-              .size(),
-          "the password: audited; too short: not");
-      assertEquals(
-          3,
-          audit
-              .find(AuditQuery.builder().action("session.unlock").outcome(AuditOutcome.OK).build())
-              .size());
-      List<AuditEvent> failed =
-          audit.find(
-              AuditQuery.builder().action("session.unlock").outcome(AuditOutcome.FAILED).build());
+      AuditQuery setOk =
+          AuditQuery.builder().action("passphrase.set").outcome(AuditOutcome.OK).build();
+      assertEquals(1, audit.find(setOk).size());
+      AuditQuery setFailed =
+          AuditQuery.builder().action("passphrase.set").outcome(AuditOutcome.FAILED).build();
+      assertEquals(1, audit.find(setFailed).size(), "the password: audited; too short: not");
+      AuditQuery unlockOk =
+          AuditQuery.builder().action("session.unlock").outcome(AuditOutcome.OK).build();
+      assertEquals(3, audit.find(unlockOk).size());
+      AuditQuery unlockFailed =
+          AuditQuery.builder().action("session.unlock").outcome(AuditOutcome.FAILED).build();
+      List<AuditEvent> failed = audit.find(unlockFailed);
       assertEquals(3, failed.size());
-      String rows =
-          String.join(
-              "\n",
-              ui.bean(Database.class)
-                  .jdbc()
-                  .sql(
-                      "SELECT action || ' ' || COALESCE(error, '') || ' ' || COALESCE(details, '') FROM audit_event")
-                  .query(String.class)
-                  .list());
+      String allAudit =
+          """
+          SELECT action || ' ' || COALESCE(error, '') || ' ' || COALESCE(details, '')
+          FROM audit_event
+          """;
+      List<String> audited =
+          ui.bean(Database.class).jdbc().sql(allAudit).query(String.class).list();
+      String rows = String.join("\n", audited);
       assertFalse(rows.contains(RunningUi.PASSPHRASE), "no passphrase in the audit log");
       assertFalse(ui.logText().contains(RunningUi.PASSPHRASE), "no passphrase in the log");
 

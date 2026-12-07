@@ -56,15 +56,12 @@ public class ClusterWriteApiTest {
       FakeCluster fake = fill(ui);
       String path = "/api/clusters/" + id + "/topics";
 
-      JsonNode created =
-          expect(
-                  201,
-                  ui.post(
-                      path,
-                      "{\"name\":\"orders.us\",\"partitions\":2,"
-                          + "\"retentionMs\":-1,\"encryption\":\"on\","
-                          + "\"extensions\":[\"protobuf\"]}"))
-              .json();
+      String topic =
+          """
+          {"name": "orders.us", "partitions": 2, "retentionMs": -1, "encryption": "on",
+           "extensions": ["protobuf"]}
+          """;
+      JsonNode created = expect(201, ui.post(path, topic)).json();
       assertEquals("orders.us", created.get("name").asString());
       assertEquals(2, created.get("partitions").asInt());
       assertEquals(-1, created.get("retentionMs").asLong());
@@ -110,14 +107,11 @@ public class ClusterWriteApiTest {
       assertEquals(rows, auditCount(ui, id), "a dry run is not audited");
 
       calls = fake.calls().size();
-      JsonNode stale =
-          reason(
-              409,
-              "stale-version",
-              ui.patch(
-                  path + "/orders.eu",
-                  "{\"settingsVersion\":2,\"retentionMs\":3600000,"
-                      + "\"confirmReductions\":true}"));
+      String staleEdit =
+          """
+          {"settingsVersion": 2, "retentionMs": 3600000, "confirmReductions": true}
+          """;
+      JsonNode stale = reason(409, "stale-version", ui.patch(path + "/orders.eu", staleEdit));
       assertEquals(3, stale.get("version").asLong(), "the version the backend read");
       assertEquals(calls, fake.calls().size(), "no gateway write, not even a preview");
 
@@ -127,14 +121,11 @@ public class ClusterWriteApiTest {
       assertFalse(fake.calls().contains("alter"), "nothing changed");
       assertEquals(rows, auditCount(ui, id), "the guard is not audited");
 
-      JsonNode altered =
-          expect(
-                  200,
-                  ui.patch(
-                      path + "/orders.eu",
-                      "{\"settingsVersion\":3,\"retentionMs\":3600000,"
-                          + "\"confirmReductions\":true}"))
-              .json();
+      String edit =
+          """
+          {"settingsVersion": 3, "retentionMs": 3600000, "confirmReductions": true}
+          """;
+      JsonNode altered = expect(200, ui.patch(path + "/orders.eu", edit)).json();
       assertFalse(altered.get("dryRun").asBoolean());
       assertEquals(4, altered.get("settingsVersion").asLong());
       assertEquals(
@@ -227,19 +218,14 @@ public class ClusterWriteApiTest {
       expect(200, ui.get(path + "/me"));
 
       String bob = "spiffe://example.org/bob";
-      JsonNode changed =
-          expect(
-                  200,
-                  ui.post(
-                      path + "/acls/changes",
-                      "{\"version\":5,\"grant\":[{\"principal\":\""
-                          + bob
-                          + "\",\"topic\":\"orders.eu.*\",\"actions\":"
-                          + "[\"all\"]}],\"revoke\":[{\"principal\":\""
-                          + bob
-                          + "\",\"topic\":\"orders.eu\",\"actions\":"
-                          + "[\"consume\"]}]}"))
-              .json();
+      String changes =
+          """
+          {"version": 5,
+           "grant": [{"principal": "%1$s", "topic": "orders.eu.*", "actions": ["all"]}],
+           "revoke": [{"principal": "%1$s", "topic": "orders.eu", "actions": ["consume"]}]}
+          """
+              .formatted(bob);
+      JsonNode changed = expect(200, ui.post(path + "/acls/changes", changes)).json();
       assertEquals(6, changed.get("version").asLong());
       AclRuleEntry granted = fake.aclTable().rules().get(3);
       assertEquals("orders.eu.*", granted.topic());
@@ -284,18 +270,14 @@ public class ClusterWriteApiTest {
 
       // A topic admin's denial names the first row out of scope.
       fake.fail("aclChange", new ServerException(ErrorCode.DENIED, 1, MARKER));
-      JsonNode denied =
-          reason(
-              403,
-              "denied",
-              ui.post(
-                  path + "/acls/changes",
-                  "{\"version\":6,\"grant\":[{\"principal\":\""
-                      + bob
-                      + "\",\"topic\":\"orders.eu\",\"actions\":[\"consume\"]},"
-                      + "{\"principal\":\""
-                      + bob
-                      + "\",\"topic\":\"billing\",\"actions\":[\"consume\"]}]}"));
+      String twoGrants =
+          """
+          {"version": 6,
+           "grant": [{"principal": "%1$s", "topic": "orders.eu", "actions": ["consume"]},
+                     {"principal": "%1$s", "topic": "billing", "actions": ["consume"]}]}
+          """
+              .formatted(bob);
+      JsonNode denied = reason(403, "denied", ui.post(path + "/acls/changes", twoGrants));
       assertEquals(1, denied.get("row").asInt());
       assertEquals("grant", denied.get("op").asString());
       assertEquals("billing", denied.get("topic").asString());
@@ -340,12 +322,8 @@ public class ClusterWriteApiTest {
       assertEquals("message.publish", row.get("action"));
       assertTrue(details(row).contains("\"result\":\"PUBLISHED\""));
       assertTrue(details(row).contains("\"message-id\":\"" + messageId + "\""));
-      assertTrue(
-          details(row)
-              .contains(
-                  "\"value-bytes\":\""
-                      + SECRET_VALUE.getBytes(StandardCharsets.UTF_8).length
-                      + "\""));
+      int valueBytes = SECRET_VALUE.getBytes(StandardCharsets.UTF_8).length;
+      assertTrue(details(row).contains("\"value-bytes\":\"" + valueBytes + "\""));
 
       String base64 =
           Base64.getEncoder().encodeToString(SECRET_VALUE.getBytes(StandardCharsets.UTF_8));
@@ -577,8 +555,10 @@ public class ClusterWriteApiTest {
     return ui.bean(Database.class)
         .jdbc()
         .sql(
-            "SELECT action, target, outcome, error, details, principal FROM audit_event"
-                + " WHERE cluster_id = :c ORDER BY id DESC LIMIT 1")
+            """
+            SELECT action, target, outcome, error, details, principal FROM audit_event
+            WHERE cluster_id = :c ORDER BY id DESC LIMIT 1\
+            """)
         .param("c", clusterId)
         .query()
         .singleRow();

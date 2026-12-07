@@ -142,13 +142,9 @@ public class SmtpSettingsTest {
     assertEquals(465, s.port());
     assertEquals("pw", s.password().orElseThrow());
 
-    IllegalStateException bad =
-        assertThrows(
-            IllegalStateException.class,
-            () ->
-                settings(
-                    new MockEnvironment()
-                        .withProperty("ratchet.ui.smtp.host", "smtp.example.com")));
+    MockEnvironment noFrom =
+        new MockEnvironment().withProperty("ratchet.ui.smtp.host", "smtp.example.com");
+    IllegalStateException bad = assertThrows(IllegalStateException.class, () -> settings(noFrom));
     assertTrue(
         bad.getMessage().startsWith("Cannot start: ratchet.ui.smtp: from"), bad.getMessage());
     assertThrows(
@@ -156,15 +152,13 @@ public class SmtpSettingsTest {
         () ->
             settings(new MockEnvironment().withProperty("ratchet.ui.smtp.from", "ui@example.com")),
         "no host");
+    MockEnvironment passwordOnly =
+        new MockEnvironment()
+            .withProperty("ratchet.ui.smtp.host", "h")
+            .withProperty("ratchet.ui.smtp.from", "a@b.c")
+            .withProperty("ratchet.ui.smtp.password", "only-a-password");
     IllegalStateException leaks =
-        assertThrows(
-            IllegalStateException.class,
-            () ->
-                settings(
-                    new MockEnvironment()
-                        .withProperty("ratchet.ui.smtp.host", "h")
-                        .withProperty("ratchet.ui.smtp.from", "a@b.c")
-                        .withProperty("ratchet.ui.smtp.password", "only-a-password")));
+        assertThrows(IllegalStateException.class, () -> settings(passwordOnly));
     assertFalse(leaks.getMessage().contains("only-a-password"));
   }
 

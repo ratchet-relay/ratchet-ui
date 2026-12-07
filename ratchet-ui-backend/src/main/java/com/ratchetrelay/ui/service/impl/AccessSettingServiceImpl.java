@@ -83,20 +83,7 @@ public final class AccessSettingServiceImpl implements AccessSettingService {
     }
 
     database.inTransaction(() -> {
-      for (Map.Entry<AccessSetting, Long> e : changes.entrySet()) {
-        AccessSetting s = e.getKey();
-        SettingValue<Long> before = setting(s);
-
-        if (before.value().orElseThrow().equals(e.getValue())) {
-          continue;
-        }
-
-        settings.put(s.key(), Long.toString(e.getValue()));
-        audit.record(
-            SettingAudits.event(
-                s.auditAction(), "settings", s.key(), before, setting(s), false, String::valueOf));
-      }
-
+      saveChanged(changes);
       return null;
     });
     return current();
@@ -105,19 +92,7 @@ public final class AccessSettingServiceImpl implements AccessSettingService {
   @Override
   public AccessTimes reset(Set<AccessSetting> resets) {
     database.inTransaction(() -> {
-      for (AccessSetting s : resets) {
-        SettingValue<Long> before = setting(s);
-
-        if (!before.isStored()) {
-          continue;
-        }
-
-        settings.remove(s.key());
-        audit.record(
-            SettingAudits.event(
-                s.auditAction(), "settings", s.key(), before, setting(s), true, String::valueOf));
-      }
-
+      resetStored(resets);
       return null;
     });
     return current();
@@ -143,5 +118,36 @@ public final class AccessSettingServiceImpl implements AccessSettingService {
     }
 
     return parsed;
+  }
+
+  private void saveChanged(Map<AccessSetting, Long> changes) {
+    for (Map.Entry<AccessSetting, Long> e : changes.entrySet()) {
+      AccessSetting s = e.getKey();
+      SettingValue<Long> before = setting(s);
+
+      if (before.value().orElseThrow().equals(e.getValue())) {
+        continue;
+      }
+
+      settings.put(s.key(), Long.toString(e.getValue()));
+      audit.record(
+          SettingAudits.event(
+              s.auditAction(), "settings", s.key(), before, setting(s), false, String::valueOf));
+    }
+  }
+
+  private void resetStored(Set<AccessSetting> resets) {
+    for (AccessSetting s : resets) {
+      SettingValue<Long> before = setting(s);
+
+      if (!before.isStored()) {
+        continue;
+      }
+
+      settings.remove(s.key());
+      audit.record(
+          SettingAudits.event(
+              s.auditAction(), "settings", s.key(), before, setting(s), true, String::valueOf));
+    }
   }
 }

@@ -31,22 +31,35 @@ public final class EmailTokenRepositoryImpl implements EmailTokenRepository {
       String email,
       Instant at,
       Instant expiresAt) {
+    String sql =
+        """
+        INSERT INTO email_token (user_id, purpose, token_hash, email, created_at, expires_at)
+        VALUES (:user, :purpose, :hash, :email, :at, :expires)\
+        """;
     database.inTransaction(() -> {
       deleteAll(userId, purpose);
-      database
-          .jdbc()
-          .sql(
-              "INSERT INTO email_token (user_id, purpose, token_hash, email, created_at, expires_at) "
-                  + "VALUES (:user, :purpose, :hash, :email, :at, :expires)")
-          .param("user", userId)
-          .param("purpose", purpose.id())
-          .param("hash", tokenHash)
-          .param("email", email)
-          .param("at", at.toEpochMilli())
-          .param("expires", expiresAt.toEpochMilli())
-          .update();
-      return null;
+      return insert(sql, userId, purpose, tokenHash, email, at, expiresAt);
     });
+  }
+
+  private int insert(
+      String sql,
+      long userId,
+      EmailTokenPurpose purpose,
+      String tokenHash,
+      String email,
+      Instant at,
+      Instant expiresAt) {
+    return database
+        .jdbc()
+        .sql(sql)
+        .param("user", userId)
+        .param("purpose", purpose.id())
+        .param("hash", tokenHash)
+        .param("email", email)
+        .param("at", at.toEpochMilli())
+        .param("expires", expiresAt.toEpochMilli())
+        .update();
   }
 
   @Override

@@ -309,15 +309,9 @@ public final class TestIssuerChains {
         }
 
         if (domain != null) {
-          b.addExtension(
-              Extension.nameConstraints,
-              true,
-              new NameConstraints(
-                  new GeneralSubtree[] {
-                    new GeneralSubtree(
-                        new GeneralName(GeneralName.uniformResourceIdentifier, domain))
-                  },
-                  null));
+          GeneralName uri = new GeneralName(GeneralName.uniformResourceIdentifier, domain);
+          GeneralSubtree[] permitted = {new GeneralSubtree(uri)};
+          b.addExtension(Extension.nameConstraints, true, new NameConstraints(permitted, null));
         }
       } catch (IOException e) {
         throw new UncheckedIOException(e);

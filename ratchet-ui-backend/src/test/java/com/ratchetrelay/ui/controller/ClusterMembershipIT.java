@@ -90,12 +90,9 @@ public class ClusterMembershipIT {
       }
 
       int target = to;
+      String move = "{\"to\":" + target + "}";
       JsonNode moved =
-          expect(
-                  200,
-                  retrying(
-                      () -> ui.post(path + "/groups/cluster/leader", "{\"to\":" + target + "}")))
-              .json();
+          expect(200, retrying(() -> ui.post(path + "/groups/cluster/leader", move))).json();
       assertEquals(target, moved.get("leader").asInt());
       assertEquals(target, clusterGroup(ui, path).get("leader").asInt());
       assertTrue(
@@ -210,8 +207,10 @@ public class ClusterMembershipIT {
     return ui.bean(Database.class)
         .jdbc()
         .sql(
-            "SELECT action || ' ' || outcome FROM audit_event WHERE cluster_id = :c"
-                + " ORDER BY id")
+            """
+            SELECT action || ' ' || outcome FROM audit_event WHERE cluster_id = :c
+            ORDER BY id\
+            """)
         .param("c", clusterId)
         .query(String.class)
         .list();

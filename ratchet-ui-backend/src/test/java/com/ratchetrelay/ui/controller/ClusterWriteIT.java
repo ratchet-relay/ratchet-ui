@@ -65,13 +65,11 @@ public class ClusterWriteIT {
       long id = ClusterFixture.setUpThroughFirstCluster(ui, rrd);
       String path = "/api/clusters/" + id + "/topics";
 
-      JsonNode created =
-          expect(
-                  201,
-                  ui.post(
-                      path,
-                      "{\"name\":\"orders.eu\",\"retentionMs\":604800000," + "\"partitions\":1}"))
-              .json();
+      String topic =
+          """
+          {"name": "orders.eu", "retentionMs": 604800000, "partitions": 1}
+          """;
+      JsonNode created = expect(201, ui.post(path, topic)).json();
       assertEquals("orders.eu", created.get("name").asString());
       assertEquals(604800000, created.get("retentionMs").asLong());
       assertTrue(created.get("can").get("admin").asBoolean());
@@ -98,16 +96,12 @@ public class ClusterWriteIT {
           version,
           expect(200, ui.get(path + "/orders.eu")).json().get("settingsVersion").asLong(),
           "the guard changes nothing");
-      JsonNode altered =
-          expect(
-                  200,
-                  ui.patch(
-                      path + "/orders.eu",
-                      "{\"settingsVersion\":"
-                          + version
-                          + ",\"retentionMs\":3600000,"
-                          + "\"confirmReductions\":true}"))
-              .json();
+      String edit =
+          """
+          {"settingsVersion": %d, "retentionMs": 3600000, "confirmReductions": true}
+          """
+              .formatted(version);
+      JsonNode altered = expect(200, ui.patch(path + "/orders.eu", edit)).json();
       assertFalse(altered.get("dryRun").asBoolean());
 
       JsonNode now = expect(200, ui.get(path + "/orders.eu")).json();
@@ -258,15 +252,9 @@ public class ClusterWriteIT {
       String svc = "spiffe://example.org/svc/billing";
 
       long version = expect(200, ui.get(path + "/acls")).json().get("version").asLong();
+      String grant = change(version, PEER, "orders.*", "admin", "consume");
       long after =
-          expect(
-                  200,
-                  ui.post(
-                      path + "/acls/changes",
-                      change(version, PEER, "orders.*", "admin", "consume")))
-              .json()
-              .get("version")
-              .asLong();
+          expect(200, ui.post(path + "/acls/changes", grant)).json().get("version").asLong();
       assertTrue(after > version);
       assertEquals(
           "stale-version",
@@ -280,26 +268,17 @@ public class ClusterWriteIT {
       JsonNode own = expect(200, peer.get(path + "/acls")).json();
       assertEquals("scoped", own.get("view").asString());
       long peerVersion = own.get("version").asLong();
+      String ownGrant = change(peerVersion, svc, "orders.eu.*", "consume");
       long scoped =
-          expect(
-                  200,
-                  peer.post(
-                      path + "/acls/changes", change(peerVersion, svc, "orders.eu.*", "consume")))
-              .json()
-              .get("version")
-              .asLong();
-      JsonNode out =
-          peer.post(
-                  path + "/acls/changes",
-                  "{\"version\":"
-                      + scoped
-                      + ",\"grant\":[{\"principal\":\""
-                      + svc
-                      + "\",\"topic\":\"orders.us\",\"actions\":[\"consume\"]},"
-                      + "{\"principal\":\""
-                      + svc
-                      + "\",\"topic\":\"billing\",\"actions\":[\"consume\"]}]}")
-              .json();
+          expect(200, peer.post(path + "/acls/changes", ownGrant)).json().get("version").asLong();
+      String twoGrants =
+          """
+          {"version": %2$d,
+           "grant": [{"principal": "%1$s", "topic": "orders.us", "actions": ["consume"]},
+                     {"principal": "%1$s", "topic": "billing", "actions": ["consume"]}]}
+          """
+              .formatted(svc, scoped);
+      JsonNode out = peer.post(path + "/acls/changes", twoGrants).json();
       assertEquals("denied", out.get("reason").asString(), out.toString());
       assertEquals(1, out.get("row").asInt(), "the billing row");
       assertEquals("billing", out.get("topic").asString());
@@ -380,8 +359,10 @@ public class ClusterWriteIT {
     return ui.bean(Database.class)
         .jdbc()
         .sql(
-            "SELECT action || ' ' || outcome FROM audit_event WHERE cluster_id = :c"
-                + " ORDER BY id")
+            """
+            SELECT action || ' ' || outcome FROM audit_event WHERE cluster_id = :c
+            ORDER BY id\
+            """)
         .param("c", clusterId)
         .query(String.class)
         .list();

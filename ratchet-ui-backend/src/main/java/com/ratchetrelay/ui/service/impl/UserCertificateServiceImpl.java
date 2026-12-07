@@ -185,20 +185,7 @@ public final class UserCertificateServiceImpl implements UserCertificateService 
               .createdAt(now)
               .updatedAt(now)
               .build();
-      return database.inTransaction(() -> {
-        requireFree(userId, clusterId, certificate.spiffeId());
-        boolean replaced = certificates.save(c);
-        audit.record(
-            details(
-                    AuditEvent.builder(replaced ? REPLACE : UPLOAD, AuditOutcome.OK),
-                    userId,
-                    clusterId,
-                    certificate.info())
-                .detail("admin-all", Boolean.toString(rights.admin()))
-                .detail("rights-known", Boolean.toString(rights.rightsKnown()))
-                .build());
-        return new StoredUpload(c, rights.forCluster(clusterId), replaced);
-      });
+      return database.inTransaction(() -> save(c, rights));
     } finally {
       KeyWrap.wipe(dataKey);
     }
@@ -211,12 +198,7 @@ public final class UserCertificateServiceImpl implements UserCertificateService 
     Cluster cluster;
 
     try {
-      cluster =
-          clusters
-              .find(clusterId)
-              .orElseThrow(() ->
-                  new RefusedException(
-                      RefusedException.Reason.NOT_FOUND, "no cluster " + clusterId));
+      cluster = clusters.find(clusterId).orElseThrow(() -> noCluster(clusterId));
 
       if (cluster.mode() != ClusterMode.UPLOADED) {
         throw new RefusedException(
@@ -291,21 +273,15 @@ public final class UserCertificateServiceImpl implements UserCertificateService 
   @Override
   public void delete(long userId, long clusterId) {
     UserCertificate old =
-        certificates
-            .find(userId, clusterId)
-            .orElseThrow(() ->
-                new RefusedException(
-                    RefusedException.Reason.NOT_FOUND,
-                    "you have no certificate for cluster " + clusterId));
+        certificates.find(userId, clusterId).orElseThrow(() -> noCertificate(clusterId));
+    AuditEvent deleted =
+        details(AuditEvent.builder(DELETE, AuditOutcome.OK), userId, clusterId, old.info()).build();
     database.inTransaction(() -> {
       if (!certificates.delete(userId, clusterId)) {
-        throw new RefusedException(
-            RefusedException.Reason.NOT_FOUND, "you have no certificate for cluster " + clusterId);
+        throw noCertificate(clusterId);
       }
 
-      audit.record(
-          details(AuditEvent.builder(DELETE, AuditOutcome.OK), userId, clusterId, old.info())
-              .build());
+      audit.record(deleted);
       return null;
     });
     events.publishEvent(new CertificateChangedEvent(userId, clusterId));
@@ -370,5 +346,29 @@ public final class UserCertificateServiceImpl implements UserCertificateService 
         .detail("spiffe-id", info.spiffeId())
         .detail("fingerprint", info.fingerprintSha256())
         .detail("not-after", info.notAfter().toString());
+  }
+
+  /** Stores an uploaded certificate, unless another user holds its SPIFFE ID: one transaction. */
+  private StoredUpload save(UserCertificate c, Rights rights) {
+    long userId = c.userId();
+    long clusterId = c.clusterId();
+    requireFree(userId, clusterId, c.info().spiffeId());
+    boolean replaced = certificates.save(c);
+    AuditEvent.Builder event = AuditEvent.builder(replaced ? REPLACE : UPLOAD, AuditOutcome.OK);
+    audit.record(
+        details(event, userId, clusterId, c.info())
+            .detail("admin-all", Boolean.toString(rights.admin()))
+            .detail("rights-known", Boolean.toString(rights.rightsKnown()))
+            .build());
+    return new StoredUpload(c, rights.forCluster(clusterId), replaced);
+  }
+
+  private static RefusedException noCluster(long clusterId) {
+    return new RefusedException(RefusedException.Reason.NOT_FOUND, "no cluster " + clusterId);
+  }
+
+  private static RefusedException noCertificate(long clusterId) {
+    return new RefusedException(
+        RefusedException.Reason.NOT_FOUND, "you have no certificate for cluster " + clusterId);
   }
 }

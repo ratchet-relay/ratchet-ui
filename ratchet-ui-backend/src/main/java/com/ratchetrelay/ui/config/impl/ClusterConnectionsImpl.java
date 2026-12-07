@@ -48,21 +48,18 @@ public final class ClusterConnectionsImpl implements ClusterConnections {
 
     try {
       return pool.use(
-          sessionId,
-          userId,
-          clusterId,
-          () -> {
-            Cluster cluster =
-                clusters
-                    .find(clusterId)
-                    .orElseThrow(() ->
-                        new RefusedException(
-                            RefusedException.Reason.NOT_FOUND, "no cluster " + clusterId));
-            return factory.connect(cluster, credentials.keyManager(userId, sessionId, cluster));
-          },
-          work);
+          sessionId, userId, clusterId, () -> connect(userId, sessionId, clusterId), work);
     } catch (RatchetException e) {
       throw ConnectErrors.map(e, clusterId, userId);
     }
+  }
+
+  private RatchetClient connect(long userId, String sessionId, long clusterId) {
+    Cluster cluster = clusters.find(clusterId).orElseThrow(() -> noCluster(clusterId));
+    return factory.connect(cluster, credentials.keyManager(userId, sessionId, cluster));
+  }
+
+  private static RefusedException noCluster(long clusterId) {
+    return new RefusedException(RefusedException.Reason.NOT_FOUND, "no cluster " + clusterId);
   }
 }

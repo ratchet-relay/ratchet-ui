@@ -189,19 +189,8 @@ public final class SignInServiceImpl implements SignInService {
     Registration rules = registration.current();
 
     try {
-      return locked(() ->
-          database.inTransaction(() -> {
-            if (users.findCredential(name).isPresent()) {
-              throw taken();
-            }
-
-            UserState state = newUserState(mode, rules);
-            Instant now = clock.instant();
-            AppUser user = users.create(shown, null, false, state, now);
-            users.addCredential(user.id(), name, hash, now);
-            registered(user, LOCAL, mode);
-            return signedIn(user, LOCAL, now, false);
-          }));
+      return locked(
+          () -> database.inTransaction(() -> createLocal(name, shown, hash, mode, rules)));
     } catch (DuplicateKeyException e) {
       throw taken();
     } catch (SignInRefusedException e) {
@@ -393,29 +382,24 @@ public final class SignInServiceImpl implements SignInService {
     }
 
     String hash = encoder.encode(newPassword);
+    AuditEvent changed =
+        AuditEvent.builder(PASSWORD_CHANGE, AuditOutcome.OK)
+            .userId(userId)
+            .target(Long.toString(userId))
+            .client(client)
+            .detail("was-set-by-admin", credential.mustChange() ? "true" : null)
+            .build();
     database.inTransaction(() -> {
       users.setPassword(userId, hash, false, clock.instant());
       users.bumpSessionVersion(userId);
-      audit.record(
-          AuditEvent.builder(PASSWORD_CHANGE, AuditOutcome.OK)
-              .userId(userId)
-              .target(Long.toString(userId))
-              .client(client)
-              .detail("was-set-by-admin", credential.mustChange() ? "true" : null)
-              .build());
+      audit.record(changed);
       return null;
     });
   }
 
   @Override
   public AppUser passkey(long userId, long passkeyId, String client) {
-    AppUser user =
-        users
-            .find(userId)
-            .orElseThrow(() ->
-                new SignInRefusedException(
-                    SignInRefusedException.Reason.WRONG_CREDENTIALS,
-                    "the passkey was not accepted"));
+    AppUser user = users.find(userId).orElseThrow(() -> passkeyNotAccepted());
 
     if (user.state() == UserState.DISABLED) {
       audit.record(
@@ -431,19 +415,39 @@ public final class SignInServiceImpl implements SignInService {
     }
 
     refusedUnlessFirstAccount(user, "passkey", client);
+    AuditEvent signedIn =
+        AuditEvent.builder(SIGN_IN, AuditOutcome.OK)
+            .userId(user.id())
+            .target("passkey")
+            .client(client)
+            .detail("passkey", Long.toString(passkeyId))
+            .detail("state", user.state() == UserState.ACTIVE ? null : user.state().id())
+            .build();
     return database.inTransaction(() -> {
-      Instant now = clock.instant();
-      users.signedIn(user.id(), now);
-      audit.record(
-          AuditEvent.builder(SIGN_IN, AuditOutcome.OK)
-              .userId(user.id())
-              .target("passkey")
-              .client(client)
-              .detail("passkey", Long.toString(passkeyId))
-              .detail("state", user.state() == UserState.ACTIVE ? null : user.state().id())
-              .build());
+      users.signedIn(user.id(), clock.instant());
+      audit.record(signedIn);
       return users.find(user.id()).orElseThrow();
     });
+  }
+
+  /** Creates a local account and signs it in: in the registration's transaction. */
+  private AppUser createLocal(
+      String name, String shown, String hash, SignInMode mode, Registration rules) {
+    if (users.findCredential(name).isPresent()) {
+      throw taken();
+    }
+
+    UserState state = newUserState(mode, rules);
+    Instant now = clock.instant();
+    AppUser user = users.create(shown, null, false, state, now);
+    users.addCredential(user.id(), name, hash, now);
+    registered(user, LOCAL, mode);
+    return signedIn(user, LOCAL, now, false);
+  }
+
+  private static SignInRefusedException passkeyNotAccepted() {
+    return new SignInRefusedException(
+        SignInRefusedException.Reason.WRONG_CREDENTIALS, "the passkey was not accepted");
   }
 
   private AppUser signedIn(AppUser user, String method, Instant now, boolean emailTaken) {

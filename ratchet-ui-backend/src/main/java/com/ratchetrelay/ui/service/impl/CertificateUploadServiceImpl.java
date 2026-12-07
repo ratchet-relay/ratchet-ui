@@ -111,13 +111,7 @@ public final class CertificateUploadServiceImpl implements CertificateUploadServ
     X509Certificate leaf = chain.get(0);
     String algorithm = keyAlgorithm(leaf.getPublicKey());
     checkPair(key, leaf.getPublicKey());
-    String spiffeId =
-        SpiffeIds.principal(leaf)
-            .orElseThrow(() ->
-                new RefusedException(
-                    RefusedException.Reason.NO_SPIFFE_ID,
-                    "the certificate has no SPIFFE ID the server takes as a principal: "
-                        + "a URI name spiffe://<domain>/<path>, printable, at most 2048 bytes, not under /node/"));
+    String spiffeId = SpiffeIds.principal(leaf).orElseThrow(() -> noSpiffeId());
     checkDates(leaf);
     checkClientAuth(leaf);
     CertificateInfo info =
@@ -376,5 +370,12 @@ public final class CertificateUploadServiceImpl implements CertificateUploadServ
 
   private static RefusedException invalid(String message) {
     return new RefusedException(RefusedException.Reason.CERTIFICATE_INVALID, message);
+  }
+
+  private static RefusedException noSpiffeId() {
+    return new RefusedException(
+        RefusedException.Reason.NO_SPIFFE_ID,
+        "the certificate has no SPIFFE ID the server takes as a principal: a URI name"
+            + " spiffe://<domain>/<path>, printable, at most 2048 bytes, not under /node/");
   }
 }

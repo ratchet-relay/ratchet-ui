@@ -46,24 +46,7 @@ public final class ClientPoolImpl implements ClientPool {
     Key key = new Key(sessionId, clusterId);
     List<Entry> replaced = new ArrayList<>(1);
     Entry[] built = new Entry[1];
-    Entry entry =
-        entries.compute(
-            key,
-            (k, old) -> {
-              if (old != null && old.userId == userId) {
-                old.inUse++;
-                return old;
-              }
-
-              if (old != null) {
-                replaced.add(old);
-              }
-
-              Entry fresh = new Entry(userId, clock.instant());
-              fresh.inUse = 1;
-              built[0] = fresh;
-              return fresh;
-            });
+    Entry entry = entries.compute(key, (k, old) -> reuseOrReplace(old, userId, replaced, built));
 
     for (Entry old : replaced) {
       old.close();
@@ -257,5 +240,28 @@ public final class ClientPoolImpl implements ClientPool {
         }
       });
     }
+  }
+
+  /**
+   * @param old the entry for the key, or null
+   * @param userId the user who calls
+   * @param replaced takes the old entry if it is another user's
+   * @param built takes the new entry if one is made
+   * @return the old entry, in use once more, if it is the user's; else a new entry
+   */
+  private Entry reuseOrReplace(Entry old, long userId, List<Entry> replaced, Entry[] built) {
+    if (old != null && old.userId == userId) {
+      old.inUse++;
+      return old;
+    }
+
+    if (old != null) {
+      replaced.add(old);
+    }
+
+    Entry fresh = new Entry(userId, clock.instant());
+    fresh.inUse = 1;
+    built[0] = fresh;
+    return fresh;
   }
 }

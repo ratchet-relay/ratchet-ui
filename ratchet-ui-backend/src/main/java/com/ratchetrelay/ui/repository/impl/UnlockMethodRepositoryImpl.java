@@ -72,10 +72,14 @@ public final class UnlockMethodRepositoryImpl implements UnlockMethodRepository 
         database
             .jdbc()
             .sql(
-                "INSERT INTO passkey (user_id, credential_id, public_key, sign_count, uv_initialized, backup_eligible, "
-                    + "backup_state, transports, attestation_object, client_data, label, state, wrapped_key, created_at, "
-                    + "last_used_at) VALUES (:user, :credential, :publicKey, :signCount, :uv, :be, :bs, :transports, "
-                    + ":attestation, :clientData, :label, :state, :wrapped, :created, :lastUsed) RETURNING id")
+                """
+                INSERT INTO passkey (user_id, credential_id, public_key, sign_count, uv_initialized,
+                    backup_eligible, backup_state, transports, attestation_object, client_data, label, state,
+                    wrapped_key, created_at, last_used_at)
+                VALUES (:user, :credential, :publicKey, :signCount, :uv, :be, :bs, :transports, :attestation,
+                    :clientData, :label, :state, :wrapped, :created, :lastUsed)
+                RETURNING id\
+                """)
             .param("user", p.userId())
             .param("credential", p.credentialId())
             .param("publicKey", p.publicKey())
@@ -189,28 +193,27 @@ public final class UnlockMethodRepositoryImpl implements UnlockMethodRepository 
   @Override
   public void savePassphrase(UnlockPassphrase p) {
     database.inTransaction(() -> {
-      database
-          .jdbc()
-          .sql("DELETE FROM unlock_passphrase WHERE user_id = :user")
-          .param("user", p.userId())
-          .update();
-      database
-          .jdbc()
-          .sql(
-              "INSERT INTO unlock_passphrase ("
-                  + PASSPHRASE_COLUMNS
-                  + ") VALUES (:user, :kdf, :params, :salt, "
-                  + ":wrapped, :created, :updated)")
-          .param("user", p.userId())
-          .param("kdf", KdfParameters.ARGON2ID)
-          .param("params", p.parameters().format())
-          .param("salt", p.salt())
-          .param("wrapped", p.wrappedKey())
-          .param("created", p.createdAt().toEpochMilli())
-          .param("updated", p.updatedAt().toEpochMilli())
-          .update();
-      return null;
+      deletePassphrase(p.userId());
+      return insertPassphrase(p);
     });
+  }
+
+  private int insertPassphrase(UnlockPassphrase p) {
+    String sql =
+        "INSERT INTO unlock_passphrase ("
+            + PASSPHRASE_COLUMNS
+            + ") VALUES (:user, :kdf, :params, :salt, :wrapped, :created, :updated)";
+    return database
+        .jdbc()
+        .sql(sql)
+        .param("user", p.userId())
+        .param("kdf", KdfParameters.ARGON2ID)
+        .param("params", p.parameters().format())
+        .param("salt", p.salt())
+        .param("wrapped", p.wrappedKey())
+        .param("created", p.createdAt().toEpochMilli())
+        .param("updated", p.updatedAt().toEpochMilli())
+        .update();
   }
 
   @Override
@@ -228,9 +231,13 @@ public final class UnlockMethodRepositoryImpl implements UnlockMethodRepository 
     return database
             .jdbc()
             .sql(
-                "SELECT COUNT(*) FROM app_user u WHERE u.id = :user AND (EXISTS (SELECT 1 FROM unlock_passphrase p "
-                    + "WHERE p.user_id = u.id) OR EXISTS (SELECT 1 FROM passkey k WHERE k.user_id = u.id "
-                    + "AND k.state = :ready AND k.wrapped_key IS NOT NULL))")
+                """
+                SELECT COUNT(*) FROM app_user u
+                WHERE u.id = :user
+                    AND (EXISTS (SELECT 1 FROM unlock_passphrase p WHERE p.user_id = u.id)
+                        OR EXISTS (SELECT 1 FROM passkey k WHERE k.user_id = u.id
+                            AND k.state = :ready AND k.wrapped_key IS NOT NULL))\
+                """)
             .param("user", userId)
             .param("ready", PasskeyState.READY.id())
             .query(Long.class)
@@ -243,9 +250,12 @@ public final class UnlockMethodRepositoryImpl implements UnlockMethodRepository 
     return database
             .jdbc()
             .sql(
-                "SELECT COUNT(*) FROM app_user u WHERE EXISTS (SELECT 1 FROM unlock_passphrase p "
-                    + "WHERE p.user_id = u.id) OR EXISTS (SELECT 1 FROM passkey k WHERE k.user_id = u.id "
-                    + "AND k.state = :ready AND k.wrapped_key IS NOT NULL)")
+                """
+                SELECT COUNT(*) FROM app_user u
+                WHERE EXISTS (SELECT 1 FROM unlock_passphrase p WHERE p.user_id = u.id)
+                    OR EXISTS (SELECT 1 FROM passkey k WHERE k.user_id = u.id
+                        AND k.state = :ready AND k.wrapped_key IS NOT NULL)\
+                """)
             .param("ready", PasskeyState.READY.id())
             .query(Long.class)
             .single()

@@ -139,14 +139,7 @@ public final class ClusterServiceImpl implements ClusterService {
     ClusterDefinition d = ClusterChecks.check(definition);
     // The trust domain goes in the CSR's command (--domain), so the intermediate is
     // constrained to it.
-    String identity =
-        ClusterChecks.identity(d)
-            .orElseThrow(() ->
-                new RefusedException(
-                    RefusedException.Reason.INVALID,
-                    "mode issued: give trustDomain (or serverIdentity),"
-                        + " so the intermediate is signed for that"
-                        + " trust domain only"));
+    String identity = ClusterChecks.identity(d).orElseThrow(() -> noTrustDomain());
 
     if (clusters.nameTaken(d.name(), null)) {
       throw new RefusedException(
@@ -252,17 +245,8 @@ public final class ClusterServiceImpl implements ClusterService {
 
     try {
       created =
-          database.inTransaction(() -> {
-            Cluster saved = clusters.insert(draft);
-            StoredUpload stored =
-                certificates.store(userId, sessionId, saved.id(), certificate, proof);
-            audit.record(
-                describe(AuditEvent.builder(CREATE, AuditOutcome.OK), userId, saved)
-                    .principal(certificate.spiffeId())
-                    .build());
-            alsoInTransaction.accept(saved);
-            return new ClusterCreated(saved, stored);
-          });
+          database.inTransaction(() ->
+              insertAndStore(userId, sessionId, draft, certificate, proof, alsoInTransaction));
     } catch (RuntimeException | Error e) {
       connection.close();
       throw e;
@@ -313,14 +297,7 @@ public final class ClusterServiceImpl implements ClusterService {
     }
 
     database.inTransaction(() -> {
-      if (!clusters.update(changed)) {
-        throw notFound(id);
-      }
-
-      audit.record(
-          describe(AuditEvent.builder(UPDATE, AuditOutcome.OK), userId, changed)
-              .principal(proof.principal())
-              .build());
+      updateAndRecord(userId, changed, proof);
       return null;
     });
     events.publishEvent(new ClusterChangedEvent(id, false));
@@ -339,20 +316,7 @@ public final class ClusterServiceImpl implements ClusterService {
       principal = requireAdmin(userId, sessionId, current, DELETE).principal();
     }
 
-    database.inTransaction(() -> {
-      int count = certificateRows.countForCluster(id);
-
-      if (!clusters.delete(id)) {
-        throw notFound(id);
-      }
-
-      audit.record(
-          describe(AuditEvent.builder(DELETE, AuditOutcome.OK), userId, current)
-              .principal(principal)
-              .detail("certificates-removed", Integer.toString(count))
-              .build());
-      return count;
-    });
+    database.inTransaction(() -> deleteAndRecord(userId, id, current, principal));
     events.publishEvent(new ClusterChangedEvent(id, true));
   }
 
@@ -462,5 +426,55 @@ public final class ClusterServiceImpl implements ClusterService {
 
   private static RefusedException notFound(long id) {
     return new RefusedException(RefusedException.Reason.NOT_FOUND, "no cluster " + id);
+  }
+
+  private ClusterCreated insertAndStore(
+      long userId,
+      String sessionId,
+      Cluster draft,
+      UploadedCertificate certificate,
+      Rights proof,
+      Consumer<Cluster> alsoInTransaction) {
+    Cluster saved = clusters.insert(draft);
+    StoredUpload stored = certificates.store(userId, sessionId, saved.id(), certificate, proof);
+    audit.record(
+        describe(AuditEvent.builder(CREATE, AuditOutcome.OK), userId, saved)
+            .principal(certificate.spiffeId())
+            .build());
+    alsoInTransaction.accept(saved);
+    return new ClusterCreated(saved, stored);
+  }
+
+  private void updateAndRecord(long userId, Cluster changed, Rights proof) {
+    if (!clusters.update(changed)) {
+      throw notFound(changed.id());
+    }
+
+    audit.record(
+        describe(AuditEvent.builder(UPDATE, AuditOutcome.OK), userId, changed)
+            .principal(proof.principal())
+            .build());
+  }
+
+  private int deleteAndRecord(long userId, long id, Cluster current, String principal) {
+    int count = certificateRows.countForCluster(id);
+
+    if (!clusters.delete(id)) {
+      throw notFound(id);
+    }
+
+    audit.record(
+        describe(AuditEvent.builder(DELETE, AuditOutcome.OK), userId, current)
+            .principal(principal)
+            .detail("certificates-removed", Integer.toString(count))
+            .build());
+    return count;
+  }
+
+  private static RefusedException noTrustDomain() {
+    return new RefusedException(
+        RefusedException.Reason.INVALID,
+        "mode issued: give trustDomain (or serverIdentity), so the intermediate is signed for that"
+            + " trust domain only");
   }
 }

@@ -116,21 +116,7 @@ public final class IssuerServiceImpl implements IssuerService {
             .createdBy(userId)
             .createdAt(clock.instant())
             .build();
-    return database.inTransaction(() -> {
-      Issuer saved = issuers.insert(draft);
-      issuers.storeKey(saved.id(), seal.seal(cluster.id(), saved.id(), key));
-      audit.record(
-          AuditEvent.builder(KEY_MADE, AuditOutcome.OK)
-              .userId(userId)
-              .target(Long.toString(cluster.id()))
-              .clusterId(cluster.id())
-              .detail("issuer-id", Long.toString(saved.id()))
-              .detail("key-store", saved.keyStore().id())
-              .detail("public-key-sha256", saved.publicKeySha256())
-              .detail("rekey", Boolean.toString(rekey))
-              .build());
-      return saved;
-    });
+    return database.inTransaction(() -> insertWithKey(userId, cluster, rekey, draft, key));
   }
 
   @Override
@@ -177,28 +163,7 @@ public final class IssuerServiceImpl implements IssuerService {
     }
 
     database.inTransaction(() -> {
-      Optional<Issuer> old = issuers.find(clusterId, IssuerState.ACTIVE);
-      old.ifPresent(o -> issuers.delete(o.id()));
-
-      if (!issuers.activate(waiting.id(), checked, now)) {
-        throw new RefusedException(
-            RefusedException.Reason.STATE,
-            "the waiting key changed meanwhile: read the issuer again");
-      }
-
-      audit.record(
-          event(UPLOAD, AuditOutcome.OK, userId, cluster, principal)
-              .detail("issuer-id", Long.toString(waiting.id()))
-              .detail("subject", checked.intermediate().getSubjectX500Principal().getName())
-              .detail("fingerprint", checked.fingerprint())
-              .detail("not-after", checked.notAfter().toString())
-              .detail("name-constraint", checked.nameConstraint().orElse(null))
-              .detail("anchor-fingerprint", checked.anchorFingerprint())
-              .detail("replaced", old.flatMap(Issuer::fingerprint).orElse(null))
-              .detail(
-                  "warning",
-                  checked.warnings().isEmpty() ? null : String.join("; ", checked.warnings()))
-              .build());
+      activate(userId, cluster, principal, waiting, checked, now);
       return null;
     });
     events.publishEvent(new IssuerChangedEvent(clusterId));
@@ -251,15 +216,7 @@ public final class IssuerServiceImpl implements IssuerService {
   @Override
   public IssuerSigner signer(long clusterId) {
     Issuer active =
-        issuers
-            .find(clusterId, IssuerState.ACTIVE)
-            .orElseThrow(() ->
-                new RefusedException(
-                    RefusedException.Reason.NO_ISSUER,
-                    "cluster "
-                        + clusterId
-                        + " has no signed issuer: its key waits for the"
-                        + " operator's chain"));
+        issuers.find(clusterId, IssuerState.ACTIVE).orElseThrow(() -> noSignedIssuer(clusterId));
     Instant end = active.notAfter().orElseThrow();
 
     if (!end.isAfter(clock.instant())) {
@@ -283,6 +240,16 @@ public final class IssuerServiceImpl implements IssuerService {
         seal.open(clusterId, active.id(), sealed, intermediate.getPublicKey()),
         intermediate,
         active.fingerprint().orElseThrow());
+  }
+
+  /**
+   * @param clusterId the cluster
+   * @return 409 {@code no-issuer}: the cluster's key waits for the operator's chain
+   */
+  public static RefusedException noSignedIssuer(long clusterId) {
+    String message =
+        "cluster " + clusterId + " has no signed issuer: its key waits for the operator's chain";
+    return new RefusedException(RefusedException.Reason.NO_ISSUER, message);
   }
 
   /**
@@ -415,5 +382,52 @@ public final class IssuerServiceImpl implements IssuerService {
         .target(Long.toString(cluster.id()))
         .clusterId(cluster.id())
         .principal(principal);
+  }
+
+  private Issuer insertWithKey(
+      long userId, Cluster cluster, boolean rekey, Issuer draft, DatabaseIssuerKey key) {
+    Issuer saved = issuers.insert(draft);
+    issuers.storeKey(saved.id(), seal.seal(cluster.id(), saved.id(), key));
+    audit.record(
+        AuditEvent.builder(KEY_MADE, AuditOutcome.OK)
+            .userId(userId)
+            .target(Long.toString(cluster.id()))
+            .clusterId(cluster.id())
+            .detail("issuer-id", Long.toString(saved.id()))
+            .detail("key-store", saved.keyStore().id())
+            .detail("public-key-sha256", saved.publicKeySha256())
+            .detail("rekey", Boolean.toString(rekey))
+            .build());
+    return saved;
+  }
+
+  private void activate(
+      long userId,
+      Cluster cluster,
+      String principal,
+      Issuer waiting,
+      CheckedIssuerChain checked,
+      Instant now) {
+    Optional<Issuer> old = issuers.find(cluster.id(), IssuerState.ACTIVE);
+    old.ifPresent(o -> issuers.delete(o.id()));
+
+    if (!issuers.activate(waiting.id(), checked, now)) {
+      throw new RefusedException(
+          RefusedException.Reason.STATE,
+          "the waiting key changed meanwhile: read the issuer again");
+    }
+
+    String warnings = checked.warnings().isEmpty() ? null : String.join("; ", checked.warnings());
+    audit.record(
+        event(UPLOAD, AuditOutcome.OK, userId, cluster, principal)
+            .detail("issuer-id", Long.toString(waiting.id()))
+            .detail("subject", checked.intermediate().getSubjectX500Principal().getName())
+            .detail("fingerprint", checked.fingerprint())
+            .detail("not-after", checked.notAfter().toString())
+            .detail("name-constraint", checked.nameConstraint().orElse(null))
+            .detail("anchor-fingerprint", checked.anchorFingerprint())
+            .detail("replaced", old.flatMap(Issuer::fingerprint).orElse(null))
+            .detail("warning", warnings)
+            .build());
   }
 }

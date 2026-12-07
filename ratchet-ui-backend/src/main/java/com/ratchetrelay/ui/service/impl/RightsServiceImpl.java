@@ -1,5 +1,6 @@
 package com.ratchetrelay.ui.service.impl;
 
+import com.ratchetrelay.client.RatchetClient;
 import com.ratchetrelay.client.exception.ErrorCode;
 import com.ratchetrelay.client.exception.ServerException;
 import com.ratchetrelay.ui.config.ClusterConnections;
@@ -116,20 +117,7 @@ public final class RightsServiceImpl
     String principal = certificate.info().spiffeId();
     Rights rights =
         connections.call(
-            userId,
-            sessionId,
-            clusterId,
-            client -> {
-              try {
-                return Rights.from(clusterId, principal, acls.list(client), clock.instant());
-              } catch (ServerException e) {
-                if (e.errorCode() == ErrorCode.DENIED) {
-                  return Rights.unknown(clusterId, principal, clock.instant());
-                }
-
-                throw e;
-              }
-            });
+            userId, sessionId, clusterId, client -> read(client, clusterId, principal));
     certificates.recordProof(userId, rights);
     cache.put(key, new Cached(userId, rights));
     Cached before = shown.get(key);
@@ -341,6 +329,19 @@ public final class RightsServiceImpl
     private Cached(long userId, Rights rights) {
       this.userId = userId;
       this.rights = rights;
+    }
+  }
+
+  /** The principal's rights from the cluster's ACLs; unknown if it may not read them. */
+  private Rights read(RatchetClient client, long clusterId, String principal) {
+    try {
+      return Rights.from(clusterId, principal, acls.list(client), clock.instant());
+    } catch (ServerException e) {
+      if (e.errorCode() == ErrorCode.DENIED) {
+        return Rights.unknown(clusterId, principal, clock.instant());
+      }
+
+      throw e;
     }
   }
 }

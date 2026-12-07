@@ -42,14 +42,11 @@ public class AccessSettingsTest {
           ui.get("/api/admin/settings").json().get("auditRetentionDays").asInt(),
           "nothing saved");
 
-      s =
-          expect(
-                  200,
-                  ui.put(
-                      "/api/admin/settings",
-                      "{\"clusterIdleCloseSeconds\":120,\"rightsCacheSeconds\":5,"
-                          + "\"adminProofHours\":48}"))
-              .json();
+      String body =
+          """
+          {"clusterIdleCloseSeconds": 120, "rightsCacheSeconds": 5, "adminProofHours": 48}
+          """;
+      s = expect(200, ui.put("/api/admin/settings", body)).json();
       assertEquals(120, s.get("clusterIdleCloseSeconds").asLong());
       assertEquals(
           Duration.ofSeconds(5), ui.bean(AccessSettingService.class).current().rightsCache());
