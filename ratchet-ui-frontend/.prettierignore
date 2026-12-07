@@ -1,0 +1,5 @@
+# Written by tools, not by hand.
+openapi.json
+package-lock.json
+src/api/schema.gen.d.ts
+target/

@@ -5558,6 +5558,19 @@
         "tags" : [ "Unlock methods" ]
       }
     },
+    "/api/session/logout" : {
+      "post" : {
+        "description" : "Ends the session, signed in or not; its data key goes with it.",
+        "operationId" : "logout",
+        "responses" : {
+          "204" : {
+            "description" : "Signed out."
+          }
+        },
+        "summary" : "Sign out",
+        "tags" : [ "Session" ]
+      }
+    },
     "/api/session/passkeys" : {
       "get" : {
         "operationId" : "passkeys",

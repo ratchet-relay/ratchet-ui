@@ -48,7 +48,7 @@
     <google-java-format.version>2.0.0</google-java-format.version>
     <checkstyle.version>14.5.0</checkstyle.version>
     <!-- The Node the frontend build downloads and uses (the LTS line); bump on purpose. -->
-    <node.version>v26.3.1</node.version>
+    <node.version>v26.14.0</node.version>
   </properties>
 
   <dependencyManagement>
