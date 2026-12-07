@@ -15,60 +15,57 @@ import java.util.Base64;
  */
 public final class IssuerKeySeal {
 
-    private final Keyring keyring;
+  private final Keyring keyring;
 
-    /**
-     * @param keyring the master key
-     */
-    public IssuerKeySeal(Keyring keyring) {
-        this.keyring = keyring;
+  /**
+   * @param keyring the master key
+   */
+  public IssuerKeySeal(Keyring keyring) {
+    this.keyring = keyring;
+  }
+
+  /**
+   * Seals an issuer key.
+   *
+   * @param clusterId the cluster
+   * @param issuerId the issuer row
+   * @param key the key
+   * @return the stored form
+   */
+  public String seal(long clusterId, long issuerId, DatabaseIssuerKey key) {
+    byte[] der = key.privateKey().getEncoded();
+
+    try {
+      return Base64.getEncoder().encodeToString(keyring.seal(der, context(clusterId, issuerId)));
+    } finally {
+      KeyWrap.wipe(der);
     }
+  }
 
-    /**
-     * Seals an issuer key.
-     *
-     * @param clusterId the cluster
-     * @param issuerId the issuer row
-     * @param key the key
-     * @return the stored form
-     */
-    public String seal(long clusterId, long issuerId, DatabaseIssuerKey key) {
-        byte[] der = key.privateKey().getEncoded();
+  /**
+   * Opens a stored issuer key.
+   *
+   * @param clusterId the cluster
+   * @param issuerId the issuer row
+   * @param sealed the stored form
+   * @param publicKey its public key (from the CSR or the certificate)
+   * @return the key
+   * @throws CryptoException when it does not open, or is not an EC key
+   */
+  public DatabaseIssuerKey open(long clusterId, long issuerId, String sealed, PublicKey publicKey) {
+    byte[] der = keyring.open(Base64.getDecoder().decode(sealed), context(clusterId, issuerId));
 
-        try {
-            return Base64.getEncoder()
-                    .encodeToString(keyring.seal(der, context(clusterId, issuerId)));
-        } finally {
-            KeyWrap.wipe(der);
-        }
+    try {
+      PrivateKey key = KeyFactory.getInstance("EC").generatePrivate(new PKCS8EncodedKeySpec(der));
+      return new DatabaseIssuerKey(key, publicKey);
+    } catch (GeneralSecurityException e) {
+      throw new CryptoException("the stored issuer key is not an EC key");
+    } finally {
+      KeyWrap.wipe(der);
     }
+  }
 
-    /**
-     * Opens a stored issuer key.
-     *
-     * @param clusterId the cluster
-     * @param issuerId the issuer row
-     * @param sealed the stored form
-     * @param publicKey its public key (from the CSR or the certificate)
-     * @return the key
-     * @throws CryptoException when it does not open, or is not an EC key
-     */
-    public DatabaseIssuerKey open(
-            long clusterId, long issuerId, String sealed, PublicKey publicKey) {
-        byte[] der = keyring.open(Base64.getDecoder().decode(sealed), context(clusterId, issuerId));
-
-        try {
-            PrivateKey key =
-                    KeyFactory.getInstance("EC").generatePrivate(new PKCS8EncodedKeySpec(der));
-            return new DatabaseIssuerKey(key, publicKey);
-        } catch (GeneralSecurityException e) {
-            throw new CryptoException("the stored issuer key is not an EC key");
-        } finally {
-            KeyWrap.wipe(der);
-        }
-    }
-
-    private static String context(long clusterId, long issuerId) {
-        return "cluster_issuer.private_key:" + clusterId + ":" + issuerId;
-    }
+  private static String context(long clusterId, long issuerId) {
+    return "cluster_issuer.private_key:" + clusterId + ":" + issuerId;
+  }
 }

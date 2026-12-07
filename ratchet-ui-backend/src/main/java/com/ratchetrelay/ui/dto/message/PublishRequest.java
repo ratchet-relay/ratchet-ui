@@ -9,9 +9,9 @@ package com.ratchetrelay.ui.dto.message;
  */
 public record PublishRequest(String id, String value, String encoding) {
 
-    /** Never shows the value. */
-    @Override
-    public String toString() {
-        return "PublishRequest{" + id + ", " + encoding + "}";
-    }
+  /** Never shows the value. */
+  @Override
+  public String toString() {
+    return "PublishRequest{" + id + ", " + encoding + "}";
+  }
 }

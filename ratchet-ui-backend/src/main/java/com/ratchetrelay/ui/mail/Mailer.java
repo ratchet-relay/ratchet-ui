@@ -9,18 +9,18 @@ import com.ratchetrelay.ui.model.mail.MailMessage;
  */
 public interface Mailer {
 
-    /**
-     * Whether mail is on.
-     *
-     * @return true when mail goes out
-     */
-    boolean isOn();
+  /**
+   * Whether mail is on.
+   *
+   * @return true when mail goes out
+   */
+  boolean isOn();
 
-    /**
-     * Queues a mail. One attempt; a failure or a full queue is logged (without the text) and
-     * audited. Nothing is sent while mail is off.
-     *
-     * @param message the mail
-     */
-    void queue(MailMessage message);
+  /**
+   * Queues a mail. One attempt; a failure or a full queue is logged (without the text) and audited.
+   * Nothing is sent while mail is off.
+   *
+   * @param message the mail
+   */
+  void queue(MailMessage message);
 }

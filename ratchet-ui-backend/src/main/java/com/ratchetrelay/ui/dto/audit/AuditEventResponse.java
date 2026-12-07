@@ -8,15 +8,15 @@ import java.util.Map;
  * {@code principal}: the cluster an event touches and the SPIFFE ID used there.
  */
 public record AuditEventResponse(
-        long id,
-        String at,
-        Long userId,
-        String userName,
-        String client,
-        String action,
-        String target,
-        String outcome,
-        String error,
-        Map<String, String> details,
-        Long clusterId,
-        String principal) {}
+    long id,
+    String at,
+    Long userId,
+    String userName,
+    String client,
+    String action,
+    String target,
+    String outcome,
+    String error,
+    Map<String, String> details,
+    Long clusterId,
+    String principal) {}

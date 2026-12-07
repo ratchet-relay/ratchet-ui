@@ -9,4 +9,4 @@ package com.ratchetrelay.ui.dto.node;
  * @param maxGroups the most data groups
  */
 public record ClusterSettingListResponse(
-        long maxFrameBytes, int maxInflightAppends, int minVoters, int maxGroups) {}
+    long maxFrameBytes, int maxInflightAppends, int minVoters, int maxGroups) {}

@@ -11,26 +11,26 @@ import java.util.List;
  */
 public interface AuditService {
 
-    /**
-     * Records an event. Fills in the time and the current request's client address when left out.
-     *
-     * @param event the event
-     */
-    void record(AuditEvent event);
+  /**
+   * Records an event. Fills in the time and the current request's client address when left out.
+   *
+   * @param event the event
+   */
+  void record(AuditEvent event);
 
-    /**
-     * Reads events, newest first.
-     *
-     * @param query which
-     * @return the events
-     */
-    List<AuditEvent> find(AuditQuery query);
+  /**
+   * Reads events, newest first.
+   *
+   * @param query which
+   * @return the events
+   */
+  List<AuditEvent> find(AuditQuery query);
 
-    /**
-     * Deletes events older than a time (the retention job).
-     *
-     * @param cut events before this time go
-     * @return how many went
-     */
-    int deleteBefore(Instant cut);
+  /**
+   * Deletes events older than a time (the retention job).
+   *
+   * @param cut events before this time go
+   * @return how many went
+   */
+  int deleteBefore(Instant cut);
 }

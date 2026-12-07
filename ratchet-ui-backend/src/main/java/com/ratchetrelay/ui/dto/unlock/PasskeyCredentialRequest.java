@@ -10,8 +10,8 @@ import tools.jackson.databind.JsonNode;
  */
 public record PasskeyCredentialRequest(JsonNode credential, String prf) {
 
-    @Override
-    public String toString() {
-        return "CredentialRequest{prf=" + (prf == null ? "none" : "(hidden)") + "}";
-    }
+  @Override
+  public String toString() {
+    return "CredentialRequest{prf=" + (prf == null ? "none" : "(hidden)") + "}";
+  }
 }

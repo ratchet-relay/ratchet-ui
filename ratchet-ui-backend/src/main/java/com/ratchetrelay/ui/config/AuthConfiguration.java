@@ -24,59 +24,58 @@ import org.springframework.security.oauth2.jwt.JwtDecoderFactory;
 @Configuration(proxyBeanMethods = false)
 public class AuthConfiguration {
 
-    @Bean
-    LoginPresets loginPresets(RatchetUiConfiguration ui) {
-        return LoginPresets.read(ui.login());
-    }
+  @Bean
+  LoginPresets loginPresets(RatchetUiConfiguration ui) {
+    return LoginPresets.read(ui.login());
+  }
 
-    @Bean
-    OidcDiscovery oidcDiscovery() {
-        return new OidcDiscoveryImpl();
-    }
+  @Bean
+  OidcDiscovery oidcDiscovery() {
+    return new OidcDiscoveryImpl();
+  }
 
-    @Bean
-    LoginMethodService loginMethods(
-            LoginPresets presets,
-            Database database,
-            LoginMethodRepository methods,
-            Keyring keyring,
-            OidcDiscovery discovery,
-            AuditService audit,
-            Clock clock) {
-        return new LoginMethodServiceImpl(
-                presets, database, methods, keyring, discovery, audit, clock);
-    }
+  @Bean
+  LoginMethodService loginMethods(
+      LoginPresets presets,
+      Database database,
+      LoginMethodRepository methods,
+      Keyring keyring,
+      OidcDiscovery discovery,
+      AuditService audit,
+      Clock clock) {
+    return new LoginMethodServiceImpl(presets, database, methods, keyring, discovery, audit, clock);
+  }
 
-    @Bean
-    GitHubEndpoints gitHubEndpoints(RatchetUiConfiguration ui) {
-        return GitHubEndpoints.read(ui.github());
-    }
+  @Bean
+  GitHubEndpoints gitHubEndpoints(RatchetUiConfiguration ui) {
+    return GitHubEndpoints.read(ui.github());
+  }
 
-    @Bean
-    SignInGate signInGate(SetupService setup, AuditService audit) {
-        return new SignInGate(setup, audit);
-    }
+  @Bean
+  SignInGate signInGate(SetupService setup, AuditService audit) {
+    return new SignInGate(setup, audit);
+  }
 
-    @Bean
-    SecureCookies secureCookies(ObjectProvider<SetupService> setup) {
-        return new SecureCookies(setup);
-    }
+  @Bean
+  SecureCookies secureCookies(ObjectProvider<SetupService> setup) {
+    return new SecureCookies(setup);
+  }
 
-    /**
-     * The session cookie gets {@code Secure} whenever the public URL is https (see {@link
-     * SecureCookies}).
-     */
-    @Bean
-    WebServerFactoryCustomizer<TomcatServletWebServerFactory> secureSessionCookie(
-            SecureCookies secure) {
-        return factory ->
-                factory.addContextCustomizers(context ->
-                        context.setCookieProcessor(secure.wrap(context.getCookieProcessor())));
-    }
+  /**
+   * The session cookie gets {@code Secure} whenever the public URL is https (see {@link
+   * SecureCookies}).
+   */
+  @Bean
+  WebServerFactoryCustomizer<TomcatServletWebServerFactory> secureSessionCookie(
+      SecureCookies secure) {
+    return factory ->
+        factory.addContextCustomizers(
+            context -> context.setCookieProcessor(secure.wrap(context.getCookieProcessor())));
+  }
 
-    /** Picked up by Spring Security's OAuth2 login for ID tokens. */
-    @Bean
-    JwtDecoderFactory<ClientRegistration> idTokenDecoders() {
-        return new IdTokenDecoderFactory();
-    }
+  /** Picked up by Spring Security's OAuth2 login for ID tokens. */
+  @Bean
+  JwtDecoderFactory<ClientRegistration> idTokenDecoders() {
+    return new IdTokenDecoderFactory();
+  }
 }

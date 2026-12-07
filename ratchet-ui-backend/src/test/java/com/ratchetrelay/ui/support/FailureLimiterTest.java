@@ -12,55 +12,55 @@ import org.junit.jupiter.api.Test;
 
 public class FailureLimiterTest {
 
-    private final MovingClock clock = new MovingClock();
-    private final FailureLimiter limiter = new FailureLimiter(clock, 5, Duration.ofMinutes(1));
+  private final MovingClock clock = new MovingClock();
+  private final FailureLimiter limiter = new FailureLimiter(clock, 5, Duration.ofMinutes(1));
 
-    @Test
-    void fiveFailuresInAMinuteStopAClient() {
-        for (int i = 0; i < 4; i++) {
-            limiter.failed("a");
-            assertTrue(limiter.allowed("a"));
-        }
-
-        limiter.failed("a");
-        assertFalse(limiter.allowed("a"));
-        assertTrue(limiter.allowed("b"));
+  @Test
+  void fiveFailuresInAMinuteStopAClient() {
+    for (int i = 0; i < 4; i++) {
+      limiter.failed("a");
+      assertTrue(limiter.allowed("a"));
     }
 
-    @Test
-    void failuresAgeOutOfTheWindow() {
-        for (int i = 0; i < 5; i++) {
-            limiter.failed("a");
-            clock.advance(Duration.ofSeconds(10));
-        }
+    limiter.failed("a");
+    assertFalse(limiter.allowed("a"));
+    assertTrue(limiter.allowed("b"));
+  }
 
-        assertFalse(limiter.allowed("a"));
-        clock.advance(Duration.ofSeconds(11));
-        assertTrue(limiter.allowed("a"));
+  @Test
+  void failuresAgeOutOfTheWindow() {
+    for (int i = 0; i < 5; i++) {
+      limiter.failed("a");
+      clock.advance(Duration.ofSeconds(10));
     }
 
-    /** A clock the test moves. */
-    static final class MovingClock extends Clock {
+    assertFalse(limiter.allowed("a"));
+    clock.advance(Duration.ofSeconds(11));
+    assertTrue(limiter.allowed("a"));
+  }
 
-        private Instant now = Instant.parse("2026-12-05T00:00:00Z");
+  /** A clock the test moves. */
+  static final class MovingClock extends Clock {
 
-        void advance(Duration d) {
-            now = now.plus(d);
-        }
+    private Instant now = Instant.parse("2026-12-05T00:00:00Z");
 
-        @Override
-        public ZoneId getZone() {
-            return ZoneOffset.UTC;
-        }
-
-        @Override
-        public Clock withZone(ZoneId zone) {
-            return this;
-        }
-
-        @Override
-        public Instant instant() {
-            return now;
-        }
+    void advance(Duration d) {
+      now = now.plus(d);
     }
+
+    @Override
+    public ZoneId getZone() {
+      return ZoneOffset.UTC;
+    }
+
+    @Override
+    public Clock withZone(ZoneId zone) {
+      return this;
+    }
+
+    @Override
+    public Instant instant() {
+      return now;
+    }
+  }
 }

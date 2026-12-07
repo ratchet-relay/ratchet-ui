@@ -10,4 +10,4 @@ import java.util.List;
  * @param disable extensions to disable
  */
 public record TopicExtensionRequest(
-        Long extensionVersion, List<String> enable, List<String> disable) {}
+    Long extensionVersion, List<String> enable, List<String> disable) {}

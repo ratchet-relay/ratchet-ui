@@ -13,32 +13,32 @@ import java.util.UUID;
 /** The {@link MessageRepository} over the SDK's {@code Session} and prepared transaction calls. */
 public final class MessageRepositoryImpl implements MessageRepository {
 
-    @Override
-    public long maxMessageBytes(RatchetClient client) {
-        return client.serverLimits().maxMessageBytes();
+  @Override
+  public long maxMessageBytes(RatchetClient client) {
+    return client.serverLimits().maxMessageBytes();
+  }
+
+  @Override
+  public Published publish(RatchetClient client, String topic, UUID id, byte[] value) {
+    MessageId messageId = MessageId.of(id);
+    PublishResult result;
+
+    try (Session session = client.openSession()) {
+      session.begin();
+      result = session.publish(topic, Message.of(messageId, value));
+      session.commit();
     }
 
-    @Override
-    public Published publish(RatchetClient client, String topic, UUID id, byte[] value) {
-        MessageId messageId = MessageId.of(id);
-        PublishResult result;
+    return new Published(messageId.toString(), result.name());
+  }
 
-        try (Session session = client.openSession()) {
-            session.begin();
-            result = session.publish(topic, Message.of(messageId, value));
-            session.commit();
-        }
+  @Override
+  public void commitPrepared(RatchetClient client, String transactionId) {
+    client.commitPrepared(TransactionId.parse(transactionId));
+  }
 
-        return new Published(messageId.toString(), result.name());
-    }
-
-    @Override
-    public void commitPrepared(RatchetClient client, String transactionId) {
-        client.commitPrepared(TransactionId.parse(transactionId));
-    }
-
-    @Override
-    public void rollbackPrepared(RatchetClient client, String transactionId) {
-        client.rollbackPrepared(TransactionId.parse(transactionId));
-    }
+  @Override
+  public void rollbackPrepared(RatchetClient client, String transactionId) {
+    client.rollbackPrepared(TransactionId.parse(transactionId));
+  }
 }

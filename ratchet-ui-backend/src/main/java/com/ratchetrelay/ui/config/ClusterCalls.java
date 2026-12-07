@@ -13,18 +13,18 @@ import java.util.function.Function;
  */
 public interface ClusterCalls {
 
-    /**
-     * Runs work with the session's client for a cluster.
-     *
-     * @param userId the user
-     * @param sessionId the session
-     * @param clusterId the cluster
-     * @param work the work; the SDK's exceptions it throws are mapped
-     * @param <T> what it gives
-     * @return what the work gave
-     * @throws RefusedException every refusal, each with {@code retryable}; a {@code denied} one
-     *     also with {@code rightsChanged}
-     * @throws LockedException when the session is locked
-     */
-    <T> T call(long userId, String sessionId, long clusterId, Function<RatchetClient, T> work);
+  /**
+   * Runs work with the session's client for a cluster.
+   *
+   * @param userId the user
+   * @param sessionId the session
+   * @param clusterId the cluster
+   * @param work the work; the SDK's exceptions it throws are mapped
+   * @param <T> what it gives
+   * @return what the work gave
+   * @throws RefusedException every refusal, each with {@code retryable}; a {@code denied} one also
+   *     with {@code rightsChanged}
+   * @throws LockedException when the session is locked
+   */
+  <T> T call(long userId, String sessionId, long clusterId, Function<RatchetClient, T> work);
 }

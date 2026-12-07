@@ -12,24 +12,24 @@ import org.springframework.scheduling.annotation.Scheduled;
  */
 public final class ClientPoolSweepJob {
 
-    private final ClientPool pool;
-    private final AccessSettingService settings;
+  private final ClientPool pool;
+  private final AccessSettingService settings;
 
-    /**
-     * @param pool the pool
-     * @param settings the settings (how long unused before a client closes)
-     */
-    public ClientPoolSweepJob(ClientPool pool, AccessSettingService settings) {
-        this.pool = pool;
-        this.settings = settings;
-    }
+  /**
+   * @param pool the pool
+   * @param settings the settings (how long unused before a client closes)
+   */
+  public ClientPoolSweepJob(ClientPool pool, AccessSettingService settings) {
+    this.pool = pool;
+    this.settings = settings;
+  }
 
-    /** Closes the idle clients. */
-    @Scheduled(
-            initialDelayString = "${ratchet.ui.cluster.sweep-seconds:30}",
-            fixedDelayString = "${ratchet.ui.cluster.sweep-seconds:30}",
-            timeUnit = java.util.concurrent.TimeUnit.SECONDS)
-    public void sweep() {
-        pool.closeIdle(settings.current().idleClose());
-    }
+  /** Closes the idle clients. */
+  @Scheduled(
+      initialDelayString = "${ratchet.ui.cluster.sweep-seconds:30}",
+      fixedDelayString = "${ratchet.ui.cluster.sweep-seconds:30}",
+      timeUnit = java.util.concurrent.TimeUnit.SECONDS)
+  public void sweep() {
+    pool.closeIdle(settings.current().idleClose());
+  }
 }

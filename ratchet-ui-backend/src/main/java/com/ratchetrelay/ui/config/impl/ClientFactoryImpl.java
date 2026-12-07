@@ -29,63 +29,63 @@ import javax.net.ssl.X509KeyManager;
  */
 public final class ClientFactoryImpl implements ClientFactory {
 
-    @Override
-    public RatchetClient connect(Cluster cluster, X509KeyManager keys) {
-        RatchetClient.Builder builder =
-                RatchetClient.builder()
-                        .tls(TlsConfig.fromSslContext(sslContext(cluster, keys)))
-                        .serverIdentity(cluster.serverIdentity())
-                        .addressResolver(resolver(cluster.addressMap()));
+  @Override
+  public RatchetClient connect(Cluster cluster, X509KeyManager keys) {
+    RatchetClient.Builder builder =
+        RatchetClient.builder()
+            .tls(TlsConfig.fromSslContext(sslContext(cluster, keys)))
+            .serverIdentity(cluster.serverIdentity())
+            .addressResolver(resolver(cluster.addressMap()));
 
-        for (String node : cluster.nodes()) {
-            builder.node(node);
-        }
-
-        return builder.build();
+    for (String node : cluster.nodes()) {
+      builder.node(node);
     }
 
-    private static SSLContext sslContext(Cluster cluster, X509KeyManager keys) {
-        try {
-            TrustManagerFactory trust =
-                    TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
-            trust.init(trustStore(cluster));
-            SSLContext context = SSLContext.getInstance("TLSv1.3");
-            context.init(new KeyManager[] {keys}, trust.getTrustManagers(), null);
-            return context;
-        } catch (GeneralSecurityException e) {
-            throw new IllegalStateException(
-                    "cannot make the TLS context: " + e.getClass().getSimpleName());
-        }
+    return builder.build();
+  }
+
+  private static SSLContext sslContext(Cluster cluster, X509KeyManager keys) {
+    try {
+      TrustManagerFactory trust =
+          TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
+      trust.init(trustStore(cluster));
+      SSLContext context = SSLContext.getInstance("TLSv1.3");
+      context.init(new KeyManager[] {keys}, trust.getTrustManagers(), null);
+      return context;
+    } catch (GeneralSecurityException e) {
+      throw new IllegalStateException(
+          "cannot make the TLS context: " + e.getClass().getSimpleName());
+    }
+  }
+
+  private static KeyStore trustStore(Cluster cluster) {
+    try {
+      KeyStore store = KeyStore.getInstance("PKCS12");
+      store.load(null, null);
+      List<X509Certificate> cas = ClusterChecks.serverCas(cluster.serverCa());
+
+      for (int i = 0; i < cas.size(); i++) {
+        store.setCertificateEntry("ca-" + i, cas.get(i));
+      }
+
+      return store;
+    } catch (GeneralSecurityException | IOException e) {
+      throw new IllegalStateException(
+          "cannot hold the server CA in memory: " + e.getClass().getSimpleName());
+    }
+  }
+
+  private static AddressResolver resolver(List<AddressMapping> map) {
+    if (map.isEmpty()) {
+      return AddressResolver.identity();
     }
 
-    private static KeyStore trustStore(Cluster cluster) {
-        try {
-            KeyStore store = KeyStore.getInstance("PKCS12");
-            store.load(null, null);
-            List<X509Certificate> cas = ClusterChecks.serverCas(cluster.serverCa());
+    Map<NodeAddress, NodeAddress> to = new HashMap<>();
 
-            for (int i = 0; i < cas.size(); i++) {
-                store.setCertificateEntry("ca-" + i, cas.get(i));
-            }
-
-            return store;
-        } catch (GeneralSecurityException | IOException e) {
-            throw new IllegalStateException(
-                    "cannot hold the server CA in memory: " + e.getClass().getSimpleName());
-        }
+    for (AddressMapping m : map) {
+      to.put(NodeAddress.parse(m.from()), NodeAddress.parse(m.to()));
     }
 
-    private static AddressResolver resolver(List<AddressMapping> map) {
-        if (map.isEmpty()) {
-            return AddressResolver.identity();
-        }
-
-        Map<NodeAddress, NodeAddress> to = new HashMap<>();
-
-        for (AddressMapping m : map) {
-            to.put(NodeAddress.parse(m.from()), NodeAddress.parse(m.to()));
-        }
-
-        return advertised -> to.getOrDefault(advertised, advertised);
-    }
+    return advertised -> to.getOrDefault(advertised, advertised);
+  }
 }

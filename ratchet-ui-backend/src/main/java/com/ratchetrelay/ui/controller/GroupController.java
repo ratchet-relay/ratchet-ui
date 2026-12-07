@@ -21,58 +21,57 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class GroupController {
 
-    private final ClusterNodeService nodes;
+  private final ClusterNodeService nodes;
 
-    GroupController(ClusterNodeService nodes) {
-        this.nodes = nodes;
+  GroupController(ClusterNodeService nodes) {
+    this.nodes = nodes;
+  }
+
+  @GetMapping("/api/clusters/{id}/groups")
+  GroupListResponse groups(@PathVariable long id, HttpServletRequest request) {
+    List<GroupResponse> out = new ArrayList<>();
+
+    for (DataGroup g : nodes.groups(NodeController.userId(), request.getSession().getId(), id)) {
+      out.add(
+          new GroupResponse(
+              g.name(),
+              g.clusterGroup(),
+              g.defaultGroup(),
+              g.leader().orElse(null),
+              g.members(),
+              g.voters(),
+              g.learners(),
+              g.topicCount(),
+              g.txlogBytes(),
+              g.zoneFilter().orElse(null),
+              g.tagFilters(),
+              g.degraded(),
+              g.hostedByAnsweringNode(),
+              g.transferRunning()));
     }
 
-    @GetMapping("/api/clusters/{id}/groups")
-    GroupListResponse groups(@PathVariable long id, HttpServletRequest request) {
-        List<GroupResponse> out = new ArrayList<>();
+    return new GroupListResponse(out);
+  }
 
-        for (DataGroup g :
-                nodes.groups(NodeController.userId(), request.getSession().getId(), id)) {
-            out.add(
-                    new GroupResponse(
-                            g.name(),
-                            g.clusterGroup(),
-                            g.defaultGroup(),
-                            g.leader().orElse(null),
-                            g.members(),
-                            g.voters(),
-                            g.learners(),
-                            g.topicCount(),
-                            g.txlogBytes(),
-                            g.zoneFilter().orElse(null),
-                            g.tagFilters(),
-                            g.degraded(),
-                            g.hostedByAnsweringNode(),
-                            g.transferRunning()));
-        }
+  /** 200 {@code {"leader": id}}, or 202 {@code {"done": false}}. */
+  @PostMapping("/api/clusters/{id}/groups/{name}/leader")
+  ResponseEntity<Object> transferLeader(
+      @PathVariable long id,
+      @PathVariable String name,
+      @RequestBody(required = false) LeaderTransferRequest body,
+      HttpServletRequest request) {
+    ChangeOutcome<Integer> moved =
+        nodes.transferLeader(
+            NodeController.userId(),
+            request.getSession().getId(),
+            id,
+            name,
+            body == null ? null : body.to());
 
-        return new GroupListResponse(out);
+    if (!moved.isDone()) {
+      return NodeController.pending();
     }
 
-    /** 200 {@code {"leader": id}}, or 202 {@code {"done": false}}. */
-    @PostMapping("/api/clusters/{id}/groups/{name}/leader")
-    ResponseEntity<Object> transferLeader(
-            @PathVariable long id,
-            @PathVariable String name,
-            @RequestBody(required = false) LeaderTransferRequest body,
-            HttpServletRequest request) {
-        ChangeOutcome<Integer> moved =
-                nodes.transferLeader(
-                        NodeController.userId(),
-                        request.getSession().getId(),
-                        id,
-                        name,
-                        body == null ? null : body.to());
-
-        if (!moved.isDone()) {
-            return NodeController.pending();
-        }
-
-        return ResponseEntity.ok(new LeaderResponse(moved.value().orElseThrow()));
-    }
+    return ResponseEntity.ok(new LeaderResponse(moved.value().orElseThrow()));
+  }
 }

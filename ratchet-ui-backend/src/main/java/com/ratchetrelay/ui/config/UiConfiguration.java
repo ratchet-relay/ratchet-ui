@@ -11,13 +11,13 @@ import org.springframework.context.annotation.Configuration;
 @EnableConfigurationProperties(RatchetUiConfiguration.class)
 public class UiConfiguration {
 
-    @Bean
-    Clock clock() {
-        return Clock.systemUTC();
-    }
+  @Bean
+  Clock clock() {
+    return Clock.systemUTC();
+  }
 
-    @Bean
-    SecureRandom secureRandom() {
-        return new SecureRandom();
-    }
+  @Bean
+  SecureRandom secureRandom() {
+    return new SecureRandom();
+  }
 }

@@ -8,12 +8,12 @@ package com.ratchetrelay.ui.service;
  */
 public interface AdminRecheckService {
 
-    /**
-     * Checks again; never throws for a cluster that fails.
-     *
-     * @param userId the user
-     * @param sessionId the session, unlocked
-     * @return how many clusters answered in time
-     */
-    int recheck(long userId, String sessionId);
+  /**
+   * Checks again; never throws for a cluster that fails.
+   *
+   * @param userId the user
+   * @param sessionId the session, unlocked
+   * @return how many clusters answered in time
+   */
+  int recheck(long userId, String sessionId);
 }

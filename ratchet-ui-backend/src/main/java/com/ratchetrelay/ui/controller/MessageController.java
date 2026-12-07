@@ -27,70 +27,68 @@ import tools.jackson.databind.json.JsonMapper;
 @RestController
 public class MessageController {
 
-    /** The base64 form of 1 MiB, and 64 KiB for the rest of the body. */
-    static final int MAX_BODY_BYTES = 4 * ((1024 * 1024 + 2) / 3) + 64 * 1024;
+  /** The base64 form of 1 MiB, and 64 KiB for the rest of the body. */
+  static final int MAX_BODY_BYTES = 4 * ((1024 * 1024 + 2) / 3) + 64 * 1024;
 
-    private final MessageService messages;
-    private final JsonMapper json;
+  private final MessageService messages;
+  private final JsonMapper json;
 
-    MessageController(MessageService messages, JsonMapper json) {
-        this.messages = messages;
-        this.json = json;
+  MessageController(MessageService messages, JsonMapper json) {
+    this.messages = messages;
+    this.json = json;
+  }
+
+  @PostMapping("/api/clusters/{id}/topics/{name}/messages")
+  @ResponseStatus(HttpStatus.CREATED)
+  PublishResponse publish(
+      @PathVariable long id, @PathVariable String name, HttpServletRequest request) {
+    PublishRequest body = body(request);
+    Published p =
+        messages.publish(
+            userId(),
+            request.getSession().getId(),
+            id,
+            name,
+            body.id(),
+            body.value(),
+            body.encoding());
+    return new PublishResponse(p.messageId(), p.result());
+  }
+
+  private PublishRequest body(HttpServletRequest request) {
+    byte[] bytes;
+
+    try (InputStream in = request.getInputStream()) {
+      bytes = in.readNBytes(MAX_BODY_BYTES + 1);
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
     }
 
-    @PostMapping("/api/clusters/{id}/topics/{name}/messages")
-    @ResponseStatus(HttpStatus.CREATED)
-    PublishResponse publish(
-            @PathVariable long id, @PathVariable String name, HttpServletRequest request) {
-        PublishRequest body = body(request);
-        Published p =
-                messages.publish(
-                        userId(),
-                        request.getSession().getId(),
-                        id,
-                        name,
-                        body.id(),
-                        body.value(),
-                        body.encoding());
-        return new PublishResponse(p.messageId(), p.result());
+    if (bytes.length > MAX_BODY_BYTES) {
+      throw new RefusedException(
+          RefusedException.Reason.INVALID, "the body is larger than " + MAX_BODY_BYTES + " bytes");
     }
 
-    private PublishRequest body(HttpServletRequest request) {
-        byte[] bytes;
+    try {
+      PublishRequest body = json.readValue(bytes, PublishRequest.class);
 
-        try (InputStream in = request.getInputStream()) {
-            bytes = in.readNBytes(MAX_BODY_BYTES + 1);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+      if (body == null) {
+        throw new RefusedException(RefusedException.Reason.INVALID, "send a JSON object");
+      }
 
-        if (bytes.length > MAX_BODY_BYTES) {
-            throw new RefusedException(
-                    RefusedException.Reason.INVALID,
-                    "the body is larger than " + MAX_BODY_BYTES + " bytes");
-        }
-
-        try {
-            PublishRequest body = json.readValue(bytes, PublishRequest.class);
-
-            if (body == null) {
-                throw new RefusedException(RefusedException.Reason.INVALID, "send a JSON object");
-            }
-
-            return body;
-        } catch (JacksonException e) {
-            // Never the parser's text: it may quote the value.
-            throw new RefusedException(
-                    RefusedException.Reason.INVALID,
-                    "the body is not a JSON object with id, value and encoding");
-        }
+      return body;
+    } catch (JacksonException e) {
+      // Never the parser's text: it may quote the value.
+      throw new RefusedException(
+          RefusedException.Reason.INVALID,
+          "the body is not a JSON object with id, value and encoding");
     }
+  }
 
-    private static long userId() {
-        return SessionUser.current()
-                .orElseThrow(() ->
-                        new RefusedException(
-                                RefusedException.Reason.STATE, "a signed-in user is needed"))
-                .id();
-    }
+  private static long userId() {
+    return SessionUser.current()
+        .orElseThrow(
+            () -> new RefusedException(RefusedException.Reason.STATE, "a signed-in user is needed"))
+        .id();
+  }
 }

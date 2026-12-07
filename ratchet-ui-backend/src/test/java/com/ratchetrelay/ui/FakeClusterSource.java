@@ -10,9 +10,9 @@ import org.springframework.context.annotation.Primary;
  */
 public final class FakeClusterSource {
 
-    @Bean
-    @Primary
-    FakeCluster fakeCluster() {
-        return new FakeCluster();
-    }
+  @Bean
+  @Primary
+  FakeCluster fakeCluster() {
+    return new FakeCluster();
+  }
 }

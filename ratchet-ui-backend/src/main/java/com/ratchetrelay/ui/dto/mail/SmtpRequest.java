@@ -21,46 +21,46 @@ import java.util.Optional;
  * @param testTo where the check code goes
  */
 public record SmtpRequest(
-        Boolean enabled,
-        String host,
-        Integer port,
-        String security,
-        String userName,
-        String password,
-        String from,
-        String testTo) {
+    Boolean enabled,
+    String host,
+    Integer port,
+    String security,
+    String userName,
+    String password,
+    String from,
+    String testTo) {
 
-    /**
-     * The settings this asks for.
-     *
-     * @param stored the settings kept now (their password stays when none is given)
-     * @return the settings
-     * @throws RefusedException INVALID
-     */
-    public SmtpSettings settings(Optional<SmtpSettings> stored) {
-        try {
-            String pw = password;
-            boolean hasUser = userName != null && !userName.isBlank();
+  /**
+   * The settings this asks for.
+   *
+   * @param stored the settings kept now (their password stays when none is given)
+   * @return the settings
+   * @throws RefusedException INVALID
+   */
+  public SmtpSettings settings(Optional<SmtpSettings> stored) {
+    try {
+      String pw = password;
+      boolean hasUser = userName != null && !userName.isBlank();
 
-            if (pw == null && hasUser) {
-                pw = stored.flatMap(SmtpSettings::password).orElse(null);
-            }
+      if (pw == null && hasUser) {
+        pw = stored.flatMap(SmtpSettings::password).orElse(null);
+      }
 
-            return SmtpSettings.builder()
-                    .host(host)
-                    .port(port)
-                    .security(security == null ? null : SmtpSecurity.fromId(security))
-                    .userName(hasUser ? userName : null)
-                    .password(hasUser ? pw : null)
-                    .from(from)
-                    .build();
-        } catch (IllegalArgumentException e) {
-            throw new RefusedException(RefusedException.Reason.INVALID, e.getMessage());
-        }
+      return SmtpSettings.builder()
+          .host(host)
+          .port(port)
+          .security(security == null ? null : SmtpSecurity.fromId(security))
+          .userName(hasUser ? userName : null)
+          .password(hasUser ? pw : null)
+          .from(from)
+          .build();
+    } catch (IllegalArgumentException e) {
+      throw new RefusedException(RefusedException.Reason.INVALID, e.getMessage());
     }
+  }
 
-    @Override
-    public String toString() {
-        return "SmtpRequest{enabled=" + enabled + ", host=" + host + ", password=(hidden)}";
-    }
+  @Override
+  public String toString() {
+    return "SmtpRequest{enabled=" + enabled + ", host=" + host + ", password=(hidden)}";
+  }
 }

@@ -16,12 +16,12 @@ import java.util.List;
  * @param extensions extensions to enable
  */
 public record TopicCreateRequest(
-        String name,
-        Integer partitions,
-        Long maxMessageBytes,
-        Long segmentBytes,
-        Long retentionMs,
-        String encryption,
-        String group,
-        String createGroup,
-        List<String> extensions) {}
+    String name,
+    Integer partitions,
+    Long maxMessageBytes,
+    Long segmentBytes,
+    Long retentionMs,
+    String encryption,
+    String group,
+    String createGroup,
+    List<String> extensions) {}

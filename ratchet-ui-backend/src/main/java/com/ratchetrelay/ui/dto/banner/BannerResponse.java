@@ -15,26 +15,26 @@ import java.time.Instant;
  * @param canAct whether the reader can rekey and upload
  */
 public record BannerResponse(
-        String kind,
-        long clusterId,
-        String cluster,
-        Instant notAfter,
-        long daysLeft,
-        boolean waitingKey,
-        boolean canAct) {
+    String kind,
+    long clusterId,
+    String cluster,
+    Instant notAfter,
+    long daysLeft,
+    boolean waitingKey,
+    boolean canAct) {
 
-    /**
-     * @param b the banner
-     * @return the response
-     */
-    public static BannerResponse of(Banner b) {
-        return new BannerResponse(
-                b.kind().id(),
-                b.clusterId(),
-                b.clusterName(),
-                b.notAfter(),
-                b.daysLeft(),
-                b.waitingKey(),
-                b.canAct());
-    }
+  /**
+   * @param b the banner
+   * @return the response
+   */
+  public static BannerResponse of(Banner b) {
+    return new BannerResponse(
+        b.kind().id(),
+        b.clusterId(),
+        b.clusterName(),
+        b.notAfter(),
+        b.daysLeft(),
+        b.waitingKey(),
+        b.canAct());
+  }
 }

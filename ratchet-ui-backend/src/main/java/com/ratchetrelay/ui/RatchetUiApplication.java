@@ -7,12 +7,12 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 @SpringBootApplication
 public class RatchetUiApplication {
 
-    /**
-     * Starts the application.
-     *
-     * @param args command line arguments, as Spring Boot reads them
-     */
-    public static void main(String[] args) {
-        SpringApplication.run(RatchetUiApplication.class, args);
-    }
+  /**
+   * Starts the application.
+   *
+   * @param args command line arguments, as Spring Boot reads them
+   */
+  public static void main(String[] args) {
+    SpringApplication.run(RatchetUiApplication.class, args);
+  }
 }

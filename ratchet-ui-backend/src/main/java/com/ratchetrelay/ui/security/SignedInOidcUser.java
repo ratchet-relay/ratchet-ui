@@ -12,29 +12,27 @@ import org.springframework.security.oauth2.core.oidc.user.OidcUser;
  */
 public final class SignedInOidcUser extends DefaultOidcUser implements SignedIn {
 
-    @Serial private static final long serialVersionUID = 1L;
+  @Serial private static final long serialVersionUID = 1L;
 
-    private final Authentication session;
+  private final Authentication session;
 
-    SignedInOidcUser(OidcUser user, Authentication session) {
-        super(session.getAuthorities(), user.getIdToken(), user.getUserInfo(), "sub");
-        this.session = session;
-    }
+  SignedInOidcUser(OidcUser user, Authentication session) {
+    super(session.getAuthorities(), user.getIdToken(), user.getUserInfo(), "sub");
+    this.session = session;
+  }
 
-    @Override
-    public Authentication session() {
-        return session;
-    }
+  @Override
+  public Authentication session() {
+    return session;
+  }
 
-    @Override
-    public boolean equals(Object o) {
-        return o instanceof SignedInOidcUser other
-                && super.equals(o)
-                && session.equals(other.session);
-    }
+  @Override
+  public boolean equals(Object o) {
+    return o instanceof SignedInOidcUser other && super.equals(o) && session.equals(other.session);
+  }
 
-    @Override
-    public int hashCode() {
-        return Objects.hash(super.hashCode(), session);
-    }
+  @Override
+  public int hashCode() {
+    return Objects.hash(super.hashCode(), session);
+  }
 }

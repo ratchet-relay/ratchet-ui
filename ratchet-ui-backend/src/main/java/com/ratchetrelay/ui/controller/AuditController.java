@@ -30,138 +30,136 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class AuditController {
 
-    private final AuditService audit;
-    private final UserService users;
+  private final AuditService audit;
+  private final UserService users;
 
-    AuditController(AuditService audit, UserService users) {
-        this.audit = audit;
-        this.users = users;
+  AuditController(AuditService audit, UserService users) {
+    this.audit = audit;
+    this.users = users;
+  }
+
+  /** Every event, for UI admins. */
+  @GetMapping("/api/admin/audit")
+  PageResponse<AuditEventResponse> all(
+      @RequestParam(required = false) String user,
+      @RequestParam(required = false) String action,
+      @RequestParam(required = false) String outcome,
+      @RequestParam(required = false) String from,
+      @RequestParam(required = false) String to,
+      @RequestParam(required = false) String before,
+      @RequestParam(required = false) String cluster) {
+    AuditQuery.Builder query = query(action, outcome, from, to, before, cluster);
+
+    if (user != null && !user.isBlank()) {
+      query.userId(number(user, "user"));
     }
 
-    /** Every event, for UI admins. */
-    @GetMapping("/api/admin/audit")
-    PageResponse<AuditEventResponse> all(
-            @RequestParam(required = false) String user,
-            @RequestParam(required = false) String action,
-            @RequestParam(required = false) String outcome,
-            @RequestParam(required = false) String from,
-            @RequestParam(required = false) String to,
-            @RequestParam(required = false) String before,
-            @RequestParam(required = false) String cluster) {
-        AuditQuery.Builder query = query(action, outcome, from, to, before, cluster);
+    return page(audit.find(query.build()));
+  }
 
-        if (user != null && !user.isBlank()) {
-            query.userId(number(user, "user"));
-        }
+  /**
+   * The signed-in user's own events. Failed sign-ins of unknown accounts name no user, so they are
+   * not among them (admins only).
+   */
+  @GetMapping("/api/session/audit")
+  PageResponse<AuditEventResponse> own(
+      Authentication authentication,
+      @RequestParam(required = false) String action,
+      @RequestParam(required = false) String outcome,
+      @RequestParam(required = false) String from,
+      @RequestParam(required = false) String to,
+      @RequestParam(required = false) String before,
+      @RequestParam(required = false) String cluster) {
+    long id = SessionUser.of(authentication).orElseThrow().id();
+    return page(audit.find(query(action, outcome, from, to, before, cluster).userId(id).build()));
+  }
 
-        return page(audit.find(query.build()));
+  private static AuditQuery.Builder query(
+      String action, String outcome, String from, String to, String before, String cluster) {
+    AuditQuery.Builder query = AuditQuery.builder();
+
+    if (cluster != null && !cluster.isBlank()) {
+      query.clusterId(number(cluster, "cluster"));
     }
 
-    /**
-     * The signed-in user's own events. Failed sign-ins of unknown accounts name no user, so they
-     * are not among them (admins only).
-     */
-    @GetMapping("/api/session/audit")
-    PageResponse<AuditEventResponse> own(
-            Authentication authentication,
-            @RequestParam(required = false) String action,
-            @RequestParam(required = false) String outcome,
-            @RequestParam(required = false) String from,
-            @RequestParam(required = false) String to,
-            @RequestParam(required = false) String before,
-            @RequestParam(required = false) String cluster) {
-        long id = SessionUser.of(authentication).orElseThrow().id();
-        return page(
-                audit.find(query(action, outcome, from, to, before, cluster).userId(id).build()));
+    if (action != null && !action.isBlank()) {
+      query.action(action.strip());
     }
 
-    private static AuditQuery.Builder query(
-            String action, String outcome, String from, String to, String before, String cluster) {
-        AuditQuery.Builder query = AuditQuery.builder();
-
-        if (cluster != null && !cluster.isBlank()) {
-            query.clusterId(number(cluster, "cluster"));
-        }
-
-        if (action != null && !action.isBlank()) {
-            query.action(action.strip());
-        }
-
-        if (outcome != null && !outcome.isBlank()) {
-            try {
-                query.outcome(AuditOutcome.fromId(outcome.strip()));
-            } catch (IllegalArgumentException e) {
-                throw new RefusedException(
-                        RefusedException.Reason.INVALID,
-                        "outcome is ok, denied, failed or pending");
-            }
-        }
-
-        if (from != null && !from.isBlank()) {
-            query.from(instant(from, "from"));
-        }
-
-        if (to != null && !to.isBlank()) {
-            query.to(instant(to, "to"));
-        }
-
-        if (before != null && !before.isBlank()) {
-            query.beforeId(number(before, "before"));
-        }
-
-        return query;
+    if (outcome != null && !outcome.isBlank()) {
+      try {
+        query.outcome(AuditOutcome.fromId(outcome.strip()));
+      } catch (IllegalArgumentException e) {
+        throw new RefusedException(
+            RefusedException.Reason.INVALID, "outcome is ok, denied, failed or pending");
+      }
     }
 
-    private PageResponse<AuditEventResponse> page(List<AuditEvent> events) {
-        Set<Long> ids = new HashSet<>();
-
-        for (AuditEvent e : events) {
-            e.userId().ifPresent(ids::add);
-        }
-
-        Map<Long, String> names = users.displayNames(ids);
-        List<AuditEventResponse> out = new ArrayList<>();
-
-        for (AuditEvent e : events) {
-            Long userId = e.userId().orElse(null);
-            out.add(
-                    new AuditEventResponse(
-                            e.id().orElseThrow(),
-                            e.at().orElseThrow().toString(),
-                            userId,
-                            userId == null ? null : names.get(userId),
-                            e.client().orElse(null),
-                            e.action(),
-                            e.target().orElse(null),
-                            e.outcome().id(),
-                            e.error().orElse(null),
-                            e.details(),
-                            e.clusterId().orElse(null),
-                            e.principal().orElse(null)));
-        }
-
-        Long next =
-                events.size() == AuditQuery.MAX_LIMIT
-                        ? events.get(events.size() - 1).id().orElseThrow()
-                        : null;
-        return new PageResponse<>(out, next);
+    if (from != null && !from.isBlank()) {
+      query.from(instant(from, "from"));
     }
 
-    private static Instant instant(String value, String name) {
-        try {
-            return Instant.parse(value.strip());
-        } catch (DateTimeParseException e) {
-            throw new RefusedException(
-                    RefusedException.Reason.INVALID,
-                    name + " is an ISO-8601 instant, such as 2026-12-05T00:00:00Z");
-        }
+    if (to != null && !to.isBlank()) {
+      query.to(instant(to, "to"));
     }
 
-    private static long number(String value, String name) {
-        try {
-            return Long.parseLong(value.strip());
-        } catch (NumberFormatException e) {
-            throw new RefusedException(RefusedException.Reason.INVALID, name + " is a number");
-        }
+    if (before != null && !before.isBlank()) {
+      query.beforeId(number(before, "before"));
     }
+
+    return query;
+  }
+
+  private PageResponse<AuditEventResponse> page(List<AuditEvent> events) {
+    Set<Long> ids = new HashSet<>();
+
+    for (AuditEvent e : events) {
+      e.userId().ifPresent(ids::add);
+    }
+
+    Map<Long, String> names = users.displayNames(ids);
+    List<AuditEventResponse> out = new ArrayList<>();
+
+    for (AuditEvent e : events) {
+      Long userId = e.userId().orElse(null);
+      out.add(
+          new AuditEventResponse(
+              e.id().orElseThrow(),
+              e.at().orElseThrow().toString(),
+              userId,
+              userId == null ? null : names.get(userId),
+              e.client().orElse(null),
+              e.action(),
+              e.target().orElse(null),
+              e.outcome().id(),
+              e.error().orElse(null),
+              e.details(),
+              e.clusterId().orElse(null),
+              e.principal().orElse(null)));
+    }
+
+    Long next =
+        events.size() == AuditQuery.MAX_LIMIT
+            ? events.get(events.size() - 1).id().orElseThrow()
+            : null;
+    return new PageResponse<>(out, next);
+  }
+
+  private static Instant instant(String value, String name) {
+    try {
+      return Instant.parse(value.strip());
+    } catch (DateTimeParseException e) {
+      throw new RefusedException(
+          RefusedException.Reason.INVALID,
+          name + " is an ISO-8601 instant, such as 2026-12-05T00:00:00Z");
+    }
+  }
+
+  private static long number(String value, String name) {
+    try {
+      return Long.parseLong(value.strip());
+    } catch (NumberFormatException e) {
+      throw new RefusedException(RefusedException.Reason.INVALID, name + " is a number");
+    }
+  }
 }

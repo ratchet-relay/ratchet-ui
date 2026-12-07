@@ -20,181 +20,181 @@ import org.junit.jupiter.api.io.TempDir;
 /** The three checks on small sources: the lines each one reports. */
 class ChecksTest {
 
-    @TempDir Path temp;
+  @TempDir Path temp;
 
-    @Test
-    void controlStructuresNeedBlankLinesAround() throws Exception {
-        String source =
-                """
-                class A {
-                    int f(int x) {
-                        if (x > 0) {
-                            x++;
-                        } else if (x < 0) {
-                            x--;
-                        } else {
-                            x = 1;
-                        }
-
-                        int y = x;
-                        for (int i = 0; i < y; i++) {
-                            x += i;
-                        }
-                        // the loop's comment
-                        while (x > 100) {
-                            x /= 2;
-                        }
-                        y = x;
-
-                        // hugs its try; the blank line is above it
-                        try {
-                            y++;
-                        } finally {
-                            x++;
-                        }
-
-                        do {
-                            x--;
-                        } while (x > 10);
-                        switch (x) {
-                            case 1:
-                                if (y > 0) {
-                                    y = 0;
-                                }
-                            default:
-                                break;
-                        }
-
-                        int z = switch (y) {
-                            case 0 -> 1;
-                            default -> 2;
-                        };
-                        Runnable r = () -> {
-                            if (z > 0) {
-                                return;
-                            }
-                        };
-                        return x + z;
-                    }
+  @Test
+  void controlStructuresNeedBlankLinesAround() throws Exception {
+    String source =
+        """
+        class A {
+            int f(int x) {
+                if (x > 0) {
+                    x++;
+                } else if (x < 0) {
+                    x--;
+                } else {
+                    x = 1;
                 }
-                """;
-        assertEquals(
-                List.of(
-                        "12: a blank line goes before this for (above its comment, if any)",
-                        "14: a blank line goes after this for (the one starting on line 12)",
-                        "16: a blank line goes before this while (above its comment, if any)",
-                        "18: a blank line goes after this while (the one starting on line 16)",
-                        "30: a blank line goes after this do (the one starting on line 28)",
-                        "31: a blank line goes before this switch (above its comment, if any)"),
-                check(BlankLinesAroundControlCheck.class, source));
-    }
 
-    @Test
-    void commentsHugTheirCode() throws Exception {
-        String source =
-                """
-                /** The class. */
-
-                class A {
-                    /** Fine. */
-                    int a;
-
-                    /*
-                     * A block comment.
-                     */
-
-                    int b; // trailing comments are not checked
-
-                    // fine
-                    // still fine
-                    int c;
-                    // not fine
-
-                    int d;
+                int y = x;
+                for (int i = 0; i < y; i++) {
+                    x += i;
                 }
-                """;
-        assertEquals(
-                List.of(
-                        "1: no blank line between a comment and the code it describes",
-                        "9: no blank line between a comment and the code it describes",
-                        "16: no blank line between a comment and the code it describes"),
-                check(CommentHugsCodeCheck.class, source));
-    }
+                // the loop's comment
+                while (x > 100) {
+                    x /= 2;
+                }
+                y = x;
 
-    @Test
-    void noVar() throws Exception {
-        String source =
-                """
-                import java.util.List;
-                import java.util.function.BiFunction;
+                // hugs its try; the blank line is above it
+                try {
+                    y++;
+                } finally {
+                    x++;
+                }
 
-                class A {
-                    int f(List<String> names) {
-                        var count = 0;
-                        for (var n : names) {
-                            count += n.length();
+                do {
+                    x--;
+                } while (x > 10);
+                switch (x) {
+                    case 1:
+                        if (y > 0) {
+                            y = 0;
                         }
-
-                        BiFunction<Integer, Integer, Integer> add = (var x, var y) -> x + y;
-                        String varName = "var";
-                        return add.apply(count, varName.length());
-                    }
+                    default:
+                        break;
                 }
-                """;
-        assertEquals(
-                List.of(
-                        "6: write the type instead of var",
-                        "7: write the type instead of var",
-                        "11: write the type instead of var",
-                        "11: write the type instead of var"),
-                check(NoVarCheck.class, source));
-    }
 
-    private List<String> check(Class<?> check, String source)
-            throws IOException, CheckstyleException {
-        Path file = temp.resolve("A.java");
-        Files.writeString(file, source, StandardCharsets.UTF_8);
-        DefaultConfiguration walker = new DefaultConfiguration("TreeWalker");
-        walker.addChild(new DefaultConfiguration(check.getName()));
-        DefaultConfiguration root = new DefaultConfiguration("Checker");
-        root.addProperty("charset", "UTF-8");
-        root.addChild(walker);
-        Checker checker = new Checker();
-        checker.setModuleClassLoader(Checker.class.getClassLoader());
-        checker.configure(root);
-        List<String> found = new ArrayList<>();
-        checker.addListener(
-                new AuditListener() {
-                    @Override
-                    public void auditStarted(AuditEvent event) {}
-
-                    @Override
-                    public void auditFinished(AuditEvent event) {}
-
-                    @Override
-                    public void fileStarted(AuditEvent event) {}
-
-                    @Override
-                    public void fileFinished(AuditEvent event) {}
-
-                    @Override
-                    public void addError(AuditEvent event) {
-                        found.add(event.getLine() + ": " + event.getMessage());
+                int z = switch (y) {
+                    case 0 -> 1;
+                    default -> 2;
+                };
+                Runnable r = () -> {
+                    if (z > 0) {
+                        return;
                     }
-
-                    @Override
-                    public void addException(AuditEvent event, Throwable throwable) {
-                        throw new IllegalStateException(throwable);
-                    }
-                });
-
-        try {
-            checker.process(List.of(file.toFile()));
-        } finally {
-            checker.destroy();
+                };
+                return x + z;
+            }
         }
+        """;
+    assertEquals(
+        List.of(
+            "12: a blank line goes before this for (above its comment, if any)",
+            "14: a blank line goes after this for (the one starting on line 12)",
+            "16: a blank line goes before this while (above its comment, if any)",
+            "18: a blank line goes after this while (the one starting on line 16)",
+            "30: a blank line goes after this do (the one starting on line 28)",
+            "31: a blank line goes before this switch (above its comment, if any)"),
+        check(BlankLinesAroundControlCheck.class, source));
+  }
 
-        found.sort(Comparator.comparingInt(f -> Integer.parseInt(f.substring(0, f.indexOf(':')))));
-        return found;
+  @Test
+  void commentsHugTheirCode() throws Exception {
+    String source =
+        """
+        /** The class. */
+
+        class A {
+            /** Fine. */
+            int a;
+
+            /*
+             * A block comment.
+             */
+
+            int b; // trailing comments are not checked
+
+            // fine
+            // still fine
+            int c;
+            // not fine
+
+            int d;
+        }
+        """;
+    assertEquals(
+        List.of(
+            "1: no blank line between a comment and the code it describes",
+            "9: no blank line between a comment and the code it describes",
+            "16: no blank line between a comment and the code it describes"),
+        check(CommentHugsCodeCheck.class, source));
+  }
+
+  @Test
+  void noVar() throws Exception {
+    String source =
+        """
+        import java.util.List;
+        import java.util.function.BiFunction;
+
+        class A {
+            int f(List<String> names) {
+                var count = 0;
+                for (var n : names) {
+                    count += n.length();
+                }
+
+                BiFunction<Integer, Integer, Integer> add = (var x, var y) -> x + y;
+                String varName = "var";
+                return add.apply(count, varName.length());
+            }
+        }
+        """;
+    assertEquals(
+        List.of(
+            "6: write the type instead of var",
+            "7: write the type instead of var",
+            "11: write the type instead of var",
+            "11: write the type instead of var"),
+        check(NoVarCheck.class, source));
+  }
+
+  private List<String> check(Class<?> check, String source)
+      throws IOException, CheckstyleException {
+    Path file = temp.resolve("A.java");
+    Files.writeString(file, source, StandardCharsets.UTF_8);
+    DefaultConfiguration walker = new DefaultConfiguration("TreeWalker");
+    walker.addChild(new DefaultConfiguration(check.getName()));
+    DefaultConfiguration root = new DefaultConfiguration("Checker");
+    root.addProperty("charset", "UTF-8");
+    root.addChild(walker);
+    Checker checker = new Checker();
+    checker.setModuleClassLoader(Checker.class.getClassLoader());
+    checker.configure(root);
+    List<String> found = new ArrayList<>();
+    checker.addListener(
+        new AuditListener() {
+          @Override
+          public void auditStarted(AuditEvent event) {}
+
+          @Override
+          public void auditFinished(AuditEvent event) {}
+
+          @Override
+          public void fileStarted(AuditEvent event) {}
+
+          @Override
+          public void fileFinished(AuditEvent event) {}
+
+          @Override
+          public void addError(AuditEvent event) {
+            found.add(event.getLine() + ": " + event.getMessage());
+          }
+
+          @Override
+          public void addException(AuditEvent event, Throwable throwable) {
+            throw new IllegalStateException(throwable);
+          }
+        });
+
+    try {
+      checker.process(List.of(file.toFile()));
+    } finally {
+      checker.destroy();
     }
+
+    found.sort(Comparator.comparingInt(f -> Integer.parseInt(f.substring(0, f.indexOf(':')))));
+    return found;
+  }
 }

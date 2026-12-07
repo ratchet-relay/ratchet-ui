@@ -15,41 +15,36 @@ import com.ratchetrelay.ui.model.audit.AuditDetails;
  */
 public interface ClusterWrites {
 
-    /**
-     * The work of a write.
-     *
-     * @param <T> what it gives
-     */
-    @FunctionalInterface
-    interface Work<T> {
-
-        /**
-         * @param client the session's client
-         * @param details the audit row's details, to add to as the work learns them
-         * @return what the work gives
-         */
-        T run(RatchetClient client, AuditDetails details);
-    }
+  /**
+   * The work of a write.
+   *
+   * @param <T> what it gives
+   */
+  @FunctionalInterface
+  interface Work<T> {
 
     /**
-     * Runs a write and records it.
-     *
-     * @param userId the user
-     * @param sessionId the session
-     * @param clusterId the cluster
-     * @param action the audit action, such as {@code topic.create}
-     * @param target the audit target, such as the topic's name
-     * @param work the write
-     * @param <T> what it gives
-     * @return what the work gave
-     * @throws RefusedException the refusals of {@link ClusterCalls}
-     * @throws LockedException when the session is locked
+     * @param client the session's client
+     * @param details the audit row's details, to add to as the work learns them
+     * @return what the work gives
      */
-    <T> T write(
-            long userId,
-            String sessionId,
-            long clusterId,
-            String action,
-            String target,
-            Work<T> work);
+    T run(RatchetClient client, AuditDetails details);
+  }
+
+  /**
+   * Runs a write and records it.
+   *
+   * @param userId the user
+   * @param sessionId the session
+   * @param clusterId the cluster
+   * @param action the audit action, such as {@code topic.create}
+   * @param target the audit target, such as the topic's name
+   * @param work the write
+   * @param <T> what it gives
+   * @return what the work gave
+   * @throws RefusedException the refusals of {@link ClusterCalls}
+   * @throws LockedException when the session is locked
+   */
+  <T> T write(
+      long userId, String sessionId, long clusterId, String action, String target, Work<T> work);
 }

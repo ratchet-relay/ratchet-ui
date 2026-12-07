@@ -15,34 +15,34 @@ import org.springframework.scheduling.annotation.Scheduled;
  */
 public final class PendingPasskeyCleanupJob {
 
-    private static final Logger LOG = LoggerFactory.getLogger(PendingPasskeyCleanupJob.class);
+  private static final Logger LOG = LoggerFactory.getLogger(PendingPasskeyCleanupJob.class);
 
-    private final UnlockMethodService methods;
-    private final SetupService setup;
-    private final Clock clock;
+  private final UnlockMethodService methods;
+  private final SetupService setup;
+  private final Clock clock;
 
-    public PendingPasskeyCleanupJob(UnlockMethodService methods, SetupService setup, Clock clock) {
-        this.methods = methods;
-        this.setup = setup;
-        this.clock = clock;
+  public PendingPasskeyCleanupJob(UnlockMethodService methods, SetupService setup, Clock clock) {
+    this.methods = methods;
+    this.setup = setup;
+    this.clock = clock;
+  }
+
+  @Scheduled(initialDelay = 3, fixedDelay = 24 * 60, timeUnit = TimeUnit.MINUTES)
+  void run() {
+    if (!setup.isDone()) {
+      return;
     }
 
-    @Scheduled(initialDelay = 3, fixedDelay = 24 * 60, timeUnit = TimeUnit.MINUTES)
-    void run() {
-        if (!setup.isDone()) {
-            return;
-        }
+    try {
+      int deleted = methods.deletePendingPasskeys(clock.instant().minus(Duration.ofDays(1)));
 
-        try {
-            int deleted = methods.deletePendingPasskeys(clock.instant().minus(Duration.ofDays(1)));
-
-            if (deleted > 0) {
-                LOG.info("{} passkeys whose enrollment was not finished deleted", deleted);
-            }
-        } catch (RuntimeException e) {
-            LOG.warn(
-                    "Deleting unfinished passkeys failed; it runs again tomorrow: {}",
-                    e.getClass().getName());
-        }
+      if (deleted > 0) {
+        LOG.info("{} passkeys whose enrollment was not finished deleted", deleted);
+      }
+    } catch (RuntimeException e) {
+      LOG.warn(
+          "Deleting unfinished passkeys failed; it runs again tomorrow: {}",
+          e.getClass().getName());
     }
+  }
 }

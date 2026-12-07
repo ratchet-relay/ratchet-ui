@@ -6,8 +6,8 @@ package com.ratchetrelay.ui.dto.auth;
  */
 public record RegisterRequest(String userName, String password, String name, String email) {
 
-    @Override
-    public String toString() {
-        return "RegisterRequest{userName=" + userName + ", password=(hidden)}";
-    }
+  @Override
+  public String toString() {
+    return "RegisterRequest{userName=" + userName + ", password=(hidden)}";
+  }
 }

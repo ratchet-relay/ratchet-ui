@@ -18,72 +18,72 @@ import org.springframework.context.event.EventListener;
  * locks. A bean: Spring Boot registers it with the servlet container.
  */
 public final class SessionCertificatesListener
-        implements HttpSessionListener, HttpSessionIdListener {
+    implements HttpSessionListener, HttpSessionIdListener {
 
-    private final SessionCertificates certificates;
-    private final EnrollmentChallenges challenges;
+  private final SessionCertificates certificates;
+  private final EnrollmentChallenges challenges;
 
-    /**
-     * @param certificates the session certificates
-     * @param challenges the open enrollment challenges
-     */
-    public SessionCertificatesListener(
-            SessionCertificates certificates, EnrollmentChallenges challenges) {
-        this.certificates = certificates;
-        this.challenges = challenges;
-    }
+  /**
+   * @param certificates the session certificates
+   * @param challenges the open enrollment challenges
+   */
+  public SessionCertificatesListener(
+      SessionCertificates certificates, EnrollmentChallenges challenges) {
+    this.certificates = certificates;
+    this.challenges = challenges;
+  }
 
-    @Override
-    public void sessionDestroyed(HttpSessionEvent se) {
-        certificates.drop(se.getSession().getId());
-        challenges.drop(se.getSession().getId());
-    }
+  @Override
+  public void sessionDestroyed(HttpSessionEvent se) {
+    certificates.drop(se.getSession().getId());
+    challenges.drop(se.getSession().getId());
+  }
 
-    @Override
-    public void sessionIdChanged(HttpSessionEvent event, String oldSessionId) {
-        certificates.drop(oldSessionId);
-        challenges.drop(oldSessionId);
-    }
+  @Override
+  public void sessionIdChanged(HttpSessionEvent event, String oldSessionId) {
+    certificates.drop(oldSessionId);
+    challenges.drop(oldSessionId);
+  }
 
-    /**
-     * @param event a user's sessions ended (but one kept)
-     */
-    @EventListener
-    public void userSessionsEnded(UserSessionsEndedEvent event) {
-        certificates.dropUser(event.userId(), event.keepSessionId().orElse(null));
-        challenges.dropUser(event.userId(), event.keepSessionId().orElse(null));
-    }
+  /**
+   * @param event a user's sessions ended (but one kept)
+   */
+  @EventListener
+  public void userSessionsEnded(UserSessionsEndedEvent event) {
+    certificates.dropUser(event.userId(), event.keepSessionId().orElse(null));
+    challenges.dropUser(event.userId(), event.keepSessionId().orElse(null));
+  }
 
-    /**
-     * @param event a session locked
-     */
-    @EventListener
-    public void sessionLocked(SessionLockedEvent event) {
-        certificates.drop(event.sessionId());
-        challenges.drop(event.sessionId());
-    }
+  /**
+   * @param event a session locked
+   */
+  @EventListener
+  public void sessionLocked(SessionLockedEvent event) {
+    certificates.drop(event.sessionId());
+    challenges.drop(event.sessionId());
+  }
 
-    /**
-     * @param event an enrollment or certificate replaced or deleted
-     */
-    @EventListener
-    public void certificateChanged(CertificateChangedEvent event) {
-        certificates.dropUserCluster(event.userId(), event.clusterId());
-    }
+  /**
+   * @param event an enrollment or certificate replaced or deleted
+   */
+  @EventListener
+  public void certificateChanged(CertificateChangedEvent event) {
+    certificates.dropUserCluster(event.userId(), event.clusterId());
+  }
 
-    /**
-     * @param event a cluster changed or removed
-     */
-    @EventListener
-    public void clusterChanged(ClusterChangedEvent event) {
-        certificates.dropCluster(event.clusterId());
-    }
+  /**
+   * @param event a cluster changed or removed
+   */
+  @EventListener
+  public void clusterChanged(ClusterChangedEvent event) {
+    certificates.dropCluster(event.clusterId());
+  }
 
-    /**
-     * @param event a cluster's issuer changed
-     */
-    @EventListener
-    public void issuerChanged(IssuerChangedEvent event) {
-        certificates.dropCluster(event.clusterId());
-    }
+  /**
+   * @param event a cluster's issuer changed
+   */
+  @EventListener
+  public void issuerChanged(IssuerChangedEvent event) {
+    certificates.dropCluster(event.clusterId());
+  }
 }

@@ -11,17 +11,17 @@ import java.util.List;
  */
 public record BannerListResponse(List<BannerResponse> banners) {
 
-    /**
-     * @param banners the banners
-     * @return the response
-     */
-    public static BannerListResponse of(List<Banner> banners) {
-        List<BannerResponse> out = new ArrayList<>();
+  /**
+   * @param banners the banners
+   * @return the response
+   */
+  public static BannerListResponse of(List<Banner> banners) {
+    List<BannerResponse> out = new ArrayList<>();
 
-        for (Banner b : banners) {
-            out.add(BannerResponse.of(b));
-        }
-
-        return new BannerListResponse(out);
+    for (Banner b : banners) {
+      out.add(BannerResponse.of(b));
     }
+
+    return new BannerListResponse(out);
+  }
 }

@@ -16,23 +16,21 @@ import org.junit.jupiter.api.io.TempDir;
 /** The user and cluster tables keep their rules. */
 public class UserStorageTest {
 
-    @TempDir Path temp;
+  @TempDir Path temp;
 
-    @Test
-    void theUserTablesKeepTheirRules() {
-        try (RunningUi ui = RunningUi.start(temp.resolve("data"))) {
-            ui.setupThroughMasterKey();
-            assertFalse(ui.bean(UserRepository.class).any());
-            UserStorageChecks.run(ui.bean(UserRepository.class));
-            EmailTokenChecks.run(
-                    ui.bean(UserRepository.class), ui.bean(EmailTokenRepository.class));
-            UnlockStorageChecks.run(
-                    ui.bean(UserRepository.class), ui.bean(UnlockMethodRepository.class));
-            ClusterStorageChecks.run(
-                    ui.bean(UserRepository.class),
-                    ui.bean(ClusterRepository.class),
-                    ui.bean(UserCertRepository.class),
-                    ui.bean(AuditService.class));
-        }
+  @Test
+  void theUserTablesKeepTheirRules() {
+    try (RunningUi ui = RunningUi.start(temp.resolve("data"))) {
+      ui.setupThroughMasterKey();
+      assertFalse(ui.bean(UserRepository.class).any());
+      UserStorageChecks.run(ui.bean(UserRepository.class));
+      EmailTokenChecks.run(ui.bean(UserRepository.class), ui.bean(EmailTokenRepository.class));
+      UnlockStorageChecks.run(ui.bean(UserRepository.class), ui.bean(UnlockMethodRepository.class));
+      ClusterStorageChecks.run(
+          ui.bean(UserRepository.class),
+          ui.bean(ClusterRepository.class),
+          ui.bean(UserCertRepository.class),
+          ui.bean(AuditService.class));
     }
+  }
 }

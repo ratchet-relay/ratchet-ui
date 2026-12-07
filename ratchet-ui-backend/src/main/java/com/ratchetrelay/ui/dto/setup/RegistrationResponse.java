@@ -10,12 +10,12 @@ import com.ratchetrelay.ui.model.user.RegistrationMode;
  * property gives one).
  */
 public record RegistrationResponse(
-        String mode, String source, @JsonProperty("default") String defaultValue) {
+    String mode, String source, @JsonProperty("default") String defaultValue) {
 
-    public static RegistrationResponse of(Registration r) {
-        return new RegistrationResponse(
-                r.mode().map(RegistrationMode::id).orElse(null),
-                r.modeSetting().source().id(),
-                r.modeSetting().fallback().map(RegistrationMode::id).orElse(null));
-    }
+  public static RegistrationResponse of(Registration r) {
+    return new RegistrationResponse(
+        r.mode().map(RegistrationMode::id).orElse(null),
+        r.modeSetting().source().id(),
+        r.modeSetting().fallback().map(RegistrationMode::id).orElse(null));
+  }
 }

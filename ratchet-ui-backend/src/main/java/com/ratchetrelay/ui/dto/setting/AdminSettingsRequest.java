@@ -8,13 +8,13 @@ import java.util.List;
  * given and reset is refused.
  */
 public record AdminSettingsRequest(
-        String registrationMode,
-        Boolean localEmailVerification,
-        Boolean recoveryClearAdminsDefault,
-        Integer auditRetentionDays,
-        Long clusterIdleCloseSeconds,
-        Long rightsCacheSeconds,
-        Long adminProofHours,
-        Long sessionCertMinutes,
-        Long issuerBannerDays,
-        List<String> reset) {}
+    String registrationMode,
+    Boolean localEmailVerification,
+    Boolean recoveryClearAdminsDefault,
+    Integer auditRetentionDays,
+    Long clusterIdleCloseSeconds,
+    Long rightsCacheSeconds,
+    Long adminProofHours,
+    Long sessionCertMinutes,
+    Long issuerBannerDays,
+    List<String> reset) {}

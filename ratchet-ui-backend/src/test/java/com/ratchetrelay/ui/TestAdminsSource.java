@@ -11,9 +11,9 @@ import org.springframework.context.annotation.Primary;
  */
 public final class TestAdminsSource {
 
-    @Bean
-    @Primary
-    TestUiAdmins testUiAdmins(UiAdminServiceImpl real) {
-        return new TestUiAdmins(real);
-    }
+  @Bean
+  @Primary
+  TestUiAdmins testUiAdmins(UiAdminServiceImpl real) {
+    return new TestUiAdmins(real);
+  }
 }

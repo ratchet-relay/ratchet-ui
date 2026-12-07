@@ -8,12 +8,12 @@ import java.io.Serial;
  */
 public final class PasskeyException extends RuntimeException {
 
-    @Serial private static final long serialVersionUID = 1L;
+  @Serial private static final long serialVersionUID = 1L;
 
-    /**
-     * @param message what failed; never a key or a PRF output
-     */
-    public PasskeyException(String message) {
-        super(message);
-    }
+  /**
+   * @param message what failed; never a key or a PRF output
+   */
+  public PasskeyException(String message) {
+    super(message);
+  }
 }

@@ -10,33 +10,33 @@ import java.util.UUID;
  */
 public interface MessageRepository {
 
-    /**
-     * @param client the client
-     * @return the largest message the server takes, in bytes
-     */
-    long maxMessageBytes(RatchetClient client);
+  /**
+   * @param client the client
+   * @return the largest message the server takes, in bytes
+   */
+  long maxMessageBytes(RatchetClient client);
 
-    /**
-     * Publishes one message in a transaction of its own and commits it, so the server's refusal
-     * comes back (a send without a transaction is dropped silently when refused).
-     *
-     * @param client the client
-     * @param topic the topic
-     * @param id the message's id
-     * @param value the value
-     * @return the server's answer
-     */
-    Published publish(RatchetClient client, String topic, UUID id, byte[] value);
+  /**
+   * Publishes one message in a transaction of its own and commits it, so the server's refusal comes
+   * back (a send without a transaction is dropped silently when refused).
+   *
+   * @param client the client
+   * @param topic the topic
+   * @param id the message's id
+   * @param value the value
+   * @return the server's answer
+   */
+  Published publish(RatchetClient client, String topic, UUID id, byte[] value);
 
-    /**
-     * @param client the client
-     * @param transactionId a prepared transaction's id, 24 lowercase hexadecimal characters
-     */
-    void commitPrepared(RatchetClient client, String transactionId);
+  /**
+   * @param client the client
+   * @param transactionId a prepared transaction's id, 24 lowercase hexadecimal characters
+   */
+  void commitPrepared(RatchetClient client, String transactionId);
 
-    /**
-     * @param client the client
-     * @param transactionId a prepared transaction's id, 24 lowercase hexadecimal characters
-     */
-    void rollbackPrepared(RatchetClient client, String transactionId);
+  /**
+   * @param client the client
+   * @param transactionId a prepared transaction's id, 24 lowercase hexadecimal characters
+   */
+  void rollbackPrepared(RatchetClient client, String transactionId);
 }

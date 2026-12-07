@@ -23,40 +23,40 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 public class MailConfiguration {
 
-    @Bean
-    MailSettingService mailSettings(
-            RatchetUiConfiguration ui,
-            Database database,
-            SettingRepository settings,
-            Keyring keyring,
-            AuditService audit) {
-        return new MailSettingServiceImpl(ui, database, settings, keyring, audit);
-    }
+  @Bean
+  MailSettingService mailSettings(
+      RatchetUiConfiguration ui,
+      Database database,
+      SettingRepository settings,
+      Keyring keyring,
+      AuditService audit) {
+    return new MailSettingServiceImpl(ui, database, settings, keyring, audit);
+  }
 
-    @Bean
-    SmtpTls smtpTls() {
-        return new JdkSmtpTls();
-    }
+  @Bean
+  SmtpTls smtpTls() {
+    return new JdkSmtpTls();
+  }
 
-    @Bean
-    SmtpClient smtpClient(SmtpTls tls) {
-        return new JakartaSmtpClient(tls);
-    }
+  @Bean
+  SmtpClient smtpClient(SmtpTls tls) {
+    return new JakartaSmtpClient(tls);
+  }
 
-    @Bean(destroyMethod = "close")
-    OutboxMailer mailer(MailSettingService settings, SmtpClient smtp, AuditService audit) {
-        return new OutboxMailer(settings, smtp, audit);
-    }
+  @Bean(destroyMethod = "close")
+  OutboxMailer mailer(MailSettingService settings, SmtpClient smtp, AuditService audit) {
+    return new OutboxMailer(settings, smtp, audit);
+  }
 
-    @Bean
-    MailSetupService mailSetup(
-            MailSettingService settings,
-            SmtpClient smtp,
-            SetupService setup,
-            AuditService audit,
-            Clock clock,
-            SecureRandom random,
-            RegistrationSettingService registration) {
-        return new MailSetupServiceImpl(settings, smtp, setup, audit, clock, random, registration);
-    }
+  @Bean
+  MailSetupService mailSetup(
+      MailSettingService settings,
+      SmtpClient smtp,
+      SetupService setup,
+      AuditService audit,
+      Clock clock,
+      SecureRandom random,
+      RegistrationSettingService registration) {
+    return new MailSetupServiceImpl(settings, smtp, setup, audit, clock, random, registration);
+  }
 }

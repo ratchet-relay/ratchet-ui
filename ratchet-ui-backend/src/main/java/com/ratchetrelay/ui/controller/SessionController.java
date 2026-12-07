@@ -38,110 +38,103 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/session")
 public class SessionController {
 
-    private final UserService users;
-    private final LoginMethodService loginMethods;
-    private final SignInService signIns;
-    private final UiAdminService admins;
-    private final EmailAddressService addresses;
-    private final SecurityContextRepository contexts;
-    private final UnlockMethodService unlockMethods;
-    private final ApplicationEventPublisher events;
+  private final UserService users;
+  private final LoginMethodService loginMethods;
+  private final SignInService signIns;
+  private final UiAdminService admins;
+  private final EmailAddressService addresses;
+  private final SecurityContextRepository contexts;
+  private final UnlockMethodService unlockMethods;
+  private final ApplicationEventPublisher events;
 
-    SessionController(
-            UserService users,
-            LoginMethodService loginMethods,
-            SignInService signIns,
-            UiAdminService admins,
-            EmailAddressService addresses,
-            SecurityContextRepository contexts,
-            UnlockMethodService unlockMethods,
-            ApplicationEventPublisher events) {
-        this.unlockMethods = unlockMethods;
-        this.events = events;
-        this.addresses = addresses;
-        this.contexts = contexts;
-        this.users = users;
-        this.loginMethods = loginMethods;
-        this.signIns = signIns;
-        this.admins = admins;
+  SessionController(
+      UserService users,
+      LoginMethodService loginMethods,
+      SignInService signIns,
+      UiAdminService admins,
+      EmailAddressService addresses,
+      SecurityContextRepository contexts,
+      UnlockMethodService unlockMethods,
+      ApplicationEventPublisher events) {
+    this.unlockMethods = unlockMethods;
+    this.events = events;
+    this.addresses = addresses;
+    this.contexts = contexts;
+    this.users = users;
+    this.loginMethods = loginMethods;
+    this.signIns = signIns;
+    this.admins = admins;
+  }
+
+  /** Who is signed in; 401 when nobody is (a setup session alone included). */
+  @GetMapping
+  ResponseEntity<?> session(Authentication authentication, HttpServletRequest request) {
+    Optional<AppUser> user = SessionUser.of(authentication).flatMap(u -> users.find(u.id()));
+
+    if (user.isEmpty()) {
+      return notSignedIn();
     }
 
-    /** Who is signed in; 401 when nobody is (a setup session alone included). */
-    @GetMapping
-    ResponseEntity<?> session(Authentication authentication, HttpServletRequest request) {
-        Optional<AppUser> user = SessionUser.of(authentication).flatMap(u -> users.find(u.id()));
+    return ResponseEntity.ok(
+        SessionResponse.of(
+            users.account(user.get()),
+            authentication,
+            loginMethods,
+            admins,
+            addresses.pending(user.get().id()).orElse(null),
+            unlockMethods.state(user.get().id(), request.getSession().getId())));
+  }
 
-        if (user.isEmpty()) {
-            return notSignedIn();
-        }
+  /**
+   * Changes the signed-in user's local password: 204; 401 {@code wrong-credentials} for a wrong
+   * current password, 429 when limited (the sign-in limits), 409 {@code no-local-account}, 400 for
+   * the rules. Clears "must change" (an admin set the password); the session gets its full rights
+   * at the next request. The user's other sessions end; this one stays.
+   */
+  @PutMapping("/password")
+  ResponseEntity<?> changePassword(
+      @RequestBody PasswordChangeRequest body,
+      Authentication authentication,
+      HttpServletRequest request,
+      HttpServletResponse response) {
+    Optional<SessionUser> user = SessionUser.of(authentication);
 
-        return ResponseEntity.ok(
-                SessionResponse.of(
-                        users.account(user.get()),
-                        authentication,
-                        loginMethods,
-                        admins,
-                        addresses.pending(user.get().id()).orElse(null),
-                        unlockMethods.state(user.get().id(), request.getSession().getId())));
+    if (user.isEmpty()) {
+      return notSignedIn();
     }
 
-    /**
-     * Changes the signed-in user's local password: 204; 401 {@code wrong-credentials} for a wrong
-     * current password, 429 when limited (the sign-in limits), 409 {@code no-local-account}, 400
-     * for the rules. Clears "must change" (an admin set the password); the session gets its full
-     * rights at the next request. The user's other sessions end; this one stays.
-     */
-    @PutMapping("/password")
-    ResponseEntity<?> changePassword(
-            @RequestBody PasswordChangeRequest body,
-            Authentication authentication,
-            HttpServletRequest request,
-            HttpServletResponse response) {
-        Optional<SessionUser> user = SessionUser.of(authentication);
+    signIns.changePassword(
+        user.get().id(), body.currentPassword(), body.newPassword(), request.getRemoteAddr());
+    users.find(user.get().id()).ifPresent(u -> Sessions.keep(u, request, response, contexts));
+    events.publishEvent(new UserSessionsEndedEvent(user.get().id(), request.getSession().getId()));
+    return ResponseEntity.noContent().build();
+  }
 
-        if (user.isEmpty()) {
-            return notSignedIn();
-        }
+  /**
+   * A local user asks for another e-mail address: 202 with the address waiting; a link goes to it,
+   * and the confirmed address stays until it is used. 401 {@code wrong-credentials}, 429 {@code
+   * limited} (the sign-in limits), 409 {@code not-available} (mail off), {@code no-local-account},
+   * {@code email-taken}, 400 {@code invalid}.
+   */
+  @PutMapping("/email")
+  ResponseEntity<?> changeEmail(
+      @RequestBody EmailChangeRequest body,
+      Authentication authentication,
+      HttpServletRequest request) {
+    Optional<SessionUser> user = SessionUser.of(authentication);
 
-        signIns.changePassword(
-                user.get().id(),
-                body.currentPassword(),
-                body.newPassword(),
-                request.getRemoteAddr());
-        users.find(user.get().id()).ifPresent(u -> Sessions.keep(u, request, response, contexts));
-        events.publishEvent(
-                new UserSessionsEndedEvent(user.get().id(), request.getSession().getId()));
-        return ResponseEntity.noContent().build();
+    if (user.isEmpty()) {
+      return notSignedIn();
     }
 
-    /**
-     * A local user asks for another e-mail address: 202 with the address waiting; a link goes to
-     * it, and the confirmed address stays until it is used. 401 {@code wrong-credentials}, 429
-     * {@code limited} (the sign-in limits), 409 {@code not-available} (mail off), {@code
-     * no-local-account}, {@code email-taken}, 400 {@code invalid}.
-     */
-    @PutMapping("/email")
-    ResponseEntity<?> changeEmail(
-            @RequestBody EmailChangeRequest body,
-            Authentication authentication,
-            HttpServletRequest request) {
-        Optional<SessionUser> user = SessionUser.of(authentication);
+    String pending =
+        addresses.change(
+            user.get().id(), body.email(), body.currentPassword(), request.getRemoteAddr());
+    return ResponseEntity.accepted().body(new PendingEmailResponse(pending));
+  }
 
-        if (user.isEmpty()) {
-            return notSignedIn();
-        }
-
-        String pending =
-                addresses.change(
-                        user.get().id(),
-                        body.email(),
-                        body.currentPassword(),
-                        request.getRemoteAddr());
-        return ResponseEntity.accepted().body(new PendingEmailResponse(pending));
-    }
-
-    private static ResponseEntity<ProblemDetail> notSignedIn() {
-        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                .body(ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, "not signed in"));
-    }
+  private static ResponseEntity<ProblemDetail> notSignedIn() {
+    return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+        .body(ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, "not signed in"));
+  }
 }

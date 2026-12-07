@@ -17,24 +17,21 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class BannerController {
 
-    private final BannerService banners;
+  private final BannerService banners;
 
-    BannerController(BannerService banners) {
-        this.banners = banners;
-    }
+  BannerController(BannerService banners) {
+    this.banners = banners;
+  }
 
-    @GetMapping("/api/banners")
-    BannerListResponse banners() {
-        long userId =
-                SessionUser.current()
-                        .orElseThrow(() ->
-                                new RefusedException(
-                                        RefusedException.Reason.STATE,
-                                        "a signed-in user is needed"))
-                        .id();
-        boolean admin =
-                Sessions.has(
-                        SecurityContextHolder.getContext().getAuthentication(), Authorities.ADMIN);
-        return BannerListResponse.of(banners.banners(userId, admin));
-    }
+  @GetMapping("/api/banners")
+  BannerListResponse banners() {
+    long userId =
+        SessionUser.current()
+            .orElseThrow(() ->
+                new RefusedException(RefusedException.Reason.STATE, "a signed-in user is needed"))
+            .id();
+    boolean admin =
+        Sessions.has(SecurityContextHolder.getContext().getAuthentication(), Authorities.ADMIN);
+    return BannerListResponse.of(banners.banners(userId, admin));
+  }
 }

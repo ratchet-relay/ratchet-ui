@@ -24,7 +24,8 @@ The backend talks to Ratchet servers only through the Java SDK (`com.ratchetrela
 
 - Java 25 (`maven.compiler.release` 25), Spring Boot 4.2, Maven.
 - Never use `var`. Write every type. Checkstyle enforces it.
-- Format: Google Java format with 4-space indents (google-java-format, AOSP style, through Spotless). `./mvnw spotless:apply` fixes; `verify` fails on unformatted code.
+- Format: Google Java format with its own 2-space indents (google-java-format, Google style, through Spotless). `./mvnw spotless:apply` fixes; `verify` fails on unformatted code.
+- Code reads well to a human. Put as much on one line as makes sense. Where the formatter wraps badly (a generic or `extends` split across lines, deep continuation indents, a long chain inside a lambda), restructure the code: a named class or method, a local variable, one statement per call. Type parameters have meaningful names (`FilterT`, not `O`).
 - No blank line between a comment (Javadoc, block or `//`) and the code it describes.
 - A control structure statement (`if`, `switch`, `for`, `while`, `do`, `try`, `synchronized`) has a blank line before and after it, unless it starts or ends its block. An `if`/`else` chain, `try`/`catch`/`finally` and `do`/`while` count as one; a comment above a structure goes with it, so the blank line goes above the comment. These two rules are checked by Checkstyle (`ratchet-ui-build`); nothing fixes them for you.
 - A commit that only reformats goes in `.git-blame-ignore-revs` (its full hash, after the owner commits it).

@@ -11,14 +11,14 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 public class TopicConfiguration {
 
-    /** Topic calls through the SDK (tests put a fake in its place). */
-    @Bean
-    TopicRepository topicGateway() {
-        return new TopicRepositoryImpl();
-    }
+  /** Topic calls through the SDK (tests put a fake in its place). */
+  @Bean
+  TopicRepository topicGateway() {
+    return new TopicRepositoryImpl();
+  }
 
-    @Bean
-    TopicService topics(ClusterCalls calls, ClusterWrites writes, TopicRepository gateway) {
-        return new TopicServiceImpl(calls, writes, gateway);
-    }
+  @Bean
+  TopicService topics(ClusterCalls calls, ClusterWrites writes, TopicRepository gateway) {
+    return new TopicServiceImpl(calls, writes, gateway);
+  }
 }

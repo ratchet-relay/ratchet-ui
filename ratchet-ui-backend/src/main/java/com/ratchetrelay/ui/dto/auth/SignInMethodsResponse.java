@@ -9,10 +9,10 @@ import java.util.List;
  * passkeys sign in (U3a).
  */
 public record SignInMethodsResponse(
-        List<SignInMethodResponse> methods,
-        boolean localSignIn,
-        boolean localRegistration,
-        String registration,
-        boolean passwordReset,
-        boolean emailRequired,
-        boolean passkeySignIn) {}
+    List<SignInMethodResponse> methods,
+    boolean localSignIn,
+    boolean localRegistration,
+    String registration,
+    boolean passwordReset,
+    boolean emailRequired,
+    boolean passkeySignIn) {}

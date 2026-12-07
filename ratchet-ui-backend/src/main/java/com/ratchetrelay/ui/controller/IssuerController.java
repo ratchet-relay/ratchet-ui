@@ -28,64 +28,57 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/clusters/{id}/issuer")
 public class IssuerController {
 
-    /** The largest chain taken: four certificates fit many times over. */
-    private static final int MAX_CHAIN = 64 * 1024;
+  /** The largest chain taken: four certificates fit many times over. */
+  private static final int MAX_CHAIN = 64 * 1024;
 
-    private final IssuerService issuers;
+  private final IssuerService issuers;
 
-    IssuerController(IssuerService issuers) {
-        this.issuers = issuers;
+  IssuerController(IssuerService issuers) {
+    this.issuers = issuers;
+  }
+
+  @GetMapping
+  IssuerResponse get(@PathVariable long id) {
+    return IssuerResponse.of(issuers.status(userId(), admin(), id));
+  }
+
+  @PutMapping
+  IssuerResponse upload(
+      @PathVariable long id, @RequestBody IssuerChainRequest body, HttpServletRequest request) {
+    if (body.chain() == null || body.chain().isBlank()) {
+      throw new RefusedException(
+          RefusedException.Reason.INVALID, "chain: the signed chain is needed (NAME-chain.pem)");
     }
 
-    @GetMapping
-    IssuerResponse get(@PathVariable long id) {
-        return IssuerResponse.of(issuers.status(userId(), admin(), id));
+    if (body.chain().length() > MAX_CHAIN) {
+      throw new RefusedException(RefusedException.Reason.INVALID, "chain: at most 64 KiB");
     }
 
-    @PutMapping
-    IssuerResponse upload(
-            @PathVariable long id,
-            @RequestBody IssuerChainRequest body,
-            HttpServletRequest request) {
-        if (body.chain() == null || body.chain().isBlank()) {
-            throw new RefusedException(
-                    RefusedException.Reason.INVALID,
-                    "chain: the signed chain is needed (NAME-chain.pem)");
-        }
+    return IssuerResponse.of(
+        issuers.upload(userId(), request.getSession().getId(), admin(), id, body.chain()));
+  }
 
-        if (body.chain().length() > MAX_CHAIN) {
-            throw new RefusedException(RefusedException.Reason.INVALID, "chain: at most 64 KiB");
-        }
+  @PostMapping("/rekey")
+  ResponseEntity<IssuerResponse> rekey(@PathVariable long id, HttpServletRequest request) {
+    return ResponseEntity.status(HttpStatus.CREATED)
+        .body(
+            IssuerResponse.of(issuers.rekey(userId(), request.getSession().getId(), admin(), id)));
+  }
 
-        return IssuerResponse.of(
-                issuers.upload(userId(), request.getSession().getId(), admin(), id, body.chain()));
-    }
+  @DeleteMapping("/waiting")
+  ResponseEntity<Void> discard(@PathVariable long id, HttpServletRequest request) {
+    issuers.discard(userId(), request.getSession().getId(), admin(), id);
+    return ResponseEntity.noContent().build();
+  }
 
-    @PostMapping("/rekey")
-    ResponseEntity<IssuerResponse> rekey(@PathVariable long id, HttpServletRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(
-                        IssuerResponse.of(
-                                issuers.rekey(
-                                        userId(), request.getSession().getId(), admin(), id)));
-    }
+  private static boolean admin() {
+    return Sessions.has(SecurityContextHolder.getContext().getAuthentication(), Authorities.ADMIN);
+  }
 
-    @DeleteMapping("/waiting")
-    ResponseEntity<Void> discard(@PathVariable long id, HttpServletRequest request) {
-        issuers.discard(userId(), request.getSession().getId(), admin(), id);
-        return ResponseEntity.noContent().build();
-    }
-
-    private static boolean admin() {
-        return Sessions.has(
-                SecurityContextHolder.getContext().getAuthentication(), Authorities.ADMIN);
-    }
-
-    private static long userId() {
-        return SessionUser.current()
-                .orElseThrow(() ->
-                        new RefusedException(
-                                RefusedException.Reason.STATE, "a signed-in user is needed"))
-                .id();
-    }
+  private static long userId() {
+    return SessionUser.current()
+        .orElseThrow(
+            () -> new RefusedException(RefusedException.Reason.STATE, "a signed-in user is needed"))
+        .id();
+  }
 }

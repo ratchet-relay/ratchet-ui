@@ -25,71 +25,71 @@ import java.util.List;
  * @param certificate the adder's certificate and key (mode {@code uploaded} only)
  */
 public record ClusterRequest(
-        String name,
-        String mode,
-        List<String> nodes,
-        String serverCa,
-        String serverIdentity,
-        String trustDomain,
-        List<AddressMappingRequest> addressMap,
-        CertificateRequest certificate) {
+    String name,
+    String mode,
+    List<String> nodes,
+    String serverCa,
+    String serverIdentity,
+    String trustDomain,
+    List<AddressMappingRequest> addressMap,
+    CertificateRequest certificate) {
 
-    /**
-     * @return the mode; {@code uploaded} when left out
-     * @throws RefusedException INVALID
-     */
-    public ClusterMode clusterMode() {
-        try {
-            return ClusterMode.fromId(mode == null ? ClusterMode.UPLOADED.id() : mode);
-        } catch (IllegalArgumentException e) {
-            throw new RefusedException(RefusedException.Reason.INVALID, "mode: uploaded or issued");
-        }
+  /**
+   * @return the mode; {@code uploaded} when left out
+   * @throws RefusedException INVALID
+   */
+  public ClusterMode clusterMode() {
+    try {
+      return ClusterMode.fromId(mode == null ? ClusterMode.UPLOADED.id() : mode);
+    } catch (IllegalArgumentException e) {
+      throw new RefusedException(RefusedException.Reason.INVALID, "mode: uploaded or issued");
+    }
+  }
+
+  /**
+   * @return the adder's certificate and key
+   * @throws RefusedException INVALID when left out
+   */
+  public CertificateUpload upload() {
+    if (certificate == null) {
+      throw new RefusedException(
+          RefusedException.Reason.INVALID,
+          "certificate: your certificate for the cluster is needed");
     }
 
-    /**
-     * @return the adder's certificate and key
-     * @throws RefusedException INVALID when left out
-     */
-    public CertificateUpload upload() {
-        if (certificate == null) {
-            throw new RefusedException(
-                    RefusedException.Reason.INVALID,
-                    "certificate: your certificate for the cluster is needed");
-        }
+    return certificate.toUpload();
+  }
 
-        return certificate.toUpload();
-    }
+  /**
+   * @return the definition
+   * @throws RefusedException INVALID for a bad address map
+   */
+  public ClusterDefinition definition() {
+    List<AddressMapping> map = new ArrayList<>();
 
-    /**
-     * @return the definition
-     * @throws RefusedException INVALID for a bad address map
-     */
-    public ClusterDefinition definition() {
-        List<AddressMapping> map = new ArrayList<>();
-
-        if (addressMap != null) {
-            for (AddressMappingRequest m : addressMap) {
-                if (m == null || m.from() == null || m.to() == null) {
-                    throw new RefusedException(
-                            RefusedException.Reason.INVALID, "addressMap: from and to are needed");
-                }
-
-                map.add(new AddressMapping(m.from(), m.to()));
-            }
+    if (addressMap != null) {
+      for (AddressMappingRequest m : addressMap) {
+        if (m == null || m.from() == null || m.to() == null) {
+          throw new RefusedException(
+              RefusedException.Reason.INVALID, "addressMap: from and to are needed");
         }
 
-        return ClusterDefinition.builder()
-                .name(name == null ? "" : name)
-                .nodes(nodes == null ? List.of() : nodes)
-                .serverCa(serverCa == null ? "" : serverCa)
-                .serverIdentity(serverIdentity)
-                .trustDomain(trustDomain)
-                .addressMap(map)
-                .build();
+        map.add(new AddressMapping(m.from(), m.to()));
+      }
     }
 
-    @Override
-    public String toString() {
-        return "ClusterRequest{" + name + "}";
-    }
+    return ClusterDefinition.builder()
+        .name(name == null ? "" : name)
+        .nodes(nodes == null ? List.of() : nodes)
+        .serverCa(serverCa == null ? "" : serverCa)
+        .serverIdentity(serverIdentity)
+        .trustDomain(trustDomain)
+        .addressMap(map)
+        .build();
+  }
+
+  @Override
+  public String toString() {
+    return "ClusterRequest{" + name + "}";
+  }
 }

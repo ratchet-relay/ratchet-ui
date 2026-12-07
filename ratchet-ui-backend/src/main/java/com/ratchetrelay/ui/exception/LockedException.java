@@ -9,27 +9,27 @@ import java.util.List;
  */
 public final class LockedException extends RuntimeException {
 
-    @Serial private static final long serialVersionUID = 1L;
+  @Serial private static final long serialVersionUID = 1L;
 
-    private final transient List<String> unlockWith;
+  private final transient List<String> unlockWith;
 
-    /**
-     * @param unlockWith what the user has: {@code passkey}, {@code passphrase}
-     */
-    public LockedException(List<String> unlockWith) {
-        super(
-                "unlock with "
-                        + (unlockWith.size() == 2
-                                ? "a passkey or your passphrase"
-                                : unlockWith.contains("passkey") ? "a passkey" : "your passphrase")
-                        + " first");
-        this.unlockWith = List.copyOf(unlockWith);
-    }
+  /**
+   * @param unlockWith what the user has: {@code passkey}, {@code passphrase}
+   */
+  public LockedException(List<String> unlockWith) {
+    super(
+        "unlock with "
+            + (unlockWith.size() == 2
+                ? "a passkey or your passphrase"
+                : unlockWith.contains("passkey") ? "a passkey" : "your passphrase")
+            + " first");
+    this.unlockWith = List.copyOf(unlockWith);
+  }
 
-    /**
-     * @return what the user can unlock with
-     */
-    public List<String> unlockWith() {
-        return unlockWith;
-    }
+  /**
+   * @return what the user can unlock with
+   */
+  public List<String> unlockWith() {
+    return unlockWith;
+  }
 }

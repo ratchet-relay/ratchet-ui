@@ -36,87 +36,87 @@ import tools.jackson.databind.json.JsonMapper;
 @RequestMapping("/api/auth/passkey")
 public class PasskeySignInController {
 
-    private final LoginMethodService loginMethods;
-    private final SignInGate gate;
-    private final UnlockMethodService unlockMethods;
-    private final SignInService signIns;
-    private final UserService users;
-    private final UiAdminService admins;
-    private final EmailAddressService addresses;
-    private final SecurityContextRepository contexts;
-    private final JsonMapper json;
+  private final LoginMethodService loginMethods;
+  private final SignInGate gate;
+  private final UnlockMethodService unlockMethods;
+  private final SignInService signIns;
+  private final UserService users;
+  private final UiAdminService admins;
+  private final EmailAddressService addresses;
+  private final SecurityContextRepository contexts;
+  private final JsonMapper json;
 
-    PasskeySignInController(
-            LoginMethodService loginMethods,
-            SignInGate gate,
-            UnlockMethodService unlockMethods,
-            SignInService signIns,
-            UserService users,
-            UiAdminService admins,
-            EmailAddressService addresses,
-            SecurityContextRepository contexts,
-            JsonMapper json) {
-        this.loginMethods = loginMethods;
-        this.gate = gate;
-        this.unlockMethods = unlockMethods;
-        this.signIns = signIns;
-        this.users = users;
-        this.admins = admins;
-        this.addresses = addresses;
-        this.contexts = contexts;
-        this.json = json;
+  PasskeySignInController(
+      LoginMethodService loginMethods,
+      SignInGate gate,
+      UnlockMethodService unlockMethods,
+      SignInService signIns,
+      UserService users,
+      UiAdminService admins,
+      EmailAddressService addresses,
+      SecurityContextRepository contexts,
+      JsonMapper json) {
+    this.loginMethods = loginMethods;
+    this.gate = gate;
+    this.unlockMethods = unlockMethods;
+    this.signIns = signIns;
+    this.users = users;
+    this.admins = admins;
+    this.addresses = addresses;
+    this.contexts = contexts;
+    this.json = json;
+  }
+
+  /**
+   * Request options for any discoverable passkey, with the PRF extension. 403 {@code method-off}.
+   */
+  @PostMapping("/options")
+  PasskeyOptionsResponse options(Authentication current, HttpServletRequest request) {
+    gate.mode(current, LoginMethod.PASSKEY_SLUG);
+    requireOn();
+    PasskeyCeremony c = unlockMethods.signInOptions();
+    request.getSession().setAttribute(c.attribute(), c);
+    return new PasskeyOptionsResponse(json.readTree(c.json()));
+  }
+
+  /**
+   * Signs in with a passkey: 200 with the session (and {@code unlock}); 401 {@code
+   * wrong-credentials}, 429 {@code limited}, 403 {@code disabled}, {@code method-off}, {@code
+   * setup}.
+   */
+  @PostMapping
+  SessionResponse signIn(
+      @RequestBody PasskeyCredentialRequest body,
+      Authentication current,
+      HttpServletRequest request,
+      HttpServletResponse response) {
+    gate.mode(current, LoginMethod.PASSKEY_SLUG);
+    requireOn();
+    PasskeyCeremony c = UnlockController.take(PasskeyCeremony.Kind.SIGN_IN, request);
+    byte[] prf = UnlockController.prf(body.prf());
+    String client = request.getRemoteAddr();
+    Passkey passkey = unlockMethods.signIn(c, UnlockController.credential(body), client);
+    AppUser user = signIns.passkey(passkey.userId(), passkey.id(), client);
+    Sessions.signIn(user, request, response, contexts);
+    String session = request.getSession().getId();
+
+    if (user.state() == UserState.ACTIVE) {
+      unlockMethods.unlockAtSignIn(passkey, session, prf, client);
     }
 
-    /**
-     * Request options for any discoverable passkey, with the PRF extension. 403 {@code method-off}.
-     */
-    @PostMapping("/options")
-    PasskeyOptionsResponse options(Authentication current, HttpServletRequest request) {
-        gate.mode(current, LoginMethod.PASSKEY_SLUG);
-        requireOn();
-        PasskeyCeremony c = unlockMethods.signInOptions();
-        request.getSession().setAttribute(c.attribute(), c);
-        return new PasskeyOptionsResponse(json.readTree(c.json()));
+    return SessionResponse.of(
+        users.account(user),
+        current,
+        loginMethods,
+        admins,
+        addresses.pending(user.id()).orElse(null),
+        unlockMethods.state(user.id(), session));
+  }
+
+  private void requireOn() {
+    if (loginMethods.find(LoginMethod.PASSKEY_SLUG).filter(LoginMethod::enabled).isEmpty()) {
+      throw new SignInRefusedException(
+          SignInRefusedException.Reason.METHOD_OFF, "passkey sign-in is off");
     }
-
-    /**
-     * Signs in with a passkey: 200 with the session (and {@code unlock}); 401 {@code
-     * wrong-credentials}, 429 {@code limited}, 403 {@code disabled}, {@code method-off}, {@code
-     * setup}.
-     */
-    @PostMapping
-    SessionResponse signIn(
-            @RequestBody PasskeyCredentialRequest body,
-            Authentication current,
-            HttpServletRequest request,
-            HttpServletResponse response) {
-        gate.mode(current, LoginMethod.PASSKEY_SLUG);
-        requireOn();
-        PasskeyCeremony c = UnlockController.take(PasskeyCeremony.Kind.SIGN_IN, request);
-        byte[] prf = UnlockController.prf(body.prf());
-        String client = request.getRemoteAddr();
-        Passkey passkey = unlockMethods.signIn(c, UnlockController.credential(body), client);
-        AppUser user = signIns.passkey(passkey.userId(), passkey.id(), client);
-        Sessions.signIn(user, request, response, contexts);
-        String session = request.getSession().getId();
-
-        if (user.state() == UserState.ACTIVE) {
-            unlockMethods.unlockAtSignIn(passkey, session, prf, client);
-        }
-
-        return SessionResponse.of(
-                users.account(user),
-                current,
-                loginMethods,
-                admins,
-                addresses.pending(user.id()).orElse(null),
-                unlockMethods.state(user.id(), session));
-    }
-
-    private void requireOn() {
-        if (loginMethods.find(LoginMethod.PASSKEY_SLUG).filter(LoginMethod::enabled).isEmpty()) {
-            throw new SignInRefusedException(
-                    SignInRefusedException.Reason.METHOD_OFF, "passkey sign-in is off");
-        }
-    }
+  }
 }

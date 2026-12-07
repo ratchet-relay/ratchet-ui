@@ -10,8 +10,8 @@ package com.ratchetrelay.ui.dto.topic;
  * @param confirmReductions true to go on with a change that removes data
  */
 public record TopicAlterRequest(
-        Long settingsVersion,
-        Long retentionMs,
-        Long maxMessageBytes,
-        Long segmentBytes,
-        Boolean confirmReductions) {}
+    Long settingsVersion,
+    Long retentionMs,
+    Long maxMessageBytes,
+    Long segmentBytes,
+    Boolean confirmReductions) {}

@@ -13,34 +13,33 @@ import org.springframework.scheduling.annotation.Scheduled;
  */
 public final class EmailTokenCleanupJob {
 
-    private static final Logger LOG = LoggerFactory.getLogger(EmailTokenCleanupJob.class);
+  private static final Logger LOG = LoggerFactory.getLogger(EmailTokenCleanupJob.class);
 
-    private final EmailAddressService emails;
-    private final SetupService setup;
-    private final Clock clock;
+  private final EmailAddressService emails;
+  private final SetupService setup;
+  private final Clock clock;
 
-    public EmailTokenCleanupJob(EmailAddressService emails, SetupService setup, Clock clock) {
-        this.emails = emails;
-        this.setup = setup;
-        this.clock = clock;
+  public EmailTokenCleanupJob(EmailAddressService emails, SetupService setup, Clock clock) {
+    this.emails = emails;
+    this.setup = setup;
+    this.clock = clock;
+  }
+
+  @Scheduled(initialDelay = 2, fixedDelay = 24 * 60, timeUnit = TimeUnit.MINUTES)
+  void run() {
+    if (!setup.isDone()) {
+      return;
     }
 
-    @Scheduled(initialDelay = 2, fixedDelay = 24 * 60, timeUnit = TimeUnit.MINUTES)
-    void run() {
-        if (!setup.isDone()) {
-            return;
-        }
+    try {
+      int deleted = emails.deleteExpiredLinks(clock.instant());
 
-        try {
-            int deleted = emails.deleteExpiredLinks(clock.instant());
-
-            if (deleted > 0) {
-                LOG.info("{} expired mail links deleted", deleted);
-            }
-        } catch (RuntimeException e) {
-            LOG.warn(
-                    "Deleting expired mail links failed; it runs again tomorrow: {}",
-                    e.getClass().getName());
-        }
+      if (deleted > 0) {
+        LOG.info("{} expired mail links deleted", deleted);
+      }
+    } catch (RuntimeException e) {
+      LOG.warn(
+          "Deleting expired mail links failed; it runs again tomorrow: {}", e.getClass().getName());
     }
+  }
 }

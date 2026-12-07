@@ -18,23 +18,23 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @EnableScheduling
 public class AuditConfiguration {
 
-    @Bean
-    AuditService auditLog(AuditRepository events, Clock clock) {
-        return new AuditServiceImpl(events, clock);
-    }
+  @Bean
+  AuditService auditLog(AuditRepository events, Clock clock) {
+    return new AuditServiceImpl(events, clock);
+  }
 
-    @Bean
-    AuditRetentionService auditRetention(
-            RatchetUiConfiguration ui,
-            Database database,
-            SettingRepository settings,
-            AuditService audit,
-            Clock clock) {
-        return new AuditRetentionServiceImpl(ui, database, settings, audit, clock);
-    }
+  @Bean
+  AuditRetentionService auditRetention(
+      RatchetUiConfiguration ui,
+      Database database,
+      SettingRepository settings,
+      AuditService audit,
+      Clock clock) {
+    return new AuditRetentionServiceImpl(ui, database, settings, audit, clock);
+  }
 
-    @Bean
-    AuditRetentionJob auditRetentionSchedule(AuditRetentionService retention, SetupService setup) {
-        return new AuditRetentionJob(retention, setup);
-    }
+  @Bean
+  AuditRetentionJob auditRetentionSchedule(AuditRetentionService retention, SetupService setup) {
+    return new AuditRetentionJob(retention, setup);
+  }
 }

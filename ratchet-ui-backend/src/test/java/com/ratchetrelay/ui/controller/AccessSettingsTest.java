@@ -20,63 +20,58 @@ import tools.jackson.databind.JsonNode;
  */
 public class AccessSettingsTest {
 
-    @TempDir Path temp;
+  @TempDir Path temp;
 
-    @Test
-    void changedCheckedAuditedAndKept() {
-        Path data = temp.resolve("data");
+  @Test
+  void changedCheckedAuditedAndKept() {
+    Path data = temp.resolve("data");
 
-        try (RunningUi ui = RunningUi.start(data)) {
-            ui.admins().grant(ClusterFixture.setUp(ui));
-            JsonNode s = expect(200, ui.get("/api/admin/settings")).json();
-            assertEquals(300, s.get("clusterIdleCloseSeconds").asLong());
-            assertEquals(60, s.get("rightsCacheSeconds").asLong());
-            assertEquals(24, s.get("adminProofHours").asLong());
-            assertEquals("built-in", s.get("sources").get("adminProofHours").asString());
+    try (RunningUi ui = RunningUi.start(data)) {
+      ui.admins().grant(ClusterFixture.setUp(ui));
+      JsonNode s = expect(200, ui.get("/api/admin/settings")).json();
+      assertEquals(300, s.get("clusterIdleCloseSeconds").asLong());
+      assertEquals(60, s.get("rightsCacheSeconds").asLong());
+      assertEquals(24, s.get("adminProofHours").asLong());
+      assertEquals("built-in", s.get("sources").get("adminProofHours").asString());
 
-            RunningUi.Reply bad =
-                    ui.put(
-                            "/api/admin/settings",
-                            "{\"auditRetentionDays\":30,\"adminProofHours\":721}");
-            assertEquals(400, bad.status(), bad.body());
-            assertEquals(
-                    365,
-                    ui.get("/api/admin/settings").json().get("auditRetentionDays").asInt(),
-                    "nothing saved");
+      RunningUi.Reply bad =
+          ui.put("/api/admin/settings", "{\"auditRetentionDays\":30,\"adminProofHours\":721}");
+      assertEquals(400, bad.status(), bad.body());
+      assertEquals(
+          365,
+          ui.get("/api/admin/settings").json().get("auditRetentionDays").asInt(),
+          "nothing saved");
 
-            s =
-                    expect(
-                                    200,
-                                    ui.put(
-                                            "/api/admin/settings",
-                                            "{\"clusterIdleCloseSeconds\":120,\"rightsCacheSeconds\":5,"
-                                                    + "\"adminProofHours\":48}"))
-                            .json();
-            assertEquals(120, s.get("clusterIdleCloseSeconds").asLong());
-            assertEquals(
-                    Duration.ofSeconds(5),
-                    ui.bean(AccessSettingService.class).current().rightsCache());
-            assertEquals(
-                    1,
-                    ui.bean(AuditService.class)
-                            .find(AuditQuery.builder().action("settings.admin-proof").build())
-                            .size());
-            expect(200, ui.put("/api/admin/settings", "{\"adminProofHours\":48}"));
-            assertEquals(
-                    1,
-                    ui.bean(AuditService.class)
-                            .find(AuditQuery.builder().action("settings.admin-proof").build())
-                            .size(),
-                    "no change, no row");
-        }
-
-        try (RunningUi ui = RunningUi.start(data)) {
-            assertEquals(
-                    Duration.ofHours(48),
-                    ui.bean(AccessSettingService.class).current().adminProof());
-            assertEquals(
-                    Duration.ofSeconds(120),
-                    ui.bean(AccessSettingService.class).current().idleClose());
-        }
+      s =
+          expect(
+                  200,
+                  ui.put(
+                      "/api/admin/settings",
+                      "{\"clusterIdleCloseSeconds\":120,\"rightsCacheSeconds\":5,"
+                          + "\"adminProofHours\":48}"))
+              .json();
+      assertEquals(120, s.get("clusterIdleCloseSeconds").asLong());
+      assertEquals(
+          Duration.ofSeconds(5), ui.bean(AccessSettingService.class).current().rightsCache());
+      assertEquals(
+          1,
+          ui.bean(AuditService.class)
+              .find(AuditQuery.builder().action("settings.admin-proof").build())
+              .size());
+      expect(200, ui.put("/api/admin/settings", "{\"adminProofHours\":48}"));
+      assertEquals(
+          1,
+          ui.bean(AuditService.class)
+              .find(AuditQuery.builder().action("settings.admin-proof").build())
+              .size(),
+          "no change, no row");
     }
+
+    try (RunningUi ui = RunningUi.start(data)) {
+      assertEquals(
+          Duration.ofHours(48), ui.bean(AccessSettingService.class).current().adminProof());
+      assertEquals(
+          Duration.ofSeconds(120), ui.bean(AccessSettingService.class).current().idleClose());
+    }
+  }
 }

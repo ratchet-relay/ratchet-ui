@@ -10,48 +10,48 @@ import com.puppycrawl.tools.checkstyle.api.TokenTypes;
  */
 public final class CommentHugsCodeCheck extends AbstractCheck {
 
-    private static final int[] TOKENS = {
-        TokenTypes.SINGLE_LINE_COMMENT, TokenTypes.BLOCK_COMMENT_BEGIN
-    };
+  private static final int[] TOKENS = {
+    TokenTypes.SINGLE_LINE_COMMENT, TokenTypes.BLOCK_COMMENT_BEGIN
+  };
 
-    @Override
-    public boolean isCommentNodesRequired() {
-        return true;
+  @Override
+  public boolean isCommentNodesRequired() {
+    return true;
+  }
+
+  @Override
+  public int[] getDefaultTokens() {
+    return TOKENS.clone();
+  }
+
+  @Override
+  public int[] getAcceptableTokens() {
+    return TOKENS.clone();
+  }
+
+  @Override
+  public int[] getRequiredTokens() {
+    return TOKENS.clone();
+  }
+
+  @Override
+  public void visitToken(DetailAST ast) {
+    String[] text = getLines();
+    String line = text[ast.getLineNo() - 1];
+
+    if (!line.substring(0, Math.min(ast.getColumnNo(), line.length())).isBlank()) {
+      return;
     }
 
-    @Override
-    public int[] getDefaultTokens() {
-        return TOKENS.clone();
+    int end = ast.getLineNo();
+
+    if (ast.getType() == TokenTypes.BLOCK_COMMENT_BEGIN) {
+      DetailAST close = ast.findFirstToken(TokenTypes.BLOCK_COMMENT_END);
+      end = close == null ? end : close.getLineNo();
     }
 
-    @Override
-    public int[] getAcceptableTokens() {
-        return TOKENS.clone();
+    if (Lines.blank(text, end + 1)) {
+      log(end, "no blank line between a comment and the code it describes");
     }
-
-    @Override
-    public int[] getRequiredTokens() {
-        return TOKENS.clone();
-    }
-
-    @Override
-    public void visitToken(DetailAST ast) {
-        String[] text = getLines();
-        String line = text[ast.getLineNo() - 1];
-
-        if (!line.substring(0, Math.min(ast.getColumnNo(), line.length())).isBlank()) {
-            return;
-        }
-
-        int end = ast.getLineNo();
-
-        if (ast.getType() == TokenTypes.BLOCK_COMMENT_BEGIN) {
-            DetailAST close = ast.findFirstToken(TokenTypes.BLOCK_COMMENT_END);
-            end = close == null ? end : close.getLineNo();
-        }
-
-        if (Lines.blank(text, end + 1)) {
-            log(end, "no blank line between a comment and the code it describes");
-        }
-    }
+  }
 }

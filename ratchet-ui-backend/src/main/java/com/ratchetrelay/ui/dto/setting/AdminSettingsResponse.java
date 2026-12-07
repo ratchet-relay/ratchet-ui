@@ -8,14 +8,14 @@ import java.util.Map;
  * else the built-in default; null where there is none).
  */
 public record AdminSettingsResponse(
-        String registrationMode,
-        boolean localEmailVerification,
-        Boolean recoveryClearAdminsDefault,
-        int auditRetentionDays,
-        long clusterIdleCloseSeconds,
-        long rightsCacheSeconds,
-        long adminProofHours,
-        long sessionCertMinutes,
-        long issuerBannerDays,
-        Map<String, String> sources,
-        Map<String, Object> defaults) {}
+    String registrationMode,
+    boolean localEmailVerification,
+    Boolean recoveryClearAdminsDefault,
+    int auditRetentionDays,
+    long clusterIdleCloseSeconds,
+    long rightsCacheSeconds,
+    long adminProofHours,
+    long sessionCertMinutes,
+    long issuerBannerDays,
+    Map<String, String> sources,
+    Map<String, Object> defaults) {}

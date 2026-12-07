@@ -28,63 +28,61 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class TopicController {
 
-    private final TopicService topics;
-    private final RightsService rights;
+  private final TopicService topics;
+  private final RightsService rights;
 
-    TopicController(TopicService topics, RightsService rights) {
-        this.topics = topics;
-        this.rights = rights;
+  TopicController(TopicService topics, RightsService rights) {
+    this.topics = topics;
+    this.rights = rights;
+  }
+
+  @GetMapping("/api/clusters/{id}/topics")
+  TopicListResponse list(
+      @PathVariable long id,
+      @RequestParam(required = false) String pattern,
+      HttpServletRequest request) {
+    long userId = userId();
+    String sessionId = request.getSession().getId();
+    List<Topic> found = topics.list(userId, sessionId, id, pattern);
+    Rights own = rights.me(userId, sessionId, id, false);
+    List<TopicResponse> out = new ArrayList<>();
+
+    for (Topic t : found) {
+      out.add(TopicResponse.of(t, own.canOn(t.name())));
     }
 
-    @GetMapping("/api/clusters/{id}/topics")
-    TopicListResponse list(
-            @PathVariable long id,
-            @RequestParam(required = false) String pattern,
-            HttpServletRequest request) {
-        long userId = userId();
-        String sessionId = request.getSession().getId();
-        List<Topic> found = topics.list(userId, sessionId, id, pattern);
-        Rights own = rights.me(userId, sessionId, id, false);
-        List<TopicResponse> out = new ArrayList<>();
+    return new TopicListResponse(out);
+  }
 
-        for (Topic t : found) {
-            out.add(TopicResponse.of(t, own.canOn(t.name())));
-        }
+  @GetMapping("/api/clusters/{id}/topics/{name}")
+  TopicResponse get(@PathVariable long id, @PathVariable String name, HttpServletRequest request) {
+    long userId = userId();
+    String sessionId = request.getSession().getId();
+    Topic t = topics.get(userId, sessionId, id, name);
+    return TopicResponse.of(t, rights.me(userId, sessionId, id, false).canOn(t.name()));
+  }
 
-        return new TopicListResponse(out);
+  /** 204 when the topic holds no message. */
+  @GetMapping("/api/clusters/{id}/topics/{name}/sample")
+  ResponseEntity<TopicSampleResponse> sample(
+      @PathVariable long id,
+      @PathVariable String name,
+      @RequestParam(defaultValue = "" + TopicService.DEFAULT_SAMPLE_BYTES) int budgetBytes,
+      HttpServletRequest request) {
+    Optional<TopicSample> sample =
+        topics.sample(userId(), request.getSession().getId(), id, name, budgetBytes);
+
+    if (sample.isEmpty()) {
+      return ResponseEntity.noContent().build();
     }
 
-    @GetMapping("/api/clusters/{id}/topics/{name}")
-    TopicResponse get(
-            @PathVariable long id, @PathVariable String name, HttpServletRequest request) {
-        long userId = userId();
-        String sessionId = request.getSession().getId();
-        Topic t = topics.get(userId, sessionId, id, name);
-        return TopicResponse.of(t, rights.me(userId, sessionId, id, false).canOn(t.name()));
-    }
+    return ResponseEntity.ok(TopicSampleResponse.of(sample.get()));
+  }
 
-    /** 204 when the topic holds no message. */
-    @GetMapping("/api/clusters/{id}/topics/{name}/sample")
-    ResponseEntity<TopicSampleResponse> sample(
-            @PathVariable long id,
-            @PathVariable String name,
-            @RequestParam(defaultValue = "" + TopicService.DEFAULT_SAMPLE_BYTES) int budgetBytes,
-            HttpServletRequest request) {
-        Optional<TopicSample> sample =
-                topics.sample(userId(), request.getSession().getId(), id, name, budgetBytes);
-
-        if (sample.isEmpty()) {
-            return ResponseEntity.noContent().build();
-        }
-
-        return ResponseEntity.ok(TopicSampleResponse.of(sample.get()));
-    }
-
-    private static long userId() {
-        return SessionUser.current()
-                .orElseThrow(() ->
-                        new RefusedException(
-                                RefusedException.Reason.STATE, "a signed-in user is needed"))
-                .id();
-    }
+  private static long userId() {
+    return SessionUser.current()
+        .orElseThrow(
+            () -> new RefusedException(RefusedException.Reason.STATE, "a signed-in user is needed"))
+        .id();
+  }
 }

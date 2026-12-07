@@ -14,11 +14,11 @@ package com.ratchetrelay.ui.dto.node;
  *     node list)
  */
 public record NodeMemberResponse(
-        int id,
-        String address,
-        boolean voting,
-        boolean readOnly,
-        boolean answering,
-        String health,
-        Long healthReportAgeMs,
-        boolean seed) {}
+    int id,
+    String address,
+    boolean voting,
+    boolean readOnly,
+    boolean answering,
+    String health,
+    Long healthReportAgeMs,
+    boolean seed) {}

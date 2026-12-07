@@ -20,46 +20,46 @@ import java.util.List;
  * @param removedMessages messages deleted
  */
 public record TopicAlterResponse(
-        boolean dryRun,
-        long settingsVersion,
-        List<String> changed,
-        List<String> reductions,
-        Settings old,
-        @JsonProperty("new") Settings updated,
-        long removedFiles,
-        long removedBytes,
-        long removedMessages) {
+    boolean dryRun,
+    long settingsVersion,
+    List<String> changed,
+    List<String> reductions,
+    Settings old,
+    @JsonProperty("new") Settings updated,
+    long removedFiles,
+    long removedBytes,
+    long removedMessages) {
 
-    /**
-     * A topic's settings that a change touches.
-     *
-     * @param retentionMs null for the server's default, -1 for forever
-     * @param maxMessageBytes the largest message
-     * @param segmentBytes the segment size
-     */
-    public record Settings(Long retentionMs, long maxMessageBytes, long segmentBytes) {}
+  /**
+   * A topic's settings that a change touches.
+   *
+   * @param retentionMs null for the server's default, -1 for forever
+   * @param maxMessageBytes the largest message
+   * @param segmentBytes the segment size
+   */
+  public record Settings(Long retentionMs, long maxMessageBytes, long segmentBytes) {}
 
-    /**
-     * @param impact the impact
-     * @param dryRun whether nothing changed
-     * @return the answer
-     */
-    public static TopicAlterResponse of(AlterImpactReport impact, boolean dryRun) {
-        return new TopicAlterResponse(
-                dryRun,
-                impact.settingsVersion(),
-                impact.changed(),
-                impact.reductions(),
-                new Settings(
-                        impact.oldRetentionMs().orElse(null),
-                        impact.oldMaxMessageBytes(),
-                        impact.oldSegmentBytes()),
-                new Settings(
-                        impact.newRetentionMs().orElse(null),
-                        impact.newMaxMessageBytes(),
-                        impact.newSegmentBytes()),
-                impact.removedFiles(),
-                impact.removedBytes(),
-                impact.removedMessages());
-    }
+  /**
+   * @param impact the impact
+   * @param dryRun whether nothing changed
+   * @return the answer
+   */
+  public static TopicAlterResponse of(AlterImpactReport impact, boolean dryRun) {
+    return new TopicAlterResponse(
+        dryRun,
+        impact.settingsVersion(),
+        impact.changed(),
+        impact.reductions(),
+        new Settings(
+            impact.oldRetentionMs().orElse(null),
+            impact.oldMaxMessageBytes(),
+            impact.oldSegmentBytes()),
+        new Settings(
+            impact.newRetentionMs().orElse(null),
+            impact.newMaxMessageBytes(),
+            impact.newSegmentBytes()),
+        impact.removedFiles(),
+        impact.removedBytes(),
+        impact.removedMessages());
+  }
 }

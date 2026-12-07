@@ -9,36 +9,36 @@ import com.ratchetrelay.ui.model.auth.LoginMethodChange;
  * client secret left out stays.
  */
 public record LoginMethodRequest(
-        String kind,
-        String slug,
-        String name,
-        String clientId,
-        String clientSecret,
-        String issuer,
-        Boolean verifiesEmail,
-        Boolean enabled) {
+    String kind,
+    String slug,
+    String name,
+    String clientId,
+    String clientSecret,
+    String issuer,
+    Boolean verifiesEmail,
+    Boolean enabled) {
 
-    /**
-     * @return the change, without kind and slug
-     */
-    public LoginMethodChange.Builder change() {
-        return LoginMethodChange.builder()
-                .displayName(name)
-                .clientId(clientId)
-                .clientSecret(clientSecret)
-                .issuer(issuer)
-                .verifiesEmail(verifiesEmail)
-                .enabled(enabled);
-    }
+  /**
+   * @return the change, without kind and slug
+   */
+  public LoginMethodChange.Builder change() {
+    return LoginMethodChange.builder()
+        .displayName(name)
+        .clientId(clientId)
+        .clientSecret(clientSecret)
+        .issuer(issuer)
+        .verifiesEmail(verifiesEmail)
+        .enabled(enabled);
+  }
 
-    @Override
-    public String toString() {
-        return "LoginMethodRequest{kind="
-                + kind
-                + ", slug="
-                + slug
-                + ", clientSecret="
-                + (clientSecret == null ? "none" : "(hidden)")
-                + "}";
-    }
+  @Override
+  public String toString() {
+    return "LoginMethodRequest{kind="
+        + kind
+        + ", slug="
+        + slug
+        + ", clientSecret="
+        + (clientSecret == null ? "none" : "(hidden)")
+        + "}";
+  }
 }

@@ -19,33 +19,32 @@ import java.util.List;
  * @param keyStore where its key is kept: {@code database}
  */
 public record ActiveIssuerResponse(
-        String subject,
-        String fingerprintSha256,
-        Instant notBefore,
-        Instant notAfter,
-        String nameConstraint,
-        IssuerAnchorResponse anchor,
-        String keyStore) {
+    String subject,
+    String fingerprintSha256,
+    Instant notBefore,
+    Instant notAfter,
+    String nameConstraint,
+    IssuerAnchorResponse anchor,
+    String keyStore) {
 
-    /**
-     * @param i an active issuer
-     * @return the response
-     */
-    public static ActiveIssuerResponse of(Issuer i) {
-        X509Certificate intermediate =
-                Pem.certificates(i.certificate().orElseThrow(), "issuer").get(0);
-        List<X509Certificate> above = Pem.certificates(i.chain().orElseThrow(), "issuer chain");
-        X509Certificate anchor = above.get(above.size() - 1);
-        return new ActiveIssuerResponse(
-                intermediate.getSubjectX500Principal().getName(),
-                i.fingerprint().orElseThrow(),
-                i.notBefore().orElseThrow(),
-                i.notAfter().orElseThrow(),
-                i.nameConstraint().orElse(null),
-                new IssuerAnchorResponse(
-                        anchor.getSubjectX500Principal().getName(),
-                        CertificateUploadServiceImpl.fingerprint(anchor),
-                        anchor.getNotAfter().toInstant()),
-                i.keyStore().id());
-    }
+  /**
+   * @param i an active issuer
+   * @return the response
+   */
+  public static ActiveIssuerResponse of(Issuer i) {
+    X509Certificate intermediate = Pem.certificates(i.certificate().orElseThrow(), "issuer").get(0);
+    List<X509Certificate> above = Pem.certificates(i.chain().orElseThrow(), "issuer chain");
+    X509Certificate anchor = above.get(above.size() - 1);
+    return new ActiveIssuerResponse(
+        intermediate.getSubjectX500Principal().getName(),
+        i.fingerprint().orElseThrow(),
+        i.notBefore().orElseThrow(),
+        i.notAfter().orElseThrow(),
+        i.nameConstraint().orElse(null),
+        new IssuerAnchorResponse(
+            anchor.getSubjectX500Principal().getName(),
+            CertificateUploadServiceImpl.fingerprint(anchor),
+            anchor.getNotAfter().toInstant()),
+        i.keyStore().id());
+  }
 }

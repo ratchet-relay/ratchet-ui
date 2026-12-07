@@ -25,76 +25,75 @@ import org.springframework.security.core.Authentication;
  * the user can unlock with (U3a).
  */
 public record SessionResponse(
-        long id,
-        String name,
-        String email,
-        boolean emailVerified,
-        String state,
-        String userName,
-        List<SessionLoginMethodResponse> methods,
-        boolean setup,
-        boolean mustChangePassword,
-        boolean admin,
-        String pendingEmail,
-        SessionUnlockResponse unlock) {
+    long id,
+    String name,
+    String email,
+    boolean emailVerified,
+    String state,
+    String userName,
+    List<SessionLoginMethodResponse> methods,
+    boolean setup,
+    boolean mustChangePassword,
+    boolean admin,
+    String pendingEmail,
+    SessionUnlockResponse unlock) {
 
-    public static SessionResponse of(
-            UserAccount account,
-            Authentication authentication,
-            LoginMethodService loginMethods,
-            UiAdminService admins,
-            String pendingEmail,
-            UnlockState unlock) {
-        AppUser user = account.user();
-        boolean mustChange = account.mustChangePassword();
-        boolean admin =
-                user.state() == UserState.ACTIVE && !mustChange && admins.isAdmin(user.id());
-        return new SessionResponse(
-                user.id(),
-                user.displayName(),
-                user.email().orElse(null),
-                user.emailVerified(),
-                user.state().id(),
-                account.userName().orElse(null),
-                methods(account, loginMethods),
-                Sessions.hasSetup(authentication),
-                mustChange,
-                admin,
-                pendingEmail,
-                SessionUnlockResponse.of(unlock));
+  public static SessionResponse of(
+      UserAccount account,
+      Authentication authentication,
+      LoginMethodService loginMethods,
+      UiAdminService admins,
+      String pendingEmail,
+      UnlockState unlock) {
+    AppUser user = account.user();
+    boolean mustChange = account.mustChangePassword();
+    boolean admin = user.state() == UserState.ACTIVE && !mustChange && admins.isAdmin(user.id());
+    return new SessionResponse(
+        user.id(),
+        user.displayName(),
+        user.email().orElse(null),
+        user.emailVerified(),
+        user.state().id(),
+        account.userName().orElse(null),
+        methods(account, loginMethods),
+        Sessions.hasSetup(authentication),
+        mustChange,
+        admin,
+        pendingEmail,
+        SessionUnlockResponse.of(unlock));
+  }
+
+  /**
+   * The methods a user signs in with: its local account first, then its logins, oldest first.
+   *
+   * @param account the user
+   * @param loginMethods the login methods
+   * @return the methods
+   */
+  public static List<SessionLoginMethodResponse> methods(
+      UserAccount account, LoginMethodService loginMethods) {
+    List<SessionLoginMethodResponse> methods = new ArrayList<>();
+
+    if (account.userName().isPresent()) {
+      methods.add(
+          new SessionLoginMethodResponse(
+              LoginMethod.LOCAL_SLUG,
+              LoginMethodKind.LOCAL.id(),
+              loginMethods
+                  .find(LoginMethod.LOCAL_SLUG)
+                  .map(LoginMethod::displayName)
+                  .orElse("User name and password")));
     }
 
-    /**
-     * The methods a user signs in with: its local account first, then its logins, oldest first.
-     *
-     * @param account the user
-     * @param loginMethods the login methods
-     * @return the methods
-     */
-    public static List<SessionLoginMethodResponse> methods(
-            UserAccount account, LoginMethodService loginMethods) {
-        List<SessionLoginMethodResponse> methods = new ArrayList<>();
-
-        if (account.userName().isPresent()) {
-            methods.add(
-                    new SessionLoginMethodResponse(
-                            LoginMethod.LOCAL_SLUG,
-                            LoginMethodKind.LOCAL.id(),
-                            loginMethods
-                                    .find(LoginMethod.LOCAL_SLUG)
-                                    .map(LoginMethod::displayName)
-                                    .orElse("User name and password")));
-        }
-
-        for (UserLogin login : account.logins()) {
-            Optional<LoginMethod> method = loginMethods.find(login.method());
-            methods.add(
-                    new SessionLoginMethodResponse(
-                            login.method(),
-                            method.map(m -> m.kind().id()).orElse(null),
-                            method.map(LoginMethod::displayName).orElse(login.method())));
-        }
-
-        return methods;
+    for (UserLogin login : account.logins()) {
+      Optional<LoginMethod> method = loginMethods.find(login.method());
+      methods.add(
+          new SessionLoginMethodResponse(
+              login.method(),
+              method.map(m -> m.kind().id()).orElse(null),
+              method.map(LoginMethod::displayName).orElse(login.method())));
     }
+
+    return methods;
+  }
 }

@@ -18,29 +18,28 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class TransactionController {
 
-    private final MessageService messages;
+  private final MessageService messages;
 
-    TransactionController(MessageService messages) {
-        this.messages = messages;
-    }
+  TransactionController(MessageService messages) {
+    this.messages = messages;
+  }
 
-    @PostMapping("/api/clusters/{id}/transactions/{txid}/commit")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    void commit(@PathVariable long id, @PathVariable String txid, HttpServletRequest request) {
-        messages.commit(userId(), request.getSession().getId(), id, txid);
-    }
+  @PostMapping("/api/clusters/{id}/transactions/{txid}/commit")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  void commit(@PathVariable long id, @PathVariable String txid, HttpServletRequest request) {
+    messages.commit(userId(), request.getSession().getId(), id, txid);
+  }
 
-    @PostMapping("/api/clusters/{id}/transactions/{txid}/rollback")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    void rollback(@PathVariable long id, @PathVariable String txid, HttpServletRequest request) {
-        messages.rollback(userId(), request.getSession().getId(), id, txid);
-    }
+  @PostMapping("/api/clusters/{id}/transactions/{txid}/rollback")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  void rollback(@PathVariable long id, @PathVariable String txid, HttpServletRequest request) {
+    messages.rollback(userId(), request.getSession().getId(), id, txid);
+  }
 
-    private static long userId() {
-        return SessionUser.current()
-                .orElseThrow(() ->
-                        new RefusedException(
-                                RefusedException.Reason.STATE, "a signed-in user is needed"))
-                .id();
-    }
+  private static long userId() {
+    return SessionUser.current()
+        .orElseThrow(
+            () -> new RefusedException(RefusedException.Reason.STATE, "a signed-in user is needed"))
+        .id();
+  }
 }

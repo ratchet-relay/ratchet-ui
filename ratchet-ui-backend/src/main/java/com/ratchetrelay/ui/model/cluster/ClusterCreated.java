@@ -9,34 +9,34 @@ import java.util.Objects;
  */
 public final class ClusterCreated {
 
-    private final Cluster cluster;
-    private final StoredUpload certificate;
+  private final Cluster cluster;
+  private final StoredUpload certificate;
 
-    /**
-     * @param cluster the cluster, saved
-     * @param certificate the adder's certificate and rights
-     */
-    public ClusterCreated(Cluster cluster, StoredUpload certificate) {
-        this.cluster = Objects.requireNonNull(cluster, "cluster");
-        this.certificate = Objects.requireNonNull(certificate, "certificate");
-    }
+  /**
+   * @param cluster the cluster, saved
+   * @param certificate the adder's certificate and rights
+   */
+  public ClusterCreated(Cluster cluster, StoredUpload certificate) {
+    this.cluster = Objects.requireNonNull(cluster, "cluster");
+    this.certificate = Objects.requireNonNull(certificate, "certificate");
+  }
 
-    /**
-     * @return the cluster
-     */
-    public Cluster cluster() {
-        return cluster;
-    }
+  /**
+   * @return the cluster
+   */
+  public Cluster cluster() {
+    return cluster;
+  }
 
-    /**
-     * @return the adder's certificate and rights
-     */
-    public StoredUpload certificate() {
-        return certificate;
-    }
+  /**
+   * @return the adder's certificate and rights
+   */
+  public StoredUpload certificate() {
+    return certificate;
+  }
 
-    @Override
-    public String toString() {
-        return "ClusterCreated{" + cluster + "}";
-    }
+  @Override
+  public String toString() {
+    return "ClusterCreated{" + cluster + "}";
+  }
 }

@@ -17,49 +17,45 @@ import java.util.List;
  *     user who is not a UI admin
  */
 public record PendingActionsResponse(
-        int total,
-        @JsonInclude(JsonInclude.Include.NON_NULL) Integer registrations,
-        List<RightsChangedBody> rightsChanged,
-        @JsonInclude(JsonInclude.Include.NON_NULL) List<PendingClusterResponse> pendingClusters) {
+    int total,
+    @JsonInclude(JsonInclude.Include.NON_NULL) Integer registrations,
+    List<RightsChangedBody> rightsChanged,
+    @JsonInclude(JsonInclude.Include.NON_NULL) List<PendingClusterResponse> pendingClusters) {
 
-    /**
-     * One cluster where the rights shrank.
-     *
-     * @param clusterId the cluster
-     * @param cluster its name
-     * @param at when the loss was found
-     */
-    public record RightsChangedBody(long clusterId, String cluster, Instant at) {}
+  /**
+   * One cluster where the rights shrank.
+   *
+   * @param clusterId the cluster
+   * @param cluster its name
+   * @param at when the loss was found
+   */
+  public record RightsChangedBody(long clusterId, String cluster, Instant at) {}
 
-    /**
-     * @param pending the pending actions
-     * @return the response
-     */
-    public static PendingActionsResponse of(PendingActions pending) {
-        List<RightsChangedBody> changed = new ArrayList<>();
+  /**
+   * @param pending the pending actions
+   * @return the response
+   */
+  public static PendingActionsResponse of(PendingActions pending) {
+    List<RightsChangedBody> changed = new ArrayList<>();
 
-        for (PendingActions.ChangedCluster c : pending.rightsChanged()) {
-            changed.add(
-                    new RightsChangedBody(
-                            c.change().clusterId(), c.clusterName(), c.change().at()));
-        }
-
-        List<PendingClusterResponse> clusters = null;
-
-        if (pending.pendingClusters().isPresent()) {
-            clusters = new ArrayList<>();
-
-            for (PendingActions.PendingCluster c : pending.pendingClusters().get()) {
-                clusters.add(
-                        new PendingClusterResponse(
-                                c.clusterId(), c.clusterName(), c.waitingSince()));
-            }
-        }
-
-        return new PendingActionsResponse(
-                pending.total(),
-                pending.registrations().isPresent() ? pending.registrations().getAsInt() : null,
-                changed,
-                clusters);
+    for (PendingActions.ChangedCluster c : pending.rightsChanged()) {
+      changed.add(new RightsChangedBody(c.change().clusterId(), c.clusterName(), c.change().at()));
     }
+
+    List<PendingClusterResponse> clusters = null;
+
+    if (pending.pendingClusters().isPresent()) {
+      clusters = new ArrayList<>();
+
+      for (PendingActions.PendingCluster c : pending.pendingClusters().get()) {
+        clusters.add(new PendingClusterResponse(c.clusterId(), c.clusterName(), c.waitingSince()));
+      }
+    }
+
+    return new PendingActionsResponse(
+        pending.total(),
+        pending.registrations().isPresent() ? pending.registrations().getAsInt() : null,
+        changed,
+        clusters);
+  }
 }

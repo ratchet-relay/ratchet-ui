@@ -18,32 +18,32 @@ import java.util.Optional;
  * @param pendingTo where a check code waiting for this session went, or null
  */
 public record SmtpResponse(
-        Boolean enabled,
-        String host,
-        Integer port,
-        String security,
-        String userName,
-        boolean passwordSet,
-        String from,
-        boolean preset,
-        String pendingTo) {
+    Boolean enabled,
+    String host,
+    Integer port,
+    String security,
+    String userName,
+    boolean passwordSet,
+    String from,
+    boolean preset,
+    String pendingTo) {
 
-    /**
-     * @param settings the mail settings
-     * @param pendingTo where this session's waiting check went
-     * @return the view
-     */
-    public static SmtpResponse of(MailSettingService settings, Optional<String> pendingTo) {
-        Optional<SmtpSettings> s = settings.stored();
-        return new SmtpResponse(
-                settings.enabled().orElse(null),
-                s.map(SmtpSettings::host).orElse(null),
-                s.map(SmtpSettings::port).orElse(null),
-                s.map(x -> x.security().id()).orElse(null),
-                s.flatMap(SmtpSettings::userName).orElse(null),
-                s.flatMap(SmtpSettings::password).isPresent(),
-                s.map(SmtpSettings::from).orElse(null),
-                settings.isPreset(),
-                pendingTo.orElse(null));
-    }
+  /**
+   * @param settings the mail settings
+   * @param pendingTo where this session's waiting check went
+   * @return the view
+   */
+  public static SmtpResponse of(MailSettingService settings, Optional<String> pendingTo) {
+    Optional<SmtpSettings> s = settings.stored();
+    return new SmtpResponse(
+        settings.enabled().orElse(null),
+        s.map(SmtpSettings::host).orElse(null),
+        s.map(SmtpSettings::port).orElse(null),
+        s.map(x -> x.security().id()).orElse(null),
+        s.flatMap(SmtpSettings::userName).orElse(null),
+        s.flatMap(SmtpSettings::password).isPresent(),
+        s.map(SmtpSettings::from).orElse(null),
+        settings.isPreset(),
+        pendingTo.orElse(null));
+  }
 }

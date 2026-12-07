@@ -15,22 +15,22 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 public class CryptoConfiguration {
 
-    @Bean
-    Keyring keyring(SecureRandom random) {
-        return new MasterKeyring(random);
-    }
+  @Bean
+  Keyring keyring(SecureRandom random) {
+    return new MasterKeyring(random);
+  }
 
-    @Bean
-    MasterKeySource masterKeySource(RatchetUiConfiguration ui) {
-        return new EnvironmentMasterKeySource(ui);
-    }
+  @Bean
+  MasterKeySource masterKeySource(RatchetUiConfiguration ui) {
+    return new EnvironmentMasterKeySource(ui);
+  }
 
-    /**
-     * Argon2id with 64 MiB, 3 iterations, parallelism 1 for new passphrases; {@code
-     * ratchet.ui.passphrase.kdf} ({@code m=...,t=...,p=...}) sets others (the tests lower them).
-     */
-    @Bean
-    PassphraseKdf passphraseKdf(RatchetUiConfiguration ui) {
-        return new Argon2idKdf(KdfParameters.parse(ui.passphrase().kdf()));
-    }
+  /**
+   * Argon2id with 64 MiB, 3 iterations, parallelism 1 for new passphrases; {@code
+   * ratchet.ui.passphrase.kdf} ({@code m=...,t=...,p=...}) sets others (the tests lower them).
+   */
+  @Bean
+  PassphraseKdf passphraseKdf(RatchetUiConfiguration ui) {
+    return new Argon2idKdf(KdfParameters.parse(ui.passphrase().kdf()));
+  }
 }

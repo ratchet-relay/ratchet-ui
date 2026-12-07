@@ -9,46 +9,46 @@ import java.util.Objects;
  */
 public final class SessionUnlockedEvent {
 
-    private final long userId;
-    private final String sessionId;
+  private final long userId;
+  private final String sessionId;
 
-    /**
-     * @param userId the user
-     * @param sessionId the session, unlocked
-     */
-    public SessionUnlockedEvent(long userId, String sessionId) {
-        this.userId = userId;
-        this.sessionId = Objects.requireNonNull(sessionId, "sessionId");
-    }
+  /**
+   * @param userId the user
+   * @param sessionId the session, unlocked
+   */
+  public SessionUnlockedEvent(long userId, String sessionId) {
+    this.userId = userId;
+    this.sessionId = Objects.requireNonNull(sessionId, "sessionId");
+  }
 
-    /**
-     * @return the user
-     */
-    public long userId() {
-        return userId;
-    }
+  /**
+   * @return the user
+   */
+  public long userId() {
+    return userId;
+  }
 
-    /**
-     * @return the session
-     */
-    public String sessionId() {
-        return sessionId;
-    }
+  /**
+   * @return the session
+   */
+  public String sessionId() {
+    return sessionId;
+  }
 
-    @Override
-    public boolean equals(Object o) {
-        return o instanceof SessionUnlockedEvent e
-                && e.userId == userId
-                && e.sessionId.equals(sessionId);
-    }
+  @Override
+  public boolean equals(Object o) {
+    return o instanceof SessionUnlockedEvent e
+        && e.userId == userId
+        && e.sessionId.equals(sessionId);
+  }
 
-    @Override
-    public int hashCode() {
-        return Long.hashCode(userId) * 31 + sessionId.hashCode();
-    }
+  @Override
+  public int hashCode() {
+    return Long.hashCode(userId) * 31 + sessionId.hashCode();
+  }
 
-    @Override
-    public String toString() {
-        return "SessionUnlockedEvent{user " + userId + "}";
-    }
+  @Override
+  public String toString() {
+    return "SessionUnlockedEvent{user " + userId + "}";
+  }
 }

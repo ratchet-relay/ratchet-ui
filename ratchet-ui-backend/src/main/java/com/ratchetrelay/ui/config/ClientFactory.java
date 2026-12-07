@@ -15,13 +15,13 @@ import javax.net.ssl.X509KeyManager;
  */
 public interface ClientFactory {
 
-    /**
-     * Connects.
-     *
-     * @param cluster the cluster (nodes, server CA, server identity, address map); may be unsaved
-     * @param keys the key manager asked for the client key and chain at each handshake
-     * @return the client, connected
-     * @throws RatchetException when it cannot connect (see {@link ConnectErrors})
-     */
-    RatchetClient connect(Cluster cluster, X509KeyManager keys);
+  /**
+   * Connects.
+   *
+   * @param cluster the cluster (nodes, server CA, server identity, address map); may be unsaved
+   * @param keys the key manager asked for the client key and chain at each handshake
+   * @return the client, connected
+   * @throws RatchetException when it cannot connect (see {@link ConnectErrors})
+   */
+  RatchetClient connect(Cluster cluster, X509KeyManager keys);
 }

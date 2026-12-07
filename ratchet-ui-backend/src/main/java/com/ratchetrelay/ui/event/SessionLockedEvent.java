@@ -8,34 +8,34 @@ import java.util.Objects;
  */
 public final class SessionLockedEvent {
 
-    private final String sessionId;
+  private final String sessionId;
 
-    /**
-     * @param sessionId the session
-     */
-    public SessionLockedEvent(String sessionId) {
-        this.sessionId = Objects.requireNonNull(sessionId, "sessionId");
-    }
+  /**
+   * @param sessionId the session
+   */
+  public SessionLockedEvent(String sessionId) {
+    this.sessionId = Objects.requireNonNull(sessionId, "sessionId");
+  }
 
-    /**
-     * @return the session
-     */
-    public String sessionId() {
-        return sessionId;
-    }
+  /**
+   * @return the session
+   */
+  public String sessionId() {
+    return sessionId;
+  }
 
-    @Override
-    public boolean equals(Object o) {
-        return o instanceof SessionLockedEvent e && e.sessionId.equals(sessionId);
-    }
+  @Override
+  public boolean equals(Object o) {
+    return o instanceof SessionLockedEvent e && e.sessionId.equals(sessionId);
+  }
 
-    @Override
-    public int hashCode() {
-        return sessionId.hashCode();
-    }
+  @Override
+  public int hashCode() {
+    return sessionId.hashCode();
+  }
 
-    @Override
-    public String toString() {
-        return "SessionLockedEvent{}";
-    }
+  @Override
+  public String toString() {
+    return "SessionLockedEvent{}";
+  }
 }

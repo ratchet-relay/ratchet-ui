@@ -8,8 +8,8 @@ package com.ratchetrelay.ui.dto.issuer;
  */
 public record IssuerChainRequest(String chain) {
 
-    @Override
-    public String toString() {
-        return "IssuerChainRequest{}";
-    }
+  @Override
+  public String toString() {
+    return "IssuerChainRequest{}";
+  }
 }

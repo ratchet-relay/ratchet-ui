@@ -9,10 +9,10 @@ import javax.net.ssl.SSLSocketFactory;
  */
 public interface SmtpTls {
 
-    /**
-     * The socket factory for STARTTLS and implicit TLS.
-     *
-     * @return the factory
-     */
-    SSLSocketFactory socketFactory();
+  /**
+   * The socket factory for STARTTLS and implicit TLS.
+   *
+   * @return the factory
+   */
+  SSLSocketFactory socketFactory();
 }
