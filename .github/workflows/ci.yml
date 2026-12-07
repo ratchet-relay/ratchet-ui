@@ -6,15 +6,16 @@
 # in .github/ratchet-sdk.ref into the local Maven repository first, cached by that commit. Move
 # the commit there to take a new SDK.
 #
-# The tests run on PostgreSQL 14, the oldest the UI supports, in a service container (local
-# builds use the embedded PostgreSQL 18). They run in Debian trixie because the server needs
-# OpenSSL 3.5, and as root there, where the embedded PostgreSQL cannot start.
+# The tests run on PostgreSQL 14, the oldest the UI supports, through Testcontainers, as local
+# builds do: the Docker socket that GitHub mounts into the job's container starts it. The jobs run
+# in Debian trixie because the server needs OpenSSL 3.5.
 #
-# The browser tests (ratchet-ui-e2e) run in their own job, "e2e", after "build and test": it builds
-# the jar again (the caches make that cheap), installs Chromium and its system libraries through
-# Playwright's own CLI, and runs only those tests. Testcontainers starts their PostgreSQL through
-# the Docker socket that GitHub mounts into the job's container. A failed run keeps the traces,
-# screenshots and the application's logs as the "e2e-traces" artifact.
+# The browser tests (ratchet-ui-e2e) run only in the merge queue (and manual runs), never on a
+# pull request's pushes, in their own job "e2e", next to "build and test": it builds the jar
+# itself, installs Chromium and its system libraries through Playwright's own CLI, and runs only
+# those tests. In the queue it always runs, even when "already tested" skips the build. A failed
+# run keeps the traces, screenshots and the application's logs as the "e2e-traces" artifact, and
+# the "report" job tells the pull request.
 #
 # In the merge queue, the build is skipped when the pull request's own run already tested the same
 # files: the queue's commit has the tree of the pull request's head (the branch was up to date with
@@ -88,8 +89,8 @@ jobs:
   rrd:
     name: build rrd
     needs: covered
-    # Runs when "covered" was skipped (not in the queue) or found nothing to skip.
-    if: ${{ !cancelled() && needs.covered.result != 'failure' && needs.covered.outputs.skip != 'true' }}
+    # Also when "already tested" skips the build: the queue's e2e job needs it.
+    if: ${{ !cancelled() && needs.covered.result != 'failure' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     container: debian:trixie-slim
@@ -147,19 +148,14 @@ jobs:
 
   build:
     name: build and test
-    needs: rrd
-    if: ${{ !cancelled() && needs.rrd.result == 'success' }}
+    needs: [covered, rrd]
+    # Runs when "covered" was skipped (not in the queue) or found nothing to skip.
+    if: >-
+      ${{ !cancelled() && needs.rrd.result == 'success' && needs.covered.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     # Same image as the rrd build, so the binaries find the OpenSSL they were linked against.
     container: debian:trixie-slim
-    services:
-      postgres:
-        image: postgres:14
-        env:
-          POSTGRES_PASSWORD: postgres
-        options: >-
-          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       # openssl: LocalRrd makes its certificate authorities with it. curl and unzip: the Maven
       # wrapper. libatomic1: the Node that the frontend build downloads. softhsm2: the PKCS#11
@@ -232,9 +228,6 @@ jobs:
         run: >-
           ./mvnw -B -ntp verify -DskipE2e
           -Dratchet.server="$GITHUB_WORKSPACE/ratchet-server"
-          -Dratchet.ui.test.postgres.url=jdbc:postgresql://postgres:5432/postgres
-          -Dratchet.ui.test.postgres.username=postgres
-          -Dratchet.ui.test.postgres.password=postgres
 
       - name: Keep the test reports
         if: failure()
@@ -248,8 +241,11 @@ jobs:
 
   e2e:
     name: e2e
-    needs: [rrd, build]
-    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    needs: rrd
+    # Only in the merge queue and manual runs, never on a pull request's pushes; in the queue
+    # always, even when "already tested" skips the build (pull requests never run it).
+    if: >-
+      ${{ !cancelled() && github.event_name != 'pull_request' && needs.rrd.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # As "build and test": LocalRrd's binaries need this image's OpenSSL.
@@ -280,13 +276,26 @@ jobs:
         id: sdk
         run: echo "sha=$(tr -d '[:space:]' < .github/ratchet-sdk.ref)" >> "$GITHUB_OUTPUT"
 
-      # "build and test" saved it when it was missing, so it is there by now.
-      - name: Restore the build of this SDK commit
-        uses: actions/cache/restore@v4
+      # In the queue only the caches of main reach this job: build the SDK when it is missing.
+      - name: Restore a build of this SDK commit
+        id: sdk-cache
+        uses: actions/cache@v4
         with:
           path: ~/.m2/repository/com/ratchetrelay
           key: ratchet-sdk-${{ steps.sdk.outputs.sha }}
-          fail-on-cache-miss: true
+
+      - name: Check out ratchet-sdk-java
+        if: steps.sdk-cache.outputs.cache-hit != 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: ratchet-relay/ratchet-sdk-java
+          ref: ${{ steps.sdk.outputs.sha }}
+          path: ratchet-sdk-java
+
+      - name: Install ratchet-sdk and ratchet-test
+        if: steps.sdk-cache.outputs.cache-hit != 'true'
+        working-directory: ratchet-sdk-java
+        run: ./mvnw -B -ntp install -DskipTests -pl ratchet-sdk,ratchet-test -am
 
       - name: Restore the npm download cache
         uses: actions/cache@v4

@@ -16,8 +16,9 @@ work.
   an issue first.
 - Follow the code rules in `CLAUDE.md` ("Code rules"). `./mvnw spotless:apply` fixes the format;
   the blank-line rules are checked by Checkstyle and are not fixed for you.
-- Build with Java 25: `./mvnw verify`. It checks the format, runs Checkstyle and runs the tests on
-  an embedded PostgreSQL (no Docker needed). The integration tests (`*IT`) run against a real
+- Build with Java 25 and Docker: `./mvnw verify`. It checks the format, runs Checkstyle and runs
+  the tests, with PostgreSQL through Testcontainers (README, "Docker"), and the browser tests
+  (`-DskipE2e` leaves those out). The integration tests (`*IT`) run against a real
   server: they find it through `-Dratchet.server` (default: `../ratchet-server`) and are skipped,
   with a message, when it is not built.
 - Add tests for what you change.
