@@ -17,12 +17,12 @@ import org.springframework.security.core.Authentication;
 
 /**
  * The signed-in user, as {@code GET /api/session} shows it: who, in which state, through which
- * methods. {@code setup}: the session also holds the setup authority (wizard step 9). {@code
- * mustChangePassword}: an admin set the password; only {@code PUT /api/session/password} (and this,
- * and sign-out) until it is changed. {@code admin}: a UI admin ({@code /api/admin}). {@code
- * pendingEmail}: a local account's address waiting for its confirmation link ({@code email} is the
- * confirmed one). {@code unlock}: whether this session holds the user's data key, and what the user
- * can unlock with (U3a).
+ * methods. {@code setup}: the session also holds the setup authority (the wizard's first account).
+ * {@code mustChangePassword}: an admin set the password; only {@code PUT /api/session/password}
+ * (and this, and sign-out) until it is changed. {@code admin}: a UI admin ({@code /api/admin}).
+ * {@code pendingEmail}: a local account's address waiting for its confirmation link ({@code email}
+ * is the confirmed one). {@code unlock}: whether this session holds the user's data key, and what
+ * the user can unlock with (U3a).
  */
 public record SessionResponse(
         long id,

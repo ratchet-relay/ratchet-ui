@@ -14,7 +14,7 @@ public interface MailSettingService {
     /**
      * Whether mail is on.
      *
-     * @return true or false once decided (wizard step 8); empty before
+     * @return true or false once decided (the wizard's SMTP step); empty before
      */
     Optional<Boolean> enabled();
 

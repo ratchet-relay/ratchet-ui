@@ -23,8 +23,8 @@ public final class InstallRepositoryImpl implements InstallRepository {
     public Optional<Install> find() {
         return database.jdbc()
                 .sql(
-                        "SELECT state, step_done, created_at, public_url, master_key_id, key_check "
-                                + "FROM install WHERE id = 1")
+                        "SELECT state, step_done, created_at, public_url, master_key_id, key_check,"
+                                + " first_user_id, setup_started_at FROM install WHERE id = 1")
                 .query((rs, row) ->
                         new Install(
                                 InstallState.valueOf(rs.getString("state")),
@@ -32,7 +32,11 @@ public final class InstallRepositoryImpl implements InstallRepository {
                                 Instant.ofEpochMilli(rs.getLong("created_at")),
                                 rs.getString("public_url"),
                                 rs.getString("master_key_id"),
-                                rs.getString("key_check")))
+                                rs.getString("key_check"),
+                                rs.getObject("first_user_id", Long.class),
+                                Optional.ofNullable(rs.getObject("setup_started_at", Long.class))
+                                        .map(Instant::ofEpochMilli)
+                                        .orElse(null)))
                 .optional();
     }
 
@@ -82,13 +86,34 @@ public final class InstallRepositoryImpl implements InstallRepository {
     }
 
     @Override
+    public void setupStarted(Instant at) {
+        database.jdbc()
+                .sql(
+                        "UPDATE install SET setup_started_at = :at "
+                                + "WHERE id = 1 AND setup_started_at IS NULL")
+                .param("at", at.toEpochMilli())
+                .update();
+    }
+
+    @Override
+    public boolean claimFirstUser(long userId) {
+        return database.jdbc()
+                        .sql(
+                                "UPDATE install SET first_user_id = :user "
+                                        + "WHERE id = 1 AND first_user_id IS NULL")
+                        .param("user", userId)
+                        .update()
+                > 0;
+    }
+
+    @Override
     public boolean finish() {
         return database.jdbc()
                         .sql(
                                 "UPDATE install SET state = :done, step_done = :step "
                                         + "WHERE id = 1 AND state = :setup")
                         .param("done", InstallState.DONE.name())
-                        .param("step", "FIRST_CLUSTER")
+                        .param("step", "CLUSTER")
                         .param("setup", InstallState.SETUP.name())
                         .update()
                 > 0;

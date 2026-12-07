@@ -1,4 +1,4 @@
 package com.ratchetrelay.ui.dto.setup;
 
-/** One step. */
-public record SetupStepResponse(int number, String step, String state) {}
+/** One step: its id, its place in this install's order (1 for the first), its state. */
+public record SetupStepResponse(String id, int position, String state) {}

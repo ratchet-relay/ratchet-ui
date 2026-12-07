@@ -1,19 +1,50 @@
 package com.ratchetrelay.ui.model.setup;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-/** Where setup stands: each step's state, and the next step to do. */
+/** Where setup stands: the steps in this install's order, each step's state, and the next one. */
 public final class SetupStatus {
 
     private final boolean done;
-    private final Map<SetupStep, StepState> steps;
+    private final List<SetupStep> order;
+    private final Map<SetupStep, StepState> states;
 
-    public SetupStatus(boolean done, Map<SetupStep, StepState> steps) {
+    /**
+     * @param done whether setup finished
+     * @param order every step, in this install's order
+     * @param states the state of every step
+     */
+    public SetupStatus(boolean done, List<SetupStep> order, Map<SetupStep, StepState> states) {
+        if (order.size() != SetupStep.values().length || !states.keySet().containsAll(order)) {
+            throw new IllegalArgumentException("every step needs a place and a state");
+        }
+
         this.done = done;
-        this.steps = Collections.unmodifiableMap(new EnumMap<>(steps));
+        this.order = List.copyOf(order);
+        this.states = Collections.unmodifiableMap(new EnumMap<>(states));
+    }
+
+    /**
+     * The order of the steps: with e-mail verification required, SMTP comes before the first
+     * account; without it, after recovery.
+     *
+     * @param verificationRequired whether local accounts need a confirmed address
+     * @return every step, in order
+     */
+    public static List<SetupStep> order(boolean verificationRequired) {
+        List<SetupStep> out = new ArrayList<>(List.of(SetupStep.values()));
+
+        if (!verificationRequired) {
+            out.remove(SetupStep.SMTP);
+            out.add(out.indexOf(SetupStep.RECOVERY) + 1, SetupStep.SMTP);
+        }
+
+        return out;
     }
 
     /**
@@ -24,10 +55,10 @@ public final class SetupStatus {
     }
 
     /**
-     * @return every step and its state, in wizard order
+     * @return every step, in this install's order
      */
-    public Map<SetupStep, StepState> steps() {
-        return steps;
+    public List<SetupStep> steps() {
+        return order;
     }
 
     /**
@@ -37,16 +68,36 @@ public final class SetupStatus {
      * @return its state
      */
     public StepState state(SetupStep step) {
-        return steps.get(step);
+        return states.get(step);
+    }
+
+    /**
+     * A step's place in this install's order.
+     *
+     * @param step the step
+     * @return 1 for the first
+     */
+    public int position(SetupStep step) {
+        return order.indexOf(step) + 1;
+    }
+
+    /**
+     * The steps before one, in order.
+     *
+     * @param step the step
+     * @return those before it
+     */
+    public List<SetupStep> before(SetupStep step) {
+        return order.subList(0, order.indexOf(step));
     }
 
     /**
      * @return the first step still to do, empty when none
      */
     public Optional<SetupStep> next() {
-        for (Map.Entry<SetupStep, StepState> e : steps.entrySet()) {
-            if (e.getValue() == StepState.TODO) {
-                return Optional.of(e.getKey());
+        for (SetupStep s : order) {
+            if (states.get(s) == StepState.TODO) {
+                return Optional.of(s);
             }
         }
 
@@ -55,6 +106,12 @@ public final class SetupStatus {
 
     @Override
     public String toString() {
-        return "SetupStatus{done=" + done + ", steps=" + steps + "}";
+        StringBuilder out = new StringBuilder("SetupStatus{done=").append(done);
+
+        for (SetupStep s : order) {
+            out.append(", ").append(s.id()).append('=').append(states.get(s));
+        }
+
+        return out.append('}').toString();
     }
 }

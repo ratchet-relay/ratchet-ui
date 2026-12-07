@@ -19,7 +19,7 @@ import java.util.Optional;
 public interface UserRepository {
 
     /**
-     * Whether any user exists (wizard step 9 is done).
+     * Whether any user exists.
      *
      * @return true when one does
      */

@@ -5,9 +5,9 @@ public enum SignInMode {
     /** Setup is finished: the registration mode and the allowed domains decide. */
     NORMAL,
     /**
-     * Wizard step 9, from a setup session: the first user is made active whatever the registration
-     * mode; once a user exists, no other is made until setup finishes (the allowed domains still
-     * apply).
+     * The wizard's first account, from a setup session: the first user is made active whatever the
+     * registration mode; once a user exists, no other is made until setup finishes (the allowed
+     * domains still apply).
      */
     FIRST_ACCOUNT
 }

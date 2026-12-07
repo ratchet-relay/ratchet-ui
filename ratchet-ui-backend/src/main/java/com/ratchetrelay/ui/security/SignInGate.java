@@ -12,7 +12,8 @@ import org.springframework.security.core.Authentication;
 
 /**
  * Whether a sign-in may start, and under which rules. Once setup is finished: normal rules. Before:
- * only a setup session signs in, once steps 2 to 8 are done (wizard step 9, the first account).
+ * only a setup session signs in, once the steps before the first account are done; then only as the
+ * first account (a second user is refused).
  */
 public final class SignInGate {
 
@@ -31,7 +32,7 @@ public final class SignInGate {
      * @param method the login method's slug (for the audit event)
      * @return the mode
      * @throws SignInRefusedException SETUP when setup is not finished and this is not a setup
-     *     session at step 9
+     *     session at the first account step
      */
     public SignInMode mode(Authentication current, String method) {
         if (setup.isDone()) {
@@ -39,7 +40,9 @@ public final class SignInGate {
         }
 
         if (!Sessions.hasSetup(current)) {
-            throw refuse(method, "setup is not finished: sign in from the setup wizard (step 9)");
+            throw refuse(
+                    method,
+                    "setup is not finished: sign in from the setup wizard (the first account step)");
         }
 
         try {

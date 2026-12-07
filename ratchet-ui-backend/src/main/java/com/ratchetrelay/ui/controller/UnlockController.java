@@ -33,8 +33,9 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The B unlock of the signed-in user (U3a): passkeys (two ceremonies to enroll: create, then the
- * PRF), the passphrase, unlocking and locking the session. An active user (wizard step 9: the setup
- * session signed in as the first user). A ceremony's options wait in the session and are used once.
+ * PRF), the passphrase, unlocking and locking the session. An active user (the wizard's unlock
+ * step: the setup session signed in as the first user). A ceremony's options wait in the session
+ * and are used once.
  */
 @RestController
 @RequestMapping("/api/session")

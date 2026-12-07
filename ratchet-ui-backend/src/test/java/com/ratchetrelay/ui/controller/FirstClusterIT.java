@@ -90,7 +90,7 @@ public class FirstClusterIT {
             RunningUi.Reply done = ui.post("/api/setup/first-cluster", body("prod", "client"));
             assertEquals(201, done.status(), done.body());
             assertEquals("done", done.json().get("mode").asString());
-            assertEquals("done", done.step("FIRST_CLUSTER"));
+            assertEquals("done", done.step("cluster"));
 
             // The next request leaves setup and makes the session an admin.
             JsonNode session = expect(200, ui.get("/api/session")).json();

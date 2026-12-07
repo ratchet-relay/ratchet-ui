@@ -40,6 +40,41 @@ public class SettingPropertiesTest {
                 "ratchet.ui.registration.mode",
                 "sometimes",
                 "Cannot start: ratchet.ui.registration.mode");
+        assertStops(
+                "ratchet.ui.registration.local-email-verification",
+                "maybe",
+                "Cannot start: ratchet.ui.registration.local-email-verification must be true or"
+                        + " false");
+    }
+
+    /**
+     * Confirming addresses needs mail: the verification on with mail preset off stops the start.
+     */
+    @Test
+    void verificationWithMailPresetOffStopsTheStart() {
+        RatchetUiConfiguration ui =
+                TestProperties.of(
+                        new MockEnvironment()
+                                .withProperty(
+                                        "ratchet.ui.registration.local-email-verification", "true")
+                                .withProperty("ratchet.ui.smtp.enabled", "false"));
+        MailSettingServiceImpl mail =
+                new MailSettingServiceImpl(ui, null, nothingStored(), null, null);
+        IllegalStateException e =
+                assertThrows(
+                        IllegalStateException.class,
+                        () ->
+                                new RegistrationSettingServiceImpl(
+                                                ui, null, nothingStored(), null, null, mail)
+                                        .afterSingletonsInstantiated());
+        assertTrue(
+                e.getMessage()
+                        .startsWith(
+                                "Cannot start: local accounts must confirm their e-mail address"
+                                        + " (registration.local-email-verification is true, from"
+                                        + " ratchet.ui.registration.local-email-verification), but"
+                                        + " mail is off (from ratchet.ui.smtp.enabled)"),
+                e.getMessage());
     }
 
     @Test
@@ -65,7 +100,8 @@ public class SettingPropertiesTest {
                                     ui, null, nothingStored(), null, Clock.systemUTC());
                             new AccessSettingServiceImpl(ui, null, nothingStored(), null);
                             new RecoverySettingServiceImpl(ui, null, nothingStored(), null);
-                            new RegistrationSettingServiceImpl(ui, null, nothingStored(), null);
+                            new RegistrationSettingServiceImpl(
+                                    ui, null, nothingStored(), null, null, null);
                         });
         assertTrue(e.getMessage().startsWith(message), e.getMessage());
     }

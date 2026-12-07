@@ -62,8 +62,8 @@ public interface ClusterService {
 
     /**
      * Adds a cluster as {@link #create(long, String, ClusterMode, ClusterDefinition,
-     * CertificateUpload)}, and runs more work in the transaction that saves it (wizard step 10
-     * finishes setup there). When that work throws, nothing is saved.
+     * CertificateUpload)}, and runs more work in the transaction that saves it (the wizard's
+     * cluster step finishes setup there). When that work throws, nothing is saved.
      *
      * @param userId the adder
      * @param sessionId the adder's session, unlocked

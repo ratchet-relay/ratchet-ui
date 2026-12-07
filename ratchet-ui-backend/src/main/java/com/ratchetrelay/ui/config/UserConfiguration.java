@@ -7,6 +7,7 @@ import com.ratchetrelay.ui.job.EmailTokenCleanupJob;
 import com.ratchetrelay.ui.job.PendingPasskeyCleanupJob;
 import com.ratchetrelay.ui.mail.Mailer;
 import com.ratchetrelay.ui.repository.EmailTokenRepository;
+import com.ratchetrelay.ui.repository.InstallRepository;
 import com.ratchetrelay.ui.repository.SettingRepository;
 import com.ratchetrelay.ui.repository.UnlockMethodRepository;
 import com.ratchetrelay.ui.repository.UserCertRepository;
@@ -15,6 +16,9 @@ import com.ratchetrelay.ui.security.PasskeyRelyingParty;
 import com.ratchetrelay.ui.security.impl.PasskeyRelyingPartyImpl;
 import com.ratchetrelay.ui.service.AuditService;
 import com.ratchetrelay.ui.service.EmailAddressService;
+import com.ratchetrelay.ui.service.LockoutGuardService;
+import com.ratchetrelay.ui.service.LoginMethodService;
+import com.ratchetrelay.ui.service.MailSettingService;
 import com.ratchetrelay.ui.service.PasswordResetService;
 import com.ratchetrelay.ui.service.RegistrationSettingService;
 import com.ratchetrelay.ui.service.SetupService;
@@ -23,6 +27,7 @@ import com.ratchetrelay.ui.service.UnlockMethodService;
 import com.ratchetrelay.ui.service.UserAdminService;
 import com.ratchetrelay.ui.service.UserService;
 import com.ratchetrelay.ui.service.impl.EmailAddressServiceImpl;
+import com.ratchetrelay.ui.service.impl.LockoutGuardServiceImpl;
 import com.ratchetrelay.ui.service.impl.PasswordResetServiceImpl;
 import com.ratchetrelay.ui.service.impl.RegistrationSettingServiceImpl;
 import com.ratchetrelay.ui.service.impl.SignInServiceImpl;
@@ -46,8 +51,11 @@ public class UserConfiguration {
             RatchetUiConfiguration ui,
             Database database,
             SettingRepository settings,
-            AuditService audit) {
-        return new RegistrationSettingServiceImpl(ui, database, settings, audit);
+            AuditService audit,
+            LoginMethodService loginMethods,
+            MailSettingService mail) {
+        return new RegistrationSettingServiceImpl(
+                ui, database, settings, audit, loginMethods, mail);
     }
 
     /** bcrypt, with the encoder's id stored as a prefix, so a later default rehashes at sign-in. */
@@ -60,11 +68,13 @@ public class UserConfiguration {
     SignInService signIns(
             Database database,
             UserRepository users,
+            InstallRepository installs,
             RegistrationSettingService registration,
             PasswordEncoder encoder,
             AuditService audit,
             Clock clock) {
-        return new SignInServiceImpl(database, users, registration, encoder, audit, clock);
+        return new SignInServiceImpl(
+                database, users, installs, registration, encoder, audit, clock);
     }
 
     @Bean
@@ -174,7 +184,16 @@ public class UserConfiguration {
     }
 
     @Bean
-    UserService userService(UserRepository users) {
-        return new UserServiceImpl(users);
+    LockoutGuardService lockoutGuard(
+            UserRepository users,
+            UnlockMethodRepository unlockMethods,
+            LoginMethodService loginMethods,
+            RegistrationSettingService registration) {
+        return new LockoutGuardServiceImpl(users, unlockMethods, loginMethods, registration);
+    }
+
+    @Bean
+    UserService userService(UserRepository users, RegistrationSettingService registration) {
+        return new UserServiceImpl(users, registration);
     }
 }

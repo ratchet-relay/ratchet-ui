@@ -63,7 +63,7 @@ public class LocalAccountsTest {
                             .json()
                             .get("reason")
                             .asString(),
-                    "steps 5 to 7 first");
+                    "the authentication step first");
             idp.client("ratchet-ui", SignInFixture.SECRET);
             expect(
                     201,
@@ -74,9 +74,6 @@ public class LocalAccountsTest {
                                     + "\",\"clientId\":\"ratchet-ui\",\"clientSecret\":\""
                                     + SignInFixture.SECRET
                                     + "\"}"));
-            expect(200, ui.put("/api/setup/registration", "{\"mode\":\"approval\"}"));
-            expect(200, ui.put("/api/setup/recovery", "{\"clearAdminsByDefault\":false}"));
-            expect(200, ui.put("/api/setup/smtp", "{\"enabled\":false}"));
             assertEquals(
                     "invalid",
                     ui.post("/api/setup/first-account", account("root", PASSWORD))
@@ -119,15 +116,18 @@ public class LocalAccountsTest {
                                     "{\"userName\":\"Root\",\"password\":\""
                                             + PASSWORD
                                             + "\",\"name\":\"The Root\"}"));
-            assertEquals(
-                    "todo", made.step("FIRST_ACCOUNT"), "step 9 also needs an unlock method (U3a)");
+            assertEquals("done", made.step("first-account"));
+            assertEquals("todo", made.step("unlock"), "the unlock step comes later");
             assertNotEquals(before, ui.browser().cookie("JSESSIONID"));
+            expect(200, ui.put("/api/setup/registration", "{\"mode\":\"approval\"}"));
+            expect(200, ui.put("/api/setup/recovery", "{\"clearAdminsByDefault\":false}"));
+            expect(200, ui.put("/api/setup/smtp", "{\"enabled\":false}"));
             expect(
                     204,
                     ui.put(
                             "/api/session/passphrase",
                             "{\"passphrase\":\"" + RunningUi.PASSPHRASE + "\"}"));
-            assertEquals("done", ui.get("/api/setup").step("FIRST_ACCOUNT"));
+            assertEquals("done", ui.get("/api/setup").step("unlock"));
             JsonNode session = expect(200, ui.get("/api/session")).json();
             assertEquals("active", session.get("state").asString(), "active under approval");
             assertEquals("root", session.get("userName").asString(), "user names in lower case");

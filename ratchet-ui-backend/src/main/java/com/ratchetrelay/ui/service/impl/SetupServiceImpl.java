@@ -24,7 +24,6 @@ import com.ratchetrelay.ui.model.setup.StepState;
 import com.ratchetrelay.ui.model.setup.TokenCheck;
 import com.ratchetrelay.ui.model.user.AppUser;
 import com.ratchetrelay.ui.model.user.Registration;
-import com.ratchetrelay.ui.model.user.UserState;
 import com.ratchetrelay.ui.repository.ClusterRepository;
 import com.ratchetrelay.ui.repository.InstallRepository;
 import com.ratchetrelay.ui.repository.UnlockMethodRepository;
@@ -44,8 +43,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.Base64;
 import java.util.EnumMap;
-import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.locks.ReentrantLock;
@@ -56,8 +53,8 @@ import org.springframework.beans.factory.SmartInitializingSingleton;
 /**
  * The {@link SetupService}. At start (before the web server opens) it makes the install row, loads
  * the master key (a missing or unusable key stops the start), checks it against the stored check
- * value once step 4 bound it (a different key stops the start), and prints a new setup token while
- * setup is not finished. The database is open by then: it is required at start.
+ * value once the master key step bound it (a different key stops the start), and prints a new setup
+ * token while setup is not finished. The database is open by then: it is required at start.
  */
 public final class SetupServiceImpl implements SetupService, SmartInitializingSingleton {
 
@@ -95,14 +92,14 @@ public final class SetupServiceImpl implements SetupService, SmartInitializingSi
      * @param masterKeySource where the master key comes from
      * @param clock the clock
      * @param random the source of randomness
-     * @param loginMethods the login methods (step 5)
-     * @param registration the registration settings (step 6)
-     * @param recovery the recovery setting (step 7)
+     * @param loginMethods the login methods (the authentication step)
+     * @param registration the registration settings
+     * @param recovery the recovery setting
      * @param audit the audit log
-     * @param users the users (step 9)
-     * @param mail the mail settings (step 8)
-     * @param unlockMethods the unlock methods (step 9)
-     * @param clusters the clusters (step 10's pending one)
+     * @param users the users (the first account)
+     * @param mail the mail settings
+     * @param unlockMethods the unlock methods (the unlock step)
+     * @param clusters the clusters (the cluster step's pending one)
      */
     public SetupServiceImpl(
             RatchetUiConfiguration ui,
@@ -180,14 +177,27 @@ public final class SetupServiceImpl implements SetupService, SmartInitializingSi
     }
 
     @Override
-    public SetupStatus status() {
+    public SetupStatus status(boolean setupSession) {
         Install install = install();
+        boolean done = install.state() == InstallState.DONE;
         Map<SetupStep, StepState> steps = new EnumMap<>(SetupStep.class);
 
         for (SetupStep step : SetupStep.values()) {
-            steps.put(step, StepState.TODO);
+            steps.put(step, done ? StepState.DONE : StepState.TODO);
         }
 
+        if (done) {
+            return new SetupStatus(true, SetupStatus.order(false), steps);
+        }
+
+        boolean verification = registration.localEmailVerificationRequired();
+        // Done for every browser once the token opened a session anywhere: another browser then
+        // meets 403 at the steps until it opens its own.
+        steps.put(
+                SetupStep.TOKEN,
+                setupSession || install.setupStartedAt().isPresent()
+                        ? StepState.DONE
+                        : StepState.TODO);
         steps.put(
                 SetupStep.PUBLIC_URL,
                 publicUrlPreset().isPresent()
@@ -197,9 +207,20 @@ public final class SetupServiceImpl implements SetupService, SmartInitializingSi
         steps.put(
                 SetupStep.MASTER_KEY,
                 done(install, SetupStep.MASTER_KEY) ? StepState.DONE : StepState.TODO);
-        steps.put(SetupStep.LOGIN_METHODS, loginMethodsState());
-        // Steps 6 and 7 are done once a value is in force, stored or from a property; the wizard
-        // may still change them (R3).
+        steps.put(SetupStep.AUTHENTICATION, loginMethodsState());
+        steps.put(
+                SetupStep.SMTP,
+                mail.isPreset()
+                        ? StepState.PRESET
+                        : mail.enabled().isPresent() ? StepState.DONE : StepState.TODO);
+        Optional<Long> first = install.firstUserId();
+        steps.put(
+                SetupStep.FIRST_ACCOUNT,
+                first.isPresent() && !mustConfirm(first.get(), verification)
+                        ? StepState.DONE
+                        : StepState.TODO);
+        // Registration and recovery are done once a value is in force, stored or from a property;
+        // the wizard may still change them (R3).
         Registration r = registration.current();
         steps.put(SetupStep.REGISTRATION, r.mode().isPresent() ? StepState.DONE : StepState.TODO);
         steps.put(
@@ -208,21 +229,16 @@ public final class SetupServiceImpl implements SetupService, SmartInitializingSi
                         ? StepState.DONE
                         : StepState.TODO);
         steps.put(
-                SetupStep.SMTP,
-                mail.isPreset()
-                        ? StepState.PRESET
-                        : mail.enabled().isPresent() ? StepState.DONE : StepState.TODO);
-        // Step 9 is done once the first user has a passkey or passphrase that unlocks (U3a).
-        steps.put(
-                SetupStep.FIRST_ACCOUNT,
-                users.any() && unlockMethods.anyUnlockMethod() ? StepState.DONE : StepState.TODO);
-        boolean done = isDone();
+                SetupStep.UNLOCK,
+                first.isPresent() && unlockMethods.hasUnlockMethod(first.get())
+                        ? StepState.DONE
+                        : StepState.TODO);
+        return new SetupStatus(false, SetupStatus.order(verification), steps);
+    }
 
-        if (done) {
-            steps.put(SetupStep.FIRST_CLUSTER, StepState.DONE);
-        }
-
-        return new SetupStatus(done, steps);
+    @Override
+    public Optional<Long> firstUserId() {
+        return install().firstUserId();
     }
 
     @Override
@@ -248,6 +264,7 @@ public final class SetupServiceImpl implements SetupService, SmartInitializingSi
         }
 
         if (current.matches(input)) {
+            installs.setupStarted(clock.instant());
             audit.record(
                     AuditEvent.builder("setup.session", AuditOutcome.OK).client(client).build());
             return TokenCheck.ACCEPTED;
@@ -343,35 +360,18 @@ public final class SetupServiceImpl implements SetupService, SmartInitializingSi
 
     @Override
     public void requireStepOpen(SetupStep step) {
-        if (step.atOrBefore(SetupStep.MASTER_KEY)) {
-            throw new IllegalArgumentException("only steps 5 to 10 are checked here");
+        if (step.atOrBefore(SetupStep.MASTER_KEY) || step == SetupStep.UNLOCK) {
+            throw new IllegalArgumentException("not a step checked here: " + step.id());
         }
 
         requireNotFinished();
-        SetupStatus status = status();
+        SetupStatus status = status(true);
 
-        if (step.atOrBefore(SetupStep.SMTP) && users.any()) {
-            throw new SetupException(
-                    SetupException.Reason.ALREADY_DONE,
-                    "the first account exists: admins change this in the admin pages");
-        }
-
-        for (SetupStep before :
-                List.of(
-                        SetupStep.MASTER_KEY,
-                        SetupStep.LOGIN_METHODS,
-                        SetupStep.REGISTRATION,
-                        SetupStep.RECOVERY,
-                        SetupStep.SMTP,
-                        SetupStep.FIRST_ACCOUNT)) {
-            if (before.ordinal() < step.ordinal() && status.state(before) == StepState.TODO) {
+        for (SetupStep before : status.before(step)) {
+            if (status.state(before) == StepState.TODO) {
                 throw new SetupException(
                         SetupException.Reason.OUT_OF_ORDER,
-                        "do step "
-                                + before.number()
-                                + " first ("
-                                + before.name().toLowerCase(Locale.ROOT).replace('_', ' ')
-                                + ")");
+                        "do the step " + before.id() + " first");
             }
         }
     }
@@ -397,16 +397,29 @@ public final class SetupServiceImpl implements SetupService, SmartInitializingSi
             return Optional.empty();
         }
 
-        // Before setup finishes the first account is the only user (step 9 refuses others).
-        List<AppUser> first = users.list(UserState.ACTIVE, null, 1);
+        // Before setup finishes no one but the first account adds a cluster.
+        Optional<Long> first = firstUserId();
 
         if (first.isEmpty()) {
             return Optional.empty();
         }
 
-        return clusters.pendingCreatedBy(first.get(0).id()).stream()
+        return clusters.pendingCreatedBy(first.get()).stream()
                 .filter(c -> c.mode() == ClusterMode.ISSUED)
                 .findFirst();
+    }
+
+    /**
+     * Whether the first account still has to confirm its address: verification is required, it has
+     * a local account, and no confirmed address.
+     */
+    private boolean mustConfirm(long userId, boolean verification) {
+        if (!verification || users.localUserName(userId).isEmpty()) {
+            return false;
+        }
+
+        Optional<AppUser> user = users.find(userId);
+        return user.isPresent() && (user.get().email().isEmpty() || !user.get().emailVerified());
     }
 
     private StepState loginMethodsState() {

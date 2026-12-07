@@ -114,7 +114,7 @@ public class SecurityConfiguration {
                                 .requestMatchers(HttpMethod.GET, "/api/session/audit")
                                 .hasAuthority(Authorities.USER)
                                 .requestMatchers(HttpMethod.PUT, "/api/session/email")
-                                .hasAuthority(Authorities.USER)
+                                .hasAnyAuthority(Authorities.USER, Authorities.EMAIL_CONFIRM)
                                 .requestMatchers(
                                         "/api/session/passkeys",
                                         "/api/session/passkeys/**",
@@ -179,10 +179,10 @@ public class SecurityConfiguration {
                                                 response,
                                                 HttpStatus.FORBIDDEN,
                                                 "not allowed, or the CSRF token is missing")))
-                .addFilterBefore(new SetupModeFilter(setup), AuthorizationFilter.class)
                 .addFilterBefore(
                         new SessionUserFilter(users, admins, contexts, setup),
-                        AuthorizationFilter.class);
+                        AuthorizationFilter.class)
+                .addFilterBefore(new SetupModeFilter(setup), AuthorizationFilter.class);
         return http.build();
     }
 

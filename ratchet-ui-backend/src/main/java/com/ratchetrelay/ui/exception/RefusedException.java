@@ -33,6 +33,8 @@ public final class RefusedException extends RuntimeException {
         SELF,
         /** This would leave no enabled login method (409). */
         LAST_METHOD,
+        /** This change would stop the caller signing in (409). */
+        LOCKS_YOU_OUT,
         /** The user has no local account (409). */
         NO_LOCAL_ACCOUNT,
         /** Another user holds this e-mail address (409). */

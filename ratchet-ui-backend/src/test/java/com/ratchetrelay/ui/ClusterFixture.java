@@ -56,9 +56,10 @@ public final class ClusterFixture {
     }
 
     /**
-     * Steps 2 to 9 from the default browser's setup session: the public URL is the UI's own
-     * address, the master key's copy confirmed, local accounts, open registration, no recovery
-     * clearing, mail off, {@code root} with a passphrase (signed in and unlocked).
+     * The wizard through the unlock step, in its order without e-mail verification, from the
+     * default browser's setup session: the public URL is the UI's own address, the master key's
+     * copy confirmed, local accounts and any domain, {@code root} (signed in), open registration,
+     * no recovery clearing, mail off, a passphrase (unlocked).
      *
      * @param ui the UI
      * @return root's user id
@@ -66,10 +67,11 @@ public final class ClusterFixture {
     public static long setUpThroughFirstAccount(RunningUi ui) {
         ui.setupThroughMasterKey(ui.baseUrl());
         expect(201, ui.post("/api/setup/login-methods", "{\"kind\":\"local\"}"));
-        expect(200, ui.put("/api/setup/registration", "{\"mode\":\"open\",\"allowedDomains\":[]}"));
+        expect(200, ui.put("/api/setup/authentication", "{\"allowedDomains\":[]}"));
+        expect(201, ui.post("/api/setup/first-account", account("root")));
+        expect(200, ui.put("/api/setup/registration", "{\"mode\":\"open\"}"));
         expect(200, ui.put("/api/setup/recovery", "{\"clearAdminsByDefault\":false}"));
         expect(200, ui.put("/api/setup/smtp", "{\"enabled\":false}"));
-        expect(201, ui.post("/api/setup/first-account", account("root")));
         expect(204, ui.put("/api/session/passphrase", passphrase(RunningUi.PASSPHRASE)));
         return expect(200, ui.get("/api/session")).json().get("id").asLong();
     }

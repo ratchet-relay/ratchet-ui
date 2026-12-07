@@ -12,6 +12,8 @@ public final class Install {
     private final String publicUrl;
     private final String masterKeyId;
     private final String keyCheck;
+    private final Long firstUserId;
+    private final Instant setupStartedAt;
 
     /**
      * @param state the state
@@ -20,6 +22,8 @@ public final class Install {
      * @param publicUrl the public URL of wizard step 2, null before it
      * @param masterKeyId the id of the master key, null before step 4
      * @param keyCheck the sealed key check value (base64), null before step 4
+     * @param firstUserId the first account, null before it is claimed
+     * @param setupStartedAt when the setup token first opened a session, null before
      */
     public Install(
             InstallState state,
@@ -27,13 +31,17 @@ public final class Install {
             Instant createdAt,
             String publicUrl,
             String masterKeyId,
-            String keyCheck) {
+            String keyCheck,
+            Long firstUserId,
+            Instant setupStartedAt) {
         this.state = state;
         this.stepDone = stepDone;
         this.createdAt = createdAt;
         this.publicUrl = publicUrl;
         this.masterKeyId = masterKeyId;
         this.keyCheck = keyCheck;
+        this.firstUserId = firstUserId;
+        this.setupStartedAt = setupStartedAt;
     }
 
     /**
@@ -78,6 +86,13 @@ public final class Install {
         return Optional.ofNullable(keyCheck);
     }
 
+    /**
+     * @return the first account, empty before it is claimed
+     */
+    public Optional<Long> firstUserId() {
+        return Optional.ofNullable(firstUserId);
+    }
+
     @Override
     public String toString() {
         return "Install{state="
@@ -90,6 +105,15 @@ public final class Install {
                 + publicUrl
                 + ", masterKeyId="
                 + masterKeyId
+                + ", firstUserId="
+                + firstUserId
                 + "}";
+    }
+
+    /**
+     * @return when the setup token first opened a session, empty before
+     */
+    public Optional<Instant> setupStartedAt() {
+        return Optional.ofNullable(setupStartedAt);
     }
 }

@@ -9,6 +9,7 @@ import java.util.Map;
  */
 public record AdminSettingsResponse(
         String registrationMode,
+        boolean localEmailVerification,
         Boolean recoveryClearAdminsDefault,
         int auditRetentionDays,
         long clusterIdleCloseSeconds,

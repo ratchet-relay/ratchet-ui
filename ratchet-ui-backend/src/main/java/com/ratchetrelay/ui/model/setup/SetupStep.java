@@ -1,44 +1,68 @@
 package com.ratchetrelay.ui.model.setup;
 
-/** The wizard steps after the setup token (step 1), in order. U1 builds the first three. */
+import java.util.Locale;
+
+/**
+ * The wizard's steps. The order of the constants is the order with e-mail verification required;
+ * without it, {@link #SMTP} comes after {@link #RECOVERY} ({@link SetupStatus} holds the order for
+ * this install). Ids, not numbers, name the steps.
+ */
 public enum SetupStep {
 
-    /** Step 2: the public URL of the UI. */
-    PUBLIC_URL(2),
-    /** Step 3: the PostgreSQL database, from the environment; shown, never set here. */
-    DATABASE(3),
-    /** Step 4: the master key, from the environment; bound once a kept copy is confirmed. */
-    MASTER_KEY(4),
-    /** Step 5: the login methods. */
-    LOGIN_METHODS(5),
-    /** Step 6: open registration or approval, allowed e-mail domains. */
-    REGISTRATION(6),
-    /** Step 7: whether recovery offers to clear the admins. */
-    RECOVERY(7),
-    /** Step 8: mail (SMTP), on after a check code came back, or off. */
-    SMTP(8),
-    /** Step 9: the first account and its passkey. */
-    FIRST_ACCOUNT(9),
-    /** Step 10: the first cluster, with a proven admin certificate. */
-    FIRST_CLUSTER(10);
-
-    private final int number;
-
-    SetupStep(int number) {
-        this.number = number;
-    }
-
+    /** The setup token from the log opens a setup session. */
+    TOKEN,
+    /** The public URL of the UI. */
+    PUBLIC_URL,
+    /** The PostgreSQL database, from the environment; shown, never set here. */
+    DATABASE,
+    /** The master key, from the environment; bound once a kept copy is confirmed. */
+    MASTER_KEY,
     /**
-     * The step number in the wizard.
-     *
-     * @return 2 to 10
+     * The login methods, the allowed e-mail domains, and whether local accounts need a confirmed
+     * address.
      */
-    public int number() {
-        return number;
+    AUTHENTICATION,
+    /** Mail (SMTP), on after a check code came back, or off. */
+    SMTP,
+    /**
+     * The first account: signed in through a method, or a local account (confirmed if required).
+     */
+    FIRST_ACCOUNT,
+    /** Open registration or approval. */
+    REGISTRATION,
+    /** Whether recovery offers to clear the admins. */
+    RECOVERY,
+    /** The first account's passkey or passphrase. */
+    UNLOCK,
+    /** The first cluster, with a proven admin certificate. */
+    CLUSTER;
+
+    /**
+     * @return the id in the REST API, such as {@code public-url}
+     */
+    public String id() {
+        return name().toLowerCase(Locale.ROOT).replace('_', '-');
     }
 
     /**
-     * Whether this step comes at or before another.
+     * The step of an id.
+     *
+     * @param id such as {@code first-account}
+     * @return the step
+     * @throws IllegalArgumentException when unknown
+     */
+    public static SetupStep fromId(String id) {
+        for (SetupStep s : values()) {
+            if (s.id().equals(id)) {
+                return s;
+            }
+        }
+
+        throw new IllegalArgumentException("unknown setup step: " + id);
+    }
+
+    /**
+     * Whether this step comes at or before another in the order of the constants.
      *
      * @param other the other step
      * @return true when this step is not later

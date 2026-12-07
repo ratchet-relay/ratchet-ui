@@ -27,7 +27,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import tools.jackson.databind.JsonNode;
 
-/** Wizard steps 5 to 7 and the audit log, against the whole application. */
+/**
+ * The authentication, registration and recovery steps and the audit log, against the whole
+ * application.
+ */
 public class SetupStepsFiveToSevenTest {
 
     private static final String SECRET = "very-secret-client-secret-0123";
@@ -47,7 +50,7 @@ public class SetupStepsFiveToSevenTest {
     }
 
     @Test
-    void stepsFiveToSevenInOrder() {
+    void authenticationThenTheFirstAccountThenTheRest() {
         try (RunningUi ui = RunningUi.start(temp.resolve("data"))) {
             ui.openSetupSession();
             assertEquals(
@@ -59,7 +62,7 @@ public class SetupStepsFiveToSevenTest {
             assertEquals(
                     409,
                     ui.put("/api/setup/registration", "{\"mode\":\"open\"}").status(),
-                    "step 5 first");
+                    "the first account first");
             assertEquals(
                     409,
                     ui.put("/api/setup/recovery", "{\"clearAdminsByDefault\":false}").status());
@@ -76,37 +79,53 @@ public class SetupStepsFiveToSevenTest {
             assertTrue(m.get("hasClientSecret").asBoolean());
             assertFalse(m.get("verifiesEmail").asBoolean());
             assertFalse(created.body().contains(SECRET));
-            assertEquals("done", ui.get("/api/setup").step("LOGIN_METHODS"));
-            assertEquals("REGISTRATION", ui.get("/api/setup").json().get("next").asString());
+            assertEquals("done", ui.get("/api/setup").step("authentication"));
+            assertEquals("first-account", ui.get("/api/setup").json().get("next").asString());
 
-            assertEquals(
-                    409,
-                    ui.put("/api/setup/recovery", "{\"clearAdminsByDefault\":false}").status(),
-                    "step 6 first");
+            // The authentication step also holds the domains and the verification setting.
             assertEquals(
                     400,
-                    ui.put("/api/setup/registration", "{\"allowedDomains\":[\"example.com\"]}")
-                            .status(),
-                    "mode needed");
-            assertEquals(
-                    400, ui.put("/api/setup/registration", "{\"mode\":\"sometimes\"}").status());
-            assertEquals(
-                    400,
-                    ui.put(
-                                    "/api/setup/registration",
-                                    "{\"mode\":\"open\",\"allowedDomains\":[\"*.example.com\"]}")
+                    ui.put("/api/setup/authentication", "{\"allowedDomains\":[\"*.example.com\"]}")
                             .status());
-            JsonNode reg =
+            JsonNode auth =
                     expect(
                                     200,
                                     ui.put(
-                                            "/api/setup/registration",
-                                            "{\"mode\":\"approval\",\"allowedDomains\":[\"Example.com\",\"eu.example.com\"]}"))
+                                            "/api/setup/authentication",
+                                            "{\"allowedDomains\":[\"Example.com\",\"eu.example.com\"]}"))
+                            .json();
+            assertEquals(
+                    "[\"eu.example.com\",\"example.com\"]", auth.get("allowedDomains").toString());
+            assertEquals("admin", auth.get("sources").get("allowedDomains").asString());
+            assertFalse(auth.get("localEmailVerification").asBoolean());
+            assertFalse(auth.get("localAccounts").asBoolean(), "local accounts are off");
+
+            // The first account, local; then the steps after it.
+            expect(201, ui.post("/api/setup/login-methods", "{\"kind\":\"local\"}"));
+            assertTrue(
+                    expect(200, ui.get("/api/setup/authentication"))
+                            .json()
+                            .get("localAccounts")
+                            .asBoolean());
+            expect(
+                    201,
+                    ui.post(
+                            "/api/setup/first-account",
+                            "{\"userName\":\"root\",\"password\":\"correct horse battery\"}"));
+            assertEquals("registration", ui.get("/api/setup").json().get("next").asString());
+            assertEquals(
+                    409,
+                    ui.put("/api/setup/recovery", "{\"clearAdminsByDefault\":false}").status(),
+                    "registration first");
+            assertEquals(400, ui.put("/api/setup/registration", "{}").status(), "mode needed");
+            assertEquals(
+                    400, ui.put("/api/setup/registration", "{\"mode\":\"sometimes\"}").status());
+            JsonNode reg =
+                    expect(200, ui.put("/api/setup/registration", "{\"mode\":\"approval\"}"))
                             .json();
             assertEquals("approval", reg.get("mode").asString());
-            assertEquals(
-                    "[\"eu.example.com\",\"example.com\"]", reg.get("allowedDomains").toString());
-            assertEquals("admin", reg.get("sources").get("mode").asString());
+            assertEquals("admin", reg.get("source").asString());
+            assertFalse(reg.has("allowedDomains"), "the domains moved to authentication");
 
             assertEquals(400, ui.put("/api/setup/recovery", "{}").status());
             JsonNode rec =
@@ -115,26 +134,33 @@ public class SetupStepsFiveToSevenTest {
             assertTrue(rec.get("clearAdminsByDefault").asBoolean());
 
             RunningUi.Reply status = ui.get("/api/setup");
-            assertEquals("done", status.step("REGISTRATION"));
-            assertEquals("done", status.step("RECOVERY"));
-            assertEquals("SMTP", status.json().get("next").asString());
+            assertEquals("done", status.step("registration"));
+            assertEquals("done", status.step("recovery"));
+            assertEquals("smtp", status.json().get("next").asString());
 
-            // Steps can be gone back to before step 9; with no enabled method, step 5 is to do
-            // again.
+            // The first account goes back: changes are kept, but not one that locks it out.
             expect(200, ui.put("/api/setup/registration", "{\"mode\":\"open\"}"));
             assertEquals(
                     "[\"eu.example.com\",\"example.com\"]",
-                    ui.get("/api/setup/registration").json().get("allowedDomains").toString(),
+                    ui.get("/api/setup/authentication").json().get("allowedDomains").toString(),
                     "domains kept");
             expect(200, ui.put("/api/setup/login-methods/corporate-sso", "{\"enabled\":false}"));
-            assertEquals("LOGIN_METHODS", ui.get("/api/setup").json().get("next").asString());
+            assertEquals(
+                    "locks-you-out",
+                    reason(ui.put("/api/setup/login-methods/local", "{\"enabled\":false}")),
+                    "root signs in with its password");
+            assertEquals("locks-you-out", reason(ui.delete("/api/setup/login-methods/local")));
+            assertEquals("smtp", ui.get("/api/setup").json().get("next").asString());
         }
 
         try (RunningUi ui = RunningUi.start(temp.resolve("data"))) {
             RunningUi.Reply status = ui.get("/api/setup");
-            assertEquals("todo", status.step("LOGIN_METHODS"), "the method is disabled");
-            assertEquals("done", status.step("REGISTRATION"));
-            assertEquals("done", status.step("RECOVERY"));
+            assertEquals("done", status.step("token"), "setup started before the restart");
+            assertEquals("done", status.step("authentication"), "local accounts are on");
+            assertEquals("done", status.step("first-account"));
+            assertEquals("done", status.step("registration"));
+            assertEquals("done", status.step("recovery"));
+            assertEquals("smtp", status.json().get("next").asString());
         }
     }
 
@@ -288,7 +314,7 @@ public class SetupStepsFiveToSevenTest {
     }
 
     @Test
-    void presetsForStepsFiveToSeven() {
+    void presetsForAuthenticationRegistrationAndRecovery() {
         Map<String, String> presets =
                 Map.of(
                         "ratchet.ui.login.oidc[0].slug", "corp",
@@ -302,13 +328,13 @@ public class SetupStepsFiveToSevenTest {
 
         try (RunningUi ui = RunningUi.start(data, presets)) {
             RunningUi.Reply status = ui.get("/api/setup");
-            assertEquals("preset", status.step("LOGIN_METHODS"));
+            assertEquals("preset", status.step("authentication"));
             // Steps 6 and 7: a property gives a default, so they are done and changeable (R3).
-            assertEquals("done", status.step("REGISTRATION"));
-            assertEquals("done", status.step("RECOVERY"));
-            assertEquals("PUBLIC_URL", status.json().get("next").asString());
+            assertEquals("done", status.step("registration"));
+            assertEquals("done", status.step("recovery"));
+            assertEquals("token", status.json().get("next").asString());
             ui.setupThroughMasterKey();
-            assertEquals("SMTP", ui.get("/api/setup").json().get("next").asString());
+            assertEquals("first-account", ui.get("/api/setup").json().get("next").asString());
 
             JsonNode corp = expect(200, ui.get("/api/setup/login-methods")).json().get(0);
             assertTrue(corp.get("preset").asBoolean());
@@ -334,20 +360,34 @@ public class SetupStepsFiveToSevenTest {
 
             JsonNode reg = expect(200, ui.get("/api/setup/registration")).json();
             assertEquals("approval", reg.get("mode").asString());
-            assertEquals("property", reg.get("sources").get("mode").asString());
-            assertEquals("property", reg.get("sources").get("allowedDomains").asString());
-            assertEquals("approval", reg.get("defaults").get("mode").asString());
-            assertEquals("[\"example.com\",\"example.org\"]", reg.get("allowedDomains").toString());
+            assertEquals("property", reg.get("source").asString());
+            assertEquals("approval", reg.get("default").asString());
+            JsonNode auth = expect(200, ui.get("/api/setup/authentication")).json();
+            assertEquals("property", auth.get("sources").get("allowedDomains").asString());
+            assertEquals(
+                    "[\"example.com\",\"example.org\"]", auth.get("allowedDomains").toString());
             JsonNode rec = expect(200, ui.get("/api/setup/recovery")).json();
             assertFalse(rec.get("clearAdminsByDefault").asBoolean());
             assertEquals("property", rec.get("source").asString());
 
-            // The wizard may still change them: stored, over the property.
+            // The wizard may still change them once the first account exists: stored, over the
+            // property.
+            expect(
+                    201,
+                    ui.post(
+                            "/api/setup/first-account",
+                            "{\"userName\":\"root\",\"password\":\"correct horse battery\"}"));
             reg = expect(200, ui.put("/api/setup/registration", "{\"mode\":\"open\"}")).json();
             assertEquals("open", reg.get("mode").asString());
-            assertEquals("admin", reg.get("sources").get("mode").asString());
-            assertEquals("approval", reg.get("defaults").get("mode").asString());
-            assertEquals("property", reg.get("sources").get("allowedDomains").asString());
+            assertEquals("admin", reg.get("source").asString());
+            assertEquals("approval", reg.get("default").asString());
+            assertEquals(
+                    "property",
+                    ui.get("/api/setup/authentication")
+                            .json()
+                            .get("sources")
+                            .get("allowedDomains")
+                            .asString());
             rec =
                     expect(200, ui.put("/api/setup/recovery", "{\"clearAdminsByDefault\":true}"))
                             .json();
@@ -370,8 +410,9 @@ public class SetupStepsFiveToSevenTest {
                     ui.put(
                             "/api/setup/login-methods/corp",
                             "{\"clientSecret\":\"" + SECRET + "-2\"}"));
-            expect(200, ui.put("/api/setup/registration", "{\"mode\":\"open\"}"));
-            expect(200, ui.put("/api/setup/recovery", "{\"clearAdminsByDefault\":false}"));
+            expect(
+                    200,
+                    ui.put("/api/setup/authentication", "{\"allowedDomains\":[\"example.com\"]}"));
 
             List<AuditEvent> events =
                     new ArrayList<>(ui.bean(AuditService.class).find(AuditQuery.builder().build()));
@@ -395,8 +436,7 @@ public class SetupStepsFiveToSevenTest {
                             "setup.master-key:ok",
                             "login-method.create:ok",
                             "login-method.update:ok",
-                            "settings.registration:ok",
-                            "settings.recovery:ok"),
+                            "settings.registration:ok"),
                     actions);
             AuditEvent update = events.get(5);
             assertEquals("corp", update.target().orElseThrow());
@@ -405,19 +445,19 @@ public class SetupStepsFiveToSevenTest {
 
             AuditService log = ui.bean(AuditService.class);
             assertEquals(2, log.find(AuditQuery.builder().action("setup.session").build()).size());
-            assertEquals(2, log.find(AuditQuery.builder().action("settings.").build()).size());
+            assertEquals(1, log.find(AuditQuery.builder().action("settings.").build()).size());
             assertEquals(
                     1, log.find(AuditQuery.builder().outcome(AuditOutcome.FAILED).build()).size());
             List<AuditEvent> page = log.find(AuditQuery.builder().limit(3).build());
             assertEquals(3, page.size());
-            assertEquals("settings.recovery", page.get(0).action());
+            assertEquals("settings.registration", page.get(0).action());
             List<AuditEvent> next =
                     log.find(
                             AuditQuery.builder()
                                     .limit(3)
                                     .beforeId(page.get(2).id().orElseThrow())
                                     .build());
-            assertEquals("login-method.create", next.get(0).action());
+            assertEquals("setup.master-key", next.get(0).action());
         }
     }
 

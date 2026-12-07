@@ -50,13 +50,13 @@ public class SignInTest {
     }
 
     @Test
-    void stepNineThroughOidcKeepsSetupAndClosesStepsFiveToSeven() {
+    void firstAccountThroughOidcKeepsSetupAndMayGoBack() {
         try (RunningUi ui = SignInFixture.start(temp.resolve("data"), github)) {
             RunningUi.Browser stranger = ui.freshClient();
             assertEquals("/?signin=failed", stranger.signIn("corp"), "no such method yet");
 
             SignInFixture.setupThroughMail(ui, idp, github, "approval", List.of());
-            assertEquals("FIRST_ACCOUNT", ui.get("/api/setup").json().get("next").asString());
+            assertEquals("first-account", ui.get("/api/setup").json().get("next").asString());
             assertEquals(
                     "/?signin=refused&reason=setup",
                     stranger.signIn("corp"),
@@ -89,26 +89,19 @@ public class SignInTest {
             assertEquals("corp", session.get("methods").get(0).get("slug").asString());
             assertEquals("oidc", session.get("methods").get(0).get("kind").asString());
 
-            assertEquals(
-                    "todo",
-                    ui.get("/api/setup").step("FIRST_ACCOUNT"),
-                    "an unlock method is still needed");
+            assertEquals("done", ui.get("/api/setup").step("first-account"));
+            assertEquals("todo", ui.get("/api/setup").step("unlock"));
             expect(
                     204,
                     ui.put(
                             "/api/session/passphrase",
                             "{\"passphrase\":\"" + RunningUi.PASSPHRASE + "\"}"));
             RunningUi.Reply status = ui.get("/api/setup");
-            assertEquals("done", status.step("FIRST_ACCOUNT"));
-            assertEquals("FIRST_CLUSTER", status.json().get("next").asString());
+            assertEquals("done", status.step("unlock"));
+            assertEquals("cluster", status.json().get("next").asString());
             expect(200, ui.get("/api/setup/registration"));
-            assertEquals(
-                    "already_done",
-                    ui.put("/api/setup/registration", "{\"mode\":\"open\"}")
-                            .json()
-                            .get("reason")
-                            .asString(),
-                    "steps 5 to 8 are closed after step 9");
+            // The first account may go back until setup finishes.
+            expect(200, ui.put("/api/setup/registration", "{\"mode\":\"open\"}"));
             assertEquals(
                     409,
                     ui.post(

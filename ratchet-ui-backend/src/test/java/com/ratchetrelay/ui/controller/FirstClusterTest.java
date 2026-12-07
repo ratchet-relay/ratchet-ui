@@ -41,7 +41,7 @@ public class FirstClusterTest {
                     expect(200, ui.get("/api/setup/first-cluster")).json().get("state").asString());
             RunningUi.Reply early = ui.post("/api/setup/first-cluster", BODY);
             assertEquals(409, early.status(), early.body());
-            assertEquals("todo", ui.get("/api/setup").step("FIRST_CLUSTER"));
+            assertEquals("todo", ui.get("/api/setup").step("cluster"));
         }
     }
 
@@ -53,8 +53,8 @@ public class FirstClusterTest {
             RunningUi.Browser tokenOnly = ui.freshClient();
             tokenOnly.openSetupSession();
             RunningUi.Reply anonymous = tokenOnly.post("/api/setup/first-cluster", BODY);
-            assertEquals(409, anonymous.status(), anonymous.body());
-            assertEquals("state", anonymous.json().get("reason").asString());
+            assertEquals(403, anonymous.status(), anonymous.body());
+            assertEquals("first-account", anonymous.json().get("reason").asString());
 
             expect(204, ui.post("/api/session/lock", ""));
             RunningUi.Reply locked = ui.post("/api/setup/first-cluster", BODY);

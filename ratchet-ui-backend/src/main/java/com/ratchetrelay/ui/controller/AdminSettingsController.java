@@ -10,8 +10,10 @@ import com.ratchetrelay.ui.model.setting.SettingValue;
 import com.ratchetrelay.ui.model.user.AllowedDomains;
 import com.ratchetrelay.ui.model.user.Registration;
 import com.ratchetrelay.ui.model.user.RegistrationMode;
+import com.ratchetrelay.ui.security.SessionUser;
 import com.ratchetrelay.ui.service.AccessSettingService;
 import com.ratchetrelay.ui.service.AuditRetentionService;
+import com.ratchetrelay.ui.service.LockoutGuardService;
 import com.ratchetrelay.ui.service.RecoverySettingService;
 import com.ratchetrelay.ui.service.RegistrationSettingService;
 import java.util.EnumMap;
@@ -23,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -33,17 +36,20 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * The UI settings after setup, for UI admins: the allowed e-mail domains ({@code
- * /api/admin/domains}) and the rest ({@code /api/admin/settings}): registration mode, whether
- * recovery clears the admins by default, the audit retention, and the access times, session
- * certificate lifetime and issuer banner ({@link AccessSetting}). A property gives a setting's
- * default; an admin's value is stored and wins; a reset deletes it. The same services and rules as
- * wizard steps 6 and 7; each change and reset audited.
+ * /api/admin/domains}) and the rest ({@code /api/admin/settings}): registration mode, whether local
+ * accounts need a confirmed e-mail address, whether recovery clears the admins by default, the
+ * audit retention, and the access times, session certificate lifetime and issuer banner ({@link
+ * AccessSetting}). A property gives a setting's default; an admin's value is stored and wins; a
+ * reset deletes it. The same services and rules as wizard; each change and reset audited. A change
+ * to the domains or the verification that would stop the admin making it from signing in is refused
+ * ({@link LockoutGuardService}).
  */
 @RestController
 @RequestMapping("/api/admin")
 public class AdminSettingsController {
 
     private static final String REGISTRATION_MODE = "registrationMode";
+    private static final String LOCAL_VERIFICATION = "localEmailVerification";
     private static final String RECOVERY_CLEAR = "recoveryClearAdminsDefault";
     private static final String AUDIT_RETENTION = "auditRetentionDays";
 
@@ -51,12 +57,15 @@ public class AdminSettingsController {
     private final RecoverySettingService recovery;
     private final AuditRetentionService retention;
     private final AccessSettingService access;
+    private final LockoutGuardService guard;
 
     AdminSettingsController(
             RegistrationSettingService registration,
             RecoverySettingService recovery,
             AuditRetentionService retention,
-            AccessSettingService access) {
+            AccessSettingService access,
+            LockoutGuardService guard) {
+        this.guard = guard;
         this.registration = registration;
         this.recovery = recovery;
         this.retention = retention;
@@ -88,6 +97,7 @@ public class AdminSettingsController {
             throw new RefusedException(RefusedException.Reason.INVALID, e.getMessage());
         }
 
+        guard.checkDomains(caller(), domains);
         registration.set(null, domains);
         return domains();
     }
@@ -96,6 +106,12 @@ public class AdminSettingsController {
     @DeleteMapping("/domains")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void resetDomains() {
+        SettingValue<AllowedDomains> now = registration.current().allowedDomainsSetting();
+
+        if (now.isStored()) {
+            guard.checkDomains(caller(), now.fallback().orElseGet(AllowedDomains::any));
+        }
+
         registration.resetDomains();
     }
 
@@ -112,6 +128,9 @@ public class AdminSettingsController {
         defaults.put(
                 REGISTRATION_MODE,
                 r.modeSetting().fallback().map(RegistrationMode::id).orElse(null));
+        sources.put(LOCAL_VERIFICATION, r.localEmailVerificationSetting().source().id());
+        defaults.put(
+                LOCAL_VERIFICATION, r.localEmailVerificationSetting().fallback().orElse(false));
         sources.put(RECOVERY_CLEAR, clear.source().id());
         defaults.put(RECOVERY_CLEAR, clear.fallback().orElse(null));
         sources.put(AUDIT_RETENTION, days.source().id());
@@ -124,6 +143,7 @@ public class AdminSettingsController {
 
         return new AdminSettingsResponse(
                 r.mode().map(RegistrationMode::id).orElse(null),
+                r.localEmailVerification(),
                 clear.value().orElse(null),
                 days.value().orElseThrow(),
                 times.get(AccessSetting.IDLE_CLOSE).value().orElseThrow(),
@@ -188,6 +208,10 @@ public class AdminSettingsController {
             given.add(REGISTRATION_MODE);
         }
 
+        if (body.localEmailVerification() != null) {
+            given.add(LOCAL_VERIFICATION);
+        }
+
         if (body.recoveryClearAdminsDefault() != null) {
             given.add(RECOVERY_CLEAR);
         }
@@ -202,6 +226,27 @@ public class AdminSettingsController {
 
         Set<String> resets = resets(body.reset(), given);
         checkResettable(resets);
+        Registration before = registration.current();
+        boolean verificationAfter =
+                body.localEmailVerification() != null
+                        ? body.localEmailVerification()
+                        : resets.contains(LOCAL_VERIFICATION)
+                                ? registration.localEmailVerificationFallback()
+                                : before.localEmailVerification();
+
+        if (verificationAfter && !before.localEmailVerification()) {
+            guard.checkLocalEmailVerification(caller(), true);
+        }
+
+        // First: turning it on needs mail on, and a refusal then leaves every other field as it
+        // was.
+        if (body.localEmailVerification() != null) {
+            registration.setLocalEmailVerification(body.localEmailVerification());
+        }
+
+        if (resets.contains(LOCAL_VERIFICATION)) {
+            registration.resetLocalEmailVerification();
+        }
 
         if (mode != null) {
             registration.set(mode, null);
@@ -255,7 +300,12 @@ public class AdminSettingsController {
         }
 
         Set<String> known =
-                new HashSet<>(List.of(REGISTRATION_MODE, RECOVERY_CLEAR, AUDIT_RETENTION));
+                new HashSet<>(
+                        List.of(
+                                REGISTRATION_MODE,
+                                LOCAL_VERIFICATION,
+                                RECOVERY_CLEAR,
+                                AUDIT_RETENTION));
 
         for (AccessSetting a : AccessSetting.values()) {
             known.add(a.field());
@@ -298,6 +348,13 @@ public class AdminSettingsController {
                     RefusedException.Reason.STATE,
                     RECOVERY_CLEAR + " has no default to fall back to");
         }
+    }
+
+    /** The admin making the change. */
+    private static long caller() {
+        return SessionUser.of(SecurityContextHolder.getContext().getAuthentication())
+                .map(SessionUser::id)
+                .orElseThrow(() -> new IllegalStateException("an admin route without a user"));
     }
 
     private static void put(Map<AccessSetting, Long> into, AccessSetting setting, Long value) {
