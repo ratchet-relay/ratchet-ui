@@ -198,6 +198,29 @@
         </executions>
       </plugin>
       <plugin>
+        <!-- A test-jar with only the helpers the browser tests (ratchet-ui-e2e) share: the fake login
+             providers and the mail server. -->
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>shared-test-helpers</id>
+            <goals>
+              <goal>test-jar</goal>
+            </goals>
+            <configuration>
+              <!-- Made even with -Dmaven.test.skip (then empty), so ratchet-ui-e2e still resolves it. -->
+              <skip>false</skip>
+              <includes>
+                <include>com/ratchetrelay/ui/FakeOidcProvider*.class</include>
+                <include>com/ratchetrelay/ui/FakeGitHub*.class</include>
+                <include>com/ratchetrelay/ui/TestMail*.class</include>
+              </includes>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
         <groupId>io.github.git-commit-id</groupId>
         <artifactId>git-commit-id-maven-plugin</artifactId>
         <executions>

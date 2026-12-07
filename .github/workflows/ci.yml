@@ -10,6 +10,12 @@
 # builds use the embedded PostgreSQL 18). They run in Debian trixie because the server needs
 # OpenSSL 3.5, and as root there, where the embedded PostgreSQL cannot start.
 #
+# The browser tests (ratchet-ui-e2e) run in their own job, "e2e", after "build and test": it builds
+# the jar again (the caches make that cheap), installs Chromium and its system libraries through
+# Playwright's own CLI, and runs only those tests. Testcontainers starts their PostgreSQL through
+# the Docker socket that GitHub mounts into the job's container. A failed run keeps the traces,
+# screenshots and the application's logs as the "e2e-traces" artifact.
+#
 # In the merge queue, the build is skipped when the pull request's own run already tested the same
 # files: the queue's commit has the tree of the pull request's head (the branch was up to date with
 # main) and "CI result" passed there. Otherwise, or when in doubt, the queue runs everything.
@@ -218,7 +224,7 @@ jobs:
 
       - name: Build and run every test
         run: >-
-          ./mvnw -B -ntp verify
+          ./mvnw -B -ntp verify -DskipE2e
           -Dratchet.server="$GITHUB_WORKSPACE/ratchet-server"
           -Dratchet.ui.test.postgres.url=jdbc:postgresql://postgres:5432/postgres
           -Dratchet.ui.test.postgres.username=postgres
@@ -234,10 +240,104 @@ jobs:
             **/target/failsafe-reports/
           retention-days: 7
 
+  e2e:
+    name: e2e
+    needs: [rrd, build]
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # As "build and test": LocalRrd's binaries need this image's OpenSSL.
+    container: debian:trixie-slim
+    steps:
+      # The browser's own system libraries come with Playwright's install below.
+      - name: Install packages
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            openssl ca-certificates curl unzip git libatomic1
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: maven
+
+      - name: Read the SDK commit
+        id: sdk
+        run: echo "sha=$(tr -d '[:space:]' < .github/ratchet-sdk.ref)" >> "$GITHUB_OUTPUT"
+
+      # "build and test" saved it when it was missing, so it is there by now.
+      - name: Restore the build of this SDK commit
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.m2/repository/com/ratchetrelay
+          key: ratchet-sdk-${{ steps.sdk.outputs.sha }}
+          fail-on-cache-miss: true
+
+      - name: Restore the npm download cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: npm-${{ hashFiles('ratchet-ui-frontend/package-lock.json') }}
+
+      - name: Read the Playwright version
+        id: playwright
+        run: >-
+          echo "version=$(sed -nE 's#.*<playwright.version>(.+)</playwright.version>.*#\1#p' pom.xml)"
+          >> "$GITHUB_OUTPUT"
+
+      - name: Restore the browser
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ steps.playwright.outputs.version }}
+
+      # Playwright's CLI needs only its three jars. It downloads Chromium (nothing when restored)
+      # and installs the system libraries Chromium needs with apt.
+      - name: Install Chromium and its system libraries
+        env:
+          VERSION: ${{ steps.playwright.outputs.version }}
+        run: |
+          for jar in playwright driver driver-bundle; do
+            ./mvnw -B -ntp -q -N dependency:copy \
+              -Dartifact="com.microsoft.playwright:$jar:$VERSION" -DoutputDirectory=target/playwright
+          done
+
+          java -cp 'target/playwright/*' com.microsoft.playwright.CLI install --with-deps chromium
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: rrd
+
+      - name: Unpack rrd
+        run: |
+          tar -xf rrd.tar
+          test -x ratchet-server/build/rrd
+          test -x ratchet-server/build/tools/rr_certgen
+          test -f ratchet-server/build/src/extension/rr_protobuf/rr_protobuf.so
+
+      - name: Run the browser tests
+        run: >-
+          ./mvnw -B -ntp verify -pl ratchet-ui-e2e -am -DskipTests -DskipITs -DskipE2e=false
+          -Dratchet.server="$GITHUB_WORKSPACE/ratchet-server"
+
+      - name: Keep the traces and logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-traces
+          path: |
+            ratchet-ui-e2e/target/e2e-traces/
+            ratchet-ui-e2e/target/e2e-logs/
+            ratchet-ui-e2e/target/failsafe-reports/
+          retention-days: 7
+
   result:
     name: CI result
     if: always()
-    needs: [covered, rrd, build]
+    needs: [covered, rrd, build, e2e]
     runs-on: ubuntu-latest
     steps:
       - name: Fail when a job failed or was cancelled
@@ -246,7 +346,7 @@ jobs:
 
   report:
     name: report the failure on the pull request
-    needs: [covered, rrd, build]
+    needs: [covered, rrd, build, e2e]
     if: >-
       ${{ always() && github.event_name == 'merge_group'
       && contains(needs.*.result, 'failure') }}
@@ -266,6 +366,7 @@ jobs:
           COVERED: ${{ needs.covered.result }}
           RRD: ${{ needs.rrd.result }}
           BUILD: ${{ needs.build.result }}
+          E2E: ${{ needs.e2e.result }}
         run: |
           number=$(printf '%s' "$HEAD_REF" | sed -nE 's#.*/pr-([0-9]+)-[0-9a-f]+$#\1#p')
 
@@ -281,7 +382,8 @@ jobs:
             echo
             echo "Failed:"
 
-            for job in "already tested=$COVERED" "build rrd=$RRD" "build and test=$BUILD"; do
+            for job in "already tested=$COVERED" "build rrd=$RRD" "build and test=$BUILD" \
+              "e2e=$E2E"; do
               if [ "${job#*=}" = failure ]; then
                 echo "- ${job%=*}"
               fi
@@ -290,6 +392,12 @@ jobs:
             if [ "$BUILD" = failure ]; then
               echo
               echo "The test reports are in the run's \`test-reports\` artifact (kept 7 days)."
+            fi
+
+            if [ "$E2E" = failure ]; then
+              echo
+              echo "The browser tests' traces and logs are in the run's \`e2e-traces\` artifact" \
+                "(kept 7 days)."
             fi
 
             echo
