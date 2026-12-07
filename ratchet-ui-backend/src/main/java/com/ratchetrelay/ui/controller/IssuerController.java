@@ -54,10 +54,10 @@ public class IssuerController {
       summary = "The cluster's issuer",
       description = "The active intermediate and a waiting key with its CSR.")
   @ApiResponse(responseCode = "200", description = "The issuer.")
-  @ApiResponse(responseCode = "404", description = "`not-found`: no such cluster.")
+  @ApiResponse(responseCode = "404", description = "`notFound`: no such cluster.")
   @ApiResponse(
       responseCode = "409",
-      description = "`state`: not in mode `issued`, `no-certificate`, `cluster-pending`.")
+      description = "`state`: not in mode `issued`, `noCertificate`, `clusterPending`.")
   IssuerResponse get(@PathVariable long id) {
     return IssuerResponse.of(issuers.status(userId(), admin(), id));
   }
@@ -69,12 +69,12 @@ public class IssuerController {
   @ApiResponse(responseCode = "200", description = "The issuer, the chain active.")
   @ApiResponse(
       responseCode = "400",
-      description = "`invalid`, `issuer-invalid`, `issuer-key-mismatch`.")
+      description = "`invalid`, `issuerInvalid`, `issuerKeyMismatch`.")
   @ApiResponse(
       responseCode = "403",
-      description = "`not-admin`: needs admin on `*` there (or the pending cluster's creator).")
-  @ApiResponse(responseCode = "404", description = "`not-found`: no such cluster.")
-  @ApiResponse(responseCode = "409", description = "`state`, `cluster-pending`.")
+      description = "`notAdmin`: needs admin on `*` there (or the pending cluster's creator).")
+  @ApiResponse(responseCode = "404", description = "`notFound`: no such cluster.")
+  @ApiResponse(responseCode = "409", description = "`state`, `clusterPending`.")
   IssuerResponse upload(
       @PathVariable long id, @RequestBody IssuerChainRequest body, HttpServletRequest request) {
     if (body.chain() == null || body.chain().isBlank()) {
@@ -101,14 +101,14 @@ public class IssuerController {
       responseCode = "201",
       description = "The issuer with the waiting key.",
       content = @Content(schema = @Schema(implementation = IssuerResponse.class)))
-  @ApiResponse(responseCode = "400", description = "`key-store-unavailable`.")
+  @ApiResponse(responseCode = "400", description = "`keyStoreUnavailable`.")
   @ApiResponse(
       responseCode = "403",
-      description = "`not-admin`: needs admin on `*` there (or the pending cluster's creator).")
-  @ApiResponse(responseCode = "404", description = "`not-found`: no such cluster.")
+      description = "`notAdmin`: needs admin on `*` there (or the pending cluster's creator).")
+  @ApiResponse(responseCode = "404", description = "`notFound`: no such cluster.")
   @ApiResponse(
       responseCode = "409",
-      description = "`exists`: a key already waits; `state`, `cluster-pending`.")
+      description = "`exists`: a key already waits; `state`, `clusterPending`.")
   ResponseEntity<IssuerResponse> rekey(
       @PathVariable long id,
       @RequestBody(required = false) IssuerRekeyRequest body,
@@ -124,11 +124,11 @@ public class IssuerController {
   @ApiResponse(responseCode = "204", description = "Dropped.")
   @ApiResponse(
       responseCode = "403",
-      description = "`not-admin`: needs admin on `*` there (or the pending cluster's creator).")
+      description = "`notAdmin`: needs admin on `*` there (or the pending cluster's creator).")
   @ApiResponse(
       responseCode = "404",
-      description = "`not-found`: no such cluster, or no waiting key.")
-  @ApiResponse(responseCode = "409", description = "`state`, `cluster-pending`.")
+      description = "`notFound`: no such cluster, or no waiting key.")
+  @ApiResponse(responseCode = "409", description = "`state`, `clusterPending`.")
   ResponseEntity<Void> discard(@PathVariable long id, HttpServletRequest request) {
     issuers.discard(userId(), request.getSession().getId(), admin(), id);
     return ResponseEntity.noContent().build();
@@ -140,8 +140,9 @@ public class IssuerController {
 
   private static long userId() {
     return SessionUser.current()
-        .orElseThrow(
-            () -> new RefusedException(RefusedException.Reason.STATE, "a signed-in user is needed"))
+        .orElseThrow(() ->
+            new RefusedException(
+                RefusedException.Reason.NOT_SIGNED_IN, "a signed-in user is needed"))
         .id();
   }
 }

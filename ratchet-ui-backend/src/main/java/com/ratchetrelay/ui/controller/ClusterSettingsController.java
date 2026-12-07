@@ -35,22 +35,9 @@ public class ClusterSettingsController {
   @GetMapping("/api/clusters/{id}/settings")
   @Operation(summary = "The cluster-wide settings")
   @ApiResponse(responseCode = "200", description = "The settings.")
-  @ApiResponse(
-      responseCode = "403",
-      description = "`denied`: the certificate has no right to this (with `rightsChanged`).")
-  @ApiResponse(responseCode = "404", description = "`not-found`: no such cluster.")
-  @ApiResponse(responseCode = "409", description = "`no-certificate`, `certificate-expired`.")
-  @ApiResponse(
-      responseCode = "422",
-      description = "`tls-refused`: the cluster refused the certificate.")
-  @ApiResponse(
-      responseCode = "423",
-      description = "`locked`: unlock first (`unlockWith` names how).")
-  @ApiResponse(responseCode = "502", description = "`connection-failed` or `server-error`.")
-  @ApiResponse(
-      responseCode = "503",
-      description = "`retry`: the cluster is busy or between leaders; retryable.")
-  @ApiResponse(responseCode = "504", description = "`timeout`: the cluster did not answer in time.")
+  @ApiResponse(responseCode = "404", description = "`notFound`: no such cluster.")
+  @ApiResponse(responseCode = "409", description = "`noCertificate`, `certificateExpired`.")
+  @ClusterCallResponses
   ClusterSettingListResponse settings(@PathVariable long id, HttpServletRequest request) {
     ClusterSettingValues s =
         nodes.settings(NodeController.userId(), request.getSession().getId(), id);
@@ -79,22 +66,11 @@ public class ClusterSettingsController {
   @ApiResponse(
       responseCode = "400",
       description = "`invalid`: no value, or a value or setting the cluster refuses.")
-  @ApiResponse(
-      responseCode = "403",
-      description = "`denied`: the certificate has no right to this (with `rightsChanged`).")
-  @ApiResponse(responseCode = "404", description = "`not-found`: no such cluster or setting.")
+  @ApiResponse(responseCode = "404", description = "`notFound`: no such cluster or setting.")
   @ApiResponse(
       responseCode = "409",
-      description = "`no-certificate`, `certificate-expired`, `conflict`.")
-  @ApiResponse(responseCode = "422", description = "`tls-refused`, or `rejected` by the cluster.")
-  @ApiResponse(
-      responseCode = "423",
-      description = "`locked`: unlock first (`unlockWith` names how).")
-  @ApiResponse(responseCode = "502", description = "`connection-failed` or `server-error`.")
-  @ApiResponse(
-      responseCode = "503",
-      description = "`retry`: the cluster is busy or between leaders; retryable.")
-  @ApiResponse(responseCode = "504", description = "`timeout`: the cluster did not answer in time.")
+      description = "`noCertificate`, `certificateExpired`, `conflict`.")
+  @ClusterCallResponses
   ResponseEntity<Object> set(
       @PathVariable long id,
       @PathVariable String name,

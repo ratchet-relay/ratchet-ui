@@ -3,7 +3,7 @@ package com.ratchetrelay.ui.dto.setting;
 import java.util.Map;
 
 /**
- * The settings in force. {@code sources} gives each field's source ({@code built-in}, {@code
+ * The settings in force. {@code sources} gives each field's source ({@code builtIn}, {@code
  * property} or {@code admin}); {@code defaults} what each falls back to on a reset (the property,
  * else the built-in default; null where there is none).
  */

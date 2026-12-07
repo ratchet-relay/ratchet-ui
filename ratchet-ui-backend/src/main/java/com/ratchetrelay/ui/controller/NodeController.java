@@ -48,22 +48,9 @@ public class NodeController {
   @GetMapping("/api/clusters/{id}/nodes")
   @Operation(summary = "The nodes")
   @ApiResponse(responseCode = "200", description = "The nodes.")
-  @ApiResponse(
-      responseCode = "403",
-      description = "`denied`: the certificate has no right to this (with `rightsChanged`).")
-  @ApiResponse(responseCode = "404", description = "`not-found`: no such cluster.")
-  @ApiResponse(responseCode = "409", description = "`no-certificate`, `certificate-expired`.")
-  @ApiResponse(
-      responseCode = "422",
-      description = "`tls-refused`: the cluster refused the certificate.")
-  @ApiResponse(
-      responseCode = "423",
-      description = "`locked`: unlock first (`unlockWith` names how).")
-  @ApiResponse(responseCode = "502", description = "`connection-failed` or `server-error`.")
-  @ApiResponse(
-      responseCode = "503",
-      description = "`retry`: the cluster is busy or between leaders; retryable.")
-  @ApiResponse(responseCode = "504", description = "`timeout`: the cluster did not answer in time.")
+  @ApiResponse(responseCode = "404", description = "`notFound`: no such cluster.")
+  @ApiResponse(responseCode = "409", description = "`noCertificate`, `certificateExpired`.")
+  @ClusterCallResponses
   NodeListResponse nodes(@PathVariable long id, HttpServletRequest request) {
     return new NodeListResponse(
         NodeResponse.of(nodes.nodes(userId(), request.getSession().getId(), id)));
@@ -72,22 +59,9 @@ public class NodeController {
   @GetMapping("/api/clusters/{id}/health")
   @Operation(summary = "The cluster's health")
   @ApiResponse(responseCode = "200", description = "The worst state and each node's.")
-  @ApiResponse(
-      responseCode = "403",
-      description = "`denied`: the certificate has no right to this (with `rightsChanged`).")
-  @ApiResponse(responseCode = "404", description = "`not-found`: no such cluster.")
-  @ApiResponse(responseCode = "409", description = "`no-certificate`, `certificate-expired`.")
-  @ApiResponse(
-      responseCode = "422",
-      description = "`tls-refused`: the cluster refused the certificate.")
-  @ApiResponse(
-      responseCode = "423",
-      description = "`locked`: unlock first (`unlockWith` names how).")
-  @ApiResponse(responseCode = "502", description = "`connection-failed` or `server-error`.")
-  @ApiResponse(
-      responseCode = "503",
-      description = "`retry`: the cluster is busy or between leaders; retryable.")
-  @ApiResponse(responseCode = "504", description = "`timeout`: the cluster did not answer in time.")
+  @ApiResponse(responseCode = "404", description = "`notFound`: no such cluster.")
+  @ApiResponse(responseCode = "409", description = "`noCertificate`, `certificateExpired`.")
+  @ClusterCallResponses
   ClusterHealthResponse health(@PathVariable long id, HttpServletRequest request) {
     ClusterHealthStatus h = nodes.health(userId(), request.getSession().getId(), id);
     return new ClusterHealthResponse(h.worst(), NodeResponse.of(h.nodes()));
@@ -96,22 +70,9 @@ public class NodeController {
   @GetMapping("/api/clusters/{id}/nodes/{nodeId}/health")
   @Operation(summary = "One node's health")
   @ApiResponse(responseCode = "200", description = "The node's health report.")
-  @ApiResponse(
-      responseCode = "403",
-      description = "`denied`: the certificate has no right to this (with `rightsChanged`).")
-  @ApiResponse(responseCode = "404", description = "`not-found`: no such cluster or node.")
-  @ApiResponse(responseCode = "409", description = "`no-certificate`, `certificate-expired`.")
-  @ApiResponse(
-      responseCode = "422",
-      description = "`tls-refused`: the cluster refused the certificate.")
-  @ApiResponse(
-      responseCode = "423",
-      description = "`locked`: unlock first (`unlockWith` names how).")
-  @ApiResponse(responseCode = "502", description = "`connection-failed` or `server-error`.")
-  @ApiResponse(
-      responseCode = "503",
-      description = "`retry`: the cluster is busy or between leaders; retryable.")
-  @ApiResponse(responseCode = "504", description = "`timeout`: the cluster did not answer in time.")
+  @ApiResponse(responseCode = "404", description = "`notFound`: no such cluster or node.")
+  @ApiResponse(responseCode = "409", description = "`noCertificate`, `certificateExpired`.")
+  @ClusterCallResponses
   NodeHealthResponse nodeHealth(
       @PathVariable long id, @PathVariable int nodeId, HttpServletRequest request) {
     return NodeHealthResponse.of(
@@ -134,22 +95,11 @@ public class NodeController {
       description = "The wait ran out: `{\"done\": false}`; the change may still finish.",
       content = @Content(schema = @Schema(implementation = PendingResponse.class)))
   @ApiResponse(responseCode = "400", description = "`invalid`: the address.")
-  @ApiResponse(
-      responseCode = "403",
-      description = "`denied`: the certificate has no right to this (with `rightsChanged`).")
-  @ApiResponse(responseCode = "404", description = "`not-found`: no such cluster.")
+  @ApiResponse(responseCode = "404", description = "`notFound`: no such cluster.")
   @ApiResponse(
       responseCode = "409",
-      description = "`no-certificate`, `certificate-expired`, `conflict`.")
-  @ApiResponse(responseCode = "422", description = "`tls-refused`, or `rejected` by the cluster.")
-  @ApiResponse(
-      responseCode = "423",
-      description = "`locked`: unlock first (`unlockWith` names how).")
-  @ApiResponse(responseCode = "502", description = "`connection-failed` or `server-error`.")
-  @ApiResponse(
-      responseCode = "503",
-      description = "`retry`: the cluster is busy or between leaders; retryable.")
-  @ApiResponse(responseCode = "504", description = "`timeout`: the cluster did not answer in time.")
+      description = "`noCertificate`, `certificateExpired`, `conflict`.")
+  @ClusterCallResponses
   ResponseEntity<Object> add(
       @PathVariable long id, @RequestBody NodeAddRequest body, HttpServletRequest request) {
     ChangeOutcome<Node> added =
@@ -176,22 +126,11 @@ public class NodeController {
       responseCode = "202",
       description = "The wait ran out: `{\"done\": false}`; the change may still finish.",
       content = @Content(schema = @Schema(implementation = PendingResponse.class)))
-  @ApiResponse(
-      responseCode = "403",
-      description = "`denied`: the certificate has no right to this (with `rightsChanged`).")
-  @ApiResponse(responseCode = "404", description = "`not-found`: no such cluster or node.")
+  @ApiResponse(responseCode = "404", description = "`notFound`: no such cluster or node.")
   @ApiResponse(
       responseCode = "409",
-      description = "`no-certificate`, `certificate-expired`, `conflict`.")
-  @ApiResponse(responseCode = "422", description = "`tls-refused`, or `rejected` by the cluster.")
-  @ApiResponse(
-      responseCode = "423",
-      description = "`locked`: unlock first (`unlockWith` names how).")
-  @ApiResponse(responseCode = "502", description = "`connection-failed` or `server-error`.")
-  @ApiResponse(
-      responseCode = "503",
-      description = "`retry`: the cluster is busy or between leaders; retryable.")
-  @ApiResponse(responseCode = "504", description = "`timeout`: the cluster did not answer in time.")
+      description = "`noCertificate`, `certificateExpired`, `conflict`.")
+  @ClusterCallResponses
   ResponseEntity<Object> promote(
       @PathVariable long id, @PathVariable int nodeId, HttpServletRequest request) {
     return member(
@@ -216,23 +155,12 @@ public class NodeController {
       responseCode = "202",
       description = "The wait ran out: `{\"done\": false}`; the change may still finish.",
       content = @Content(schema = @Schema(implementation = PendingResponse.class)))
-  @ApiResponse(
-      responseCode = "403",
-      description = "`denied`: the certificate has no right to this (with `rightsChanged`).")
-  @ApiResponse(responseCode = "404", description = "`not-found`: no such cluster or node.")
+  @ApiResponse(responseCode = "404", description = "`notFound`: no such cluster or node.")
   @ApiResponse(
       responseCode = "409",
       description =
-          "`no-certificate`, `certificate-expired`, `conflict`, " + "`node-holds-member-list`.")
-  @ApiResponse(responseCode = "422", description = "`tls-refused`, or `rejected` by the cluster.")
-  @ApiResponse(
-      responseCode = "423",
-      description = "`locked`: unlock first (`unlockWith` names how).")
-  @ApiResponse(responseCode = "502", description = "`connection-failed` or `server-error`.")
-  @ApiResponse(
-      responseCode = "503",
-      description = "`retry`: the cluster is busy or between leaders; retryable.")
-  @ApiResponse(responseCode = "504", description = "`timeout`: the cluster did not answer in time.")
+          "`noCertificate`, `certificateExpired`, `conflict`, " + "`nodeHoldsMemberList`.")
+  @ClusterCallResponses
   ResponseEntity<Object> remove(
       @PathVariable long id, @PathVariable int nodeId, HttpServletRequest request) {
     ChangeOutcome<Node> removed = nodes.remove(userId(), request.getSession().getId(), id, nodeId);
@@ -272,8 +200,9 @@ public class NodeController {
 
   static long userId() {
     return SessionUser.current()
-        .orElseThrow(
-            () -> new RefusedException(RefusedException.Reason.STATE, "a signed-in user is needed"))
+        .orElseThrow(() ->
+            new RefusedException(
+                RefusedException.Reason.NOT_SIGNED_IN, "a signed-in user is needed"))
         .id();
   }
 }

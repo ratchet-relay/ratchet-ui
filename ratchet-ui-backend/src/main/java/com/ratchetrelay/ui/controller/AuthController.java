@@ -142,8 +142,8 @@ public class AuthController {
   @ApiResponse(responseCode = "200", description = "The new session.")
   @ApiResponse(
       responseCode = "401",
-      description = "`wrong-credentials`: the same for a wrong user name or password.")
-  @ApiResponse(responseCode = "403", description = "`disabled`, `method-off`, `setup`.")
+      description = "`wrongCredentials`: the same for a wrong user name or password.")
+  @ApiResponse(responseCode = "403", description = "`disabled`, `methodOff`, `setup`.")
   @ApiResponse(responseCode = "409", description = "`state`: a second recovery account.")
   @ApiResponse(responseCode = "429", description = "`limited`.")
   @ApiResponse(responseCode = "503", description = "`recovery`: not a recovery session.")
@@ -177,11 +177,11 @@ public class AuthController {
               + " account). Signs in; with approval on, the account waits for an admin.")
   @ApiResponse(responseCode = "201", description = "Registered and signed in.")
   @ApiResponse(responseCode = "400", description = "`invalid`: the user name, password or address.")
-  @ApiResponse(responseCode = "403", description = "`method-off`, `setup`.")
+  @ApiResponse(responseCode = "403", description = "`methodOff`, `setup`.")
   @ApiResponse(
       responseCode = "409",
       description =
-          "`exists`: the user name is taken; `email-taken`; `state`: a second recovery"
+          "`exists`: the user name is taken; `emailTaken`; `state`: a second recovery"
               + " account.")
   @ApiResponse(responseCode = "503", description = "`recovery`: not a recovery session.")
   ResponseEntity<SessionResponse> register(
@@ -217,15 +217,15 @@ public class AuthController {
 
   /**
    * Confirms an address through the link's token (open: the link may be opened signed out). 204;
-   * 400 {@code token-invalid}; 409 {@code email-taken}; 429 after five bad links a minute.
+   * 400 {@code tokenInvalid}; 409 {@code emailTaken}; 429 after five bad links a minute.
    */
   @PostMapping("/email/confirm")
   @Operation(
       summary = "Confirm an e-mail address through its link",
       description = "Open: the link may be opened signed out.")
   @ApiResponse(responseCode = "204", description = "Confirmed.")
-  @ApiResponse(responseCode = "400", description = "`token-invalid`: unknown, used or expired.")
-  @ApiResponse(responseCode = "409", description = "`email-taken`.")
+  @ApiResponse(responseCode = "400", description = "`tokenInvalid`: unknown, used or expired.")
+  @ApiResponse(responseCode = "409", description = "`emailTaken`.")
   @ApiResponse(responseCode = "429", description = "`limited`: five bad links a minute.")
   ResponseEntity<Void> confirmEmail(
       @RequestBody EmailTokenRequest body, HttpServletRequest request) {
@@ -235,14 +235,14 @@ public class AuthController {
 
   /**
    * Asks for a password reset link. Always 202 and no body, whether or not a mail goes out; 409
-   * {@code not-available} while mail is off; 429 when this client asked too often.
+   * {@code notAvailable} while mail is off; 429 when this client asked too often.
    */
   @PostMapping("/password-reset")
   @Operation(
       summary = "Ask for a password reset link",
       description = "The same answer whether or not a mail goes out.")
   @ApiResponse(responseCode = "202", description = "Asked.")
-  @ApiResponse(responseCode = "409", description = "`not-available`: mail is off.")
+  @ApiResponse(responseCode = "409", description = "`notAvailable`: mail is off.")
   @ApiResponse(responseCode = "429", description = "`limited`: this client asked too often.")
   ResponseEntity<Void> passwordReset(
       @RequestBody PasswordResetRequest body, HttpServletRequest request) {
@@ -252,7 +252,7 @@ public class AuthController {
 
   /**
    * Sets a new password through the link's token; every session of the user ends; no sign-in. 204;
-   * 400 {@code token-invalid} or {@code invalid} (the password rules); 429 after five bad links a
+   * 400 {@code tokenInvalid} or {@code invalid} (the password rules); 429 after five bad links a
    * minute.
    */
   @PostMapping("/password-reset/confirm")
@@ -260,9 +260,7 @@ public class AuthController {
       summary = "Set a new password through the reset link",
       description = "Every session of the user ends; no sign-in.")
   @ApiResponse(responseCode = "204", description = "Set.")
-  @ApiResponse(
-      responseCode = "400",
-      description = "`token-invalid`; `invalid`: the password rules.")
+  @ApiResponse(responseCode = "400", description = "`tokenInvalid`; `invalid`: the password rules.")
   @ApiResponse(responseCode = "429", description = "`limited`: five bad links a minute.")
   ResponseEntity<Void> passwordResetConfirm(
       @RequestBody PasswordResetConfirmRequest body, HttpServletRequest request) {

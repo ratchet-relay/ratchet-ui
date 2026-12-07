@@ -78,11 +78,11 @@ public class ClusterIT {
       ClusterFixture.setUpThroughFirstCluster(ui, rrd);
       grant(PEER, "orders.*", AclAction.PUBLISH);
       assertEquals(
-          "not-admin",
+          "notAdmin",
           ui.post("/api/clusters", body("staging", "peer")).json().get("reason").asString());
       RunningUi.Reply stranger = ui.post("/api/clusters", body("staging", "stranger"));
       assertEquals(422, stranger.status(), stranger.body());
-      assertEquals("tls-refused", stranger.json().get("reason").asString());
+      assertEquals("tlsRefused", stranger.json().get("reason").asString());
       assertEquals(1, ui.bean(ClientPool.class).size(), "refusals leave no client");
 
       JsonNode created = expect(201, ui.post("/api/clusters", body("staging", "client"))).json();
@@ -177,13 +177,13 @@ public class ClusterIT {
               .size());
 
       assertEquals(
-          "not-admin",
+          "notAdmin",
           peer.put(path, ClusterFixture.changeBody("prod2", List.of(node()), serverCa()))
               .json()
               .get("reason")
               .asString(),
           "a topic admin does not change the cluster");
-      assertEquals("not-admin", peer.delete(path).json().get("reason").asString());
+      assertEquals("notAdmin", peer.delete(path).json().get("reason").asString());
       assertEquals(
           403, peer.post("/api/clusters", body("other", "peer")).status(), "not a UI admin");
     }
@@ -244,7 +244,7 @@ public class ClusterIT {
       assertEquals("spiffe://example.org/node/*", changed.get("serverIdentity").asString(), "kept");
       assertEquals(0, pool.size(), "a cluster change closes every client of it");
       assertEquals(
-          "connection-failed",
+          "connectionFailed",
           ui.put(path, ClusterFixture.changeBody("production", List.of("127.0.0.1:1"), serverCa()))
               .json()
               .get("reason")
@@ -276,7 +276,7 @@ public class ClusterIT {
       rrd.stop();
       RunningUi.Reply down = ui.get(path + "/me?refresh=true");
       assertEquals(502, down.status(), down.body());
-      assertEquals("connection-failed", down.json().get("reason").asString());
+      assertEquals("connectionFailed", down.json().get("reason").asString());
 
       // The admin's proof is cached (under a minute old), so removing needs no live check.
       expect(204, ui.delete(path));

@@ -1,6 +1,6 @@
 package com.ratchetrelay.ui.model.banner;
 
-import java.util.Locale;
+import com.ratchetrelay.ui.support.ApiNames;
 
 /** What a banner tells. */
 public enum BannerKind {
@@ -12,9 +12,9 @@ public enum BannerKind {
   RECOVERY_RUN;
 
   /**
-   * @return the sent form, such as {@code issuer-expiring}
+   * @return the sent form, such as {@code issuerExpiring}
    */
   public String id() {
-    return name().toLowerCase(Locale.ROOT).replace('_', '-');
+    return ApiNames.of(this);
   }
 }

@@ -17,7 +17,7 @@ public interface ClientCredentialService {
   /**
    * Checks that a session can use a cluster, at the start of every call. B: the user has a
    * certificate there, not expired, and the session is unlocked. D, in order: the cluster is
-   * active, the user has enrolled there (409 {@code no-certificate} with {@code enroll: true}), the
+   * active, the user has enrolled there (409 {@code noCertificate} with {@code enroll: true}), the
    * enrolled certificate has not expired, the session is unlocked, the cluster has an active issuer
    * that has not ended; then the session certificate is made or, when due, renewed (here, never
    * inside a handshake).

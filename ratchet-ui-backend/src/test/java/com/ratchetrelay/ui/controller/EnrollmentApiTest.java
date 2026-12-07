@@ -120,7 +120,7 @@ public class EnrollmentApiTest {
       // The challenge was used up.
       reason(
           400,
-          "challenge-invalid",
+          "challengeInvalid",
           ui.put(
               path,
               TestEnrollments.body(challenge.get("challengeId").asString(), ann.pem(), signature)));
@@ -151,7 +151,7 @@ public class EnrollmentApiTest {
       // Delete, as B.
       expect(204, ui.delete(path));
       assertTrue(
-          reason(409, "no-certificate", ui.get("/api/clusters/" + id + "/groups"))
+          reason(409, "noCertificate", ui.get("/api/clusters/" + id + "/groups"))
               .get("enroll")
               .asBoolean());
     }
@@ -220,7 +220,7 @@ public class EnrollmentApiTest {
       JsonNode refused =
           reason(
               403,
-              "not-admin",
+              "notAdmin",
               TestEnrollments.enroll(
                   ui.browser(), id, TestEnrollments.leaf(CLIENT_CA, ANN).make()));
       assertTrue(
@@ -229,7 +229,7 @@ public class EnrollmentApiTest {
           "pending", expect(200, ui.get("/api/clusters/" + id)).json().get("state").asString());
       assertEquals(0, count(ui, "SELECT COUNT(*) FROM user_cert WHERE cluster_id = " + id));
       AuditEvent denied = only(ui, "cluster.activate", AuditOutcome.DENIED);
-      assertEquals("not-admin", denied.details().get("reason"));
+      assertEquals("notAdmin", denied.details().get("reason"));
       assertEquals("true", denied.details().get("rights-known"));
       assertEquals(0, ui.bean(SessionCertificates.class).size(), "the check's is dropped");
       assertTrue(find(ui, "certificate.session-issued").isEmpty());
@@ -248,10 +248,10 @@ public class EnrollmentApiTest {
       long bobId = ClusterFixture.id(bob);
 
       // Not a UI admin: the pending cluster is not there.
-      reason(404, "not-found", bob.post(challenge, ""));
+      reason(404, "notFound", bob.post(challenge, ""));
       // A UI admin who did not add it: pending.
       ui.admins().grant(bobId);
-      reason(409, "cluster-pending", bob.post(challenge, ""));
+      reason(409, "clusterPending", bob.post(challenge, ""));
 
       // Once its creator is gone, any UI admin enrolls and activates it.
       exec(ui, "UPDATE cluster SET created_by = NULL WHERE id = " + id);
@@ -279,12 +279,12 @@ public class EnrollmentApiTest {
 
       // Another cluster's challenge.
       JsonNode forOther = TestEnrollments.challenge(ui.browser(), other);
-      reason(400, "challenge-invalid", put(ui.browser(), path, forOther, ann));
+      reason(400, "challengeInvalid", put(ui.browser(), path, forOther, ann));
 
       // Another session's (the same user signed in elsewhere).
       RunningUi.Browser elsewhere = ClusterFixture.signIn(ui, "root");
       JsonNode theirs = TestEnrollments.challenge(elsewhere, id);
-      reason(400, "challenge-invalid", put(ui.browser(), path, theirs, ann));
+      reason(400, "challengeInvalid", put(ui.browser(), path, theirs, ann));
 
       // A fourth drops the oldest.
       List<JsonNode> four = new ArrayList<>();
@@ -293,7 +293,7 @@ public class EnrollmentApiTest {
         four.add(TestEnrollments.challenge(ui.browser(), id));
       }
 
-      reason(400, "challenge-invalid", put(ui.browser(), path, four.get(0), ann));
+      reason(400, "challengeInvalid", put(ui.browser(), path, four.get(0), ann));
       expect(201, put(ui.browser(), path, four.get(1), ann));
 
       // Locked: 423, and the lock forgets the session's challenges.
@@ -357,7 +357,7 @@ public class EnrollmentApiTest {
           bobLeaf.pem(),
           TestEnrollments.sign(bobLeaf.key().getPrivate(), "other".getBytes()),
           400,
-          "signature-invalid");
+          "signatureInvalid");
       c = TestEnrollments.challenge(bob, id);
       expectReason(
           bob,
@@ -367,9 +367,9 @@ public class EnrollmentApiTest {
           TestEnrollments.sign(
               bobLeaf.key().getPrivate(), TestEnrollments.bytes(c), "SHA256withECDSA"),
           400,
-          "signature-invalid");
+          "signatureInvalid");
       c = TestEnrollments.challenge(bob, id);
-      expectReason(bob, path, c, bobLeaf.pem(), "*not base64*", 400, "signature-invalid");
+      expectReason(bob, path, c, bobLeaf.pem(), "*not base64*", 400, "signatureInvalid");
 
       // Signed by another key than the certificate's.
       c = TestEnrollments.challenge(bob, id);
@@ -380,7 +380,7 @@ public class EnrollmentApiTest {
           bobLeaf.pem(),
           TestEnrollments.sign(ann.key().getPrivate(), TestEnrollments.bytes(c)),
           400,
-          "signature-invalid");
+          "signatureInvalid");
 
       // Not under the cluster's client CA.
       refused(
@@ -389,7 +389,7 @@ public class EnrollmentApiTest {
           TestEnrollments.leaf(TestIssuerChains.clientCa("stranger", Duration.ofDays(10)), BOB)
               .make(),
           400,
-          "untrusted-certificate");
+          "untrustedCertificate");
       // A session certificate of this UI cannot enroll.
       SessionCertificate session =
           ui.bean(SessionCertificates.class)
@@ -397,7 +397,7 @@ public class EnrollmentApiTest {
               .orElseThrow();
       reason(
           400,
-          "untrusted-certificate",
+          "untrustedCertificate",
           TestEnrollments.enroll(
               bob,
               id,
@@ -409,14 +409,14 @@ public class EnrollmentApiTest {
           id,
           TestEnrollments.leaf(CLIENT_CA, "spiffe://other.org/user/bob").make(),
           400,
-          "outside-trust-domain");
-      refused(bob, id, TestEnrollments.leaf(CLIENT_CA, null).make(), 400, "no-spiffe-id");
+          "outsideTrustDomain");
+      refused(bob, id, TestEnrollments.leaf(CLIENT_CA, null).make(), 400, "noSpiffeId");
       refused(
           bob,
           id,
           TestEnrollments.leaf(CLIENT_CA, "spiffe://example.org/node/n1").make(),
           400,
-          "no-spiffe-id");
+          "noSpiffeId");
       // Dates.
       refused(
           bob,
@@ -434,24 +434,24 @@ public class EnrollmentApiTest {
               .dates(Instant.now().plus(Duration.ofDays(1)), Instant.now().plus(Duration.ofDays(3)))
               .make(),
           400,
-          "not-yet-valid");
+          "notYetValid");
 
       // Another UI user's identity: refused, the other named in the audit only.
       int connects = fake.connects();
       JsonNode inUse =
-          refused(bob, id, TestEnrollments.leaf(CLIENT_CA, ANN).make(), 409, "identity-in-use");
+          refused(bob, id, TestEnrollments.leaf(CLIENT_CA, ANN).make(), 409, "identityInUse");
       assertFalse(inUse.toString().contains("root"));
       assertEquals(connects, fake.connects(), "refused before connecting");
       AuditEvent row =
           find(ui, "certificate.enroll").stream()
-              .filter(e -> "identity-in-use".equals(e.details().get("reason")))
+              .filter(e -> "identityInUse".equals(e.details().get("reason")))
               .findFirst()
               .orElseThrow();
       assertEquals(Long.toString(root), row.details().get("other-user"));
 
       // The cluster does not trust the issuer: 422, saying so.
       fake.fail("connect", new TlsException("handshake refused"));
-      JsonNode tls = refused(bob, id, bobLeaf, 422, "tls-refused");
+      JsonNode tls = refused(bob, id, bobLeaf, 422, "tlsRefused");
       assertTrue(tls.get("detail").asString().contains("does not trust this issuer"));
 
       // Every refusal of bob's is audited, none stored.

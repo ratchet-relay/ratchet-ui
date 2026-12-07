@@ -111,11 +111,11 @@ public class ClusterWriteApiTest {
           """
           {"settingsVersion": 2, "retentionMs": 3600000, "confirmReductions": true}
           """;
-      JsonNode stale = reason(409, "stale-version", ui.patch(path + "/orders.eu", staleEdit));
+      JsonNode stale = reason(409, "staleVersion", ui.patch(path + "/orders.eu", staleEdit));
       assertEquals(3, stale.get("version").asLong(), "the version the backend read");
       assertEquals(calls, fake.calls().size(), "no gateway write, not even a preview");
 
-      JsonNode guard = reason(409, "confirm-reduction", ui.patch(path + "/orders.eu", shorter));
+      JsonNode guard = reason(409, "confirmReduction", ui.patch(path + "/orders.eu", shorter));
       assertEquals("RETENTION", guard.get("impact").get("reductions").get(0).asString());
       assertEquals(5, guard.get("impact").get("removedMessages").asLong());
       assertFalse(fake.calls().contains("alter"), "nothing changed");
@@ -146,9 +146,7 @@ public class ClusterWriteApiTest {
           "invalid",
           ui.patch(path + "/orders.eu", "{\"settingsVersion\":5,\"segmentBytes\":0}"));
       reason(
-          404,
-          "not-found",
-          ui.patch(path + "/none", "{\"settingsVersion\":1,\"segmentBytes\":10}"));
+          404, "notFound", ui.patch(path + "/none", "{\"settingsVersion\":1,\"segmentBytes\":10}"));
 
       // A refusal of the write itself: mapped, refreshed, audited denied.
       fake.fail("alter", new ServerException(ErrorCode.DENIED, 1, MARKER));
@@ -171,7 +169,7 @@ public class ClusterWriteApiTest {
       assertEquals(1, ext.get("extensionVersion").asLong());
       assertEquals(1, ext.get("enabledCount").asLong());
       assertEquals("topic.extensions", lastAudit(ui, id).get("action"));
-      reason(409, "stale-version", ui.put(path + "/orders.eu/extensions", enable));
+      reason(409, "staleVersion", ui.put(path + "/orders.eu/extensions", enable));
       reason(
           400,
           "invalid",
@@ -183,7 +181,7 @@ public class ClusterWriteApiTest {
       JsonNode missing =
           reason(
               502,
-              "server-error",
+              "serverError",
               ui.put(
                   path + "/orders.eu/extensions",
                   "{\"extensionVersion\":1,\"enable\":[\"json\"]}"));
@@ -203,7 +201,7 @@ public class ClusterWriteApiTest {
       row = lastAudit(ui, id);
       assertEquals("topic.drop", row.get("action"));
       assertTrue(details(row).contains("\"topic-id\":\"9\""));
-      reason(404, "not-found", ui.delete(path + "/misc?confirm=misc"));
+      reason(404, "notFound", ui.delete(path + "/misc?confirm=misc"));
       assertEquals("failed", lastAudit(ui, id).get("outcome"));
     }
   }
@@ -247,7 +245,7 @@ public class ClusterWriteApiTest {
       int rows = auditCount(ui, id);
       reason(
           409,
-          "stale-version",
+          "staleVersion",
           ui.post(
               path + "/acls/changes", "{\"version\":5,\"removePrincipals\":[\"" + bob + "\"]}"));
       reason(400, "invalid", ui.post(path + "/acls/changes", "{\"version\":6}"));
@@ -391,7 +389,7 @@ public class ClusterWriteApiTest {
       reason(400, "invalid", ui.post(tx + "0123456789ABCDEF01234567/commit", ""));
       reason(400, "invalid", ui.post(tx + "0123/commit", ""));
       fake.fail("commitPrepared", new ServerException(ErrorCode.TXN_UNKNOWN, 1, MARKER));
-      reason(404, "not-found", ui.post(tx + TXID + "/commit", ""));
+      reason(404, "notFound", ui.post(tx + TXID + "/commit", ""));
       fake.fail("rollbackPrepared", new ServerException(ErrorCode.TXN_COMMITTED, 1, MARKER));
       reason(409, "conflict", ui.post(tx + TXID + "/rollback", ""));
       assertEquals("failed", lastAudit(ui, id).get("outcome"));
@@ -439,8 +437,8 @@ public class ClusterWriteApiTest {
       assertTrue(promoted.get("voting").asBoolean());
       assertEquals("node.promote", lastAudit(ui, id).get("action"));
       calls = fake.calls().size();
-      reason(404, "not-found", ui.post(path + "/nodes/9/promote", ""));
-      reason(404, "not-found", ui.delete(path + "/nodes/9"));
+      reason(404, "notFound", ui.post(path + "/nodes/9/promote", ""));
+      reason(404, "notFound", ui.delete(path + "/nodes/9"));
       assertEquals(calls, fake.calls().size(), "no node 9: nothing sent");
 
       fake.fail("remove", new ServerException(ErrorCode.MEMBER_IS_LEADER, 1, MARKER));
@@ -467,7 +465,7 @@ public class ClusterWriteApiTest {
       assertEquals("group.transfer-leader", row.get("action"));
       assertTrue(details(row).contains("\"to\":\"2\""));
       expect(200, ui.post(path + "/groups/default/leader", "{}"));
-      reason(404, "not-found", ui.post(path + "/groups/default/leader", "{\"to\":9}"));
+      reason(404, "notFound", ui.post(path + "/groups/default/leader", "{\"to\":9}"));
       fake.fail("transferLeader", new LeaderTransferFailedException(MARKER, "default", null));
       JsonNode lost = reason(503, "retry", ui.post(path + "/groups/default/leader", "{}"));
       assertEquals("default", lost.get("group").asString());
@@ -490,7 +488,7 @@ public class ClusterWriteApiTest {
               .get("restartRequired")
               .asBoolean());
       calls = fake.calls().size();
-      reason(404, "not-found", ui.put(path + "/settings/colour", "{\"value\":2}"));
+      reason(404, "notFound", ui.put(path + "/settings/colour", "{\"value\":2}"));
       reason(400, "invalid", ui.put(path + "/settings/min-voters", "{\"value\":0}"));
       reason(400, "invalid", ui.put(path + "/settings/min-voters", "{}"));
       assertEquals(calls, fake.calls().size());
@@ -516,8 +514,8 @@ public class ClusterWriteApiTest {
           401,
           ui.freshClient().post("/api/clusters/" + id + "/topics", body).status(),
           "signed out");
-      reason(409, "no-certificate", ui.post("/api/clusters/" + none + "/topics", body));
-      reason(409, "certificate-expired", ui.post("/api/clusters/" + expired + "/topics", body));
+      reason(409, "noCertificate", ui.post("/api/clusters/" + none + "/topics", body));
+      reason(409, "certificateExpired", ui.post("/api/clusters/" + expired + "/topics", body));
       expect(204, ui.post("/api/session/lock", ""));
       reason(423, "locked", ui.post("/api/clusters/" + id + "/topics", body));
       unlock(ui);

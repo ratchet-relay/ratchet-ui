@@ -84,17 +84,17 @@ public class ClusterApiTest {
                   CERT.certificatePem(),
                   "-----BEGIN ENCRYPTED PRIVATE KEY-----\nAAAA\n-----END ENCRYPTED PRIVATE KEY-----"));
       assertEquals(400, encrypted.status());
-      assertEquals("certificate-invalid", encrypted.json().get("reason").asString());
+      assertEquals("certificateInvalid", encrypted.json().get("reason").asString());
       assertTrue(encrypted.json().get("detail").asString().contains("openssl pkcs8"));
 
       RunningUi.Reply unreachable = ui.post("/api/clusters", body);
       assertEquals(502, unreachable.status(), unreachable.body());
-      assertEquals("connection-failed", unreachable.json().get("reason").asString());
+      assertEquals("connectionFailed", unreachable.json().get("reason").asString());
       assertEquals(0, ui.get("/api/clusters").json().size(), "nothing saved");
       List<AuditEvent> failed =
           ui.bean(AuditService.class).find(AuditQuery.builder().action("cluster.create").build());
       assertEquals(AuditOutcome.FAILED, failed.get(0).outcome());
-      assertEquals("connection-failed", failed.get(0).details().get("reason"));
+      assertEquals("connectionFailed", failed.get(0).details().get("reason"));
       assertEquals(ANN, failed.get(0).principal().orElseThrow());
       assertEquals(
           "spiffe://example.org/node/*",
@@ -136,10 +136,10 @@ public class ClusterApiTest {
       Cluster prod = ui.bean(ClusterRepository.class).insert(draft);
       String path = "/api/clusters/" + prod.id();
 
-      JsonCheck.reason(404, "not-found", ui.get("/api/clusters/999/me"));
-      JsonCheck.reason(409, "no-certificate", ui.get(path + "/me"));
-      JsonCheck.reason(404, "not-found", ui.get(path + "/certificate"));
-      JsonCheck.reason(404, "not-found", ui.delete(path + "/certificate"));
+      JsonCheck.reason(404, "notFound", ui.get("/api/clusters/999/me"));
+      JsonCheck.reason(409, "noCertificate", ui.get(path + "/me"));
+      JsonCheck.reason(404, "notFound", ui.get(path + "/certificate"));
+      JsonCheck.reason(404, "notFound", ui.delete(path + "/certificate"));
       JsonNodeList list = new JsonNodeList(expect(200, ui.get("/api/clusters")));
       assertEquals("prod", list.first("name"));
       assertTrue(list.firstIsNull("certificate"));
@@ -154,7 +154,7 @@ public class ClusterApiTest {
               "{\"userName\":\"frank\",\"password\":\"" + ClusterFixture.PASSWORD + "\"}"));
       JsonCheck.reason(
           409,
-          "no-unlock-method",
+          "noUnlockMethod",
           frank.put(
               path + "/certificate", ClusterFixture.pemBody(CERT.certificatePem(), CERT.keyPem())));
 
@@ -186,7 +186,7 @@ public class ClusterApiTest {
               .updatedAt(now)
               .build();
       ui.bean(UserCertRepository.class).save(stored);
-      JsonCheck.reason(409, "last-unlock-method", ui.delete("/api/session/passphrase"));
+      JsonCheck.reason(409, "lastUnlockMethod", ui.delete("/api/session/passphrase"));
       assertEquals(
           AuditOutcome.DENIED,
           ui.bean(AuditService.class)
@@ -197,8 +197,8 @@ public class ClusterApiTest {
           ANN, expect(200, ui.get(path + "/certificate")).json().get("spiffeId").asString());
       assertEquals(ANN, new JsonNodeList(ui.get("/api/clusters")).firstCertificate("spiffeId"));
 
-      JsonCheck.reason(502, "connection-failed", ui.get(path + "/me"));
-      JsonCheck.reason(502, "connection-failed", ui.delete(path), "a proof is read first");
+      JsonCheck.reason(502, "connectionFailed", ui.get(path + "/me"));
+      JsonCheck.reason(502, "connectionFailed", ui.delete(path), "a proof is read first");
       assertEquals(
           0, ui.bean(ClientPool.class).size(), "a failed build leaves nothing in the pool");
       expect(204, ui.post("/api/session/lock", ""));

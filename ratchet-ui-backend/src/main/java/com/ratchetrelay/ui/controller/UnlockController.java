@@ -97,7 +97,7 @@ public class UnlockController {
       summary = "Register the new passkey",
       description = "Answers the passkey's id and the PRF ceremony's options (second ceremony).")
   @ApiResponse(responseCode = "200", description = "The passkey's id and the PRF options.")
-  @ApiResponse(responseCode = "400", description = "`invalid`, `webauthn-failed`.")
+  @ApiResponse(responseCode = "400", description = "`invalid`, `webauthnFailed`.")
   @ApiResponse(responseCode = "409", description = "`state`: no creation ceremony waits.")
   PasskeyRegisteredResponse register(
       @RequestBody PasskeyCredentialRequest body, HttpServletRequest request) {
@@ -118,7 +118,7 @@ public class UnlockController {
           "Second ceremony: the PRF output wraps the data key; without one the passkey only signs"
               + " in.")
   @ApiResponse(responseCode = "201", description = "The enrolled passkey.")
-  @ApiResponse(responseCode = "400", description = "`invalid` (the PRF output), `webauthn-failed`.")
+  @ApiResponse(responseCode = "400", description = "`invalid` (the PRF output), `webauthnFailed`.")
   @ApiResponse(
       responseCode = "409",
       description = "`state`: no PRF ceremony for this passkey waits, or it is enrolled already.")
@@ -151,10 +151,10 @@ public class UnlockController {
   @DeleteMapping("/passkeys/{id}")
   @Operation(summary = "Delete a passkey")
   @ApiResponse(responseCode = "204", description = "Deleted.")
-  @ApiResponse(responseCode = "404", description = "`not-found`.")
+  @ApiResponse(responseCode = "404", description = "`notFound`.")
   @ApiResponse(
       responseCode = "409",
-      description = "`last-unlock-method`: stored keys need it, and it is the last that unlocks.")
+      description = "`lastUnlockMethod`: stored keys need it, and it is the last that unlocks.")
   ResponseEntity<Void> deletePasskey(@PathVariable long id) {
     methods.deletePasskey(userId(), id);
     return ResponseEntity.noContent().build();
@@ -181,10 +181,10 @@ public class UnlockController {
   @DeleteMapping("/passphrase")
   @Operation(summary = "Delete the passphrase")
   @ApiResponse(responseCode = "204", description = "Deleted.")
-  @ApiResponse(responseCode = "404", description = "`not-found`: no passphrase is set.")
+  @ApiResponse(responseCode = "404", description = "`notFound`: no passphrase is set.")
   @ApiResponse(
       responseCode = "409",
-      description = "`last-unlock-method`: stored keys need it, and it is the last that unlocks.")
+      description = "`lastUnlockMethod`: stored keys need it, and it is the last that unlocks.")
   ResponseEntity<Void> deletePassphrase() {
     methods.deletePassphrase(userId());
     return ResponseEntity.noContent().build();
@@ -196,7 +196,7 @@ public class UnlockController {
       summary = "Start unlocking with a passkey",
       description = "The WebAuthn request options for the user's passkeys that unlock.")
   @ApiResponse(responseCode = "200", description = "The request options.")
-  @ApiResponse(responseCode = "409", description = "`no-unlock-method`: no passkey unlocks.")
+  @ApiResponse(responseCode = "409", description = "`noUnlockMethod`: no passkey unlocks.")
   PasskeyOptionsResponse unlockOptions(HttpServletRequest request) {
     return keep(methods.unlockOptions(userId()), request);
   }
@@ -209,10 +209,10 @@ public class UnlockController {
   @ApiResponse(responseCode = "200", description = "The session's unlock state.")
   @ApiResponse(
       responseCode = "400",
-      description = "`invalid`, `unlock-failed` (one answer for both methods), `webauthn-failed`.")
+      description = "`invalid`, `unlockFailed` (one answer for both methods), `webauthnFailed`.")
   @ApiResponse(
       responseCode = "409",
-      description = "`no-unlock-method` (none set, or this passkey does not unlock), `state`.")
+      description = "`noUnlockMethod` (none set, or this passkey does not unlock), `state`.")
   @ApiResponse(responseCode = "429", description = "`limited`: too many failed unlocks.")
   UnlockResponse unlock(@RequestBody UnlockRequest body, HttpServletRequest request) {
     long user = userId();
@@ -315,8 +315,9 @@ public class UnlockController {
 
   private static long userId() {
     return SessionUser.current()
-        .orElseThrow(
-            () -> new RefusedException(RefusedException.Reason.STATE, "a signed-in user is needed"))
+        .orElseThrow(() ->
+            new RefusedException(
+                RefusedException.Reason.NOT_SIGNED_IN, "a signed-in user is needed"))
         .id();
   }
 

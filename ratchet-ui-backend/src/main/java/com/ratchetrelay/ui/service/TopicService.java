@@ -82,8 +82,8 @@ public interface TopicService {
 
   /**
    * Changes a topic's settings, or previews the change. The version is checked against a read first
-   * (409 {@code stale-version}, nothing sent). Then the change is previewed: a dry run answers the
-   * preview; a change with reductions not confirmed answers 409 {@code confirm-reduction} with the
+   * (409 {@code staleVersion}, nothing sent). Then the change is previewed: a dry run answers the
+   * preview; a change with reductions not confirmed answers 409 {@code confirmReduction} with the
    * preview ({@code impact}) and changes nothing (the SDK confirms every reduction, so this is the
    * guard).
    *
@@ -117,7 +117,7 @@ public interface TopicService {
 
   /**
    * Enables and disables extensions on a topic, or previews it. The version is checked against a
-   * read first (409 {@code stale-version}, nothing sent).
+   * read first (409 {@code staleVersion}, nothing sent).
    *
    * @param userId the user
    * @param sessionId the session

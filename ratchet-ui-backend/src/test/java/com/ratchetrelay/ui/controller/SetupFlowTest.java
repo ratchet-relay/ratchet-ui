@@ -73,9 +73,13 @@ public class SetupFlowTest {
       String body = "{\"token\":\"" + ui.token() + "\"}";
       assertEquals(
           403, ui.postWithoutCsrf("/api/setup/session", body).status(), "CSRF header needed");
-      assertEquals(
-          401, ui.put("/api/setup/public-url", "{\"url\":\"https://ui.example.com\"}").status());
-      assertEquals(401, ui.post("/api/setup/session", "{\"token\":\"WRONG\"}").status());
+      RunningUi.Reply noSession =
+          ui.put("/api/setup/public-url", "{\"url\":\"https://ui.example.com\"}");
+      assertEquals(401, noSession.status());
+      assertEquals("notSignedIn", noSession.json().get("reason").asString());
+      RunningUi.Reply wrong = ui.post("/api/setup/session", "{\"token\":\"WRONG\"}");
+      assertEquals(401, wrong.status());
+      assertEquals("invalid", wrong.json().get("reason").asString());
       assertEquals(204, ui.post("/api/setup/session", body).status());
       assertEquals(
           200, ui.put("/api/setup/public-url", "{\"url\":\"https://ui.example.com\"}").status());
@@ -95,8 +99,9 @@ public class SetupFlowTest {
         assertEquals(401, ui.post("/api/setup/session", "{\"token\":\"WRONG\"}").status());
       }
 
-      assertEquals(
-          429, ui.post("/api/setup/session", "{\"token\":\"" + ui.token() + "\"}").status());
+      RunningUi.Reply limited = ui.post("/api/setup/session", "{\"token\":\"" + ui.token() + "\"}");
+      assertEquals(429, limited.status());
+      assertEquals("limited", limited.json().get("reason").asString());
     }
   }
 
@@ -107,7 +112,7 @@ public class SetupFlowTest {
     try (RunningUi ui = RunningUi.start(data)) {
       RunningUi.Reply status = ui.get("/api/setup");
       assertEquals("done", status.step("database"), "the database is there from the start");
-      assertEquals("todo", status.step("master-key"));
+      assertEquals("todo", status.step("masterKey"));
       ui.openSetupSession();
       assertEquals(
           409, ui.put("/api/setup/master-key", "{\"keyStored\":true}").status(), "URL first");
@@ -135,10 +140,10 @@ public class SetupFlowTest {
       assertTrue(key.get("warning").asString().contains("nothing can recover it"), key.toString());
       assertEquals(400, ui.put("/api/setup/master-key", "{}").status(), "the copy not confirmed");
       assertEquals(400, ui.put("/api/setup/master-key", "{\"keyStored\":false}").status());
-      assertEquals("todo", ui.get("/api/setup").step("master-key"));
+      assertEquals("todo", ui.get("/api/setup").step("masterKey"));
 
       RunningUi.Reply done = ui.put("/api/setup/master-key", "{\"keyStored\":true}");
-      assertEquals("done", done.step("master-key"));
+      assertEquals("done", done.step("masterKey"));
       assertEquals("authentication", done.json().get("next").asString());
       assertTrue(ui.get("/api/setup/master-key").json().get("keyStored").asBoolean());
       assertEquals(409, ui.put("/api/setup/master-key", "{\"keyStored\":true}").status());
@@ -195,9 +200,9 @@ public class SetupFlowTest {
           ui.post("/api/setup/session", "{\"token\":\"" + first + "\"}").status(),
           "old token void");
       RunningUi.Reply status = ui.get("/api/setup");
-      assertEquals("done", status.step("public-url"));
+      assertEquals("done", status.step("publicUrl"));
       assertEquals("done", status.step("database"));
-      assertEquals("done", status.step("master-key"));
+      assertEquals("done", status.step("masterKey"));
       assertFalse(ui.logText().contains("is bound to this install at setup step 4"));
     }
   }
@@ -214,8 +219,8 @@ public class SetupFlowTest {
     String other = MasterKey.generate(new SecureRandom()).toBase64();
 
     try (RunningUi ui = RunningUi.start(data, Map.of("ratchet.ui.master-key", other))) {
-      assertEquals("done", ui.get("/api/setup").step("public-url"));
-      assertEquals("todo", ui.get("/api/setup").step("master-key"));
+      assertEquals("done", ui.get("/api/setup").step("publicUrl"));
+      assertEquals("todo", ui.get("/api/setup").step("masterKey"));
       ui.openSetupSession();
       assertEquals(
           MasterKey.fromBase64(other).id(),
@@ -278,7 +283,7 @@ public class SetupFlowTest {
 
     // The same key given directly opens the install: the form does not matter.
     try (RunningUi ui = RunningUi.start(data)) {
-      assertEquals("done", ui.get("/api/setup").step("master-key"));
+      assertEquals("done", ui.get("/api/setup").step("masterKey"));
     }
 
     e =
@@ -321,12 +326,12 @@ public class SetupFlowTest {
 
     try (RunningUi ui = RunningUi.start(temp.resolve("data"), presets)) {
       RunningUi.Reply status = ui.get("/api/setup");
-      assertEquals("preset", status.step("public-url"));
+      assertEquals("preset", status.step("publicUrl"));
       assertEquals("done", status.step("database"));
-      assertEquals("todo", status.step("master-key"));
+      assertEquals("todo", status.step("masterKey"));
       assertEquals("token", status.json().get("next").asString());
       ui.openSetupSession();
-      assertEquals("master-key", ui.get("/api/setup").json().get("next").asString());
+      assertEquals("masterKey", ui.get("/api/setup").json().get("next").asString());
       assertEquals(
           "preset",
           ui.put("/api/setup/public-url", "{\"url\":\"https://x.example.com\"}")
@@ -334,7 +339,7 @@ public class SetupFlowTest {
               .get("reason")
               .asString());
       assertEquals(
-          "done", ui.put("/api/setup/master-key", "{\"keyStored\":true}").step("master-key"));
+          "done", ui.put("/api/setup/master-key", "{\"keyStored\":true}").step("masterKey"));
     }
   }
 

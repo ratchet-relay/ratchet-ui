@@ -107,7 +107,7 @@ public class PasskeySignInTest {
       SignInFixture.makeAdmin(ui);
       expect(200, ui.put("/api/admin/providers/passkey", "{\"enabled\":false}"));
       assertEquals(
-          "method-off",
+          "methodOff",
           ui.freshClient().post("/api/auth/passkey/options", "").json().get("reason").asString());
       assertFalse(
           ui.freshClient().get("/api/auth/methods").json().get("passkeySignIn").asBoolean());
@@ -142,7 +142,7 @@ public class PasskeySignInTest {
           """;
       stranger.create(JsonMapper.builder().build().readTree(unknown));
       assertEquals(
-          "wrong-credentials",
+          "wrongCredentials",
           PasskeyFlows.signIn(ui.freshClient(), stranger, true).json().get("reason").asString());
       assertEquals(401, PasskeyFlows.signIn(ui.freshClient(), stranger, true).status());
 

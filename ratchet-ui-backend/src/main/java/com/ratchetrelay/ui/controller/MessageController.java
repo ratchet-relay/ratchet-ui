@@ -57,23 +57,12 @@ public class MessageController {
   @ApiResponse(
       responseCode = "400",
       description = "`invalid`: the body, or a value too large (with `maxMessageBytes`).")
-  @ApiResponse(
-      responseCode = "403",
-      description = "`denied`: the certificate has no right to this (with `rightsChanged`).")
-  @ApiResponse(responseCode = "404", description = "`not-found`: no such cluster or topic.")
+  @ApiResponse(responseCode = "404", description = "`notFound`: no such cluster or topic.")
   @ApiResponse(
       responseCode = "409",
-      description = "`no-certificate`, `certificate-expired`, `conflict`.")
-  @ApiResponse(responseCode = "422", description = "`tls-refused`, or `rejected` by the cluster.")
-  @ApiResponse(
-      responseCode = "423",
-      description = "`locked`: unlock first (`unlockWith` names how).")
-  @ApiResponse(responseCode = "502", description = "`connection-failed` or `server-error`.")
-  @ApiResponse(
-      responseCode = "503",
-      description = "`retry`: the cluster is busy or between leaders; retryable.")
-  @ApiResponse(responseCode = "504", description = "`timeout`: the cluster did not answer in time.")
+      description = "`noCertificate`, `certificateExpired`, `conflict`.")
   @ResponseStatus(HttpStatus.CREATED)
+  @ClusterCallResponses
   PublishResponse publish(
       @PathVariable long id, @PathVariable String name, HttpServletRequest request) {
     PublishRequest body = body(request);
@@ -121,8 +110,9 @@ public class MessageController {
 
   private static long userId() {
     return SessionUser.current()
-        .orElseThrow(
-            () -> new RefusedException(RefusedException.Reason.STATE, "a signed-in user is needed"))
+        .orElseThrow(() ->
+            new RefusedException(
+                RefusedException.Reason.NOT_SIGNED_IN, "a signed-in user is needed"))
         .id();
   }
 }

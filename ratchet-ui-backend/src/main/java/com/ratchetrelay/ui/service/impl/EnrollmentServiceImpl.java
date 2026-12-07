@@ -463,7 +463,7 @@ public final class EnrollmentServiceImpl implements EnrollmentService {
             + ": ask for a certificate of your own");
   }
 
-  /** The audit row of an enrollment refused as {@code identity-in-use}: it names the other. */
+  /** The audit row of an enrollment refused as {@code identityInUse}: it names the other. */
   private void recordIdentityInUse(
       String action, long userId, long clusterId, CertificateInfo info) {
     Optional<Long> holder = certificates.holder(clusterId, info.spiffeId());

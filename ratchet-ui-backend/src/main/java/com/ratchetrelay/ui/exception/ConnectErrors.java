@@ -9,9 +9,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Maps the SDK's connection failures to the UI's answers: TLS failures 422 {@code tls-refused}, a
- * timeout 504 {@code timeout}, any other connection failure 502 {@code connection-failed}. The
- * SDK's message (addresses, never a key) goes to the log with the cluster and user only. Other SDK
+ * Maps the SDK's connection failures to the UI's answers: TLS failures 422 {@code tlsRefused}, a
+ * timeout 504 {@code timeout}, any other connection failure 502 {@code connectionFailed}. The SDK's
+ * message (addresses, never a key) goes to the log with the cluster and user only. Other SDK
  * exceptions pass through.
  */
 public final class ConnectErrors {

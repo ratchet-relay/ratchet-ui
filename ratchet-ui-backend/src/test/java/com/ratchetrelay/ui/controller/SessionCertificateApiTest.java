@@ -62,7 +62,7 @@ public class SessionCertificateApiTest {
       String groups = "/api/clusters/" + id + "/groups";
 
       // Pending: no one calls it, not even its creator, until it is active.
-      reason(409, "cluster-pending", ui.get(groups));
+      reason(409, "clusterPending", ui.get(groups));
       X509Certificate intermediate =
           TestIssuerChains.intermediate(CLIENT_CA, waitingKey(ui, id)).domain("example.org").make();
       expect(
@@ -70,12 +70,12 @@ public class SessionCertificateApiTest {
           ui.put(
               "/api/clusters/" + id + "/issuer",
               chain(TestIssuerChains.pem(intermediate, CLIENT_CA.certificate()))));
-      reason(409, "cluster-pending", ui.get(groups));
+      reason(409, "clusterPending", ui.get(groups));
       ClusterFixture.activate(ui, id);
 
       // No enrollment: 409 no-certificate, saying to enroll.
       assertTrue(
-          reason(409, "no-certificate", ui.get(groups)).get("enroll").asBoolean(),
+          reason(409, "noCertificate", ui.get(groups)).get("enroll").asBoolean(),
           "the browser learns it must enroll");
       assertEquals(0, fake.connects());
       List<X509Certificate> enrolled = TestCertificates.ec(ANN).signedByCa().make().chain();
@@ -147,7 +147,7 @@ public class SessionCertificateApiTest {
               + Instant.now().minusSeconds(1).toEpochMilli()
               + " WHERE cluster_id = "
               + id);
-      assertTrue(reason(409, "certificate-expired", ui.get(groups)).get("enroll").asBoolean());
+      assertTrue(reason(409, "certificateExpired", ui.get(groups)).get("enroll").asBoolean());
       exec(
           ui,
           "UPDATE user_cert SET not_after = "
@@ -186,14 +186,14 @@ public class SessionCertificateApiTest {
               + Instant.now().minusSeconds(1).toEpochMilli()
               + " WHERE cluster_id = "
               + id);
-      reason(409, "issuer-expired", ui.get(groups));
+      reason(409, "issuerExpired", ui.get(groups));
       exec(ui, "DELETE FROM cluster_issuer WHERE cluster_id = " + id);
-      reason(409, "no-issuer", ui.get(groups));
+      reason(409, "noIssuer", ui.get(groups));
       assertEquals(3, fake.connects());
 
       // Another user without an enrollment there.
       RunningUi.Browser bob = ClusterFixture.user(ui, "bob");
-      assertTrue(reason(409, "no-certificate", bob.get(groups)).get("enroll").asBoolean());
+      assertTrue(reason(409, "noCertificate", bob.get(groups)).get("enroll").asBoolean());
 
       // Nothing secret in the audit log or the log.
       for (AuditEvent e : find(ui, "certificate.session-issued")) {
@@ -211,7 +211,7 @@ public class SessionCertificateApiTest {
       ui.admins().grant(root);
       JsonNode settings = expect(200, ui.get("/api/admin/settings")).json();
       assertEquals(60, settings.get("sessionCertMinutes").asInt());
-      assertEquals("built-in", settings.get("sources").get("sessionCertMinutes").asString());
+      assertEquals("builtIn", settings.get("sources").get("sessionCertMinutes").asString());
       reason(400, "invalid", ui.put("/api/admin/settings", "{\"sessionCertMinutes\":4}"));
       reason(400, "invalid", ui.put("/api/admin/settings", "{\"sessionCertMinutes\":721}"));
       JsonNode changed =
@@ -251,7 +251,7 @@ public class SessionCertificateApiTest {
       String path = "/api/clusters/" + id + "/certificate";
       int connects = ui.bean(FakeCluster.class).connects();
 
-      JsonNode refused = reason(409, "identity-in-use", bob.put(path, body));
+      JsonNode refused = reason(409, "identityInUse", bob.put(path, body));
       assertFalse(refused.toString().contains("root"), "the other user is not named");
       assertEquals(connects, ui.bean(FakeCluster.class).connects(), "refused before connecting");
       AuditEvent row =
@@ -260,7 +260,7 @@ public class SessionCertificateApiTest {
               .findFirst()
               .orElseThrow();
       assertEquals(bobId, row.userId().orElseThrow());
-      assertEquals("identity-in-use", row.details().get("reason"));
+      assertEquals("identityInUse", row.details().get("reason"));
       assertEquals(Long.toString(root), row.details().get("other-user"));
 
       // The holder replaces their own.

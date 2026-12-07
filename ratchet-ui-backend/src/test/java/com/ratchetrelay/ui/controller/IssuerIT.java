@@ -120,7 +120,7 @@ public class IssuerIT {
       JsonNode single =
           ClusterReadApiTest.reason(
               400,
-              "issuer-invalid",
+              "issuerInvalid",
               ui.put(
                   "/api/clusters/" + id + "/issuer",
                   chain(Files.readString(operator.resolve("ratchet-ui-prod.crt")))));
@@ -134,7 +134,7 @@ public class IssuerIT {
         JsonNode refused =
             ClusterReadApiTest.reason(
                 400,
-                "issuer-invalid",
+                "issuerInvalid",
                 ui.put("/api/clusters/" + id + "/issuer", chain(Files.readString(chainFile))));
         assertTrue(refused.get("detail").asString().contains("pathlen:0"), refused.toString());
 

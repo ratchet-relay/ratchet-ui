@@ -1,6 +1,6 @@
 package com.ratchetrelay.ui.model.setup;
 
-import java.util.Locale;
+import com.ratchetrelay.ui.support.ApiNames;
 
 /**
  * The wizard's steps. The order of the constants is the order with e-mail verification required;
@@ -36,16 +36,16 @@ public enum SetupStep {
   CLUSTER;
 
   /**
-   * @return the id in the REST API, such as {@code public-url}
+   * @return the id in the REST API, such as {@code publicUrl}
    */
   public String id() {
-    return name().toLowerCase(Locale.ROOT).replace('_', '-');
+    return ApiNames.of(this);
   }
 
   /**
    * The step of an id.
    *
-   * @param id such as {@code first-account}
+   * @param id such as {@code firstAccount}
    * @return the step
    * @throws IllegalArgumentException when unknown
    */
