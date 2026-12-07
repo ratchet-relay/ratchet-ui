@@ -7,6 +7,9 @@ import com.ratchetrelay.ui.security.Authorities;
 import com.ratchetrelay.ui.security.SessionUser;
 import com.ratchetrelay.ui.security.Sessions;
 import com.ratchetrelay.ui.service.BannerService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -22,6 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
  * an unknown run). Neither is audited.
  */
 @RestController
+@Tag(name = "Banners", description = "The banners every page shows.")
 public class BannerController {
 
   private final BannerService banners;
@@ -31,6 +35,10 @@ public class BannerController {
   }
 
   @GetMapping("/api/banners")
+  @Operation(
+      summary = "The banners to show",
+      description = "Recovery runs (UI admins only) and the issuers' intermediates; polled.")
+  @ApiResponse(responseCode = "200", description = "The banners.")
   BannerListResponse banners() {
     long userId = userId();
     boolean admin =
@@ -40,6 +48,9 @@ public class BannerController {
   }
 
   @PostMapping("/api/banners/recovery/{id}/dismiss")
+  @Operation(summary = "Dismiss a recovery run's banner (UI admins)")
+  @ApiResponse(responseCode = "204", description = "Dismissed (also when already dismissed).")
+  @ApiResponse(responseCode = "404", description = "`not-found`: no such run.")
   ResponseEntity<Void> dismissRecovery(@PathVariable long id) {
     banners.dismissRecovery(id, userId());
     return ResponseEntity.noContent().build();

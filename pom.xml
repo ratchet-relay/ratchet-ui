@@ -42,6 +42,8 @@
     <!-- Argon2id for the B unlock passphrases (U3a); U5 adds bcpkix for D. -->
     <bouncycastle.version>1.87</bouncycastle.version>
     <ratchet-sdk.version>0.1.1-SNAPSHOT</ratchet-sdk.version>
+    <!-- The OpenAPI document and Swagger UI (F0): the 3.2 line is built on Spring Boot 4.2. -->
+    <springdoc.version>3.2.1</springdoc.version>
     <!-- The format (Google, 4-space indents) and the project's own layout checks (ratchet-ui-build). -->
     <google-java-format.version>2.0.0</google-java-format.version>
     <checkstyle.version>14.5.0</checkstyle.version>
@@ -90,6 +92,11 @@
         <groupId>com.ratchetrelay</groupId>
         <artifactId>ratchet-test</artifactId>
         <version>${ratchet-sdk.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.springdoc</groupId>
+        <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+        <version>${springdoc.version}</version>
       </dependency>
       <dependency>
         <groupId>io.zonky.test.postgres</groupId>

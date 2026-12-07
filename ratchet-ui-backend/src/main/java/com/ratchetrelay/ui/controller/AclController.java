@@ -12,6 +12,9 @@ import com.ratchetrelay.ui.model.acl.AclRuleSet;
 import com.ratchetrelay.ui.security.SessionUser;
 import com.ratchetrelay.ui.service.AclService;
 import com.ratchetrelay.ui.service.RightsService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.ArrayList;
 import java.util.List;
@@ -28,6 +31,7 @@ import org.springframework.web.bind.annotation.RestController;
  * audited. {@code POST /acls/changes}: a change, all rows or none, audited.
  */
 @RestController
+@Tag(name = "ACLs", description = "The cluster's ACL rules the user may see, and changes to them.")
 public class AclController {
 
   private final AclService acls;
@@ -39,6 +43,28 @@ public class AclController {
   }
 
   @GetMapping("/api/clusters/{id}/acls")
+  @Operation(
+      summary = "The ACL rules",
+      description =
+          "The rules the user may see, the table's version and the user's view (`/me`'s "
+              + "`can.acls`); `principal` narrows them.")
+  @ApiResponse(responseCode = "200", description = "The rules.")
+  @ApiResponse(
+      responseCode = "403",
+      description = "`denied`: the certificate has no right to this (with `rightsChanged`).")
+  @ApiResponse(responseCode = "404", description = "`not-found`: no such cluster.")
+  @ApiResponse(responseCode = "409", description = "`no-certificate`, `certificate-expired`.")
+  @ApiResponse(
+      responseCode = "422",
+      description = "`tls-refused`: the cluster refused the certificate.")
+  @ApiResponse(
+      responseCode = "423",
+      description = "`locked`: unlock first (`unlockWith` names how).")
+  @ApiResponse(responseCode = "502", description = "`connection-failed` or `server-error`.")
+  @ApiResponse(
+      responseCode = "503",
+      description = "`retry`: the cluster is busy or between leaders; retryable.")
+  @ApiResponse(responseCode = "504", description = "`timeout`: the cluster did not answer in time.")
   AclTableResponse list(
       @PathVariable long id,
       @RequestParam(required = false) String principal,
@@ -49,6 +75,24 @@ public class AclController {
   }
 
   @GetMapping("/api/clusters/{id}/topics/{name}/acls")
+  @Operation(summary = "The ACL rules of one topic")
+  @ApiResponse(responseCode = "200", description = "The rules.")
+  @ApiResponse(
+      responseCode = "403",
+      description = "`denied`: the certificate has no right to this (with `rightsChanged`).")
+  @ApiResponse(responseCode = "404", description = "`not-found`: no such cluster or topic.")
+  @ApiResponse(responseCode = "409", description = "`no-certificate`, `certificate-expired`.")
+  @ApiResponse(
+      responseCode = "422",
+      description = "`tls-refused`: the cluster refused the certificate.")
+  @ApiResponse(
+      responseCode = "423",
+      description = "`locked`: unlock first (`unlockWith` names how).")
+  @ApiResponse(responseCode = "502", description = "`connection-failed` or `server-error`.")
+  @ApiResponse(
+      responseCode = "503",
+      description = "`retry`: the cluster is busy or between leaders; retryable.")
+  @ApiResponse(responseCode = "504", description = "`timeout`: the cluster did not answer in time.")
   AclTableResponse forTopic(
       @PathVariable long id, @PathVariable String name, HttpServletRequest request) {
     long userId = userId();
@@ -58,6 +102,31 @@ public class AclController {
 
   /** Changes rules, all or none; audited ({@code acl.change}). */
   @PostMapping("/api/clusters/{id}/acls/changes")
+  @Operation(
+      summary = "Change ACL rules",
+      description =
+          "Grants, revokes and principals removed, all or none, against the table's "
+              + "`version` as read.")
+  @ApiResponse(responseCode = "200", description = "Changed: the new version.")
+  @ApiResponse(responseCode = "400", description = "`invalid`: no `version`, or a rule.")
+  @ApiResponse(
+      responseCode = "403",
+      description = "`denied`: the certificate has no right to this (with `rightsChanged`).")
+  @ApiResponse(responseCode = "404", description = "`not-found`: no such cluster.")
+  @ApiResponse(
+      responseCode = "409",
+      description =
+          "`no-certificate`, `certificate-expired`, `stale-version` (with `version`), "
+              + "`conflict`.")
+  @ApiResponse(responseCode = "422", description = "`tls-refused`, or `rejected` by the cluster.")
+  @ApiResponse(
+      responseCode = "423",
+      description = "`locked`: unlock first (`unlockWith` names how).")
+  @ApiResponse(responseCode = "502", description = "`connection-failed` or `server-error`.")
+  @ApiResponse(
+      responseCode = "503",
+      description = "`retry`: the cluster is busy or between leaders; retryable.")
+  @ApiResponse(responseCode = "504", description = "`timeout`: the cluster did not answer in time.")
   AclChangeResponse change(
       @PathVariable long id, @RequestBody AclChangeRequest body, HttpServletRequest request) {
     if (body.version() == null) {

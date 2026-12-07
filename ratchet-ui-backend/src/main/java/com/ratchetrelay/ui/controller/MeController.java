@@ -4,6 +4,9 @@ import com.ratchetrelay.ui.dto.cluster.MeResponse;
 import com.ratchetrelay.ui.exception.RefusedException;
 import com.ratchetrelay.ui.security.SessionUser;
 import com.ratchetrelay.ui.service.RightsService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -15,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
  * view).
  */
 @RestController
+@Tag(name = "Rights", description = "The user's rights on a cluster, from its ACL rules.")
 public class MeController {
 
   private final RightsService rights;
@@ -24,6 +28,8 @@ public class MeController {
   }
 
   @GetMapping("/api/clusters/{id}/me")
+  @Operation(summary = "My rights on a cluster")
+  @ApiResponse(responseCode = "200", description = "The principal, rules and what it can do.")
   MeResponse me(
       @PathVariable long id,
       @RequestParam(defaultValue = "false") boolean refresh,

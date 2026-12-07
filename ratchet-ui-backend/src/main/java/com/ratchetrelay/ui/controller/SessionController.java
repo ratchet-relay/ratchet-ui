@@ -14,6 +14,11 @@ import com.ratchetrelay.ui.service.SignInService;
 import com.ratchetrelay.ui.service.UiAdminService;
 import com.ratchetrelay.ui.service.UnlockMethodService;
 import com.ratchetrelay.ui.service.UserService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.Optional;
@@ -36,6 +41,7 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 @RequestMapping("/api/session")
+@Tag(name = "Session", description = "The signed-in user's session, password and e-mail address.")
 public class SessionController {
 
   private final UserService users;
@@ -68,6 +74,12 @@ public class SessionController {
 
   /** Who is signed in; 401 when nobody is (a setup session alone included). */
   @GetMapping
+  @Operation(summary = "Who is signed in")
+  @ApiResponse(
+      responseCode = "200",
+      description = "The user, their sign-in methods, admin flag and unlock state.",
+      content = @Content(schema = @Schema(implementation = SessionResponse.class)))
+  @ApiResponse(responseCode = "401", description = "Nobody is signed in (a setup session alone).")
   ResponseEntity<?> session(Authentication authentication, HttpServletRequest request) {
     Optional<AppUser> user = SessionUser.of(authentication).flatMap(u -> users.find(u.id()));
 
@@ -92,6 +104,14 @@ public class SessionController {
    * at the next request. The user's other sessions end; this one stays.
    */
   @PutMapping("/password")
+  @Operation(
+      summary = "Change the own local password",
+      description = "Clears \"must change\"; the user's other sessions end, this one stays.")
+  @ApiResponse(responseCode = "204", description = "Changed.")
+  @ApiResponse(responseCode = "400", description = "The new password breaks the rules.")
+  @ApiResponse(responseCode = "401", description = "`wrong-credentials`: the current password.")
+  @ApiResponse(responseCode = "409", description = "`no-local-account`.")
+  @ApiResponse(responseCode = "429", description = "`limited`: the sign-in limits.")
   ResponseEntity<?> changePassword(
       @RequestBody PasswordChangeRequest body,
       Authentication authentication,
@@ -117,6 +137,19 @@ public class SessionController {
    * {@code email-taken}, 400 {@code invalid}.
    */
   @PutMapping("/email")
+  @Operation(
+      summary = "Ask for another e-mail address (local accounts)",
+      description = "A link goes to the new address; the confirmed one stays until it is used.")
+  @ApiResponse(
+      responseCode = "202",
+      description = "The address waiting for its link.",
+      content = @Content(schema = @Schema(implementation = PendingEmailResponse.class)))
+  @ApiResponse(responseCode = "400", description = "`invalid`.")
+  @ApiResponse(responseCode = "401", description = "`wrong-credentials`.")
+  @ApiResponse(
+      responseCode = "409",
+      description = "`not-available` (mail off), `no-local-account`, `email-taken`.")
+  @ApiResponse(responseCode = "429", description = "`limited`: the sign-in limits.")
   ResponseEntity<?> changeEmail(
       @RequestBody EmailChangeRequest body,
       Authentication authentication,

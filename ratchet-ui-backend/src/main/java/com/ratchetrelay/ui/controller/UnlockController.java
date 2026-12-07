@@ -13,6 +13,9 @@ import com.ratchetrelay.ui.model.unlock.Passkey;
 import com.ratchetrelay.ui.security.PasskeyCeremony;
 import com.ratchetrelay.ui.security.SessionUser;
 import com.ratchetrelay.ui.service.UnlockMethodService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import java.util.ArrayList;
@@ -39,6 +42,11 @@ import tools.jackson.databind.json.JsonMapper;
  */
 @RestController
 @RequestMapping("/api/session")
+@Tag(
+    name = "Unlock methods",
+    description =
+        "Passkeys with PRF and the passphrase that unlock the user's stored keys; unlocking and"
+            + " locking the session.")
 public class UnlockController {
 
   private final UnlockMethodService methods;
@@ -51,6 +59,8 @@ public class UnlockController {
 
   /** The user's enrolled passkeys. */
   @GetMapping("/passkeys")
+  @Operation(summary = "My passkeys")
+  @ApiResponse(responseCode = "200", description = "The enrolled passkeys.")
   List<PasskeyResponse> passkeys() {
     List<PasskeyResponse> out = new ArrayList<>();
 
@@ -66,6 +76,15 @@ public class UnlockController {
    * locked.
    */
   @PostMapping("/passkeys/options")
+  @Operation(
+      summary = "Start enrolling a passkey",
+      description =
+          "First ceremony: the WebAuthn creation options, kept in the session for one use.")
+  @ApiResponse(responseCode = "200", description = "The creation options.")
+  @ApiResponse(responseCode = "400", description = "`invalid`: the label.")
+  @ApiResponse(
+      responseCode = "423",
+      description = "`locked`: the user has an unlock method and the session is locked.")
   PasskeyOptionsResponse enrollOptions(
       @RequestBody PasskeyLabelRequest body, HttpServletRequest request) {
     PasskeyCeremony c = methods.enrollOptions(userId(), sessionId(request), body.label());
@@ -74,6 +93,12 @@ public class UnlockController {
 
   /** Enrollment: the new passkey; answers the PRF ceremony's options and the passkey's id. */
   @PostMapping("/passkeys")
+  @Operation(
+      summary = "Register the new passkey",
+      description = "Answers the passkey's id and the PRF ceremony's options (second ceremony).")
+  @ApiResponse(responseCode = "200", description = "The passkey's id and the PRF options.")
+  @ApiResponse(responseCode = "400", description = "`invalid`, `webauthn-failed`.")
+  @ApiResponse(responseCode = "409", description = "`state`: no creation ceremony waits.")
   PasskeyRegisteredResponse register(
       @RequestBody PasskeyCredentialRequest body, HttpServletRequest request) {
     PasskeyCeremony creation = take(PasskeyCeremony.Kind.CREATE, request);
@@ -87,6 +112,19 @@ public class UnlockController {
    * signs in.
    */
   @PostMapping("/passkeys/{id}/prf")
+  @Operation(
+      summary = "Finish enrolling a passkey",
+      description =
+          "Second ceremony: the PRF output wraps the data key; without one the passkey only signs"
+              + " in.")
+  @ApiResponse(responseCode = "201", description = "The enrolled passkey.")
+  @ApiResponse(responseCode = "400", description = "`invalid` (the PRF output), `webauthn-failed`.")
+  @ApiResponse(
+      responseCode = "409",
+      description = "`state`: no PRF ceremony for this passkey waits, or it is enrolled already.")
+  @ApiResponse(
+      responseCode = "423",
+      description = "`locked`: the user has an unlock method and the session is locked.")
   ResponseEntity<PasskeyResponse> finishEnrollment(
       @PathVariable long id,
       @RequestBody PasskeyCredentialRequest body,
@@ -111,6 +149,12 @@ public class UnlockController {
 
   /** Deletes a passkey. */
   @DeleteMapping("/passkeys/{id}")
+  @Operation(summary = "Delete a passkey")
+  @ApiResponse(responseCode = "204", description = "Deleted.")
+  @ApiResponse(responseCode = "404", description = "`not-found`.")
+  @ApiResponse(
+      responseCode = "409",
+      description = "`last-unlock-method`: stored keys need it, and it is the last that unlocks.")
   ResponseEntity<Void> deletePasskey(@PathVariable long id) {
     methods.deletePasskey(userId(), id);
     return ResponseEntity.noContent().build();
@@ -118,6 +162,14 @@ public class UnlockController {
 
   /** Sets or replaces the passphrase. 423 when the user has a method and the session is locked. */
   @PutMapping("/passphrase")
+  @Operation(summary = "Set or replace the passphrase")
+  @ApiResponse(responseCode = "204", description = "Set.")
+  @ApiResponse(
+      responseCode = "400",
+      description = "`invalid`: 12 to 200 characters, not the sign-in password.")
+  @ApiResponse(
+      responseCode = "423",
+      description = "`locked`: the user has an unlock method and the session is locked.")
   ResponseEntity<Void> setPassphrase(
       @RequestBody PassphraseRequest body, HttpServletRequest request) {
     methods.setPassphrase(
@@ -127,6 +179,12 @@ public class UnlockController {
 
   /** Deletes the passphrase. */
   @DeleteMapping("/passphrase")
+  @Operation(summary = "Delete the passphrase")
+  @ApiResponse(responseCode = "204", description = "Deleted.")
+  @ApiResponse(responseCode = "404", description = "`not-found`: no passphrase is set.")
+  @ApiResponse(
+      responseCode = "409",
+      description = "`last-unlock-method`: stored keys need it, and it is the last that unlocks.")
   ResponseEntity<Void> deletePassphrase() {
     methods.deletePassphrase(userId());
     return ResponseEntity.noContent().build();
@@ -134,12 +192,28 @@ public class UnlockController {
 
   /** Unlock with a passkey: request options for the user's passkeys that unlock. */
   @PostMapping("/unlock/options")
+  @Operation(
+      summary = "Start unlocking with a passkey",
+      description = "The WebAuthn request options for the user's passkeys that unlock.")
+  @ApiResponse(responseCode = "200", description = "The request options.")
+  @ApiResponse(responseCode = "409", description = "`no-unlock-method`: no passkey unlocks.")
   PasskeyOptionsResponse unlockOptions(HttpServletRequest request) {
     return keep(methods.unlockOptions(userId()), request);
   }
 
   /** Unlocks the session with a passkey (and its PRF output) or the passphrase. */
   @PostMapping("/unlock")
+  @Operation(
+      summary = "Unlock the session",
+      description = "With a passkey and its PRF output, or with the passphrase.")
+  @ApiResponse(responseCode = "200", description = "The session's unlock state.")
+  @ApiResponse(
+      responseCode = "400",
+      description = "`invalid`, `unlock-failed` (one answer for both methods), `webauthn-failed`.")
+  @ApiResponse(
+      responseCode = "409",
+      description = "`no-unlock-method` (none set, or this passkey does not unlock), `state`.")
+  @ApiResponse(responseCode = "429", description = "`limited`: too many failed unlocks.")
   UnlockResponse unlock(@RequestBody UnlockRequest body, HttpServletRequest request) {
     long user = userId();
     String session = sessionId(request);
@@ -165,6 +239,10 @@ public class UnlockController {
 
   /** Locks the session: its data key goes; the user stays signed in. */
   @PostMapping("/lock")
+  @Operation(
+      summary = "Lock the session",
+      description = "The data key goes; the user stays signed in.")
+  @ApiResponse(responseCode = "204", description = "Locked.")
   ResponseEntity<Void> lock(HttpServletRequest request) {
     methods.lock(userId(), sessionId(request));
     return ResponseEntity.noContent().build();

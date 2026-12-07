@@ -29,6 +29,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param github where GitHub is
  * @param login the login methods (presets of the authentication step)
  * @param smtp the mail server (preset of the SMTP step)
+ * @param apiDocs the OpenAPI document and Swagger UI
  */
 @ConfigurationProperties(RatchetUiConfiguration.PREFIX)
 public record RatchetUiConfiguration(
@@ -46,7 +47,8 @@ public record RatchetUiConfiguration(
     @DefaultValue Issuer issuer,
     @DefaultValue GitHub github,
     @DefaultValue Login login,
-    @DefaultValue Smtp smtp) {
+    @DefaultValue Smtp smtp,
+    @DefaultValue ApiDocs apiDocs) {
 
   /** The prefix of every property. */
   public static final String PREFIX = "ratchet.ui";
@@ -141,6 +143,15 @@ public record RatchetUiConfiguration(
    * @param clearAdminsDefault whether recovery offers to clear the UI admins (default)
    */
   public record Recovery(@DefaultValue("false") boolean enabled, String clearAdminsDefault) {}
+
+  /**
+   * {@code ratchet.ui.api-docs.*}: the OpenAPI document ({@code /v3/api-docs}) and Swagger UI
+   * ({@code /swagger-ui.html}), for development. Off by default: the document maps every route,
+   * admin and recovery ones included. {@code application.properties} hands the switch to springdoc.
+   *
+   * @param enabled whether both are served
+   */
+  public record ApiDocs(@DefaultValue("false") boolean enabled) {}
 
   /**
    * {@code ratchet.ui.issuer.*}: the UI's intermediate CAs (mode {@code issued}).

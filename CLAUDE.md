@@ -28,7 +28,8 @@ The backend talks to Ratchet servers only through the Java SDK (`com.ratchetrela
 - Code reads well to a human. Put as much on one line as makes sense. Where the formatter wraps badly (a generic or `extends` split across lines, deep continuation indents, a long chain inside a lambda), restructure the code: a named class or method, a local variable, one statement per call. Checkstyle (`ratchet-ui-build`) fails the build on:
   - a line of code indented more than 20 spaces (comments and text block contents aside);
   - a lambda body over 10 lines or an anonymous class over 20: name it (a method, often the body of a transaction, or a class);
-  - a type parameter that is not one capital letter (never `O` or `I`) or a class-style name ending in `T` (`FilterT`).
+  - a type parameter that is not one capital letter (never `O` or `I`) or a class-style name ending in `T` (`FilterT`);
+  - a `@RestController` without `@Tag`, or an endpoint method without `@Operation`.
 - SQL, JSON and other multi-line text go in text blocks (`"""`), not strings joined with `+`. Build an audit event, a body or a refusal before the call or transaction that uses it, or in a small named method (`noCluster(id)`), rather than inline.
 - No blank line between a comment (Javadoc, block or `//`) and the code it describes.
 - A control structure statement (`if`, `switch`, `for`, `while`, `do`, `try`, `synchronized`) has a blank line before and after it, unless it starts or ends its block. An `if`/`else` chain, `try`/`catch`/`finally` and `do`/`while` count as one; a comment above a structure goes with it, so the blank line goes above the comment. These two rules are checked by Checkstyle too; nothing fixes them for you.
@@ -40,4 +41,5 @@ The backend talks to Ratchet servers only through the Java SDK (`com.ratchetrela
 - Storage through JDBC (`JdbcClient`) and Flyway; no JPA. PostgreSQL only (14 or later), from `RATCHET_UI_DB_*`; tests use an embedded PostgreSQL.
 - Secrets (keys, tokens, passwords, client secrets) never reach a log, an exception message, an audit record or a REST response. Tokens are stored only as hashes.
 - REST under `/api`, JSON, errors as RFC 9457 problem details.
+- Every controller and endpoint is documented with Swagger annotations (springdoc): `@Tag` on the class; `@Operation(summary = ...)` on each endpoint; an `@ApiResponse` for the success status (no `content` when the return type is typed, `content = @Content(schema = @Schema(implementation = ...))` for `ResponseEntity<?>`) and one per error status particular to the endpoint, naming its `reason` values (no `content`: `OpenApiConfiguration` adds the problem body). An API change rewrites the committed `ratchet-ui-frontend/openapi.json` (`-Dopenapi.write=true` on `OpenApiDocumentTest`, see README).
 - Name no other messaging product anywhere in code, Javadoc, comments, POMs or commit messages.
