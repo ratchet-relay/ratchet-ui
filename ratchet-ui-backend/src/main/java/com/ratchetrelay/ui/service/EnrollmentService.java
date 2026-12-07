@@ -56,9 +56,9 @@ public interface EnrollmentService {
 
     /**
      * Enrolls as {@link #enroll(long, String, long, CertificateUpload)}, and when the enrollment
-     * activates a pending cluster, runs more work in the transaction that stores it (wizard step 10
-     * finishes setup there). When that work throws, nothing is stored and the cluster stays
-     * pending.
+     * activates a pending cluster, runs more work in the transaction that stores it (the wizard's
+     * cluster step finishes setup there). When that work throws, nothing is stored and the cluster
+     * stays pending.
      *
      * @param userId the user
      * @param sessionId the session

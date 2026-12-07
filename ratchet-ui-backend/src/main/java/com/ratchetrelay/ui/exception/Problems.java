@@ -24,6 +24,21 @@ public final class Problems {
      */
     public static void write(HttpServletResponse response, HttpStatus status, String detail)
             throws IOException {
+        write(response, status, detail, null);
+    }
+
+    /**
+     * Writes a problem detail with a {@code reason} as the response.
+     *
+     * @param response the response
+     * @param status the status
+     * @param detail the detail text; plain words, never a secret
+     * @param reason the reason, lower case with dashes, or null for none
+     * @throws IOException when the response cannot be written
+     */
+    public static void write(
+            HttpServletResponse response, HttpStatus status, String detail, String reason)
+            throws IOException {
         response.setStatus(status.value());
         response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
@@ -35,7 +50,9 @@ public final class Problems {
                                 + status.value()
                                 + ",\"detail\":\""
                                 + json(detail)
-                                + "\"}");
+                                + "\""
+                                + (reason == null ? "" : ",\"reason\":\"" + json(reason) + "\"")
+                                + "}");
     }
 
     private static String json(String text) {

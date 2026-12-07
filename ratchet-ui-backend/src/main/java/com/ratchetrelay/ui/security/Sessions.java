@@ -63,13 +63,15 @@ public final class Sessions {
      * @return the authorities; none for a disabled user
      */
     public static List<GrantedAuthority> authorities(UserState state, boolean setup) {
-        return authorities(state, false, false, setup);
+        return authorities(state, false, false, false, setup);
     }
 
     /**
      * The authorities of a signed-in user.
      *
      * @param state the user's state
+     * @param mustConfirm whether the user must confirm its e-mail address first: an active or
+     *     pending user then holds only {@link Authorities#EMAIL_CONFIRM}
      * @param mustChange whether an admin set the password and the user has not changed it: an
      *     active user then holds {@link Authorities#PASSWORD_CHANGE} instead of {@link
      *     Authorities#USER}
@@ -79,10 +81,16 @@ public final class Sessions {
      * @return the authorities; none for a disabled user
      */
     public static List<GrantedAuthority> authorities(
-            UserState state, boolean mustChange, boolean admin, boolean setup) {
+            UserState state,
+            boolean mustConfirm,
+            boolean mustChange,
+            boolean admin,
+            boolean setup) {
         List<GrantedAuthority> out = new ArrayList<>();
 
-        if (state == UserState.ACTIVE && mustChange) {
+        if (mustConfirm && (state == UserState.ACTIVE || state == UserState.PENDING)) {
+            out.add(new SimpleGrantedAuthority(Authorities.EMAIL_CONFIRM));
+        } else if (state == UserState.ACTIVE && mustChange) {
             out.add(new SimpleGrantedAuthority(Authorities.PASSWORD_CHANGE));
         } else if (state == UserState.ACTIVE) {
             out.add(new SimpleGrantedAuthority(Authorities.USER));

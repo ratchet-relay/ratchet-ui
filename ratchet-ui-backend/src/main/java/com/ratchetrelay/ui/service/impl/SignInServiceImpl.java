@@ -7,12 +7,14 @@ import com.ratchetrelay.ui.model.audit.AuditEvent;
 import com.ratchetrelay.ui.model.audit.AuditOutcome;
 import com.ratchetrelay.ui.model.auth.ExternalIdentity;
 import com.ratchetrelay.ui.model.auth.SignInMode;
+import com.ratchetrelay.ui.model.setup.Install;
 import com.ratchetrelay.ui.model.user.AllowedDomains;
 import com.ratchetrelay.ui.model.user.AppUser;
 import com.ratchetrelay.ui.model.user.LocalCredential;
 import com.ratchetrelay.ui.model.user.Registration;
 import com.ratchetrelay.ui.model.user.RegistrationMode;
 import com.ratchetrelay.ui.model.user.UserState;
+import com.ratchetrelay.ui.repository.InstallRepository;
 import com.ratchetrelay.ui.repository.UserRepository;
 import com.ratchetrelay.ui.service.AuditService;
 import com.ratchetrelay.ui.service.RegistrationSettingService;
@@ -45,6 +47,7 @@ public final class SignInServiceImpl implements SignInService {
 
     private final Database database;
     private final UserRepository users;
+    private final InstallRepository installs;
     private final RegistrationSettingService registration;
     private final PasswordEncoder encoder;
     private final AuditService audit;
@@ -57,6 +60,7 @@ public final class SignInServiceImpl implements SignInService {
     /**
      * @param database the database
      * @param users the users
+     * @param installs the install row (the first account's claim)
      * @param registration open or approval, the allowed domains
      * @param encoder the password encoder
      * @param audit the audit log
@@ -65,12 +69,14 @@ public final class SignInServiceImpl implements SignInService {
     public SignInServiceImpl(
             Database database,
             UserRepository users,
+            InstallRepository installs,
             RegistrationSettingService registration,
             PasswordEncoder encoder,
             AuditService audit,
             Clock clock) {
         this.database = database;
         this.users = users;
+        this.installs = installs;
         this.registration = registration;
         this.encoder = encoder;
         this.audit = audit;
@@ -282,10 +288,8 @@ public final class SignInServiceImpl implements SignInService {
 
     private UserState newUserState(SignInMode mode, Registration rules) {
         if (mode == SignInMode.FIRST_ACCOUNT) {
-            if (users.any()) {
-                throw new SignInRefusedException(
-                        SignInRefusedException.Reason.SETUP,
-                        "setup is not finished: the first account exists, others come after setup");
+            if (installs.find().flatMap(Install::firstUserId).isPresent()) {
+                throw firstAccountExists();
             }
 
             return UserState.ACTIVE;
@@ -297,6 +301,12 @@ public final class SignInServiceImpl implements SignInService {
     }
 
     private void registered(AppUser user, String method, SignInMode mode) {
+        // The claim holds across instances: another instance's first account may have won since
+        // the check above; this transaction then rolls back.
+        if (mode == SignInMode.FIRST_ACCOUNT && !installs.claimFirstUser(user.id())) {
+            throw firstAccountExists();
+        }
+
         audit.record(
                 AuditEvent.builder("user.register", AuditOutcome.OK)
                         .userId(user.id())
@@ -594,6 +604,12 @@ public final class SignInServiceImpl implements SignInService {
             this.user = user;
             this.emailTaken = emailTaken;
         }
+    }
+
+    private static SignInRefusedException firstAccountExists() {
+        return new SignInRefusedException(
+                SignInRefusedException.Reason.SETUP,
+                "setup is not finished: the first account exists, others come after setup");
     }
 
     private static RefusedException taken() {

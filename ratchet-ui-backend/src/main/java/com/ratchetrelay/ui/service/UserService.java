@@ -21,13 +21,6 @@ public interface UserService {
     Optional<AppUser> find(long id);
 
     /**
-     * Whether any user exists (wizard step 9 is done).
-     *
-     * @return true when one does
-     */
-    boolean any();
-
-    /**
      * The names shown of some users.
      *
      * @param ids the users
@@ -42,6 +35,16 @@ public interface UserService {
      * @return its account
      */
     UserAccount account(AppUser user);
+
+    /**
+     * Whether a user must confirm its e-mail address before anything else: it has a local account,
+     * no confirmed address, and local accounts need one ({@link
+     * RegistrationSettingService#localEmailVerificationRequired()}).
+     *
+     * @param userId the user
+     * @return true when it must
+     */
+    boolean mustConfirmEmail(long userId);
 
     /**
      * Whether a user must change its password before anything else.

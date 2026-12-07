@@ -4,9 +4,9 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import com.ratchetrelay.ui.model.setting.SettingValue;
 
 /**
- * Step 7 output: the value (null before it is set), its source ({@code built-in}, {@code property}
- * or {@code admin}) and what a reset falls back to ({@code default}, null when no property gives
- * one).
+ * The recovery step's output: the value (null before it is set), its source ({@code built-in},
+ * {@code property} or {@code admin}) and what a reset falls back to ({@code default}, null when no
+ * property gives one).
  */
 public record RecoveryResponse(
         Boolean clearAdminsByDefault,

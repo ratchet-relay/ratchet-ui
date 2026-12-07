@@ -13,6 +13,7 @@ import com.ratchetrelay.ui.model.user.AllowedDomains;
 import com.ratchetrelay.ui.service.AuditService;
 import com.ratchetrelay.ui.service.MailSettingService;
 import com.ratchetrelay.ui.service.MailSetupService;
+import com.ratchetrelay.ui.service.RegistrationSettingService;
 import com.ratchetrelay.ui.service.SetupService;
 import com.ratchetrelay.ui.support.FailureLimiter;
 import com.ratchetrelay.ui.support.LocalAccountRules;
@@ -40,6 +41,7 @@ public final class MailSetupServiceImpl implements MailSetupService {
     private final AuditService audit;
     private final Clock clock;
     private final SecureRandom random;
+    private final RegistrationSettingService registration;
     private final FailureLimiter sends;
     private final ReentrantLock lock = new ReentrantLock();
     private Pending pending;
@@ -50,8 +52,10 @@ public final class MailSetupServiceImpl implements MailSetupService {
             SetupService setup,
             AuditService audit,
             Clock clock,
-            SecureRandom random) {
+            SecureRandom random,
+            RegistrationSettingService registration) {
         this.settings = settings;
+        this.registration = registration;
         this.smtp = smtp;
         this.setup = setup;
         this.audit = audit;
@@ -164,6 +168,13 @@ public final class MailSetupServiceImpl implements MailSetupService {
 
     @Override
     public void turnOff() {
+        if (registration.current().localEmailVerification()) {
+            throw new RefusedException(
+                    RefusedException.Reason.STATE,
+                    "local accounts must confirm their e-mail address, which needs mail: turn"
+                            + " that off first");
+        }
+
         lock.lock();
 
         try {

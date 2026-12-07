@@ -27,8 +27,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param recovery recovery (default)
  * @param issuer the issuers of clusters in mode {@code issued}
  * @param github where GitHub is
- * @param login the login methods (presets of step 5)
- * @param smtp the mail server (preset of step 8)
+ * @param login the login methods (presets of the authentication step)
+ * @param smtp the mail server (preset of the SMTP step)
  */
 @ConfigurationProperties(RatchetUiConfiguration.PREFIX)
 public record RatchetUiConfiguration(
@@ -128,8 +128,10 @@ public record RatchetUiConfiguration(
      * {@code ratchet.ui.registration.*}.
      *
      * @param mode {@code open} or {@code approval} (default)
+     * @param localEmailVerification whether local accounts need a confirmed e-mail address
+     *     (default; {@code true} or {@code false})
      */
-    public record Registration(String mode) {}
+    public record Registration(String mode, String localEmailVerification) {}
 
     /**
      * {@code ratchet.ui.recovery.*}.

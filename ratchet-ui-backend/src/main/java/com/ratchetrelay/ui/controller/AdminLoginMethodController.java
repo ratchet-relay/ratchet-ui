@@ -8,12 +8,15 @@ import com.ratchetrelay.ui.model.auth.LoginMethod;
 import com.ratchetrelay.ui.model.auth.LoginMethodChange;
 import com.ratchetrelay.ui.model.auth.LoginMethodKind;
 import com.ratchetrelay.ui.model.setup.PublicUrl;
+import com.ratchetrelay.ui.security.SessionUser;
+import com.ratchetrelay.ui.service.LockoutGuardService;
 import com.ratchetrelay.ui.service.LoginMethodService;
 import com.ratchetrelay.ui.service.SetupService;
 import java.util.ArrayList;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -24,9 +27,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * The login methods after setup, for UI admins: the same bodies and rules as wizard step 5, and one
- * more: the last enabled method cannot be disabled or deleted ({@code last-method} 409), as nobody
- * could sign in.
+ * The login methods after setup, for UI admins: the same bodies and rules as the wizard's
+ * authentication step, and one more: the last enabled method cannot be disabled or deleted ({@code
+ * last-method} 409), as nobody could sign in.
  */
 @RestController
 @RequestMapping("/api/admin/providers")
@@ -34,10 +37,13 @@ public class AdminLoginMethodController {
 
     private final LoginMethodService loginMethods;
     private final SetupService setup;
+    private final LockoutGuardService guard;
 
-    AdminLoginMethodController(LoginMethodService loginMethods, SetupService setup) {
+    AdminLoginMethodController(
+            LoginMethodService loginMethods, SetupService setup, LockoutGuardService guard) {
         this.loginMethods = loginMethods;
         this.setup = setup;
+        this.guard = guard;
     }
 
     /** Every method, presets included; never a client secret. */
@@ -77,6 +83,7 @@ public class AdminLoginMethodController {
 
         if (Boolean.FALSE.equals(body.enabled())) {
             requireAnotherEnabled(slug);
+            guard.checkMethod(caller(), slug, false);
         }
 
         return view(loginMethods.update(slug, change.build()));
@@ -86,6 +93,7 @@ public class AdminLoginMethodController {
     @DeleteMapping("/{slug}")
     ResponseEntity<Void> delete(@PathVariable String slug) {
         requireAnotherEnabled(slug);
+        guard.checkMethod(caller(), slug, false);
         loginMethods.delete(slug);
         return ResponseEntity.noContent().build();
     }
@@ -117,6 +125,13 @@ public class AdminLoginMethodController {
                     RefusedException.Reason.LAST_METHOD,
                     "this is the last enabled login method: nobody could sign in; enable another first");
         }
+    }
+
+    /** The admin making the change. */
+    private static long caller() {
+        return SessionUser.of(SecurityContextHolder.getContext().getAuthentication())
+                .map(SessionUser::id)
+                .orElseThrow(() -> new IllegalStateException("an admin route without a user"));
     }
 
     private LoginMethodResponse view(LoginMethod m) {

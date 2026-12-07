@@ -47,6 +47,22 @@ public interface InstallRepository {
     void masterKey(String stepDone, String masterKeyId, String keyCheck);
 
     /**
+     * Records that the setup token opened a session; the first time only.
+     *
+     * @param at when
+     */
+    void setupStarted(Instant at);
+
+    /**
+     * Claims the first account: succeeds only while none is claimed, so one user wins across
+     * instances. Runs in the transaction that makes the user.
+     *
+     * @param userId the user
+     * @return false when another user holds the claim
+     */
+    boolean claimFirstUser(long userId);
+
+    /**
      * Marks setup finished.
      *
      * @return false when it was finished already

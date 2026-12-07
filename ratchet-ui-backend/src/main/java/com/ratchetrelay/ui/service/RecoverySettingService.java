@@ -3,9 +3,9 @@ package com.ratchetrelay.ui.service;
 import com.ratchetrelay.ui.model.setting.SettingValue;
 
 /**
- * Whether recovery offers to clear the UI admins by default (wizard step 7): the value stored by
- * the wizard or an admin, else the property {@code ratchet.ui.recovery.clear-admins-default}, else
- * none. Changes and resets are audited.
+ * Whether recovery offers to clear the UI admins by default (the wizard's recovery step): the value
+ * stored by the wizard or an admin, else the property {@code
+ * ratchet.ui.recovery.clear-admins-default}, else none. Changes and resets are audited.
  */
 public interface RecoverySettingService {
 
@@ -15,8 +15,8 @@ public interface RecoverySettingService {
     /**
      * The setting in effect.
      *
-     * @return the value (none before step 7 when no property gives one), its source and what a
-     *     reset falls back to
+     * @return the value (none before the recovery step when no property gives one), its source and
+     *     what a reset falls back to
      */
     SettingValue<Boolean> clearAdminsByDefault();
 

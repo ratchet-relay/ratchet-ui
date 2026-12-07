@@ -7,7 +7,7 @@ import java.util.Optional;
 /**
  * The mail settings as the API shows them; never the password.
  *
- * @param enabled on or off; null before wizard step 8
+ * @param enabled on or off; null before the wizard's SMTP step
  * @param host the host
  * @param port the port
  * @param security starttls, tls or none

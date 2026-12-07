@@ -6,8 +6,8 @@ import com.ratchetrelay.ui.service.UiAdminService;
 public final class Authorities {
 
     /**
-     * A setup session, opened with the setup token. Kept when that session signs in (wizard step
-     * 9).
+     * A setup session, opened with the setup token. Kept when that session signs in (the first
+     * account).
      */
     public static final String SETUP = "SETUP";
 
@@ -22,6 +22,14 @@ public final class Authorities {
      * sign-out, until it sets a new password. Held instead of {@link #USER}.
      */
     public static final String PASSWORD_CHANGE = "PASSWORD_CHANGE";
+
+    /**
+     * A local user with no confirmed e-mail address while local accounts need one: only its own
+     * session, re-sending the confirmation link ({@code PUT /api/session/email}) and sign-out,
+     * until the address is confirmed. Held instead of {@link #USER} or {@link #PENDING}, and before
+     * {@link #PASSWORD_CHANGE}.
+     */
+    public static final String EMAIL_CONFIRM = "EMAIL_CONFIRM";
 
     /**
      * An active user that {@link UiAdminService} names: {@code /api/admin/**}. Held with {@link

@@ -64,7 +64,9 @@ public class MailTest {
     void stepEightTurnsMailOnOnlyWhenTheCodeComesBack() {
         try (RunningUi ui = SignInFixture.start(temp.resolve("data"), github)) {
             SignInFixture.setupThroughRecovery(ui, idp, github, "open", List.of());
-            assertEquals("SMTP", ui.get("/api/setup").json().get("next").asString());
+            // With local accounts confirming their address, SMTP comes before the first account.
+            expect(200, ui.put("/api/setup/authentication", "{\"localEmailVerification\":true}"));
+            assertEquals("smtp", ui.get("/api/setup").json().get("next").asString());
             assertTrue(expect(200, ui.get("/api/setup/smtp")).json().get("enabled").isNull());
             assertEquals(
                     "out_of_order",
@@ -109,7 +111,7 @@ public class MailTest {
                             mail.settings("starttls", TestMail.PASSWORD, "admin@example.com")
                                     .replace("\"starttls\"", "\"tls\""));
             assertEquals(502, tlsOnPlain.status(), tlsOnPlain.body());
-            assertEquals("todo", ui.get("/api/setup").step("SMTP"));
+            assertEquals("todo", ui.get("/api/setup").step("smtp"));
 
             // The right settings: 202 and a code by mail; the step waits for the code.
             JsonNode sent =
@@ -128,7 +130,7 @@ public class MailTest {
             assertEquals("Ratchet UI mail check", TestMail.subject(check));
             assertTrue(TestMail.text(check).contains(ui.baseUrl()), TestMail.text(check));
             String code = TestMail.code(check);
-            assertEquals("todo", ui.get("/api/setup").step("SMTP"));
+            assertEquals("todo", ui.get("/api/setup").step("smtp"));
 
             RunningUi.Browser other = ui.freshClient();
             other.openSetupSession();
@@ -145,8 +147,8 @@ public class MailTest {
             assertEquals("starttls", on.get("security").asString());
             assertTrue(on.get("passwordSet").asBoolean());
             assertFalse(on.toString().contains(TestMail.PASSWORD));
-            assertEquals("done", ui.get("/api/setup").step("SMTP"));
-            assertEquals("FIRST_ACCOUNT", ui.get("/api/setup").json().get("next").asString());
+            assertEquals("done", ui.get("/api/setup").step("smtp"));
+            assertEquals("first-account", ui.get("/api/setup").json().get("next").asString());
             assertEquals(
                     "state",
                     reason(ui.post("/api/setup/smtp/confirm", code(code))),
@@ -206,8 +208,9 @@ public class MailTest {
     void adminChangesWaitForTheirCodeWhileTheOldSettingsStay() {
         try (RunningUi ui = SignInFixture.start(temp.resolve("data"), github)) {
             SignInFixture.setupThroughRecovery(ui, idp, github, "open", List.of());
-            mailOn(ui, "/api/setup/smtp", "starttls", 1);
+            mailBeforeTheFirstAccount(ui);
             expect(201, ui.post("/api/setup/first-account", account("root", "root@example.com")));
+            verificationOff(ui);
             mail.waitFor(2);
             SignInFixture.finishSetup(ui);
             SignInFixture.makeAdmin(ui);
@@ -261,8 +264,9 @@ public class MailTest {
 
         try (RunningUi ui = RunningUi.start(temp.resolve("data"), properties)) {
             SignInFixture.setupThroughRecovery(ui, idp, github, "open", List.of());
-            mailOn(ui, "/api/setup/smtp", "starttls", 1);
+            mailBeforeTheFirstAccount(ui);
             expect(201, ui.post("/api/setup/first-account", account("root", "root@example.com")));
+            verificationOff(ui);
             confirmLink(ui, 2, "root@example.com");
             SignInFixture.finishSetup(ui);
             long root = SignInFixture.makeAdmin(ui);
@@ -450,8 +454,9 @@ public class MailTest {
     void anAddressChangeWaitsForItsLinkAndLocalAccountsNeverLink() {
         try (RunningUi ui = SignInFixture.start(temp.resolve("data"), github)) {
             SignInFixture.setupThroughRecovery(ui, idp, github, "open", List.of());
-            mailOn(ui, "/api/setup/smtp", "starttls", 1);
+            mailBeforeTheFirstAccount(ui);
             expect(201, ui.post("/api/setup/first-account", account("root", "root@example.com")));
+            verificationOff(ui);
             confirmLink(ui, 2, "root@example.com");
             SignInFixture.finishSetup(ui);
 
@@ -515,7 +520,7 @@ public class MailTest {
         try (RunningUi ui = SignInFixture.start(temp.resolve("data"), github)) {
             SignInFixture.setupThroughMail(ui, idp, github, "open", List.of());
             assertFalse(expect(200, ui.get("/api/setup/smtp")).json().get("enabled").asBoolean());
-            assertEquals("done", ui.get("/api/setup").step("SMTP"));
+            assertEquals("done", ui.get("/api/setup").step("smtp"));
             assertEquals(
                     "invalid",
                     reason(
@@ -554,8 +559,9 @@ public class MailTest {
         presets.put("ratchet.ui.smtp.from", TestMail.USER);
 
         try (RunningUi ui = RunningUi.start(temp.resolve("data"), presets)) {
-            assertEquals("preset", ui.get("/api/setup").step("SMTP"));
+            assertEquals("preset", ui.get("/api/setup").step("smtp"));
             SignInFixture.setupThroughRecovery(ui, idp, github, "open", List.of());
+            expect(201, ui.post("/api/setup/first-account", account("root", "root@example.com")));
             JsonNode view = expect(200, ui.get("/api/setup/smtp")).json();
             assertTrue(view.get("preset").asBoolean());
             assertTrue(view.get("enabled").asBoolean());
@@ -567,7 +573,6 @@ public class MailTest {
                             ui.put(
                                     "/api/setup/smtp",
                                     mail.settings("starttls", "x", "a@example.com"))));
-            expect(201, ui.post("/api/setup/first-account", account("root", "root@example.com")));
             confirmLink(ui, 1, "root@example.com");
             assertTrue(
                     ui.bean(SettingRepository.class).get("smtp.password").isEmpty(),
@@ -576,8 +581,22 @@ public class MailTest {
 
         try (RunningUi ui =
                 RunningUi.start(temp.resolve("off"), Map.of("ratchet.ui.smtp.enabled", "false"))) {
-            assertEquals("preset", ui.get("/api/setup").step("SMTP"));
+            assertEquals("preset", ui.get("/api/setup").step("smtp"));
         }
+    }
+
+    /**
+     * The wizard's SMTP step before the first account: the order when local accounts must confirm
+     * their address (R5a), then mail on (code mail number 1).
+     */
+    private void mailBeforeTheFirstAccount(RunningUi ui) {
+        expect(200, ui.put("/api/setup/authentication", "{\"localEmailVerification\":true}"));
+        mailOn(ui, "/api/setup/smtp", "starttls", 1);
+    }
+
+    /** Local accounts no longer need a confirmed address, as these tests ran before R5a. */
+    private void verificationOff(RunningUi ui) {
+        expect(200, ui.put("/api/setup/authentication", "{\"localEmailVerification\":false}"));
     }
 
     /** Turns mail on through the API: settings, code mail number {@code count}, code back. */

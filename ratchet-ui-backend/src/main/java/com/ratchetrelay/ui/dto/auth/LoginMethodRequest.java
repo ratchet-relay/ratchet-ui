@@ -3,10 +3,10 @@ package com.ratchetrelay.ui.dto.auth;
 import com.ratchetrelay.ui.model.auth.LoginMethodChange;
 
 /**
- * A login method to add or change (wizard step 5, {@code /api/admin/providers}). {@code kind}:
- * oidc, github or local (fixed after create). {@code slug}: default from the name (oidc), {@code
- * github}, {@code local}; fixed after create. A change leaves out what stays; a client secret left
- * out stays.
+ * A login method to add or change (the wizard's authentication step, {@code /api/admin/providers}).
+ * {@code kind}: oidc, github or local (fixed after create). {@code slug}: default from the name
+ * (oidc), {@code github}, {@code local}; fixed after create. A change leaves out what stays; a
+ * client secret left out stays.
  */
 public record LoginMethodRequest(
         String kind,

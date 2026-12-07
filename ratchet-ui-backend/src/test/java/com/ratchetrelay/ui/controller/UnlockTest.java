@@ -58,7 +58,8 @@ public class UnlockTest {
             JsonNode unlock = expect(200, b.get("/api/session")).json().get("unlock");
             assertFalse(unlock.get("unlocked").asBoolean());
             assertEquals(0, unlock.get("passkeys").asInt());
-            assertEquals("todo", ui.get("/api/setup").step("FIRST_ACCOUNT"));
+            assertEquals("done", ui.get("/api/setup").step("first-account"));
+            assertEquals("todo", ui.get("/api/setup").step("unlock"));
             assertEquals(
                     "method-off",
                     ui.post("/api/auth/passkey/options", "").json().get("reason").asString(),
@@ -72,14 +73,9 @@ public class UnlockTest {
             unlock = b.get("/api/session").json().get("unlock");
             assertTrue(unlock.get("unlocked").asBoolean());
             assertEquals(1, unlock.get("passkeys").asInt());
-            assertEquals("done", ui.get("/api/setup").step("FIRST_ACCOUNT"));
-            assertEquals(
-                    "already_done",
-                    ui.put("/api/setup/smtp", "{\"enabled\":false}")
-                            .json()
-                            .get("reason")
-                            .asString(),
-                    "the earlier steps are closed once a user exists");
+            assertEquals("done", ui.get("/api/setup").step("unlock"));
+            // The first account may go back to the earlier steps until setup finishes.
+            expect(200, ui.put("/api/setup/smtp", "{\"enabled\":false}"));
 
             // Locked: no new method without unlocking first.
             expect(204, b.post("/api/session/lock", ""));

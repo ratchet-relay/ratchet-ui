@@ -148,7 +148,8 @@ public class AuthController {
     }
 
     /**
-     * Local registration, once setup is finished (the first account is wizard step 9). Signs in.
+     * Local registration, once setup is finished (the first account is made in the wizard). Signs
+     * in.
      */
     @PostMapping("/register")
     ResponseEntity<SessionResponse> register(
@@ -159,7 +160,7 @@ public class AuthController {
         if (gate.mode(current, LoginMethod.LOCAL_SLUG) != SignInMode.NORMAL) {
             throw new SignInRefusedException(
                     SignInRefusedException.Reason.SETUP,
-                    "setup is not finished: make the first account in the setup wizard (step 9)");
+                    "setup is not finished: make the first account in the setup wizard");
         }
 
         requireLocal();

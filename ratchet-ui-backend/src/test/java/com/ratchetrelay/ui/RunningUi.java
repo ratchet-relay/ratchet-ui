@@ -586,15 +586,15 @@ public final class RunningUi implements AutoCloseable {
             return JSON.readTree(body);
         }
 
-        /** The state of a wizard step in a {@code GET /api/setup} body. */
-        public String step(String name) {
+        /** The state of a wizard step, by id, in a {@code GET /api/setup} body. */
+        public String step(String id) {
             for (JsonNode s : json().get("steps")) {
-                if (s.get("step").asString().equals(name)) {
+                if (s.get("id").asString().equals(id)) {
                     return s.get("state").asString();
                 }
             }
 
-            throw new IllegalArgumentException("no step " + name + " in " + body);
+            throw new IllegalArgumentException("no step " + id + " in " + body);
         }
     }
 }

@@ -6,7 +6,6 @@ import static com.ratchetrelay.ui.controller.IssuerApiTest.chain;
 import static com.ratchetrelay.ui.controller.IssuerApiTest.count;
 import static com.ratchetrelay.ui.controller.IssuerApiTest.find;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -100,19 +99,16 @@ public class FirstClusterIssuedTest {
             // A second first cluster, in either mode, waits for this one to go.
             reason(409, "state", ui.post(STEP, issuedBody("other", null)));
             reason(409, "state", ui.post(STEP, uploadedBody()));
-            assertEquals("todo", ui.get("/api/setup").step("FIRST_CLUSTER"));
+            assertEquals("todo", ui.get("/api/setup").step("cluster"));
         }
 
-        // A restart: a new token; the step is still at the chain. The CSR is shown to root only.
+        // A restart: a new token; the step is still at the chain. Only root's session reads it.
         X509Certificate intermediate;
 
         try (RunningUi ui = start(data)) {
             RunningUi.Browser tokenOnly = ui.freshClient();
             tokenOnly.openSetupSession();
-            JsonNode before = expect(200, tokenOnly.get(STEP)).json();
-            assertEquals("issuer", before.get("state").asString());
-            assertFalse(before.has("cluster"));
-            assertFalse(before.has("issuer"));
+            reason(403, "first-account", tokenOnly.get(STEP));
 
             signIn(ui.browser());
             JsonNode step = expect(200, ui.get(STEP)).json();
@@ -162,8 +158,9 @@ public class FirstClusterIssuedTest {
             fake.groups(List.of());
             RunningUi.Browser b = ui.browser();
             b.openSetupSession();
-            assertEquals("enroll", state(b));
+            reason(403, "first-account", b.get(STEP));
             expect(200, b.post("/api/auth/login", LOGIN));
+            assertEquals("enroll", state(b));
 
             // The session starts locked: unlock first.
             assertEquals(423, b.post(STEP + "/challenge", "").status());
@@ -304,10 +301,10 @@ public class FirstClusterIssuedTest {
             // A setup session not signed in as the first account acts on nothing.
             RunningUi.Browser tokenOnly = ui.freshClient();
             tokenOnly.openSetupSession();
-            assertEquals("issuer", state(tokenOnly));
-            reason(409, "state", tokenOnly.put(STEP + "/issuer", chain("x")));
-            reason(409, "state", tokenOnly.post(STEP + "/challenge", ""));
-            reason(409, "state", tokenOnly.delete(STEP));
+            reason(403, "first-account", tokenOnly.get(STEP));
+            reason(403, "first-account", tokenOnly.put(STEP + "/issuer", chain("x")));
+            reason(403, "first-account", tokenOnly.post(STEP + "/challenge", ""));
+            reason(403, "first-account", tokenOnly.delete(STEP));
 
             // A bad chain: refused, still at the chain.
             reason(400, "issuer-invalid", ui.put(STEP + "/issuer", chain("not a chain")));

@@ -9,6 +9,7 @@ import java.util.List;
  */
 public record AdminSettingsRequest(
         String registrationMode,
+        Boolean localEmailVerification,
         Boolean recoveryClearAdminsDefault,
         Integer auditRetentionDays,
         Long clusterIdleCloseSeconds,

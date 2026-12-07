@@ -133,7 +133,7 @@ public interface UnlockMethodRepository {
     boolean hasUnlockMethod(long userId);
 
     /**
-     * Whether any user has a method that unlocks (wizard step 9).
+     * Whether any user has a method that unlocks.
      *
      * @return true when one has
      */

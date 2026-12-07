@@ -66,6 +66,7 @@ public class ApiExceptionHandler {
                             STATE,
                             SELF,
                             LAST_METHOD,
+                            LOCKS_YOU_OUT,
                             NO_LOCAL_ACCOUNT,
                             EMAIL_TAKEN,
                             NOT_AVAILABLE,

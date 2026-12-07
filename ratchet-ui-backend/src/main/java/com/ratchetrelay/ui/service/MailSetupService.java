@@ -6,10 +6,10 @@ import java.time.Instant;
 import java.util.Optional;
 
 /**
- * Turning mail on or off (wizard step 8, then {@code /api/admin/smtp}). New settings count only
- * once they delivered a mail: {@link #start} sends a code with them, {@link #confirm} takes the
- * code back and saves them. Until then the settings in use stay. One check waits at a time (a new
- * one replaces it); it lives in memory only, for 30 minutes, and five wrong codes end it.
+ * Turning mail on or off (the wizard's SMTP step, then {@code /api/admin/smtp}). New settings count
+ * only once they delivered a mail: {@link #start} sends a code with them, {@link #confirm} takes
+ * the code back and saves them. Until then the settings in use stay. One check waits at a time (a
+ * new one replaces it); it lives in memory only, for 30 minutes, and five wrong codes end it.
  */
 public interface MailSetupService {
 
@@ -37,9 +37,11 @@ public interface MailSetupService {
     void confirm(String code, String owner);
 
     /**
-     * Turns mail off (the stored settings stay); ends a waiting check.
+     * Turns mail off (the stored settings stay); ends a waiting check. Refused while local accounts
+     * must confirm their address (the setting is on).
      *
-     * @throws com.ratchetrelay.ui.exception.RefusedException PRESET
+     * @throws com.ratchetrelay.ui.exception.RefusedException PRESET, or STATE (the verification
+     *     setting is on)
      */
     void turnOff();
 

@@ -26,9 +26,10 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * Keeps a signed-in session in step with its user, at each request: a user disabled or gone, or a
  * session version raised since the sign-in (a password reset or change), ends the session (the
  * request goes on signed out); otherwise the session gets the authorities of the user as it is now:
- * its state, whether it must change its password (an admin set it), and whether {@link
- * UiAdminService} names it; a setup session keeps its setup authority only while setup is not
- * finished. Part of the security filter chain, not a bean.
+ * its state, whether it must confirm its e-mail address (local accounts need one), whether it must
+ * change its password (an admin set it), and whether {@link UiAdminService} names it; a setup
+ * session keeps its setup authority only while setup is not finished. Part of the security filter
+ * chain, not a bean.
  */
 public final class SessionUserFilter extends OncePerRequestFilter {
 
@@ -71,10 +72,12 @@ public final class SessionUserFilter extends OncePerRequestFilter {
                 boolean inSetup = Sessions.hasSetup(current) && !setup.isDone();
                 long id = user.get().id();
                 boolean active = user.get().state() == UserState.ACTIVE;
-                boolean mustChange = active && users.mustChangePassword(id);
-                boolean admin = active && !mustChange && admins.isAdmin(id);
+                boolean mustConfirm = users.mustConfirmEmail(id);
+                boolean mustChange = active && !mustConfirm && users.mustChangePassword(id);
+                boolean admin = active && !mustConfirm && !mustChange && admins.isAdmin(id);
                 List<GrantedAuthority> expected =
-                        Sessions.authorities(user.get().state(), mustChange, admin, inSetup);
+                        Sessions.authorities(
+                                user.get().state(), mustConfirm, mustChange, admin, inSetup);
 
                 if (!names(expected).equals(names(current.getAuthorities()))) {
                     Sessions.save(

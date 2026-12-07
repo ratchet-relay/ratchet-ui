@@ -127,8 +127,9 @@ public class FirstClusterIssuedIT {
         try (RunningUi ui = RunningUi.start(data)) {
             RunningUi.Browser b = ui.browser();
             b.openSetupSession();
-            assertEquals("issuer", expect(200, b.get(STEP)).json().get("state").asString());
+            assertEquals(403, b.get(STEP).status(), "only the first account's session reads it");
             expect(200, b.post("/api/auth/login", LOGIN));
+            assertEquals("issuer", expect(200, b.get(STEP)).json().get("state").asString());
             expect(200, b.post("/api/session/unlock", UNLOCK));
             JsonNode taken = expect(200, b.put(STEP + "/issuer", chain(pem))).json();
             assertEquals("enroll", taken.get("state").asString());

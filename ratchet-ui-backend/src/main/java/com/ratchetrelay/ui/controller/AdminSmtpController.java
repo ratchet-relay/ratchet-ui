@@ -15,8 +15,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Mail settings after setup ({@code *} admins), with step 8's bodies: new settings wait for their
- * check code while the settings in use stay.
+ * Mail settings after setup ({@code *} admins), with the SMTP step's bodies: new settings wait for
+ * their check code while the settings in use stay.
  */
 @RestController
 @RequestMapping("/api/admin/smtp")

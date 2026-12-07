@@ -3,12 +3,19 @@ package com.ratchetrelay.ui;
 import static com.ratchetrelay.ui.RunningUi.expect;
 
 import com.ratchetrelay.ui.config.Database;
+import com.ratchetrelay.ui.model.user.RegistrationMode;
+import com.ratchetrelay.ui.service.MailSetupService;
+import com.ratchetrelay.ui.service.RecoverySettingService;
+import com.ratchetrelay.ui.service.RegistrationSettingService;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** The UI with a fake OIDC provider and a fake GitHub, set up through step 8, for sign-in tests. */
+/**
+ * The UI with a fake OIDC provider and a fake GitHub, set up up to the first account, for sign-in
+ * tests.
+ */
 public final class SignInFixture {
 
     public static final String SECRET = "oidc-client-secret-0123456789";
@@ -29,9 +36,12 @@ public final class SignInFixture {
     }
 
     /**
-     * Steps 2 to 8 from the default browser's setup session: public URL = the UI's own address, the
-     * master key's copy confirmed; methods {@code corp} (OIDC), {@code github} and {@code local};
-     * registration; recovery; mail off.
+     * The wizard up to the first account from the default browser's setup session: public URL = the
+     * UI's own address, the master key's copy confirmed; the authentication step through its routes
+     * (methods {@code corp} (OIDC), {@code github} and {@code local}, the allowed domains); then
+     * the registration mode, no recovery clearing and mail off, stored through their services (in
+     * the wizard they come after the first account since R5a), so a test signs in the first account
+     * next and finds the rest decided.
      *
      * @param ui the UI
      * @param idp the fake OIDC provider
@@ -46,11 +56,11 @@ public final class SignInFixture {
             String mode,
             List<String> domains) {
         setupThroughRecovery(ui, idp, github, mode, domains);
-        expect(200, ui.put("/api/setup/smtp", "{\"enabled\":false}"));
+        ui.bean(MailSetupService.class).turnOff();
     }
 
     /**
-     * Steps 2 to 7, as {@link #setupThroughMail} without step 8.
+     * As {@link #setupThroughMail}, with mail not decided.
      *
      * @param ui the UI
      * @param idp the fake OIDC provider
@@ -64,6 +74,22 @@ public final class SignInFixture {
             FakeGitHub github,
             String mode,
             List<String> domains) {
+        setupThroughAuthentication(ui, idp, github, domains);
+        ui.bean(RegistrationSettingService.class).set(RegistrationMode.fromId(mode), null);
+        ui.bean(RecoverySettingService.class).setClearAdminsByDefault(false);
+    }
+
+    /**
+     * The wizard through the authentication step: the public URL, the master key, methods {@code
+     * corp} (OIDC), {@code github} and {@code local}, and the allowed domains.
+     *
+     * @param ui the UI
+     * @param idp the fake OIDC provider
+     * @param github the fake GitHub
+     * @param domains the allowed domains
+     */
+    public static void setupThroughAuthentication(
+            RunningUi ui, FakeOidcProvider idp, FakeGitHub github, List<String> domains) {
         idp.client("ratchet-ui", SECRET);
         github.client("gh-ui", GITHUB_SECRET);
         ui.setupThroughMasterKey(ui.baseUrl());
@@ -92,16 +118,11 @@ public final class SignInFixture {
             list.append(list.isEmpty() ? "" : ",").append('"').append(d).append('"');
         }
 
-        expect(
-                200,
-                ui.put(
-                        "/api/setup/registration",
-                        "{\"mode\":\"" + mode + "\",\"allowedDomains\":[" + list + "]}"));
-        expect(200, ui.put("/api/setup/recovery", "{\"clearAdminsByDefault\":false}"));
+        expect(200, ui.put("/api/setup/authentication", "{\"allowedDomains\":[" + list + "]}"));
     }
 
     /**
-     * Marks setup finished in the database. Step 10 needs a server ({@code
+     * Marks setup finished in the database. The cluster step needs a server ({@code
      * ClusterFixture.setUpThroughFirstCluster}); tests without one finish setup by hand.
      *
      * @param ui the UI

@@ -11,12 +11,15 @@ import com.ratchetrelay.ui.model.setup.TokenCheck;
 import java.util.Optional;
 
 /**
- * The installation wizard. Steps run in order; a step set by a property or environment variable
- * (the public URL, login methods or mail set that way) is a preset, applied by itself and never
- * changed here. Steps 6 and 7 are different: a property gives their default, so they are done and
- * the wizard may still change them. The database and the master key come from the environment and
- * are there from the start: steps 3 and 4 show them, and step 4 binds the key once the installer
- * confirmed a copy is kept. State lives in the {@code install} table.
+ * The installation wizard. Steps run in this install's order ({@link SetupStatus}): with e-mail
+ * verification required for local accounts, SMTP comes before the first account, else after
+ * recovery. A step set by a property or environment variable (the public URL, login methods or mail
+ * set that way) is a preset, applied by itself and never changed here. Registration and recovery
+ * are different: a property gives their default, so they are done and the wizard may still change
+ * them. The database and the master key come from the environment and are there from the start:
+ * their steps show them, and the master key step binds the key once the installer confirmed a copy
+ * is kept. The first account is claimed once ({@code install.first_user_id}); from then on only its
+ * session reaches the wizard. State lives in the {@code install} table.
  */
 public interface SetupService {
 
@@ -32,9 +35,18 @@ public interface SetupService {
     /**
      * Where setup stands.
      *
+     * @param setupSession whether the caller's session holds the setup authority (the token step is
+     *     then done; it is also done for everyone once the token opened a session anywhere)
      * @return the status
      */
-    SetupStatus status();
+    SetupStatus status(boolean setupSession);
+
+    /**
+     * The first account, once claimed.
+     *
+     * @return its user id, empty before
+     */
+    Optional<Long> firstUserId();
 
     /**
      * Whether setup finished (the app then serves everything).
@@ -93,22 +105,21 @@ public interface SetupService {
     void confirmMasterKey(boolean keyStored);
 
     /**
-     * Checks that the wizard may do step 5 to 10 now: setup not finished, the steps before done.
-     * Steps 5 to 8 can be gone back to until step 9 made the first account; step 9 stays open (the
-     * first user signs in again) until setup finishes; step 10 needs step 9 done (an account with a
-     * way to unlock).
+     * Checks that the wizard may do a step now: setup not finished, and every step before it in
+     * this install's order done (the token step aside: the session decides it). A step stays open
+     * after it is done, so the first account can go back to it until setup finishes.
      *
-     * @param step {@link SetupStep#LOGIN_METHODS}, {@link SetupStep#REGISTRATION}, {@link
-     *     SetupStep#RECOVERY}, {@link SetupStep#SMTP}, {@link SetupStep#FIRST_ACCOUNT} or {@link
-     *     SetupStep#FIRST_CLUSTER}
+     * @param step {@link SetupStep#AUTHENTICATION}, {@link SetupStep#SMTP}, {@link
+     *     SetupStep#FIRST_ACCOUNT}, {@link SetupStep#REGISTRATION}, {@link SetupStep#RECOVERY} or
+     *     {@link SetupStep#CLUSTER}
      * @throws SetupException OUT_OF_ORDER or ALREADY_DONE
      */
     void requireStepOpen(SetupStep step);
 
     /**
-     * Step 10's end: marks setup finished, in the caller's transaction (the one that saves the
-     * first cluster), and audits it. From the commit on the setup token is void and the app leaves
-     * setup mode.
+     * The cluster step's end: marks setup finished, in the caller's transaction (the one that saves
+     * the first cluster), and audits it. From the commit on the setup token is void and the app
+     * leaves setup mode.
      *
      * @param userId the first user, proven admin on {@code *}
      * @param clusterId the first cluster
@@ -117,9 +128,10 @@ public interface SetupService {
     void finishSetup(long userId, long clusterId);
 
     /**
-     * Step 10 in mode {@code issued}: the pending cluster the first account added, waiting for its
-     * signed chain or for the first account's enrollment. Read from the database, so a restart
-     * finds it. No one else can add a cluster before setup finishes, so there is at most one.
+     * The cluster step in mode {@code issued}: the pending cluster the first account added, waiting
+     * for its signed chain or for the first account's enrollment. Read from the database, so a
+     * restart finds it. No one else can add a cluster before setup finishes, so there is at most
+     * one.
      *
      * @return it; empty when none waits, or once setup finished
      */

@@ -1,4 +1,4 @@
 package com.ratchetrelay.ui.dto.setup;
 
-/** Step 7 input. */
+/** The recovery step's input. */
 public record RecoveryRequest(Boolean clearAdminsByDefault) {}

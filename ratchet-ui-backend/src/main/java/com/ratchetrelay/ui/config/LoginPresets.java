@@ -10,8 +10,9 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * The login methods set by properties or environment variables (wizard step 5 as a preset), checked
- * at start: a bad one stops the start. Kept in memory only; their secrets never reach the database.
+ * The login methods set by properties or environment variables (the wizard's authentication step as
+ * a preset), checked at start: a bad one stops the start. Kept in memory only; their secrets never
+ * reach the database.
  *
  * <ul>
  *   <li>{@code

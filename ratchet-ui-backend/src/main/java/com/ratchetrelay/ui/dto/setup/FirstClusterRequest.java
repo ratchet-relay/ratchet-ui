@@ -6,8 +6,8 @@ import com.ratchetrelay.ui.dto.cluster.ClusterRequest;
 import java.util.List;
 
 /**
- * Wizard step 10: the first cluster, as {@link ClusterRequest}, and for mode {@code issued} the
- * session certificate lifetime.
+ * The wizard's cluster step: the first cluster, as {@link ClusterRequest}, and for mode {@code
+ * issued} the session certificate lifetime.
  *
  * @param name the name
  * @param mode {@code uploaded} (default) or {@code issued}
