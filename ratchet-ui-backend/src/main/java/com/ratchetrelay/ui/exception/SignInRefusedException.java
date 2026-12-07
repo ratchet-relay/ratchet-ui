@@ -1,7 +1,6 @@
 package com.ratchetrelay.ui.exception;
 
 import java.io.Serial;
-import java.util.Locale;
 import java.util.Optional;
 
 /** A sign-in or registration refused. The message is for the user; never a secret. */
@@ -29,10 +28,10 @@ public final class SignInRefusedException extends RuntimeException {
     RECOVERY;
 
     /**
-     * @return the form in problem details and redirects, lower case with {@code -}
+     * @return the form in problem details and redirects, lower camel case
      */
     public String id() {
-      return name().toLowerCase(Locale.ROOT).replace('_', '-');
+      return Problems.reason(this);
     }
   }
 

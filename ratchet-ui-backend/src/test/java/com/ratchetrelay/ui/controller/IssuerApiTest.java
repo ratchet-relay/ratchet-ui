@@ -118,7 +118,7 @@ public class IssuerApiTest {
       assertEquals(404, bob.get("/api/clusters/" + id + "/issuer").status());
       assertEquals(1, expect(200, carol.get("/api/clusters")).json().size());
       ClusterReadApiTest.reason(
-          409, "cluster-pending", carol.get("/api/clusters/" + id + "/issuer"));
+          409, "clusterPending", carol.get("/api/clusters/" + id + "/issuer"));
       expect(200, ui.get("/api/clusters/" + id + "/issuer"));
 
       // Without a trust domain: refused, so every intermediate asked for is constrained.
@@ -184,20 +184,20 @@ public class IssuerApiTest {
 
       ClusterReadApiTest.reason(
           400,
-          "issuer-invalid",
+          "issuerInvalid",
           ui.put(path, chain(TestIssuerChains.pem(TestIssuerChains.intermediate(ca, key).make()))));
       PublicKey otherKey = TestIssuerChains.keyPair().getPublic();
       String mismatched = chain(TestIssuerChains.intermediate(ca, otherKey).chain());
-      ClusterReadApiTest.reason(400, "issuer-key-mismatch", ui.put(path, mismatched));
+      ClusterReadApiTest.reason(400, "issuerKeyMismatch", ui.put(path, mismatched));
       ClusterReadApiTest.reason(
           400,
-          "issuer-invalid",
+          "issuerInvalid",
           ui.put(path, chain(TestIssuerChains.intermediate(ca, key).pathLength(1).chain())));
       ClusterReadApiTest.reason(400, "invalid", ui.put(path, "{}"));
       List<AuditEvent> failed = find(ui, "issuer.upload");
       assertEquals(3, failed.size());
       assertEquals(AuditOutcome.FAILED, failed.get(0).outcome());
-      assertEquals("issuer-invalid", failed.get(0).details().get("reason"));
+      assertEquals("issuerInvalid", failed.get(0).details().get("reason"));
 
       String firstChain = TestIssuerChains.intermediate(ca, key).domain("example.org").chain();
       JsonNode taken = expect(200, ui.put(path, chain(firstChain))).json();
@@ -225,7 +225,7 @@ public class IssuerApiTest {
       assertFalse(rekeyed.get("waiting").isNull());
       ClusterReadApiTest.reason(409, "exists", ui.post(path + "/rekey", ""));
       assertEquals("true", find(ui, "issuer.key-made").get(0).details().get("rekey"));
-      ClusterReadApiTest.reason(400, "issuer-key-mismatch", ui.put(path, chain(firstChain)));
+      ClusterReadApiTest.reason(400, "issuerKeyMismatch", ui.put(path, chain(firstChain)));
 
       PublicKey second = waitingKey(ui, id);
       JsonNode swapped =
@@ -244,7 +244,7 @@ public class IssuerApiTest {
           "the old intermediate and its key are gone");
 
       // Discard.
-      ClusterReadApiTest.reason(404, "not-found", ui.delete(path + "/waiting"));
+      ClusterReadApiTest.reason(404, "notFound", ui.delete(path + "/waiting"));
       expect(201, ui.post(path + "/rekey", ""));
       expect(204, ui.delete(path + "/waiting"));
       assertTrue(expect(200, ui.get(path)).json().get("waiting").isNull());
@@ -279,9 +279,9 @@ public class IssuerApiTest {
       String change =
           issuedBody("prod-eu", List.of("127.0.0.1:2"), SERVER_CA_PEM, "eu.example.org");
 
-      ClusterReadApiTest.reason(409, "cluster-pending", carol.put(path, change));
-      ClusterReadApiTest.reason(409, "cluster-pending", carol.post(path + "/issuer/rekey", ""));
-      ClusterReadApiTest.reason(409, "cluster-pending", carol.delete(path));
+      ClusterReadApiTest.reason(409, "clusterPending", carol.put(path, change));
+      ClusterReadApiTest.reason(409, "clusterPending", carol.post(path + "/issuer/rekey", ""));
+      ClusterReadApiTest.reason(409, "clusterPending", carol.delete(path));
 
       JsonNode changed = expect(200, ui.put(path, change)).json();
       assertEquals("prod-eu", changed.get("name").asString());
@@ -338,7 +338,7 @@ public class IssuerApiTest {
 
       String body = issuedBody("prod", NODES, SERVER_CA_PEM, "example.org");
       ClusterReadApiTest.reason(
-          400, "key-store-unavailable", ui.post("/api/clusters", withKeyStore(body, "pkcs11")));
+          400, "keyStoreUnavailable", ui.post("/api/clusters", withKeyStore(body, "pkcs11")));
       ClusterReadApiTest.reason(
           400, "invalid", ui.post("/api/clusters", withKeyStore(body, "vault")));
       String uploaded = withKeyStore(body.replace("\"issued\"", "\"uploaded\""), "database");
@@ -358,7 +358,7 @@ public class IssuerApiTest {
       String path = "/api/clusters/" + id + "/issuer";
       expect(204, ui.delete(path + "/waiting"));
       ClusterReadApiTest.reason(
-          400, "key-store-unavailable", ui.post(path + "/rekey", "{\"keyStore\":\"pkcs11\"}"));
+          400, "keyStoreUnavailable", ui.post(path + "/rekey", "{\"keyStore\":\"pkcs11\"}"));
       ClusterReadApiTest.reason(400, "invalid", ui.post(path + "/rekey", "{\"keyStore\":\"x\"}"));
       JsonNode rekeyed = expect(201, ui.post(path + "/rekey", "")).json();
       assertEquals("database", rekeyed.get("waiting").get("keyStore").asString(), "the default");

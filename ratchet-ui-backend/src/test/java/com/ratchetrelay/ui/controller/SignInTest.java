@@ -56,7 +56,7 @@ public class SignInTest {
       assertEquals("/?signin=failed", stranger.signIn("corp"), "no such method yet");
 
       SignInFixture.setupThroughMail(ui, idp, github, "approval", List.of());
-      assertEquals("first-account", ui.get("/api/setup").json().get("next").asString());
+      assertEquals("firstAccount", ui.get("/api/setup").json().get("next").asString());
       assertEquals(
           "/?signin=refused&reason=setup", stranger.signIn("corp"), "still no setup session");
       assertEquals(401, ui.get("/api/session").status(), "a setup session alone is no user");
@@ -83,7 +83,7 @@ public class SignInTest {
       assertEquals("corp", session.get("methods").get(0).get("slug").asString());
       assertEquals("oidc", session.get("methods").get(0).get("kind").asString());
 
-      assertEquals("done", ui.get("/api/setup").step("first-account"));
+      assertEquals("done", ui.get("/api/setup").step("firstAccount"));
       assertEquals("todo", ui.get("/api/setup").step("unlock"));
       expect(
           204,
@@ -218,14 +218,14 @@ public class SignInTest {
       assertEquals(
           "/?signin=refused&reason=domain", ui.freshClient().signIn("corp"), "exact match");
       idp.nextUser(FakeOidcProvider.User.of("o3", "someone@example.com", false));
-      assertEquals("/?signin=refused&reason=email-not-verified", ui.freshClient().signIn("corp"));
+      assertEquals("/?signin=refused&reason=emailNotVerified", ui.freshClient().signIn("corp"));
       idp.nextUser(FakeOidcProvider.User.of("o4", "someone@example.com", null));
       assertEquals(
-          "/?signin=refused&reason=email-not-verified",
+          "/?signin=refused&reason=emailNotVerified",
           ui.freshClient().signIn("corp"),
           "no email_verified, switch off");
       idp.nextUser(FakeOidcProvider.User.of("o5", null, null));
-      assertEquals("/?signin=refused&reason=email-not-verified", ui.freshClient().signIn("corp"));
+      assertEquals("/?signin=refused&reason=emailNotVerified", ui.freshClient().signIn("corp"));
 
       // The method's switch: no email_verified counts as verified (an explicit false still
       // does not).
@@ -234,7 +234,7 @@ public class SignInTest {
       idp.nextUser(FakeOidcProvider.User.of("o4", "someone@example.com", null));
       assertEquals("/", ui.freshClient().signIn("corp"));
       idp.nextUser(FakeOidcProvider.User.of("o3", "other@example.com", false));
-      assertEquals("/?signin=refused&reason=email-not-verified", ui.freshClient().signIn("corp"));
+      assertEquals("/?signin=refused&reason=emailNotVerified", ui.freshClient().signIn("corp"));
 
       // GitHub: the verified primary address counts.
       github.nextUser(
@@ -244,7 +244,7 @@ public class SignInTest {
       assertEquals(
           "/?signin=refused&reason=domain", ui.freshClient().signIn("github"), "the primary only");
       github.nextUser(new FakeGitHub.User(102, "gh2", null).email("gh2@example.com", true, false));
-      assertEquals("/?signin=refused&reason=email-not-verified", ui.freshClient().signIn("github"));
+      assertEquals("/?signin=refused&reason=emailNotVerified", ui.freshClient().signIn("github"));
       RunningUi.Browser dave = ui.freshClient();
       github.nextUser(
           new FakeGitHub.User(103, "dave", "Dave").email("dave@example.com", true, true));

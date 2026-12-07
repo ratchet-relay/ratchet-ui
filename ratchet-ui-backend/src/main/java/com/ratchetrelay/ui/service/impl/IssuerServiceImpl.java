@@ -368,7 +368,7 @@ public final class IssuerServiceImpl implements IssuerService {
 
   /**
    * @param clusterId the cluster
-   * @return 409 {@code no-issuer}: the cluster's key waits for the operator's chain
+   * @return 409 {@code noIssuer}: the cluster's key waits for the operator's chain
    */
   public static RefusedException noSignedIssuer(long clusterId) {
     String message =
@@ -381,7 +381,7 @@ public final class IssuerServiceImpl implements IssuerService {
    *
    * @param clusterId the cluster
    * @param end when its intermediate ended
-   * @return 409 {@code issuer-expired}
+   * @return 409 {@code issuerExpired}
    */
   public static RefusedException issuerExpired(long clusterId, Instant end) {
     return new RefusedException(

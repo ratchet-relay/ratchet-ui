@@ -123,20 +123,13 @@ public class ClusterController {
   @ApiResponse(
       responseCode = "400",
       description =
-          "`invalid`, and the certificate checks of an upload (`certificate-invalid`, "
-              + "`key-mismatch`, ...), `key-store-unavailable`.")
+          "`invalid`, and the certificate checks of an upload (`certificateInvalid`, "
+              + "`keyMismatch`, ...), `keyStoreUnavailable`.")
   @ApiResponse(
       responseCode = "403",
-      description = "`not-admin`: the certificate is not admin on `*`; or not a UI admin.")
+      description = "`notAdmin`: the certificate is not admin on `*`; or not a UI admin.")
   @ApiResponse(responseCode = "409", description = "`exists`: a cluster by that name.")
-  @ApiResponse(
-      responseCode = "422",
-      description = "`tls-refused`: the cluster refused the certificate.")
-  @ApiResponse(
-      responseCode = "423",
-      description = "`locked`: unlock first (`unlockWith` names how).")
-  @ApiResponse(responseCode = "502", description = "`connection-failed`.")
-  @ApiResponse(responseCode = "504", description = "`timeout`: the cluster did not answer in time.")
+  @ClusterCallResponses
   ResponseEntity<ClusterCreatedResponse> create(
       @RequestBody ClusterRequest body, HttpServletRequest request) {
     String sessionId = request.getSession().getId();
@@ -203,7 +196,7 @@ public class ClusterController {
   @GetMapping("/{id}")
   @Operation(summary = "One cluster")
   @ApiResponse(responseCode = "200", description = "The cluster.")
-  @ApiResponse(responseCode = "404", description = "`not-found`: no such cluster.")
+  @ApiResponse(responseCode = "404", description = "`notFound`: no such cluster.")
   ClusterResponse get(@PathVariable long id) {
     return view(clusters.get(userId(), admin(), id));
   }
@@ -214,11 +207,11 @@ public class ClusterController {
       description = "Needs a proof of admin on `*` there, or the pending cluster's creator.")
   @ApiResponse(responseCode = "200", description = "Changed.")
   @ApiResponse(responseCode = "400", description = "`invalid`.")
-  @ApiResponse(responseCode = "403", description = "`not-admin`.")
-  @ApiResponse(responseCode = "404", description = "`not-found`: no such cluster.")
+  @ApiResponse(responseCode = "403", description = "`notAdmin`.")
+  @ApiResponse(responseCode = "404", description = "`notFound`: no such cluster.")
   @ApiResponse(
       responseCode = "409",
-      description = "`exists`: a cluster by that name; `cluster-pending`.")
+      description = "`exists`: a cluster by that name; `clusterPending`.")
   @ApiResponse(
       responseCode = "423",
       description = "`locked`: unlock first (`unlockWith` names how).")
@@ -233,9 +226,9 @@ public class ClusterController {
       summary = "Remove a cluster",
       description = "Needs a proof of admin on `*` there, or the pending cluster's creator.")
   @ApiResponse(responseCode = "204", description = "Removed.")
-  @ApiResponse(responseCode = "403", description = "`not-admin`.")
-  @ApiResponse(responseCode = "404", description = "`not-found`: no such cluster.")
-  @ApiResponse(responseCode = "409", description = "`cluster-pending`.")
+  @ApiResponse(responseCode = "403", description = "`notAdmin`.")
+  @ApiResponse(responseCode = "404", description = "`notFound`: no such cluster.")
+  @ApiResponse(responseCode = "409", description = "`clusterPending`.")
   @ApiResponse(
       responseCode = "423",
       description = "`locked`: unlock first (`unlockWith` names how).")
@@ -262,8 +255,9 @@ public class ClusterController {
 
   private static long userId() {
     return SessionUser.current()
-        .orElseThrow(
-            () -> new RefusedException(RefusedException.Reason.STATE, "a signed-in user is needed"))
+        .orElseThrow(() ->
+            new RefusedException(
+                RefusedException.Reason.NOT_SIGNED_IN, "a signed-in user is needed"))
         .id();
   }
 

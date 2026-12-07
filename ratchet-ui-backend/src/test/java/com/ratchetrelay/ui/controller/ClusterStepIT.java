@@ -68,7 +68,7 @@ public class ClusterStepIT {
       // No rule yet: the client is admin only through the server's bootstrap admin_principal.
       RunningUi.Reply bootstrap = ui.post("/api/clusters", body("prod", "client"));
       assertEquals(403, bootstrap.status(), bootstrap.body());
-      assertEquals("not-admin", bootstrap.json().get("reason").asString());
+      assertEquals("notAdmin", bootstrap.json().get("reason").asString());
       assertTrue(
           bootstrap
               .json()
@@ -79,10 +79,10 @@ public class ClusterStepIT {
       ClusterFixture.grant(rrd, LocalRrd.CLIENT_ID, "*", AclAction.values());
       RunningUi.Reply peer = ui.post("/api/clusters", body("prod", "peer"));
       assertEquals(403, peer.status(), peer.body());
-      assertEquals("not-admin", peer.json().get("reason").asString());
+      assertEquals("notAdmin", peer.json().get("reason").asString());
       RunningUi.Reply stranger = ui.post("/api/clusters", body("prod", "stranger"));
       assertEquals(422, stranger.status(), stranger.body());
-      assertEquals("tls-refused", stranger.json().get("reason").asString());
+      assertEquals("tlsRefused", stranger.json().get("reason").asString());
       assertEquals(0, ui.bean(ClusterRepository.class).list().size(), "refusals save nothing");
       assertEquals("cluster", ui.get("/api/setup").json().get("mode").asString());
       assertFalse(expect(200, ui.get("/api/session")).json().get("admin").asBoolean());

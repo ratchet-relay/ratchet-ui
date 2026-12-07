@@ -401,7 +401,7 @@ public final class ClusterServiceImpl implements ClusterService {
    * The refusal of a certificate not proven admin on {@code *}, with what to run.
    *
    * @param proof the rights read
-   * @return 403 {@code not-admin}
+   * @return 403 {@code notAdmin}
    */
   public static RefusedException notAdmin(Rights proof) {
     String message =

@@ -54,7 +54,7 @@ public class SetupStepsFiveToSevenTest {
     try (RunningUi ui = RunningUi.start(temp.resolve("data"))) {
       ui.openSetupSession();
       assertEquals(
-          "out_of_order",
+          "outOfOrder",
           reason(ui.post("/api/setup/login-methods", oidc("corp", SECRET))),
           "master key first");
       expect(200, ui.put("/api/setup/public-url", "{\"url\":\"https://ui.example.com\"}"));
@@ -78,7 +78,7 @@ public class SetupStepsFiveToSevenTest {
       assertFalse(m.get("verifiesEmail").asBoolean());
       assertFalse(created.body().contains(SECRET));
       assertEquals("done", ui.get("/api/setup").step("authentication"));
-      assertEquals("first-account", ui.get("/api/setup").json().get("next").asString());
+      assertEquals("firstAccount", ui.get("/api/setup").json().get("next").asString());
 
       // The authentication step also holds the domains and the verification setting.
       assertEquals(
@@ -134,10 +134,10 @@ public class SetupStepsFiveToSevenTest {
           "domains kept");
       expect(200, ui.put("/api/setup/login-methods/corporate-sso", "{\"enabled\":false}"));
       assertEquals(
-          "locks-you-out",
+          "locksYouOut",
           reason(ui.put("/api/setup/login-methods/local", "{\"enabled\":false}")),
           "root signs in with its password");
-      assertEquals("locks-you-out", reason(ui.delete("/api/setup/login-methods/local")));
+      assertEquals("locksYouOut", reason(ui.delete("/api/setup/login-methods/local")));
       assertEquals("smtp", ui.get("/api/setup").json().get("next").asString());
     }
 
@@ -145,7 +145,7 @@ public class SetupStepsFiveToSevenTest {
       RunningUi.Reply status = ui.get("/api/setup");
       assertEquals("done", status.step("token"), "setup started before the restart");
       assertEquals("done", status.step("authentication"), "local accounts are on");
-      assertEquals("done", status.step("first-account"));
+      assertEquals("done", status.step("firstAccount"));
       assertEquals("done", status.step("registration"));
       assertEquals("done", status.step("recovery"));
       assertEquals("smtp", status.json().get("next").asString());
@@ -236,8 +236,7 @@ public class SetupStepsFiveToSevenTest {
           "invalid", reason(ui.put("/api/setup/login-methods/corp", "{\"kind\":\"github\"}")));
       assertEquals(
           "invalid", reason(ui.put("/api/setup/login-methods/corp", "{\"slug\":\"other\"}")));
-      assertEquals(
-          "not-found", reason(ui.put("/api/setup/login-methods/nope", "{\"name\":\"x\"}")));
+      assertEquals("notFound", reason(ui.put("/api/setup/login-methods/nope", "{\"name\":\"x\"}")));
 
       // Test: OK, then the provider fails.
       assertTrue(
@@ -261,7 +260,7 @@ public class SetupStepsFiveToSevenTest {
       assertFalse(ui.get("/api/setup/login-methods").body().contains("secret-value"));
 
       expect(204, ui.delete("/api/setup/login-methods/github"));
-      assertEquals("not-found", reason(ui.delete("/api/setup/login-methods/github")));
+      assertEquals("notFound", reason(ui.delete("/api/setup/login-methods/github")));
     }
 
     // On disk: sealed, never the secret.
@@ -297,7 +296,7 @@ public class SetupStepsFiveToSevenTest {
       assertEquals("done", status.step("recovery"));
       assertEquals("token", status.json().get("next").asString());
       ui.setupThroughMasterKey();
-      assertEquals("first-account", ui.get("/api/setup").json().get("next").asString());
+      assertEquals("firstAccount", ui.get("/api/setup").json().get("next").asString());
 
       JsonNode corp = expect(200, ui.get("/api/setup/login-methods")).json().get(0);
       assertTrue(corp.get("preset").asBoolean());

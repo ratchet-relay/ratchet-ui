@@ -1,12 +1,12 @@
 {
   "openapi" : "3.1.0",
   "info" : {
-    "description" : "The REST API of the Ratchet UI. JSON; errors are RFC 9457 problem details. Sessions use a cookie; every call but GET sends the CSRF token from the XSRF-TOKEN cookie in the X-XSRF-TOKEN header. Any endpoint may also answer 401 (not signed in), 403 (not allowed), 503 with no reason (setup is not finished), 503 `recovery` (recovery mode) and 503 `cluster-step` (setup waits for the first cluster); only answers particular to an endpoint are listed with it.",
+    "description" : "The REST API of the Ratchet UI. JSON; errors are RFC 9457 problem details, with a `reason` in lower camel case. Sessions use a cookie; every call but GET sends the CSRF token from the XSRF-TOKEN cookie in the X-XSRF-TOKEN header. Any endpoint may also answer 401 `notSignedIn`, 403 (not allowed), 503 with no reason (setup is not finished), 503 `recovery` (recovery mode) and 503 `clusterStep` (setup waits for the first cluster); only answers particular to an endpoint are listed with it.",
     "license" : {
       "name" : "AGPL-3.0-only"
     },
     "title" : "Ratchet UI",
-    "version" : "1"
+    "version" : "0.1.0-SNAPSHOT"
   },
   "servers" : [ {
     "url" : "/"
@@ -178,7 +178,7 @@
                 }
               }
             },
-            "description" : "`locks-you-out`: the caller could not sign in any more."
+            "description" : "`locksYouOut`: the caller could not sign in any more."
           }
         },
         "summary" : "Reset the allowed e-mail domains",
@@ -243,7 +243,7 @@
                 }
               }
             },
-            "description" : "`locks-you-out`: the caller could not sign in any more."
+            "description" : "`locksYouOut`: the caller could not sign in any more."
           }
         },
         "summary" : "Set the allowed e-mail domains",
@@ -345,7 +345,7 @@
                 }
               }
             },
-            "description" : "`not-found`."
+            "description" : "`notFound`."
           },
           "409" : {
             "content" : {
@@ -355,7 +355,7 @@
                 }
               }
             },
-            "description" : "`preset`, `last-method`, `locks-you-out` (the caller could not sign in)."
+            "description" : "`preset`, `lastMethod`, `locksYouOut` (the caller could not sign in)."
           }
         },
         "summary" : "Delete a login method",
@@ -411,7 +411,7 @@
                 }
               }
             },
-            "description" : "`not-found`."
+            "description" : "`notFound`."
           },
           "409" : {
             "content" : {
@@ -421,7 +421,7 @@
                 }
               }
             },
-            "description" : "`preset` (set by properties), `last-method` (the last enabled one), `locks-you-out` (the caller could not sign in)."
+            "description" : "`preset` (set by properties), `lastMethod` (the last enabled one), `locksYouOut` (the caller could not sign in)."
           }
         },
         "summary" : "Change a login method",
@@ -459,7 +459,7 @@
                 }
               }
             },
-            "description" : "`not-found`."
+            "description" : "`notFound`."
           }
         },
         "summary" : "Test a login method now",
@@ -519,7 +519,7 @@
                 }
               }
             },
-            "description" : "`not-found`."
+            "description" : "`notFound`."
           },
           "409" : {
             "content" : {
@@ -561,7 +561,7 @@
                 }
               }
             },
-            "description" : "`not-found`."
+            "description" : "`notFound`."
           },
           "409" : {
             "content" : {
@@ -638,7 +638,7 @@
                 }
               }
             },
-            "description" : "`state` (a reset with no default to fall back to), `not-available` (verification needs mail), `locks-you-out`."
+            "description" : "`state` (a reset with no default to fall back to), `notAvailable` (verification needs mail), `locksYouOut`."
           }
         },
         "summary" : "Change the UI settings",
@@ -735,7 +735,7 @@
                 }
               }
             },
-            "description" : "`smtp-failed`: the mail server refused."
+            "description" : "`smtpFailed`: the mail server refused."
           }
         },
         "summary" : "Change the mail settings",
@@ -774,7 +774,7 @@
                 }
               }
             },
-            "description" : "`code-wrong`."
+            "description" : "`codeWrong`."
           },
           "409" : {
             "content" : {
@@ -868,7 +868,7 @@
                 }
               }
             },
-            "description" : "`not-found`."
+            "description" : "`notFound`."
           },
           "409" : {
             "content" : {
@@ -916,7 +916,7 @@
                 }
               }
             },
-            "description" : "`not-found`."
+            "description" : "`notFound`."
           },
           "409" : {
             "content" : {
@@ -978,7 +978,7 @@
                 }
               }
             },
-            "description" : "`not-found`."
+            "description" : "`notFound`."
           },
           "409" : {
             "content" : {
@@ -988,7 +988,7 @@
                 }
               }
             },
-            "description" : "`self` (use the own password change), `no-local-account`."
+            "description" : "`self` (use the own password change), `noLocalAccount`."
           }
         },
         "summary" : "Set a user's local password",
@@ -1021,7 +1021,7 @@
                 }
               }
             },
-            "description" : "`token-invalid`: unknown, used or expired."
+            "description" : "`tokenInvalid`: unknown, used or expired."
           },
           "409" : {
             "content" : {
@@ -1031,7 +1031,7 @@
                 }
               }
             },
-            "description" : "`email-taken`."
+            "description" : "`emailTaken`."
           },
           "429" : {
             "content" : {
@@ -1080,7 +1080,7 @@
                 }
               }
             },
-            "description" : "`wrong-credentials`: the same for a wrong user name or password."
+            "description" : "`wrongCredentials`: the same for a wrong user name or password."
           },
           "403" : {
             "content" : {
@@ -1090,7 +1090,7 @@
                 }
               }
             },
-            "description" : "`disabled`, `method-off`, `setup`."
+            "description" : "`disabled`, `methodOff`, `setup`."
           },
           "409" : {
             "content" : {
@@ -1180,7 +1180,7 @@
                 }
               }
             },
-            "description" : "`webauthn-failed`: the answer does not check out; `invalid`: the PRF output."
+            "description" : "`webauthnFailed`: the answer does not check out; `invalid`: the PRF output."
           },
           "401" : {
             "content" : {
@@ -1190,7 +1190,7 @@
                 }
               }
             },
-            "description" : "`wrong-credentials`."
+            "description" : "`wrongCredentials`."
           },
           "403" : {
             "content" : {
@@ -1200,7 +1200,7 @@
                 }
               }
             },
-            "description" : "`disabled`, `method-off`, `setup`."
+            "description" : "`disabled`, `methodOff`, `setup`."
           },
           "409" : {
             "content" : {
@@ -1260,7 +1260,7 @@
                 }
               }
             },
-            "description" : "`method-off`; `setup` (only the setup session signs in)."
+            "description" : "`methodOff`; `setup` (only the setup session signs in)."
           },
           "503" : {
             "content" : {
@@ -1303,7 +1303,7 @@
                 }
               }
             },
-            "description" : "`not-available`: mail is off."
+            "description" : "`notAvailable`: mail is off."
           },
           "429" : {
             "content" : {
@@ -1346,7 +1346,7 @@
                 }
               }
             },
-            "description" : "`token-invalid`; `invalid`: the password rules."
+            "description" : "`tokenInvalid`; `invalid`: the password rules."
           },
           "429" : {
             "content" : {
@@ -1406,7 +1406,7 @@
                 }
               }
             },
-            "description" : "`method-off`, `setup`."
+            "description" : "`methodOff`, `setup`."
           },
           "409" : {
             "content" : {
@@ -1416,7 +1416,7 @@
                 }
               }
             },
-            "description" : "`exists`: the user name is taken; `email-taken`; `state`: a second recovery account."
+            "description" : "`exists`: the user name is taken; `emailTaken`; `state`: a second recovery account."
           },
           "503" : {
             "content" : {
@@ -1477,7 +1477,7 @@
                 }
               }
             },
-            "description" : "`not-found`: no such run."
+            "description" : "`notFound`: no such run."
           }
         },
         "summary" : "Dismiss a recovery run's banner (UI admins)",
@@ -1538,7 +1538,7 @@
                 }
               }
             },
-            "description" : "`invalid`, and the certificate checks of an upload (`certificate-invalid`, `key-mismatch`, ...), `key-store-unavailable`."
+            "description" : "`invalid`, and the certificate checks of an upload (`certificateInvalid`, `keyMismatch`, ...), `keyStoreUnavailable`."
           },
           "403" : {
             "content" : {
@@ -1548,7 +1548,7 @@
                 }
               }
             },
-            "description" : "`not-admin`: the certificate is not admin on `*`; or not a UI admin."
+            "description" : "`denied`: the certificate has no right to this (with `rightsChanged`)."
           },
           "409" : {
             "content" : {
@@ -1568,7 +1568,7 @@
                 }
               }
             },
-            "description" : "`tls-refused`: the cluster refused the certificate."
+            "description" : "`tlsRefused`: the cluster refused the certificate; `rejected`: the cluster refused the request."
           },
           "423" : {
             "content" : {
@@ -1588,7 +1588,17 @@
                 }
               }
             },
-            "description" : "`connection-failed`."
+            "description" : "`connectionFailed` or `serverError`."
+          },
+          "503" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "`retry`: the cluster is busy or between leaders; retryable."
           },
           "504" : {
             "content" : {
@@ -1649,7 +1659,7 @@
                 }
               }
             },
-            "description" : "`not-admin`."
+            "description" : "`notAdmin`."
           },
           "404" : {
             "content" : {
@@ -1659,7 +1669,7 @@
                 }
               }
             },
-            "description" : "`not-found`: no such cluster."
+            "description" : "`notFound`: no such cluster."
           },
           "409" : {
             "content" : {
@@ -1669,7 +1679,7 @@
                 }
               }
             },
-            "description" : "`cluster-pending`."
+            "description" : "`clusterPending`."
           },
           "423" : {
             "content" : {
@@ -1715,7 +1725,7 @@
                 }
               }
             },
-            "description" : "`not-found`: no such cluster."
+            "description" : "`notFound`: no such cluster."
           }
         },
         "summary" : "One cluster",
@@ -1772,7 +1782,7 @@
                 }
               }
             },
-            "description" : "`not-admin`."
+            "description" : "`notAdmin`."
           },
           "404" : {
             "content" : {
@@ -1782,7 +1792,7 @@
                 }
               }
             },
-            "description" : "`not-found`: no such cluster."
+            "description" : "`notFound`: no such cluster."
           },
           "409" : {
             "content" : {
@@ -1792,7 +1802,7 @@
                 }
               }
             },
-            "description" : "`exists`: a cluster by that name; `cluster-pending`."
+            "description" : "`exists`: a cluster by that name; `clusterPending`."
           },
           "423" : {
             "content" : {
@@ -1858,7 +1868,7 @@
                 }
               }
             },
-            "description" : "`not-found`: no such cluster."
+            "description" : "`notFound`: no such cluster."
           },
           "409" : {
             "content" : {
@@ -1868,7 +1878,7 @@
                 }
               }
             },
-            "description" : "`no-certificate`, `certificate-expired`."
+            "description" : "`noCertificate`, `certificateExpired`."
           },
           "422" : {
             "content" : {
@@ -1878,7 +1888,7 @@
                 }
               }
             },
-            "description" : "`tls-refused`: the cluster refused the certificate."
+            "description" : "`tlsRefused`: the cluster refused the certificate; `rejected`: the cluster refused the request."
           },
           "423" : {
             "content" : {
@@ -1898,7 +1908,7 @@
                 }
               }
             },
-            "description" : "`connection-failed` or `server-error`."
+            "description" : "`connectionFailed` or `serverError`."
           },
           "503" : {
             "content" : {
@@ -1987,7 +1997,7 @@
                 }
               }
             },
-            "description" : "`not-found`: no such cluster."
+            "description" : "`notFound`: no such cluster."
           },
           "409" : {
             "content" : {
@@ -1997,7 +2007,7 @@
                 }
               }
             },
-            "description" : "`no-certificate`, `certificate-expired`, `stale-version` (with `version`), `conflict`."
+            "description" : "`noCertificate`, `certificateExpired`, `staleVersion` (with `version`), `conflict`."
           },
           "422" : {
             "content" : {
@@ -2007,7 +2017,7 @@
                 }
               }
             },
-            "description" : "`tls-refused`, or `rejected` by the cluster."
+            "description" : "`tlsRefused`: the cluster refused the certificate; `rejected`: the cluster refused the request."
           },
           "423" : {
             "content" : {
@@ -2027,7 +2037,7 @@
                 }
               }
             },
-            "description" : "`connection-failed` or `server-error`."
+            "description" : "`connectionFailed` or `serverError`."
           },
           "503" : {
             "content" : {
@@ -2078,7 +2088,7 @@
                 }
               }
             },
-            "description" : "`not-found`: no such cluster, or no certificate for it."
+            "description" : "`notFound`: no such cluster, or no certificate for it."
           }
         },
         "summary" : "Delete my certificate for a cluster",
@@ -2114,7 +2124,7 @@
                 }
               }
             },
-            "description" : "`not-found`: no such cluster, or no certificate for it."
+            "description" : "`notFound`: no such cluster, or no certificate for it."
           }
         },
         "summary" : "My certificate for a cluster",
@@ -2171,7 +2181,7 @@
                 }
               }
             },
-            "description" : "`invalid`, `certificate-invalid`, `key-mismatch`, `no-spiffe-id`, `expired`, `not-yet-valid`, `challenge-invalid`, `signature-invalid`, `untrusted-certificate`, `outside-trust-domain`."
+            "description" : "`invalid`, `certificateInvalid`, `keyMismatch`, `noSpiffeId`, `expired`, `notYetValid`, `challengeInvalid`, `signatureInvalid`, `untrustedCertificate`, `outsideTrustDomain`."
           },
           "403" : {
             "content" : {
@@ -2181,7 +2191,7 @@
                 }
               }
             },
-            "description" : "`not-admin`: the enrollment that ends the cluster step needs admin on `*`."
+            "description" : "`denied`: the certificate has no right to this (with `rightsChanged`)."
           },
           "404" : {
             "content" : {
@@ -2191,7 +2201,7 @@
                 }
               }
             },
-            "description" : "`not-found`: no such cluster."
+            "description" : "`notFound`: no such cluster."
           },
           "409" : {
             "content" : {
@@ -2201,7 +2211,7 @@
                 }
               }
             },
-            "description" : "`identity-in-use`: another user holds this SPIFFE ID, `cluster-pending`, `no-issuer`, `issuer-expired`, `state`."
+            "description" : "`identityInUse`: another user holds this SPIFFE ID, `clusterPending`, `noIssuer`, `issuerExpired`, `state`."
           },
           "422" : {
             "content" : {
@@ -2211,7 +2221,7 @@
                 }
               }
             },
-            "description" : "`tls-refused`: the cluster refused the certificate."
+            "description" : "`tlsRefused`: the cluster refused the certificate; `rejected`: the cluster refused the request."
           },
           "423" : {
             "content" : {
@@ -2231,7 +2241,17 @@
                 }
               }
             },
-            "description" : "`connection-failed`."
+            "description" : "`connectionFailed` or `serverError`."
+          },
+          "503" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "`retry`: the cluster is busy or between leaders; retryable."
           },
           "504" : {
             "content" : {
@@ -2280,7 +2300,7 @@
                 }
               }
             },
-            "description" : "`not-found`: no such cluster."
+            "description" : "`notFound`: no such cluster."
           },
           "409" : {
             "content" : {
@@ -2290,7 +2310,7 @@
                 }
               }
             },
-            "description" : "`state`: the cluster is not in mode `issued`, `cluster-pending`."
+            "description" : "`state`: the cluster is not in mode `issued`, `clusterPending`."
           },
           "423" : {
             "content" : {
@@ -2348,7 +2368,7 @@
                 }
               }
             },
-            "description" : "`not-found`: no such cluster."
+            "description" : "`notFound`: no such cluster."
           },
           "409" : {
             "content" : {
@@ -2358,7 +2378,7 @@
                 }
               }
             },
-            "description" : "`no-certificate`, `certificate-expired`."
+            "description" : "`noCertificate`, `certificateExpired`."
           },
           "422" : {
             "content" : {
@@ -2368,7 +2388,7 @@
                 }
               }
             },
-            "description" : "`tls-refused`: the cluster refused the certificate."
+            "description" : "`tlsRefused`: the cluster refused the certificate; `rejected`: the cluster refused the request."
           },
           "423" : {
             "content" : {
@@ -2388,7 +2408,7 @@
                 }
               }
             },
-            "description" : "`connection-failed` or `server-error`."
+            "description" : "`connectionFailed` or `serverError`."
           },
           "503" : {
             "content" : {
@@ -2493,7 +2513,7 @@
                 }
               }
             },
-            "description" : "`not-found`: no such cluster, group or node."
+            "description" : "`notFound`: no such cluster, group or node."
           },
           "409" : {
             "content" : {
@@ -2503,7 +2523,7 @@
                 }
               }
             },
-            "description" : "`no-certificate`, `certificate-expired`, `conflict`."
+            "description" : "`noCertificate`, `certificateExpired`, `conflict`."
           },
           "422" : {
             "content" : {
@@ -2513,7 +2533,7 @@
                 }
               }
             },
-            "description" : "`tls-refused`, or `rejected` by the cluster."
+            "description" : "`tlsRefused`: the cluster refused the certificate; `rejected`: the cluster refused the request."
           },
           "423" : {
             "content" : {
@@ -2533,7 +2553,7 @@
                 }
               }
             },
-            "description" : "`connection-failed` or `server-error`."
+            "description" : "`connectionFailed` or `serverError`."
           },
           "503" : {
             "content" : {
@@ -2601,7 +2621,7 @@
                 }
               }
             },
-            "description" : "`not-found`: no such cluster."
+            "description" : "`notFound`: no such cluster."
           },
           "409" : {
             "content" : {
@@ -2611,7 +2631,7 @@
                 }
               }
             },
-            "description" : "`no-certificate`, `certificate-expired`."
+            "description" : "`noCertificate`, `certificateExpired`."
           },
           "422" : {
             "content" : {
@@ -2621,7 +2641,7 @@
                 }
               }
             },
-            "description" : "`tls-refused`: the cluster refused the certificate."
+            "description" : "`tlsRefused`: the cluster refused the certificate; `rejected`: the cluster refused the request."
           },
           "423" : {
             "content" : {
@@ -2641,7 +2661,7 @@
                 }
               }
             },
-            "description" : "`connection-failed` or `server-error`."
+            "description" : "`connectionFailed` or `serverError`."
           },
           "503" : {
             "content" : {
@@ -2700,7 +2720,7 @@
                 }
               }
             },
-            "description" : "`not-found`: no such cluster."
+            "description" : "`notFound`: no such cluster."
           },
           "409" : {
             "content" : {
@@ -2710,7 +2730,7 @@
                 }
               }
             },
-            "description" : "`state`: not in mode `issued`, `no-certificate`, `cluster-pending`."
+            "description" : "`state`: not in mode `issued`, `noCertificate`, `clusterPending`."
           }
         },
         "summary" : "The cluster's issuer",
@@ -2757,7 +2777,7 @@
                 }
               }
             },
-            "description" : "`invalid`, `issuer-invalid`, `issuer-key-mismatch`."
+            "description" : "`invalid`, `issuerInvalid`, `issuerKeyMismatch`."
           },
           "403" : {
             "content" : {
@@ -2767,7 +2787,7 @@
                 }
               }
             },
-            "description" : "`not-admin`: needs admin on `*` there (or the pending cluster's creator)."
+            "description" : "`notAdmin`: needs admin on `*` there (or the pending cluster's creator)."
           },
           "404" : {
             "content" : {
@@ -2777,7 +2797,7 @@
                 }
               }
             },
-            "description" : "`not-found`: no such cluster."
+            "description" : "`notFound`: no such cluster."
           },
           "409" : {
             "content" : {
@@ -2787,7 +2807,7 @@
                 }
               }
             },
-            "description" : "`state`, `cluster-pending`."
+            "description" : "`state`, `clusterPending`."
           }
         },
         "summary" : "Upload the signed chain",
@@ -2835,7 +2855,7 @@
                 }
               }
             },
-            "description" : "`key-store-unavailable`."
+            "description" : "`keyStoreUnavailable`."
           },
           "403" : {
             "content" : {
@@ -2845,7 +2865,7 @@
                 }
               }
             },
-            "description" : "`not-admin`: needs admin on `*` there (or the pending cluster's creator)."
+            "description" : "`notAdmin`: needs admin on `*` there (or the pending cluster's creator)."
           },
           "404" : {
             "content" : {
@@ -2855,7 +2875,7 @@
                 }
               }
             },
-            "description" : "`not-found`: no such cluster."
+            "description" : "`notFound`: no such cluster."
           },
           "409" : {
             "content" : {
@@ -2865,7 +2885,7 @@
                 }
               }
             },
-            "description" : "`exists`: a key already waits; `state`, `cluster-pending`."
+            "description" : "`exists`: a key already waits; `state`, `clusterPending`."
           }
         },
         "summary" : "Make a new waiting key",
@@ -2896,7 +2916,7 @@
                 }
               }
             },
-            "description" : "`not-admin`: needs admin on `*` there (or the pending cluster's creator)."
+            "description" : "`notAdmin`: needs admin on `*` there (or the pending cluster's creator)."
           },
           "404" : {
             "content" : {
@@ -2906,7 +2926,7 @@
                 }
               }
             },
-            "description" : "`not-found`: no such cluster, or no waiting key."
+            "description" : "`notFound`: no such cluster, or no waiting key."
           },
           "409" : {
             "content" : {
@@ -2916,7 +2936,7 @@
                 }
               }
             },
-            "description" : "`state`, `cluster-pending`."
+            "description" : "`state`, `clusterPending`."
           }
         },
         "summary" : "Drop the waiting key",
@@ -3000,7 +3020,7 @@
                 }
               }
             },
-            "description" : "`not-found`: no such cluster."
+            "description" : "`notFound`: no such cluster."
           },
           "409" : {
             "content" : {
@@ -3010,7 +3030,7 @@
                 }
               }
             },
-            "description" : "`no-certificate`, `certificate-expired`."
+            "description" : "`noCertificate`, `certificateExpired`."
           },
           "422" : {
             "content" : {
@@ -3020,7 +3040,7 @@
                 }
               }
             },
-            "description" : "`tls-refused`: the cluster refused the certificate."
+            "description" : "`tlsRefused`: the cluster refused the certificate; `rejected`: the cluster refused the request."
           },
           "423" : {
             "content" : {
@@ -3040,7 +3060,7 @@
                 }
               }
             },
-            "description" : "`connection-failed` or `server-error`."
+            "description" : "`connectionFailed` or `serverError`."
           },
           "503" : {
             "content" : {
@@ -3137,7 +3157,7 @@
                 }
               }
             },
-            "description" : "`not-found`: no such cluster."
+            "description" : "`notFound`: no such cluster."
           },
           "409" : {
             "content" : {
@@ -3147,7 +3167,7 @@
                 }
               }
             },
-            "description" : "`no-certificate`, `certificate-expired`, `conflict`."
+            "description" : "`noCertificate`, `certificateExpired`, `conflict`."
           },
           "422" : {
             "content" : {
@@ -3157,7 +3177,7 @@
                 }
               }
             },
-            "description" : "`tls-refused`, or `rejected` by the cluster."
+            "description" : "`tlsRefused`: the cluster refused the certificate; `rejected`: the cluster refused the request."
           },
           "423" : {
             "content" : {
@@ -3177,7 +3197,7 @@
                 }
               }
             },
-            "description" : "`connection-failed` or `server-error`."
+            "description" : "`connectionFailed` or `serverError`."
           },
           "503" : {
             "content" : {
@@ -3264,7 +3284,7 @@
                 }
               }
             },
-            "description" : "`not-found`: no such cluster or node."
+            "description" : "`notFound`: no such cluster or node."
           },
           "409" : {
             "content" : {
@@ -3274,7 +3294,7 @@
                 }
               }
             },
-            "description" : "`no-certificate`, `certificate-expired`, `conflict`, `node-holds-member-list`."
+            "description" : "`noCertificate`, `certificateExpired`, `conflict`, `nodeHoldsMemberList`."
           },
           "422" : {
             "content" : {
@@ -3284,7 +3304,7 @@
                 }
               }
             },
-            "description" : "`tls-refused`, or `rejected` by the cluster."
+            "description" : "`tlsRefused`: the cluster refused the certificate; `rejected`: the cluster refused the request."
           },
           "423" : {
             "content" : {
@@ -3304,7 +3324,7 @@
                 }
               }
             },
-            "description" : "`connection-failed` or `server-error`."
+            "description" : "`connectionFailed` or `serverError`."
           },
           "503" : {
             "content" : {
@@ -3380,7 +3400,7 @@
                 }
               }
             },
-            "description" : "`not-found`: no such cluster or node."
+            "description" : "`notFound`: no such cluster or node."
           },
           "409" : {
             "content" : {
@@ -3390,7 +3410,7 @@
                 }
               }
             },
-            "description" : "`no-certificate`, `certificate-expired`."
+            "description" : "`noCertificate`, `certificateExpired`."
           },
           "422" : {
             "content" : {
@@ -3400,7 +3420,7 @@
                 }
               }
             },
-            "description" : "`tls-refused`: the cluster refused the certificate."
+            "description" : "`tlsRefused`: the cluster refused the certificate; `rejected`: the cluster refused the request."
           },
           "423" : {
             "content" : {
@@ -3420,7 +3440,7 @@
                 }
               }
             },
-            "description" : "`connection-failed` or `server-error`."
+            "description" : "`connectionFailed` or `serverError`."
           },
           "503" : {
             "content" : {
@@ -3507,7 +3527,7 @@
                 }
               }
             },
-            "description" : "`not-found`: no such cluster or node."
+            "description" : "`notFound`: no such cluster or node."
           },
           "409" : {
             "content" : {
@@ -3517,7 +3537,7 @@
                 }
               }
             },
-            "description" : "`no-certificate`, `certificate-expired`, `conflict`."
+            "description" : "`noCertificate`, `certificateExpired`, `conflict`."
           },
           "422" : {
             "content" : {
@@ -3527,7 +3547,7 @@
                 }
               }
             },
-            "description" : "`tls-refused`, or `rejected` by the cluster."
+            "description" : "`tlsRefused`: the cluster refused the certificate; `rejected`: the cluster refused the request."
           },
           "423" : {
             "content" : {
@@ -3547,7 +3567,7 @@
                 }
               }
             },
-            "description" : "`connection-failed` or `server-error`."
+            "description" : "`connectionFailed` or `serverError`."
           },
           "503" : {
             "content" : {
@@ -3615,7 +3635,7 @@
                 }
               }
             },
-            "description" : "`not-found`: no such cluster."
+            "description" : "`notFound`: no such cluster."
           },
           "409" : {
             "content" : {
@@ -3625,7 +3645,7 @@
                 }
               }
             },
-            "description" : "`no-certificate`, `certificate-expired`."
+            "description" : "`noCertificate`, `certificateExpired`."
           },
           "422" : {
             "content" : {
@@ -3635,7 +3655,7 @@
                 }
               }
             },
-            "description" : "`tls-refused`: the cluster refused the certificate."
+            "description" : "`tlsRefused`: the cluster refused the certificate; `rejected`: the cluster refused the request."
           },
           "423" : {
             "content" : {
@@ -3655,7 +3675,7 @@
                 }
               }
             },
-            "description" : "`connection-failed` or `server-error`."
+            "description" : "`connectionFailed` or `serverError`."
           },
           "503" : {
             "content" : {
@@ -3761,7 +3781,7 @@
                 }
               }
             },
-            "description" : "`not-found`: no such cluster or setting."
+            "description" : "`notFound`: no such cluster or setting."
           },
           "409" : {
             "content" : {
@@ -3771,7 +3791,7 @@
                 }
               }
             },
-            "description" : "`no-certificate`, `certificate-expired`, `conflict`."
+            "description" : "`noCertificate`, `certificateExpired`, `conflict`."
           },
           "422" : {
             "content" : {
@@ -3781,7 +3801,7 @@
                 }
               }
             },
-            "description" : "`tls-refused`, or `rejected` by the cluster."
+            "description" : "`tlsRefused`: the cluster refused the certificate; `rejected`: the cluster refused the request."
           },
           "423" : {
             "content" : {
@@ -3801,7 +3821,7 @@
                 }
               }
             },
-            "description" : "`connection-failed` or `server-error`."
+            "description" : "`connectionFailed` or `serverError`."
           },
           "503" : {
             "content" : {
@@ -3877,7 +3897,7 @@
                 }
               }
             },
-            "description" : "`not-found`: no such cluster."
+            "description" : "`notFound`: no such cluster."
           },
           "409" : {
             "content" : {
@@ -3887,7 +3907,7 @@
                 }
               }
             },
-            "description" : "`no-certificate`, `certificate-expired`."
+            "description" : "`noCertificate`, `certificateExpired`."
           },
           "422" : {
             "content" : {
@@ -3897,7 +3917,7 @@
                 }
               }
             },
-            "description" : "`tls-refused`: the cluster refused the certificate."
+            "description" : "`tlsRefused`: the cluster refused the certificate; `rejected`: the cluster refused the request."
           },
           "423" : {
             "content" : {
@@ -3917,7 +3937,7 @@
                 }
               }
             },
-            "description" : "`connection-failed` or `server-error`."
+            "description" : "`connectionFailed` or `serverError`."
           },
           "503" : {
             "content" : {
@@ -4004,7 +4024,7 @@
                 }
               }
             },
-            "description" : "`not-found`: no such cluster."
+            "description" : "`notFound`: no such cluster."
           },
           "409" : {
             "content" : {
@@ -4014,7 +4034,7 @@
                 }
               }
             },
-            "description" : "`no-certificate`, `certificate-expired`, `conflict` (it exists), `gone-after-create`."
+            "description" : "`noCertificate`, `certificateExpired`, `conflict` (it exists), `goneAfterCreate`."
           },
           "422" : {
             "content" : {
@@ -4024,7 +4044,7 @@
                 }
               }
             },
-            "description" : "`tls-refused`, or `rejected` by the cluster."
+            "description" : "`tlsRefused`: the cluster refused the certificate; `rejected`: the cluster refused the request."
           },
           "423" : {
             "content" : {
@@ -4044,7 +4064,7 @@
                 }
               }
             },
-            "description" : "`connection-failed` or `server-error`."
+            "description" : "`connectionFailed` or `serverError`."
           },
           "503" : {
             "content" : {
@@ -4145,7 +4165,7 @@
                 }
               }
             },
-            "description" : "`not-found`: no such cluster or topic."
+            "description" : "`notFound`: no such cluster or topic."
           },
           "409" : {
             "content" : {
@@ -4155,7 +4175,7 @@
                 }
               }
             },
-            "description" : "`no-certificate`, `certificate-expired`, `conflict`."
+            "description" : "`noCertificate`, `certificateExpired`, `conflict`."
           },
           "422" : {
             "content" : {
@@ -4165,7 +4185,7 @@
                 }
               }
             },
-            "description" : "`tls-refused`, or `rejected` by the cluster."
+            "description" : "`tlsRefused`: the cluster refused the certificate; `rejected`: the cluster refused the request."
           },
           "423" : {
             "content" : {
@@ -4185,7 +4205,7 @@
                 }
               }
             },
-            "description" : "`connection-failed` or `server-error`."
+            "description" : "`connectionFailed` or `serverError`."
           },
           "503" : {
             "content" : {
@@ -4258,7 +4278,7 @@
                 }
               }
             },
-            "description" : "`not-found`: no such cluster or topic."
+            "description" : "`notFound`: no such cluster or topic."
           },
           "409" : {
             "content" : {
@@ -4268,7 +4288,7 @@
                 }
               }
             },
-            "description" : "`no-certificate`, `certificate-expired`."
+            "description" : "`noCertificate`, `certificateExpired`."
           },
           "422" : {
             "content" : {
@@ -4278,7 +4298,7 @@
                 }
               }
             },
-            "description" : "`tls-refused`: the cluster refused the certificate."
+            "description" : "`tlsRefused`: the cluster refused the certificate; `rejected`: the cluster refused the request."
           },
           "423" : {
             "content" : {
@@ -4298,7 +4318,7 @@
                 }
               }
             },
-            "description" : "`connection-failed` or `server-error`."
+            "description" : "`connectionFailed` or `serverError`."
           },
           "503" : {
             "content" : {
@@ -4325,7 +4345,7 @@
         "tags" : [ "Topics" ]
       },
       "patch" : {
-        "description" : "`?dryRun=true` previews the impact. A change that removes data needs `confirmReductions`; without it, 409 `confirm-reduction` with the `impact`.",
+        "description" : "`?dryRun=true` previews the impact. A change that removes data needs `confirmReductions`; without it, 409 `confirmReduction` with the `impact`.",
         "operationId" : "alter",
         "parameters" : [ {
           "in" : "path",
@@ -4400,7 +4420,7 @@
                 }
               }
             },
-            "description" : "`not-found`: no such cluster or topic."
+            "description" : "`notFound`: no such cluster or topic."
           },
           "409" : {
             "content" : {
@@ -4410,7 +4430,7 @@
                 }
               }
             },
-            "description" : "`no-certificate`, `certificate-expired`, `stale-version` (with `version`), `confirm-reduction` (with `impact`), `conflict`."
+            "description" : "`noCertificate`, `certificateExpired`, `staleVersion` (with `version`), `confirmReduction` (with `impact`), `conflict`."
           },
           "422" : {
             "content" : {
@@ -4420,7 +4440,7 @@
                 }
               }
             },
-            "description" : "`tls-refused`, or `rejected` by the cluster."
+            "description" : "`tlsRefused`: the cluster refused the certificate; `rejected`: the cluster refused the request."
           },
           "423" : {
             "content" : {
@@ -4440,7 +4460,7 @@
                 }
               }
             },
-            "description" : "`connection-failed` or `server-error`."
+            "description" : "`connectionFailed` or `serverError`."
           },
           "503" : {
             "content" : {
@@ -4515,7 +4535,7 @@
                 }
               }
             },
-            "description" : "`not-found`: no such cluster or topic."
+            "description" : "`notFound`: no such cluster or topic."
           },
           "409" : {
             "content" : {
@@ -4525,7 +4545,7 @@
                 }
               }
             },
-            "description" : "`no-certificate`, `certificate-expired`."
+            "description" : "`noCertificate`, `certificateExpired`."
           },
           "422" : {
             "content" : {
@@ -4535,7 +4555,7 @@
                 }
               }
             },
-            "description" : "`tls-refused`: the cluster refused the certificate."
+            "description" : "`tlsRefused`: the cluster refused the certificate; `rejected`: the cluster refused the request."
           },
           "423" : {
             "content" : {
@@ -4555,7 +4575,7 @@
                 }
               }
             },
-            "description" : "`connection-failed` or `server-error`."
+            "description" : "`connectionFailed` or `serverError`."
           },
           "503" : {
             "content" : {
@@ -4659,7 +4679,7 @@
                 }
               }
             },
-            "description" : "`not-found`: no such cluster or topic."
+            "description" : "`notFound`: no such cluster or topic."
           },
           "409" : {
             "content" : {
@@ -4669,7 +4689,7 @@
                 }
               }
             },
-            "description" : "`no-certificate`, `certificate-expired`, `stale-version` (with `version`), `conflict`."
+            "description" : "`noCertificate`, `certificateExpired`, `staleVersion` (with `version`), `conflict`."
           },
           "422" : {
             "content" : {
@@ -4679,7 +4699,7 @@
                 }
               }
             },
-            "description" : "`tls-refused`, or `rejected` by the cluster."
+            "description" : "`tlsRefused`: the cluster refused the certificate; `rejected`: the cluster refused the request."
           },
           "423" : {
             "content" : {
@@ -4699,7 +4719,7 @@
                 }
               }
             },
-            "description" : "`connection-failed` or `server-error`."
+            "description" : "`connectionFailed` or `serverError`."
           },
           "503" : {
             "content" : {
@@ -4785,7 +4805,7 @@
                 }
               }
             },
-            "description" : "`not-found`: no such cluster or topic."
+            "description" : "`notFound`: no such cluster or topic."
           },
           "409" : {
             "content" : {
@@ -4795,7 +4815,7 @@
                 }
               }
             },
-            "description" : "`no-certificate`, `certificate-expired`, `conflict`."
+            "description" : "`noCertificate`, `certificateExpired`, `conflict`."
           },
           "422" : {
             "content" : {
@@ -4805,7 +4825,7 @@
                 }
               }
             },
-            "description" : "`tls-refused`, or `rejected` by the cluster."
+            "description" : "`tlsRefused`: the cluster refused the certificate; `rejected`: the cluster refused the request."
           },
           "423" : {
             "content" : {
@@ -4825,7 +4845,7 @@
                 }
               }
             },
-            "description" : "`connection-failed` or `server-error`."
+            "description" : "`connectionFailed` or `serverError`."
           },
           "503" : {
             "content" : {
@@ -4923,7 +4943,7 @@
                 }
               }
             },
-            "description" : "`not-found`: no such cluster or topic."
+            "description" : "`notFound`: no such cluster or topic."
           },
           "409" : {
             "content" : {
@@ -4933,7 +4953,7 @@
                 }
               }
             },
-            "description" : "`no-certificate`, `certificate-expired`."
+            "description" : "`noCertificate`, `certificateExpired`."
           },
           "422" : {
             "content" : {
@@ -4943,7 +4963,7 @@
                 }
               }
             },
-            "description" : "`tls-refused`: the cluster refused the certificate."
+            "description" : "`tlsRefused`: the cluster refused the certificate; `rejected`: the cluster refused the request."
           },
           "423" : {
             "content" : {
@@ -4963,7 +4983,7 @@
                 }
               }
             },
-            "description" : "`connection-failed` or `server-error`."
+            "description" : "`connectionFailed` or `serverError`."
           },
           "503" : {
             "content" : {
@@ -5042,7 +5062,7 @@
                 }
               }
             },
-            "description" : "`not-found`: no such cluster or transaction."
+            "description" : "`notFound`: no such cluster or transaction."
           },
           "409" : {
             "content" : {
@@ -5052,7 +5072,7 @@
                 }
               }
             },
-            "description" : "`no-certificate`, `certificate-expired`, `conflict`."
+            "description" : "`noCertificate`, `certificateExpired`, `conflict`."
           },
           "422" : {
             "content" : {
@@ -5062,7 +5082,7 @@
                 }
               }
             },
-            "description" : "`tls-refused`, or `rejected` by the cluster."
+            "description" : "`tlsRefused`: the cluster refused the certificate; `rejected`: the cluster refused the request."
           },
           "423" : {
             "content" : {
@@ -5082,7 +5102,7 @@
                 }
               }
             },
-            "description" : "`connection-failed` or `server-error`."
+            "description" : "`connectionFailed` or `serverError`."
           },
           "503" : {
             "content" : {
@@ -5161,7 +5181,7 @@
                 }
               }
             },
-            "description" : "`not-found`: no such cluster or transaction."
+            "description" : "`notFound`: no such cluster or transaction."
           },
           "409" : {
             "content" : {
@@ -5171,7 +5191,7 @@
                 }
               }
             },
-            "description" : "`no-certificate`, `certificate-expired`, `conflict`."
+            "description" : "`noCertificate`, `certificateExpired`, `conflict`."
           },
           "422" : {
             "content" : {
@@ -5181,7 +5201,7 @@
                 }
               }
             },
-            "description" : "`tls-refused`, or `rejected` by the cluster."
+            "description" : "`tlsRefused`: the cluster refused the certificate; `rejected`: the cluster refused the request."
           },
           "423" : {
             "content" : {
@@ -5201,7 +5221,7 @@
                 }
               }
             },
-            "description" : "`connection-failed` or `server-error`."
+            "description" : "`connectionFailed` or `serverError`."
           },
           "503" : {
             "content" : {
@@ -5293,7 +5313,7 @@
                 }
               }
             },
-            "description" : "`not-recovering`; `state`: clearing needs the recovery account's admin proof."
+            "description" : "`notRecovering`; `state`: clearing needs the recovery account's admin proof."
           }
         },
         "summary" : "Finish recovery",
@@ -5336,7 +5356,7 @@
                 }
               }
             },
-            "description" : "`not-recovering`: recovery is not running."
+            "description" : "`notRecovering`: recovery is not running."
           },
           "429" : {
             "content" : {
@@ -5498,7 +5518,7 @@
                 }
               }
             },
-            "description" : "`wrong-credentials`."
+            "description" : "`wrongCredentials`."
           },
           "409" : {
             "content" : {
@@ -5508,7 +5528,7 @@
                 }
               }
             },
-            "description" : "`not-available` (mail off), `no-local-account`, `email-taken`."
+            "description" : "`notAvailable` (mail off), `noLocalAccount`, `emailTaken`."
           },
           "429" : {
             "content" : {
@@ -5591,7 +5611,7 @@
                 }
               }
             },
-            "description" : "`invalid`, `webauthn-failed`."
+            "description" : "`invalid`, `webauthnFailed`."
           },
           "409" : {
             "content" : {
@@ -5682,7 +5702,7 @@
                 }
               }
             },
-            "description" : "`not-found`."
+            "description" : "`notFound`."
           },
           "409" : {
             "content" : {
@@ -5692,7 +5712,7 @@
                 }
               }
             },
-            "description" : "`last-unlock-method`: stored keys need it, and it is the last that unlocks."
+            "description" : "`lastUnlockMethod`: stored keys need it, and it is the last that unlocks."
           }
         },
         "summary" : "Delete a passkey",
@@ -5741,7 +5761,7 @@
                 }
               }
             },
-            "description" : "`invalid` (the PRF output), `webauthn-failed`."
+            "description" : "`invalid` (the PRF output), `webauthnFailed`."
           },
           "409" : {
             "content" : {
@@ -5783,7 +5803,7 @@
                 }
               }
             },
-            "description" : "`not-found`: no passphrase is set."
+            "description" : "`notFound`: no passphrase is set."
           },
           "409" : {
             "content" : {
@@ -5793,7 +5813,7 @@
                 }
               }
             },
-            "description" : "`last-unlock-method`: stored keys need it, and it is the last that unlocks."
+            "description" : "`lastUnlockMethod`: stored keys need it, and it is the last that unlocks."
           }
         },
         "summary" : "Delete the passphrase",
@@ -5876,7 +5896,7 @@
                 }
               }
             },
-            "description" : "`wrong-credentials`: the current password."
+            "description" : "`wrongCredentials`: the current password."
           },
           "409" : {
             "content" : {
@@ -5886,7 +5906,7 @@
                 }
               }
             },
-            "description" : "`no-local-account`."
+            "description" : "`noLocalAccount`."
           },
           "429" : {
             "content" : {
@@ -5936,7 +5956,7 @@
                 }
               }
             },
-            "description" : "`invalid`, `unlock-failed` (one answer for both methods), `webauthn-failed`."
+            "description" : "`invalid`, `unlockFailed` (one answer for both methods), `webauthnFailed`."
           },
           "409" : {
             "content" : {
@@ -5946,7 +5966,7 @@
                 }
               }
             },
-            "description" : "`no-unlock-method` (none set, or this passkey does not unlock), `state`."
+            "description" : "`noUnlockMethod` (none set, or this passkey does not unlock), `state`."
           },
           "429" : {
             "content" : {
@@ -5986,7 +6006,7 @@
                 }
               }
             },
-            "description" : "`no-unlock-method`: no passkey unlocks."
+            "description" : "`noUnlockMethod`: no passkey unlocks."
           }
         },
         "summary" : "Start unlocking with a passkey",
@@ -6073,7 +6093,7 @@
                 }
               }
             },
-            "description" : "`locks-you-out`: the first account could not sign in; `preset`; `state`: verification needs mail on; `out_of_order`; `already_done`."
+            "description" : "`locksYouOut`: the first account could not sign in; `preset`; `state`: verification needs mail on; `outOfOrder`; `alreadyDone`."
           }
         },
         "summary" : "Set the allowed domains and local e-mail verification",
@@ -6122,7 +6142,7 @@
                 }
               }
             },
-            "description" : "`state`: sign in as the first account first; `out_of_order`; `already_done`."
+            "description" : "`state`: sign in as the first account first; `outOfOrder`; `alreadyDone`."
           }
         },
         "summary" : "End setup mode",
@@ -6172,7 +6192,7 @@
                 }
               }
             },
-            "description" : "`already_done`: the first account exists; `exists`: the user name; `out_of_order`."
+            "description" : "`alreadyDone`: the first account exists; `exists`: the user name; `outOfOrder`."
           }
         },
         "summary" : "Make the first account (local)",
@@ -6243,7 +6263,7 @@
                 }
               }
             },
-            "description" : "`exists`: the slug is taken; `out_of_order`; `already_done`."
+            "description" : "`exists`: the slug is taken; `outOfOrder`; `alreadyDone`."
           }
         },
         "summary" : "Add a login method",
@@ -6273,7 +6293,7 @@
                 }
               }
             },
-            "description" : "`not-found`: no such method."
+            "description" : "`notFound`: no such method."
           },
           "409" : {
             "content" : {
@@ -6283,7 +6303,7 @@
                 }
               }
             },
-            "description" : "`preset`; `locks-you-out`: the first account's last method; `last-method`; `out_of_order`; `already_done`."
+            "description" : "`preset`; `locksYouOut`: the first account's last method; `lastMethod`; `outOfOrder`; `alreadyDone`."
           }
         },
         "summary" : "Delete a stored login method",
@@ -6339,7 +6359,7 @@
                 }
               }
             },
-            "description" : "`not-found`: no such method."
+            "description" : "`notFound`: no such method."
           },
           "409" : {
             "content" : {
@@ -6349,7 +6369,7 @@
                 }
               }
             },
-            "description" : "`preset`: a property sets it; `locks-you-out`: the first account's last method; `last-method`; `out_of_order`; `already_done`."
+            "description" : "`preset`: a property sets it; `locksYouOut`: the first account's last method; `lastMethod`; `outOfOrder`; `alreadyDone`."
           }
         },
         "summary" : "Change a stored login method",
@@ -6387,7 +6407,7 @@
                 }
               }
             },
-            "description" : "`not-found`: no such method."
+            "description" : "`notFound`: no such method."
           }
         },
         "summary" : "Test a login method now",
@@ -6454,7 +6474,7 @@
                 }
               }
             },
-            "description" : "`out_of_order`: an earlier step is not done; `already_done`: setup finished."
+            "description" : "`outOfOrder`: an earlier step is not done; `alreadyDone`: setup finished."
           }
         },
         "summary" : "Step 4: confirm a copy of the master key is kept",
@@ -6521,7 +6541,7 @@
                 }
               }
             },
-            "description" : "`already_done`: setup finished; `preset`: a property sets it."
+            "description" : "`alreadyDone`: setup finished; `preset`: a property sets it."
           }
         },
         "summary" : "Step 2: set the public URL",
@@ -6587,7 +6607,7 @@
                 }
               }
             },
-            "description" : "`preset`; `out_of_order`: an earlier step is not done; `already_done`."
+            "description" : "`preset`; `outOfOrder`: an earlier step is not done; `alreadyDone`."
           }
         },
         "summary" : "Set whether recovery offers to clear the admins by default",
@@ -6653,7 +6673,7 @@
                 }
               }
             },
-            "description" : "`preset`; `out_of_order`: an earlier step is not done; `already_done`."
+            "description" : "`preset`; `outOfOrder`: an earlier step is not done; `alreadyDone`."
           }
         },
         "summary" : "Set the registration mode (open or approval)",
@@ -6685,7 +6705,7 @@
                 }
               }
             },
-            "description" : "The token is wrong."
+            "description" : "`invalid`: the token is wrong."
           },
           "409" : {
             "content" : {
@@ -6695,7 +6715,7 @@
                 }
               }
             },
-            "description" : "Setup is finished."
+            "description" : "`state`: setup is finished."
           },
           "429" : {
             "content" : {
@@ -6705,7 +6725,7 @@
                 }
               }
             },
-            "description" : "Too many wrong tokens; wait a minute."
+            "description" : "`limited`: too many wrong tokens; wait a minute."
           }
         },
         "summary" : "Open a setup session with the token from the log",
@@ -6783,7 +6803,7 @@
                 }
               }
             },
-            "description" : "`preset`; `state`: local accounts need a confirmed address, so mail stays; `out_of_order`; `already_done`."
+            "description" : "`preset`; `state`: local accounts need a confirmed address, so mail stays; `outOfOrder`; `alreadyDone`."
           },
           "502" : {
             "content" : {
@@ -6793,7 +6813,7 @@
                 }
               }
             },
-            "description" : "`smtp-failed`: the server could not be reached or refused (`smtpReply`)."
+            "description" : "`smtpFailed`: the server could not be reached or refused (`smtpReply`)."
           }
         },
         "summary" : "Turn mail off, or try new SMTP settings",
@@ -6832,7 +6852,7 @@
                 }
               }
             },
-            "description" : "`code-wrong`."
+            "description" : "`codeWrong`."
           },
           "409" : {
             "content" : {
@@ -8374,8 +8394,8 @@
           },
           "reason" : {
             "type" : "string",
-            "description" : "Why, lower case with dashes.",
-            "example" : "stale-version"
+            "description" : "Why, lower camel case.",
+            "example" : "staleVersion"
           },
           "retryable" : {
             "type" : "boolean"

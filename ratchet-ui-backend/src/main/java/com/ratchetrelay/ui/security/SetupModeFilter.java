@@ -23,14 +23,14 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * <p>In setup mode, every {@code /api} path but {@code /api/setup}, {@code /api/auth} and {@code
  * /api/session} (signing in, for the first account) answers 503. Once the first account is claimed,
  * {@code /api/setup/**} (all but {@code GET /api/setup} and {@code POST /api/setup/session}) needs
- * a setup session signed in as it: anyone else gets 403 with reason {@code first-account}.
+ * a setup session signed in as it: anyone else gets 403 with reason {@code firstAccount}.
  *
  * <p>While the cluster step waits (setup mode ended), the gate: open to everyone are {@code GET
  * /api/setup}, {@code GET /api/auth/methods}, the sign-in routes ({@link SignInGate} lets only the
  * first account in), registration (refused there) and sign-out; open to the first account's session
  * only are its session ({@code /api/session/**}), {@code GET /api/banners}, {@code GET
  * /api/pending} and what adding a cluster needs under {@code /api/clusters}. Everything else, and
- * those for anyone else, answers 503 with reason {@code cluster-step}.
+ * those for anyone else, answers 503 with reason {@code clusterStep}.
  *
  * <p>While recovery runs (which may be during the cluster step), {@link RecoveryModeFilter} decides
  * alone: this filter lets every request through. {@code /api/recovery/**} always goes through (it
@@ -73,7 +73,7 @@ public final class SetupModeFilter extends OncePerRequestFilter {
             response,
             HttpStatus.SERVICE_UNAVAILABLE,
             SetupService.CLUSTER_STEP_REFUSED,
-            "cluster-step");
+            "clusterStep");
         return;
       }
 
@@ -100,7 +100,7 @@ public final class SetupModeFilter extends OncePerRequestFilter {
             response,
             HttpStatus.FORBIDDEN,
             "the first account exists: sign in as it in a setup session",
-            "first-account");
+            "firstAccount");
         return;
       }
     }

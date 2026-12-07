@@ -90,7 +90,7 @@ public class ClusterReadApiTest {
       JsonNode one = expect(200, ui.get(path + "/nodes/2/health")).json();
       assertEquals("DEGRADED", one.get("state").asString());
       assertEquals("EXTENSION_MISSING", one.get("reasons").get(0).asString());
-      reason(404, "not-found", ui.get(path + "/nodes/9/health"));
+      reason(404, "notFound", ui.get(path + "/nodes/9/health"));
 
       JsonNode group = expect(200, ui.get(path + "/groups")).json().get("groups").get(0);
       assertTrue(group.get("default").asBoolean(), "the JSON name is default");
@@ -121,7 +121,7 @@ public class ClusterReadApiTest {
           7,
           expect(200, ui.get(path + "/topics/orders.eu")).json().get("id").asLong(),
           "a dot in the name is part of it");
-      reason(404, "not-found", ui.get(path + "/topics/none"));
+      reason(404, "notFound", ui.get(path + "/topics/none"));
 
       JsonNode sample = expect(200, ui.get(path + "/topics/orders.eu/sample")).json();
       assertEquals(65536, fake.lastBudget());
@@ -178,12 +178,12 @@ public class ClusterReadApiTest {
       String path = "/api/clusters/" + id;
 
       assertEquals(401, ui.freshClient().get(path + "/nodes").status(), "signed out");
-      reason(409, "no-certificate", ui.get("/api/clusters/" + none + "/topics"));
+      reason(409, "noCertificate", ui.get("/api/clusters/" + none + "/topics"));
       RunningUi.Reply old = ui.get("/api/clusters/" + expired + "/nodes");
-      reason(409, "certificate-expired", old);
+      reason(409, "certificateExpired", old);
       assertTrue(old.json().get("detail").asString().contains("/certificate"));
       assertFalse(old.json().get("notAfter").isNull());
-      reason(409, "certificate-expired", ui.get("/api/clusters/" + expired + "/me"));
+      reason(409, "certificateExpired", ui.get("/api/clusters/" + expired + "/me"));
       expect(204, ui.post("/api/session/lock", ""));
       reason(423, "locked", ui.get(path + "/groups"));
       unlock(ui);
@@ -209,13 +209,12 @@ public class ClusterReadApiTest {
       }
 
       fake.fail("settings", new StaleVersionException(MARKER));
-      reason(409, "stale-version", ui.get(path + "/settings"));
+      reason(409, "staleVersion", ui.get(path + "/settings"));
       fake.fail("topics", new ConnectionException(MARKER));
-      JsonNode down = reason(502, "connection-failed", ui.get(path + "/topics"));
+      JsonNode down = reason(502, "connectionFailed", ui.get(path + "/topics"));
       assertTrue(down.get("retryable").asBoolean());
       fake.fail("health", new TlsException(MARKER));
-      assertFalse(
-          reason(422, "tls-refused", ui.get(path + "/health")).get("retryable").asBoolean());
+      assertFalse(reason(422, "tlsRefused", ui.get(path + "/health")).get("retryable").asBoolean());
       fake.fail("sample", new RejectedException("protobuf", 3, "no schema", MARKER));
       JsonNode rejected = reason(422, "rejected", ui.get(path + "/topics/orders.eu/sample"));
       assertEquals("protobuf", rejected.get("extension").asString());

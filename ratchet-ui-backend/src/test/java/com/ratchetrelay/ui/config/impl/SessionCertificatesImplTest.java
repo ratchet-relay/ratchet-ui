@@ -172,7 +172,7 @@ public class SessionCertificatesImplTest {
     assertEquals(0, certificates.size());
     assertTrue(certificates.find("s", 7).isEmpty());
     assertEquals(AuditOutcome.FAILED, audited.get(0).outcome());
-    assertEquals("no-certificate", audited.get(0).details().get("reason"));
+    assertEquals("noCertificate", audited.get(0).details().get("reason"));
   }
 
   @Test

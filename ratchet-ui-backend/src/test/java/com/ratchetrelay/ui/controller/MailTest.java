@@ -69,7 +69,7 @@ public class MailTest {
       assertEquals("smtp", ui.get("/api/setup").json().get("next").asString());
       assertTrue(expect(200, ui.get("/api/setup/smtp")).json().get("enabled").isNull());
       assertEquals(
-          "out_of_order",
+          "outOfOrder",
           reason(ui.post("/api/setup/first-account", account("root", "root@example.com"))));
 
       String noneOnARemoteHost =
@@ -95,7 +95,7 @@ public class MailTest {
               "/api/setup/smtp",
               mail.settings("starttls", WRONG_SMTP_PASSWORD, "admin@example.com"));
       assertEquals(502, wrong.status(), wrong.body());
-      assertEquals("smtp-failed", reason(wrong));
+      assertEquals("smtpFailed", reason(wrong));
       assertTrue(wrong.json().get("smtpReply").asString().startsWith("535"), wrong.body());
       assertFalse(wrong.body().contains(WRONG_SMTP_PASSWORD));
       // Implicit TLS against the plain SMTP port fails too.
@@ -124,7 +124,7 @@ public class MailTest {
           "state",
           reason(other.post("/api/setup/smtp/confirm", code(code))),
           "only the session that asked");
-      assertEquals("code-wrong", reason(ui.post("/api/setup/smtp/confirm", code(wrongCode(code)))));
+      assertEquals("codeWrong", reason(ui.post("/api/setup/smtp/confirm", code(wrongCode(code)))));
       JsonNode on = expect(200, ui.post("/api/setup/smtp/confirm", code(code))).json();
       assertTrue(on.get("enabled").asBoolean());
       assertEquals("localhost", on.get("host").asString());
@@ -132,7 +132,7 @@ public class MailTest {
       assertTrue(on.get("passwordSet").asBoolean());
       assertFalse(on.toString().contains(TestMail.PASSWORD));
       assertEquals("done", ui.get("/api/setup").step("smtp"));
-      assertEquals("first-account", ui.get("/api/setup").json().get("next").asString());
+      assertEquals("firstAccount", ui.get("/api/setup").json().get("next").asString());
       assertEquals(
           "state", reason(ui.post("/api/setup/smtp/confirm", code(code))), "a code works once");
       String sealed = ui.bean(SettingRepository.class).get("smtp.password").orElseThrow();
@@ -154,14 +154,14 @@ public class MailTest {
           TestMail.text(confirm));
       String token = TestMail.token(confirm);
       assertEquals(
-          "token-invalid", reason(ui.freshClient().post("/api/auth/email/confirm", token("nope"))));
+          "tokenInvalid", reason(ui.freshClient().post("/api/auth/email/confirm", token("nope"))));
       expect(204, ui.freshClient().post("/api/auth/email/confirm", token(token)));
       session = expect(200, ui.get("/api/session")).json();
       assertEquals("root@example.com", session.get("email").asString());
       assertTrue(session.get("emailVerified").asBoolean());
       assertTrue(session.get("pendingEmail").isNull());
       assertEquals(
-          "token-invalid", reason(ui.freshClient().post("/api/auth/email/confirm", token(token))));
+          "tokenInvalid", reason(ui.freshClient().post("/api/auth/email/confirm", token(token))));
 
       List<String> actions =
           noSecretsInTheAuditLog(ui, token, code, TestMail.PASSWORD, WRONG_SMTP_PASSWORD);
@@ -253,7 +253,7 @@ public class MailTest {
               .get("id")
               .asLong();
       assertEquals(
-          "email-taken",
+          "emailTaken",
           reason(client(ui).post("/api/auth/register", account("carol", "root@example.com"))));
       confirmLink(ui, 3, "alice@example.com");
       RunningUi.Browser a2 = client(ui);
@@ -282,14 +282,14 @@ public class MailTest {
       String t2 = TestMail.token(mail.last(5, "alice@example.com"));
       assertEquals(5, mail.received().size(), "no mail for the unknown address");
       assertEquals(
-          "token-invalid",
+          "tokenInvalid",
           reason(client(ui).post("/api/auth/password-reset/confirm", reset(t1, NEW_PASSWORD))));
       assertEquals(
           "invalid",
           reason(client(ui).post("/api/auth/password-reset/confirm", reset(t2, "short"))));
       expect(204, client(ui).post("/api/auth/password-reset/confirm", reset(t2, NEW_PASSWORD)));
       assertEquals(
-          "token-invalid",
+          "tokenInvalid",
           reason(client(ui).post("/api/auth/password-reset/confirm", reset(t2, PASSWORD + "!"))),
           "a link works once");
 
@@ -320,13 +320,13 @@ public class MailTest {
       assertEquals(401, ui.get("/api/session").status(), "an own change ends the other sessions");
       expect(200, r2.get("/api/session"));
       assertEquals(
-          "token-invalid",
+          "tokenInvalid",
           reason(client(ui).post("/api/auth/password-reset/confirm", reset(t3, PASSWORD))));
       expect(202, client(ui).post("/api/auth/password-reset", email("root@example.com")));
       String t4 = TestMail.token(mail.last(8, "root@example.com"));
       ui.bean(Database.class).jdbc().sql("UPDATE email_token SET expires_at = 1").update();
       assertEquals(
-          "token-invalid",
+          "tokenInvalid",
           reason(client(ui).post("/api/auth/password-reset/confirm", reset(t4, PASSWORD))));
 
       // A disabled user gets no mail (the outbox sends in order, so root's mail comes after
@@ -359,7 +359,7 @@ public class MailTest {
 
       for (int i = 0; i < 5; i++) {
         assertEquals(
-            "token-invalid",
+            "tokenInvalid",
             reason(
                 guesser.post(
                     "/api/auth/password-reset/confirm", reset("guess" + i, NEW_PASSWORD))));
@@ -388,7 +388,7 @@ public class MailTest {
 
       String change = "{\"email\":\"root@example.org\",\"currentPassword\":\"" + PASSWORD + "\"}";
       assertEquals(
-          "wrong-credentials",
+          "wrongCredentials",
           reason(ui.put("/api/session/email", change.replace(PASSWORD, "not the password"))));
       assertEquals(
           "invalid",
@@ -424,7 +424,7 @@ public class MailTest {
 
       // An OIDC user has no password, so no address change of its own.
       assertEquals(
-          "no-local-account",
+          "noLocalAccount",
           reason(
               sso.put(
                   "/api/session/email",
@@ -447,10 +447,10 @@ public class MailTest {
       assertFalse(methods.get("passwordReset").asBoolean());
       assertFalse(methods.get("emailRequired").asBoolean());
       assertEquals(
-          "not-available",
+          "notAvailable",
           reason(ui.freshClient().post("/api/auth/password-reset", email("root@example.com"))));
       assertEquals(
-          "not-available",
+          "notAvailable",
           reason(
               ui.put(
                   "/api/session/email",

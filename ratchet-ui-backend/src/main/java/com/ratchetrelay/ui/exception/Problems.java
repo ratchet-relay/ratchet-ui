@@ -1,5 +1,6 @@
 package com.ratchetrelay.ui.exception;
 
+import com.ratchetrelay.ui.support.ApiNames;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -33,7 +34,7 @@ public final class Problems {
    * @param response the response
    * @param status the status
    * @param detail the detail text; plain words, never a secret
-   * @param reason the reason, lower case with dashes, or null for none
+   * @param reason the reason, lower camel case, or null for none
    * @throws IOException when the response cannot be written
    */
   public static void write(
@@ -54,6 +55,17 @@ public final class Problems {
                 + "\""
                 + (reason == null ? "" : ",\"reason\":\"" + json(reason) + "\"")
                 + "}");
+  }
+
+  /**
+   * The {@code reason} of a problem from an enum constant: lower camel case ({@code STALE_VERSION}
+   * is {@code staleVersion}), as every reason in the API, so a browser uses it as is.
+   *
+   * @param value the constant
+   * @return the reason
+   */
+  public static String reason(Enum<?> value) {
+    return ApiNames.of(value);
   }
 
   private static String json(String text) {

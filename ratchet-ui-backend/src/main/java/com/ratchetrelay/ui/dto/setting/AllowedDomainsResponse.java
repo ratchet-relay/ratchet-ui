@@ -6,7 +6,7 @@ import com.ratchetrelay.ui.model.user.AllowedDomains;
 import java.util.List;
 
 /**
- * The allowed domains (empty: any), their source ({@code built-in}, {@code property} or {@code
+ * The allowed domains (empty: any), their source ({@code builtIn}, {@code property} or {@code
  * admin}) and what a reset falls back to ({@code default}).
  */
 public record AllowedDomainsResponse(

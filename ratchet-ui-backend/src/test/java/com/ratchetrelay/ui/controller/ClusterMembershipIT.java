@@ -108,7 +108,7 @@ public class ClusterMembershipIT {
       assertFalse(removed.get("seed").asBoolean());
       assertEquals(3, expect(200, ui.get(path + "/nodes")).json().get("nodes").size());
       JsonNode holds = ui.post(path + "/nodes", "{\"address\":\"" + address + "\"}").json();
-      assertEquals("node-holds-member-list", holds.get("reason").asString(), holds.toString());
+      assertEquals("nodeHoldsMemberList", holds.get("reason").asString(), holds.toString());
       assertEquals(address, holds.get("node").asString());
 
       // A setting.

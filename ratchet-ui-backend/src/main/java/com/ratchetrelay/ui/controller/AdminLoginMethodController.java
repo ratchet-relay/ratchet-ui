@@ -33,7 +33,7 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * The login methods after setup, for UI admins: the same bodies and rules as the wizard's
  * authentication step, and one more: the last enabled method cannot be disabled or deleted ({@code
- * last-method} 409), as nobody could sign in. A recovery session may use them too, without the
+ * lastMethod} 409), as nobody could sign in. A recovery session may use them too, without the
  * lock-out guard.
  */
 @RestController
@@ -92,11 +92,11 @@ public class AdminLoginMethodController {
   @Operation(summary = "Change a login method", description = "A client secret left out stays.")
   @ApiResponse(responseCode = "200", description = "The method as changed.")
   @ApiResponse(responseCode = "400", description = "`invalid`.")
-  @ApiResponse(responseCode = "404", description = "`not-found`.")
+  @ApiResponse(responseCode = "404", description = "`notFound`.")
   @ApiResponse(
       responseCode = "409",
       description =
-          "`preset` (set by properties), `last-method` (the last enabled one), `locks-you-out`"
+          "`preset` (set by properties), `lastMethod` (the last enabled one), `locksYouOut`"
               + " (the caller could not sign in).")
   LoginMethodResponse update(@PathVariable String slug, @RequestBody LoginMethodRequest body) {
     LoginMethodChange.Builder change = body.change().slug(body.slug());
@@ -117,10 +117,10 @@ public class AdminLoginMethodController {
   @DeleteMapping("/{slug}")
   @Operation(summary = "Delete a login method", description = "Its users keep their other methods.")
   @ApiResponse(responseCode = "204", description = "Deleted.")
-  @ApiResponse(responseCode = "404", description = "`not-found`.")
+  @ApiResponse(responseCode = "404", description = "`notFound`.")
   @ApiResponse(
       responseCode = "409",
-      description = "`preset`, `last-method`, `locks-you-out` (the caller could not sign in).")
+      description = "`preset`, `lastMethod`, `locksYouOut` (the caller could not sign in).")
   ResponseEntity<Void> delete(@PathVariable String slug) {
     requireAnotherEnabled(slug);
     guardMethod(slug);
@@ -134,7 +134,7 @@ public class AdminLoginMethodController {
       summary = "Test a login method now",
       description = "OIDC: reads the discovery document.")
   @ApiResponse(responseCode = "200", description = "Whether it works, and why not.")
-  @ApiResponse(responseCode = "404", description = "`not-found`.")
+  @ApiResponse(responseCode = "404", description = "`notFound`.")
   LoginMethodTestResponse test(@PathVariable String slug) {
     return LoginMethodTestResponse.of(loginMethods.test(slug));
   }

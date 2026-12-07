@@ -3,7 +3,6 @@ package com.ratchetrelay.ui.exception;
 import java.io.Serial;
 import java.util.Collections;
 import java.util.LinkedHashMap;
-import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -136,13 +135,18 @@ public final class RefusedException extends RuntimeException {
      */
     OUTSIDE_TRUST_DOMAIN,
     /** A recovery route while recovery is not running (409). */
-    NOT_RECOVERING;
+    NOT_RECOVERING,
+    /**
+     * The route needs a signed-in user and the session has none, such as a setup or recovery
+     * token's session alone (401).
+     */
+    NOT_SIGNED_IN;
 
     /**
-     * @return the form in problem details, lower case
+     * @return the form in problem details, lower camel case
      */
     public String id() {
-      return name().toLowerCase(Locale.ROOT).replace('_', '-');
+      return Problems.reason(this);
     }
   }
 

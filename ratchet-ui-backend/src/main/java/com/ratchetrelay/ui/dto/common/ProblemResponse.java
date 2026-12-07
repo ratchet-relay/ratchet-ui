@@ -15,18 +15,18 @@ import java.util.List;
  * @param status the HTTP status
  * @param detail a fixed text in plain words, never a secret or the SDK's message
  * @param instance the request path
- * @param reason why, lower case with dashes ({@code locked}, {@code stale-version}, ...)
+ * @param reason why, lower camel case ({@code locked}, {@code staleVersion}, ...)
  * @param retryable whether the same call may succeed later
  * @param code the server's error code, for a refused cluster call
  * @param rightsChanged after a {@code denied}: whether the user's rights on the cluster changed
  * @param unlockWith with {@code locked}: what the user can unlock with ({@code passkey}, {@code
  *     passphrase})
- * @param version with {@code stale-version}: the version now current
- * @param impact with {@code confirm-reduction}: what the change would remove
+ * @param version with {@code staleVersion}: the version now current
+ * @param impact with {@code confirmReduction}: what the change would remove
  * @param notAfter with an expired certificate or intermediate: when it expired
- * @param enroll with {@code no-certificate} on an issued cluster: the user enrolls instead
+ * @param enroll with {@code noCertificate} on an issued cluster: the user enrolls instead
  * @param maxMessageBytes with a message too large: the largest the cluster takes
- * @param smtpReply with {@code smtp-failed}: the mail server's reply
+ * @param smtpReply with {@code smtpFailed}: the mail server's reply
  */
 @Schema(name = "Problem", description = "An RFC 9457 problem detail with the UI's own fields.")
 public record ProblemResponse(
@@ -35,7 +35,7 @@ public record ProblemResponse(
     int status,
     String detail,
     String instance,
-    @Schema(description = "Why, lower case with dashes.", example = "stale-version") String reason,
+    @Schema(description = "Why, lower camel case.", example = "staleVersion") String reason,
     Boolean retryable,
     String code,
     Boolean rightsChanged,

@@ -10,7 +10,7 @@ import java.util.Map;
  * The authentication step's output (the login methods are under {@code /api/setup/login-methods}).
  * {@code localAccounts}: whether local accounts are on, so whether the verification question
  * applies. {@code sources} gives the source of {@code allowedDomains} and {@code
- * localEmailVerification} ({@code built-in}, {@code property} or {@code admin}); {@code defaults}
+ * localEmailVerification} ({@code builtIn}, {@code property} or {@code admin}); {@code defaults}
  * what each falls back to on a reset.
  */
 public record AuthenticationResponse(

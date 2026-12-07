@@ -50,7 +50,7 @@ public class BannerController {
   @PostMapping("/api/banners/recovery/{id}/dismiss")
   @Operation(summary = "Dismiss a recovery run's banner (UI admins)")
   @ApiResponse(responseCode = "204", description = "Dismissed (also when already dismissed).")
-  @ApiResponse(responseCode = "404", description = "`not-found`: no such run.")
+  @ApiResponse(responseCode = "404", description = "`notFound`: no such run.")
   ResponseEntity<Void> dismissRecovery(@PathVariable long id) {
     banners.dismissRecovery(id, userId());
     return ResponseEntity.noContent().build();
@@ -58,8 +58,9 @@ public class BannerController {
 
   private static long userId() {
     return SessionUser.current()
-        .orElseThrow(
-            () -> new RefusedException(RefusedException.Reason.STATE, "a signed-in user is needed"))
+        .orElseThrow(() ->
+            new RefusedException(
+                RefusedException.Reason.NOT_SIGNED_IN, "a signed-in user is needed"))
         .id();
   }
 }

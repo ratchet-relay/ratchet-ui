@@ -126,7 +126,7 @@ public class EnrollmentIT {
           TestEnrollments.leaf(
                   TestIssuerChains.clientCa("stranger", Duration.ofDays(10)), PUBLISHER)
               .make();
-      reason(400, "untrusted-certificate", TestEnrollments.enroll(pat, id, stranger));
+      reason(400, "untrustedCertificate", TestEnrollments.enroll(pat, id, stranger));
       // LocalRrd's certificate under its other client CA: not under the anchor.
       String otherCertificate = ClusterFixture.read(rrd, "client/stranger.crt");
       byte[] otherKey =
@@ -134,7 +134,7 @@ public class EnrollmentIT {
       RunningUi.Reply other =
           TestEnrollments.enroll(
               pat, id, otherCertificate, CertificateUploadServiceImpl.pkcs8(otherKey));
-      reason(400, "untrusted-certificate", other);
+      reason(400, "untrustedCertificate", other);
 
       // An admin on * through a rule: a UI admin. Revoked, the recheck at the next
       // unlock (over the D enrollment) ends it without any other call.

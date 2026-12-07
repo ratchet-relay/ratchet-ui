@@ -69,17 +69,15 @@ public class AdminLockoutTest {
       SignInFixture.makeAdmin(ui);
 
       assertEquals(
-          "locks-you-out",
+          "locksYouOut",
           reason(ui.put("/api/admin/domains", "{\"allowedDomains\":[\"other.com\"]}")));
       assertEquals(
-          "locks-you-out",
-          reason(ui.delete("/api/admin/domains")),
-          "a reset to the property's list");
+          "locksYouOut", reason(ui.delete("/api/admin/domains")), "a reset to the property's list");
       expect(200, ui.put("/api/admin/domains", "{\"allowedDomains\":[\"example.com\"]}"));
 
       assertEquals(
-          "locks-you-out", reason(ui.put("/api/admin/providers/corp", "{\"enabled\":false}")));
-      assertEquals("locks-you-out", reason(ui.delete("/api/admin/providers/corp")));
+          "locksYouOut", reason(ui.put("/api/admin/providers/corp", "{\"enabled\":false}")));
+      assertEquals("locksYouOut", reason(ui.delete("/api/admin/providers/corp")));
       expect(200, ui.put("/api/admin/providers/github", "{\"enabled\":false}"));
       expect(204, ui.delete("/api/admin/providers/github"));
       assertTrue(ui.get("/api/admin/providers").body().contains("\"corp\""), "corp is kept");
@@ -97,10 +95,10 @@ public class AdminLockoutTest {
 
       JsonNode s = expect(200, ui.get("/api/admin/settings")).json();
       assertFalse(s.get("localEmailVerification").asBoolean());
-      assertEquals("built-in", s.get("sources").get("localEmailVerification").asString());
+      assertEquals("builtIn", s.get("sources").get("localEmailVerification").asString());
       assertFalse(s.get("defaults").get("localEmailVerification").asBoolean());
       assertEquals(
-          "not-available",
+          "notAvailable",
           reason(ui.put("/api/admin/settings", "{\"localEmailVerification\":true}")),
           "mail is off");
 
@@ -155,7 +153,7 @@ public class AdminLockoutTest {
           expect(200, ui.put("/api/admin/settings", "{\"reset\":[\"localEmailVerification\"]}"))
               .json();
       assertFalse(s.get("localEmailVerification").asBoolean());
-      assertEquals("built-in", s.get("sources").get("localEmailVerification").asString());
+      assertEquals("builtIn", s.get("sources").get("localEmailVerification").asString());
     }
   }
 
@@ -169,11 +167,11 @@ public class AdminLockoutTest {
       SignInFixture.makeAdmin(ui);
 
       assertEquals(
-          "locks-you-out",
+          "locksYouOut",
           reason(ui.put("/api/admin/settings", "{\"localEmailVerification\":true}")),
           "checked before mail");
       assertEquals(
-          "locks-you-out", reason(ui.put("/api/admin/providers/local", "{\"enabled\":false}")));
+          "locksYouOut", reason(ui.put("/api/admin/providers/local", "{\"enabled\":false}")));
     }
   }
 

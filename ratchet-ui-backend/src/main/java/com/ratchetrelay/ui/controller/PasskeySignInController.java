@@ -73,7 +73,7 @@ public class PasskeySignInController {
   }
 
   /**
-   * Request options for any discoverable passkey, with the PRF extension. 403 {@code method-off}.
+   * Request options for any discoverable passkey, with the PRF extension. 403 {@code methodOff}.
    */
   @PostMapping("/options")
   @Operation(
@@ -82,7 +82,7 @@ public class PasskeySignInController {
   @ApiResponse(responseCode = "200", description = "The WebAuthn request options.")
   @ApiResponse(
       responseCode = "403",
-      description = "`method-off`; `setup` (only the setup session signs in).")
+      description = "`methodOff`; `setup` (only the setup session signs in).")
   @ApiResponse(responseCode = "503", description = "`recovery`: not a recovery session.")
   PasskeyOptionsResponse options(Authentication current, HttpServletRequest request) {
     gate.mode(current, LoginMethod.PASSKEY_SLUG);
@@ -94,8 +94,7 @@ public class PasskeySignInController {
 
   /**
    * Signs in with a passkey: 200 with the session (and {@code unlock}); 401 {@code
-   * wrong-credentials}, 429 {@code limited}, 403 {@code disabled}, {@code method-off}, {@code
-   * setup}.
+   * wrongCredentials}, 429 {@code limited}, 403 {@code disabled}, {@code methodOff}, {@code setup}.
    */
   @PostMapping
   @Operation(
@@ -104,9 +103,9 @@ public class PasskeySignInController {
   @ApiResponse(responseCode = "200", description = "The new session.")
   @ApiResponse(
       responseCode = "400",
-      description = "`webauthn-failed`: the answer does not check out; `invalid`: the PRF output.")
-  @ApiResponse(responseCode = "401", description = "`wrong-credentials`.")
-  @ApiResponse(responseCode = "403", description = "`disabled`, `method-off`, `setup`.")
+      description = "`webauthnFailed`: the answer does not check out; `invalid`: the PRF output.")
+  @ApiResponse(responseCode = "401", description = "`wrongCredentials`.")
+  @ApiResponse(responseCode = "403", description = "`disabled`, `methodOff`, `setup`.")
   @ApiResponse(
       responseCode = "409",
       description =

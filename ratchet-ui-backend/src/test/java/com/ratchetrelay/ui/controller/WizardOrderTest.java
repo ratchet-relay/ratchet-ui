@@ -62,11 +62,11 @@ public class WizardOrderTest {
       assertEquals(
           List.of(
               "token",
-              "public-url",
+              "publicUrl",
               "database",
-              "master-key",
+              "masterKey",
               "authentication",
-              "first-account",
+              "firstAccount",
               "registration",
               "recovery",
               "smtp",
@@ -80,23 +80,23 @@ public class WizardOrderTest {
       // 403 at the steps.
       RunningUi.Browser other = ui.freshClient();
       assertEquals("done", other.get("/api/setup").step("token"));
-      assertEquals("first-account", other.get("/api/setup").json().get("next").asString());
+      assertEquals("firstAccount", other.get("/api/setup").json().get("next").asString());
       assertEquals(401, other.get("/api/setup/authentication").status(), "no session");
       other.openSetupSession();
       expect(200, other.get("/api/setup/authentication"));
-      assertEquals("first-account", ui.get("/api/setup").json().get("next").asString());
+      assertEquals("firstAccount", ui.get("/api/setup").json().get("next").asString());
 
       expect(200, ui.put("/api/setup/authentication", "{\"localEmailVerification\":true}"));
       RunningUi.Reply status = ui.get("/api/setup");
       assertEquals(
           List.of(
               "token",
-              "public-url",
+              "publicUrl",
               "database",
-              "master-key",
+              "masterKey",
               "authentication",
               "smtp",
-              "first-account",
+              "firstAccount",
               "registration",
               "recovery",
               "unlock",
@@ -105,7 +105,7 @@ public class WizardOrderTest {
       assertEquals(6, position(status, "smtp"));
       assertEquals("smtp", status.json().get("next").asString());
       assertEquals(
-          "out_of_order",
+          "outOfOrder",
           reason(ui.post("/api/setup/first-account", account("root", null))),
           "SMTP first");
       assertEquals(
@@ -118,7 +118,7 @@ public class WizardOrderTest {
       JsonNode auth = expect(200, ui.get("/api/setup/authentication")).json();
       assertTrue(auth.get("localEmailVerification").asBoolean());
       assertFalse(auth.get("localAccounts").asBoolean());
-      assertEquals("first-account", ui.get("/api/setup").json().get("next").asString());
+      assertEquals("firstAccount", ui.get("/api/setup").json().get("next").asString());
       assertEquals(9, position(ui.get("/api/setup"), "smtp"));
     }
   }
@@ -135,15 +135,15 @@ public class WizardOrderTest {
       SignInFixture.setupThroughAuthentication(ui, idp, github, List.of());
       expect(200, ui.put("/api/setup/authentication", "{\"localEmailVerification\":true}"));
       mailOn(ui);
-      assertEquals("first-account", ui.get("/api/setup").json().get("next").asString());
+      assertEquals("firstAccount", ui.get("/api/setup").json().get("next").asString());
       assertEquals(
           "invalid",
           reason(ui.post("/api/setup/first-account", account("root", null))),
           "an address is needed");
       expect(201, ui.post("/api/setup/first-account", account("root", "root@example.com")));
       mail.waitFor(2);
-      assertEquals("todo", ui.get("/api/setup").step("first-account"), "not confirmed yet");
-      assertEquals("first-account", ui.get("/api/setup").json().get("next").asString());
+      assertEquals("todo", ui.get("/api/setup").step("firstAccount"), "not confirmed yet");
+      assertEquals("firstAccount", ui.get("/api/setup").json().get("next").asString());
 
       // The limited authority: its session, the link again, the open setup steps.
       assertEquals(200, ui.get("/api/session").status());
@@ -159,11 +159,11 @@ public class WizardOrderTest {
       mail.waitFor(3);
       expect(200, ui.get("/api/setup/authentication"));
       assertEquals(
-          "out_of_order",
+          "outOfOrder",
           reason(ui.put("/api/setup/registration", "{\"mode\":\"open\"}")),
           "the steps after the first account wait for the address");
       assertEquals(
-          "already_done", reason(ui.post("/api/setup/first-account", account("other", null))));
+          "alreadyDone", reason(ui.post("/api/setup/first-account", account("other", null))));
     }
 
     // A restart: a new token; only the first account's session reaches the wizard.
@@ -171,16 +171,15 @@ public class WizardOrderTest {
       RunningUi.Browser b = ui.browser();
       b.openSetupSession();
       expect(200, b.get("/api/setup"));
-      assertEquals("first-account", reason(b.get("/api/setup/authentication")));
-      assertEquals(
-          "first-account", reason(b.put("/api/setup/registration", "{\"mode\":\"open\"}")));
+      assertEquals("firstAccount", reason(b.get("/api/setup/authentication")));
+      assertEquals("firstAccount", reason(b.put("/api/setup/registration", "{\"mode\":\"open\"}")));
       expect(200, b.post("/api/auth/login", login("root")));
       expect(200, b.get("/api/setup/authentication"));
       assertEquals(403, b.get("/api/session/passkeys").status(), "still limited");
 
       String token = TestMail.token(mail.last(3, "root@example.com"));
       expect(204, ui.freshClient().post("/api/auth/email/confirm", token(token)));
-      assertEquals("done", b.get("/api/setup").step("first-account"));
+      assertEquals("done", b.get("/api/setup").step("firstAccount"));
       assertEquals("registration", b.get("/api/setup").json().get("next").asString());
       expect(200, b.get("/api/session/passkeys"));
       expect(200, b.put("/api/setup/registration", "{\"mode\":\"approval\"}"));
@@ -225,13 +224,13 @@ public class WizardOrderTest {
       long root = expect(200, ui.get("/api/session")).json().get("id").asLong();
       assertEquals(
           root, ui.bean(InstallRepository.class).find().orElseThrow().firstUserId().orElseThrow());
-      assertEquals("done", ui.get("/api/setup").step("first-account"));
+      assertEquals("done", ui.get("/api/setup").step("firstAccount"));
 
-      assertEquals("first-account", reason(other.get("/api/setup/authentication")));
+      assertEquals("firstAccount", reason(other.get("/api/setup/authentication")));
       assertEquals(
-          "first-account", reason(other.post("/api/setup/first-account", account("second", null))));
+          "firstAccount", reason(other.post("/api/setup/first-account", account("second", null))));
       assertEquals(
-          "first-account",
+          "firstAccount",
           reason(other.put("/api/setup/authentication", "{\"allowedDomains\":[]}")));
       idp.nextUser(FakeOidcProvider.User.of("second", "second@example.com", true));
       assertEquals("/?signin=refused&reason=setup", other.signIn("corp"));
@@ -260,15 +259,15 @@ public class WizardOrderTest {
       assertEquals("/", ui.browser().signIn("corp"));
 
       assertEquals(
-          "locks-you-out",
+          "locksYouOut",
           reason(ui.put("/api/setup/authentication", "{\"allowedDomains\":[\"other.com\"]}")));
       expect(
           200,
           ui.put(
               "/api/setup/authentication", "{\"allowedDomains\":[\"example.com\",\"other.com\"]}"));
       assertEquals(
-          "locks-you-out", reason(ui.put("/api/setup/login-methods/corp", "{\"enabled\":false}")));
-      assertEquals("locks-you-out", reason(ui.delete("/api/setup/login-methods/corp")));
+          "locksYouOut", reason(ui.put("/api/setup/login-methods/corp", "{\"enabled\":false}")));
+      assertEquals("locksYouOut", reason(ui.delete("/api/setup/login-methods/corp")));
       expect(200, ui.put("/api/setup/login-methods/github", "{\"enabled\":false}"));
       expect(204, ui.delete("/api/setup/login-methods/local"));
       // The verification does not touch a provider login.
@@ -286,10 +285,10 @@ public class WizardOrderTest {
       SignInFixture.setupThroughAuthentication(ui, idp, github, List.of());
       expect(201, ui.post("/api/setup/first-account", account("root", null)));
       assertEquals(
-          "locks-you-out",
+          "locksYouOut",
           reason(ui.put("/api/setup/authentication", "{\"localEmailVerification\":true}")));
       assertEquals(
-          "locks-you-out", reason(ui.put("/api/setup/login-methods/local", "{\"enabled\":false}")));
+          "locksYouOut", reason(ui.put("/api/setup/login-methods/local", "{\"enabled\":false}")));
       assertFalse(
           ui.get("/api/setup/authentication").json().get("localEmailVerification").asBoolean());
 
@@ -298,8 +297,7 @@ public class WizardOrderTest {
       expect(201, PasskeyFlows.enroll(ui.browser(), new TestAuthenticator(ui.baseUrl()), "laptop"));
       expect(200, ui.put("/api/setup/authentication", "{\"localEmailVerification\":true}"));
       assertEquals(
-          "locks-you-out",
-          reason(ui.put("/api/setup/login-methods/passkey", "{\"enabled\":false}")));
+          "locksYouOut", reason(ui.put("/api/setup/login-methods/passkey", "{\"enabled\":false}")));
     }
   }
 

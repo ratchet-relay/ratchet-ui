@@ -16,12 +16,14 @@ import io.swagger.v3.oas.models.servers.Server;
 import java.util.List;
 import java.util.Map;
 import org.springdoc.core.customizers.OpenApiCustomizer;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.info.BuildProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
  * The OpenAPI document's frame (served only with {@code ratchet.ui.api-docs.enabled}): its title,
- * license and a relative server, and the problem-details body on every error answer. The
+ * license, version and a relative server, and the problem-details body on every error answer. The
  * controllers' {@code @Tag}, {@code @Operation} and {@code @ApiResponse} annotations say the rest;
  * an error answer is annotated with its status and when it happens, and gets its body here. Errors
  * any endpoint may answer (401 and 403 from Spring Security, 503 from setup and recovery mode) are
@@ -33,25 +35,29 @@ public class OpenApiConfiguration {
   /** The problem-details media type. */
   static final String PROBLEM_JSON = "application/problem+json";
 
-  /**
-   * The API's version in the document: fixed, so a release does not change the document the
-   * frontend is built from.
-   */
-  static final String API_VERSION = "1";
+  /** The version when the build left no build information (a run from an IDE). */
+  static final String NO_VERSION = "development";
 
+  /**
+   * The document's frame. Its version is the application's: the frontend and the API are released
+   * together, in one jar.
+   */
   @Bean
-  OpenAPI openApi() {
+  OpenAPI openApi(ObjectProvider<BuildProperties> build) {
+    BuildProperties properties = build.getIfAvailable();
+    String version = properties == null ? NO_VERSION : properties.getVersion();
     Info info =
         new Info()
             .title("Ratchet UI")
-            .version(API_VERSION)
+            .version(version)
             .description(
                 """
-                The REST API of the Ratchet UI. JSON; errors are RFC 9457 problem details. \
+                The REST API of the Ratchet UI. JSON; errors are RFC 9457 problem details, \
+                with a `reason` in lower camel case. \
                 Sessions use a cookie; every call but GET sends the CSRF token from the \
                 XSRF-TOKEN cookie in the X-XSRF-TOKEN header. Any endpoint may also answer 401 \
-                (not signed in), 403 (not allowed), 503 with no reason (setup is not \
-                finished), 503 `recovery` (recovery mode) and 503 `cluster-step` (setup waits \
+                `notSignedIn`, 403 (not allowed), 503 with no reason (setup is not \
+                finished), 503 `recovery` (recovery mode) and 503 `clusterStep` (setup waits \
                 for the first cluster); only answers particular to an endpoint are listed with \
                 it.\
                 """)

@@ -8,7 +8,7 @@ import java.util.function.Function;
 /**
  * Calls to a cluster as a signed-in user: the session's pooled client, built from the user's
  * certificate and the key the session unlocked. Connection failures come back as {@link
- * RefusedException} ({@code tls-refused}, {@code connection-failed}, {@code timeout}); the server's
+ * RefusedException} ({@code tlsRefused}, {@code connectionFailed}, {@code timeout}); the server's
  * own refusals pass through as the SDK's exceptions.
  */
 public interface ClusterConnections {

@@ -90,7 +90,7 @@ public class ClusterWriteIT {
           "a dry run changes nothing");
       assertEquals("RETENTION", dry.get("reductions").get(0).asString(), dry.toString());
       JsonNode guard = ui.patch(path + "/orders.eu", shorter).json();
-      assertEquals("confirm-reduction", guard.get("reason").asString(), guard.toString());
+      assertEquals("confirmReduction", guard.get("reason").asString(), guard.toString());
       assertEquals(dry.get("reductions"), guard.get("impact").get("reductions"));
       assertEquals(
           version,
@@ -108,7 +108,7 @@ public class ClusterWriteIT {
       assertEquals(3600000, now.get("retentionMs").asLong());
       assertTrue(now.get("settingsVersion").asLong() > version);
       JsonNode stale = ui.patch(path + "/orders.eu", shorter).json();
-      assertEquals("stale-version", stale.get("reason").asString());
+      assertEquals("staleVersion", stale.get("reason").asString());
       expect(
           200,
           ui.patch(
@@ -164,7 +164,7 @@ public class ClusterWriteIT {
           "rr_protobuf",
           expect(200, ui.get(path + "/typed")).json().get("extensions").get(0).asString());
       assertEquals(
-          "stale-version",
+          "staleVersion",
           ui.put(path + "/typed/extensions", enable).json().get("reason").asString());
       assertTrue(auditActions(ui, id).contains("topic.extensions ok"));
     }
@@ -203,12 +203,12 @@ public class ClusterWriteIT {
           "the committed one only");
       JsonNode twice = ui.post(path + "/transactions/" + committed + "/rollback", "").json();
       assertTrue(
-          List.of("conflict", "not-found").contains(twice.get("reason").asString()),
+          List.of("conflict", "notFound").contains(twice.get("reason").asString()),
           twice.toString());
       JsonNode unknown =
           ui.post(path + "/transactions/" + unknownId(committed) + "/commit", "").json();
       assertTrue(
-          List.of("not-found", "invalid").contains(unknown.get("reason").asString()),
+          List.of("notFound", "invalid").contains(unknown.get("reason").asString()),
           unknown.toString());
 
       // The peer publishes on orders.* only.
@@ -257,7 +257,7 @@ public class ClusterWriteIT {
           expect(200, ui.post(path + "/acls/changes", grant)).json().get("version").asLong();
       assertTrue(after > version);
       assertEquals(
-          "stale-version",
+          "staleVersion",
           ui.post(path + "/acls/changes", change(version, svc, "orders.*", "consume"))
               .json()
               .get("reason")

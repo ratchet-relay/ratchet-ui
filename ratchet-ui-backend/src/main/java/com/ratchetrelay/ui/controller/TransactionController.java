@@ -36,23 +36,12 @@ public class TransactionController {
       description = "The id is 24 lowercase hexadecimal characters, from the operator.")
   @ApiResponse(responseCode = "204", description = "Committed.")
   @ApiResponse(responseCode = "400", description = "`invalid`: not a transaction id.")
-  @ApiResponse(
-      responseCode = "403",
-      description = "`denied`: the certificate has no right to this (with `rightsChanged`).")
-  @ApiResponse(responseCode = "404", description = "`not-found`: no such cluster or transaction.")
+  @ApiResponse(responseCode = "404", description = "`notFound`: no such cluster or transaction.")
   @ApiResponse(
       responseCode = "409",
-      description = "`no-certificate`, `certificate-expired`, `conflict`.")
-  @ApiResponse(responseCode = "422", description = "`tls-refused`, or `rejected` by the cluster.")
-  @ApiResponse(
-      responseCode = "423",
-      description = "`locked`: unlock first (`unlockWith` names how).")
-  @ApiResponse(responseCode = "502", description = "`connection-failed` or `server-error`.")
-  @ApiResponse(
-      responseCode = "503",
-      description = "`retry`: the cluster is busy or between leaders; retryable.")
-  @ApiResponse(responseCode = "504", description = "`timeout`: the cluster did not answer in time.")
+      description = "`noCertificate`, `certificateExpired`, `conflict`.")
   @ResponseStatus(HttpStatus.NO_CONTENT)
+  @ClusterCallResponses
   void commit(@PathVariable long id, @PathVariable String txid, HttpServletRequest request) {
     messages.commit(userId(), request.getSession().getId(), id, txid);
   }
@@ -63,31 +52,21 @@ public class TransactionController {
       description = "The id is 24 lowercase hexadecimal characters, from the operator.")
   @ApiResponse(responseCode = "204", description = "Rolled back.")
   @ApiResponse(responseCode = "400", description = "`invalid`: not a transaction id.")
-  @ApiResponse(
-      responseCode = "403",
-      description = "`denied`: the certificate has no right to this (with `rightsChanged`).")
-  @ApiResponse(responseCode = "404", description = "`not-found`: no such cluster or transaction.")
+  @ApiResponse(responseCode = "404", description = "`notFound`: no such cluster or transaction.")
   @ApiResponse(
       responseCode = "409",
-      description = "`no-certificate`, `certificate-expired`, `conflict`.")
-  @ApiResponse(responseCode = "422", description = "`tls-refused`, or `rejected` by the cluster.")
-  @ApiResponse(
-      responseCode = "423",
-      description = "`locked`: unlock first (`unlockWith` names how).")
-  @ApiResponse(responseCode = "502", description = "`connection-failed` or `server-error`.")
-  @ApiResponse(
-      responseCode = "503",
-      description = "`retry`: the cluster is busy or between leaders; retryable.")
-  @ApiResponse(responseCode = "504", description = "`timeout`: the cluster did not answer in time.")
+      description = "`noCertificate`, `certificateExpired`, `conflict`.")
   @ResponseStatus(HttpStatus.NO_CONTENT)
+  @ClusterCallResponses
   void rollback(@PathVariable long id, @PathVariable String txid, HttpServletRequest request) {
     messages.rollback(userId(), request.getSession().getId(), id, txid);
   }
 
   private static long userId() {
     return SessionUser.current()
-        .orElseThrow(
-            () -> new RefusedException(RefusedException.Reason.STATE, "a signed-in user is needed"))
+        .orElseThrow(() ->
+            new RefusedException(
+                RefusedException.Reason.NOT_SIGNED_IN, "a signed-in user is needed"))
         .id();
   }
 }

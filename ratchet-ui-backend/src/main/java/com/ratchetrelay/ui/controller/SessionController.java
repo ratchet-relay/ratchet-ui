@@ -5,6 +5,7 @@ import com.ratchetrelay.ui.dto.user.EmailChangeRequest;
 import com.ratchetrelay.ui.dto.user.PasswordChangeRequest;
 import com.ratchetrelay.ui.dto.user.PendingEmailResponse;
 import com.ratchetrelay.ui.event.UserSessionsEndedEvent;
+import com.ratchetrelay.ui.exception.RefusedException;
 import com.ratchetrelay.ui.model.user.AppUser;
 import com.ratchetrelay.ui.security.SessionUser;
 import com.ratchetrelay.ui.security.Sessions;
@@ -98,8 +99,8 @@ public class SessionController {
   }
 
   /**
-   * Changes the signed-in user's local password: 204; 401 {@code wrong-credentials} for a wrong
-   * current password, 429 when limited (the sign-in limits), 409 {@code no-local-account}, 400 for
+   * Changes the signed-in user's local password: 204; 401 {@code wrongCredentials} for a wrong
+   * current password, 429 when limited (the sign-in limits), 409 {@code noLocalAccount}, 400 for
    * the rules. Clears "must change" (an admin set the password); the session gets its full rights
    * at the next request. The user's other sessions end; this one stays.
    */
@@ -109,8 +110,8 @@ public class SessionController {
       description = "Clears \"must change\"; the user's other sessions end, this one stays.")
   @ApiResponse(responseCode = "204", description = "Changed.")
   @ApiResponse(responseCode = "400", description = "The new password breaks the rules.")
-  @ApiResponse(responseCode = "401", description = "`wrong-credentials`: the current password.")
-  @ApiResponse(responseCode = "409", description = "`no-local-account`.")
+  @ApiResponse(responseCode = "401", description = "`wrongCredentials`: the current password.")
+  @ApiResponse(responseCode = "409", description = "`noLocalAccount`.")
   @ApiResponse(responseCode = "429", description = "`limited`: the sign-in limits.")
   ResponseEntity<?> changePassword(
       @RequestBody PasswordChangeRequest body,
@@ -132,9 +133,9 @@ public class SessionController {
 
   /**
    * A local user asks for another e-mail address: 202 with the address waiting; a link goes to it,
-   * and the confirmed address stays until it is used. 401 {@code wrong-credentials}, 429 {@code
-   * limited} (the sign-in limits), 409 {@code not-available} (mail off), {@code no-local-account},
-   * {@code email-taken}, 400 {@code invalid}.
+   * and the confirmed address stays until it is used. 401 {@code wrongCredentials}, 429 {@code
+   * limited} (the sign-in limits), 409 {@code notAvailable} (mail off), {@code noLocalAccount},
+   * {@code emailTaken}, 400 {@code invalid}.
    */
   @PutMapping("/email")
   @Operation(
@@ -145,10 +146,10 @@ public class SessionController {
       description = "The address waiting for its link.",
       content = @Content(schema = @Schema(implementation = PendingEmailResponse.class)))
   @ApiResponse(responseCode = "400", description = "`invalid`.")
-  @ApiResponse(responseCode = "401", description = "`wrong-credentials`.")
+  @ApiResponse(responseCode = "401", description = "`wrongCredentials`.")
   @ApiResponse(
       responseCode = "409",
-      description = "`not-available` (mail off), `no-local-account`, `email-taken`.")
+      description = "`notAvailable` (mail off), `noLocalAccount`, `emailTaken`.")
   @ApiResponse(responseCode = "429", description = "`limited`: the sign-in limits.")
   ResponseEntity<?> changeEmail(
       @RequestBody EmailChangeRequest body,
@@ -167,7 +168,9 @@ public class SessionController {
   }
 
   private static ResponseEntity<ProblemDetail> notSignedIn() {
-    return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-        .body(ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, "not signed in"));
+    ProblemDetail problem =
+        ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, "not signed in");
+    problem.setProperty("reason", RefusedException.Reason.NOT_SIGNED_IN.id());
+    return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(problem);
   }
 }
