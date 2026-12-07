@@ -11,7 +11,6 @@ import com.ratchetrelay.client.admin.AclAction;
 import com.ratchetrelay.test.LocalRrd;
 import com.ratchetrelay.ui.ClusterFixture;
 import com.ratchetrelay.ui.RunningUi;
-import com.ratchetrelay.ui.TestCertificates;
 import com.ratchetrelay.ui.TestEnrollments;
 import com.ratchetrelay.ui.TestIssuerChains;
 import com.ratchetrelay.ui.config.SessionCertificates;
@@ -20,7 +19,6 @@ import com.ratchetrelay.ui.model.certificate.SessionCertificate;
 import com.ratchetrelay.ui.support.SpiffeIds;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -39,16 +37,11 @@ import tools.jackson.databind.JsonNode;
  * CSR, a restart (no setup token), the CSR signed by the real {@code rr_certgen intermediate}
  * running the command the UI gives, the first account signing in and enrolling, proving admin on
  * {@code *} through a real rule, which finishes setup ({@code setup.first-cluster}), and calls over
- * a session certificate of the default lifetime.
- *
- * <p>Until the server's and {@code ratchet-test}'s client CAs lose {@code pathlen:0} (u5.md "As
- * built: U5b-1"), {@code rrd} also trusts a client CA of the test's own, as {@code EnrollmentIT}
- * does: the tool signs the intermediate with it, and the first user's certificate is under it.
+ * a session certificate of the default lifetime. The tool signs the intermediate with {@link
+ * LocalRrd}'s client CA, and the first user's certificate is under it.
  */
 public class ClusterStepIssuedIT {
 
-  private static final TestIssuerChains.Ca CA =
-      TestIssuerChains.clientCa("ui-test-clients-ca", Duration.ofDays(30));
   private static final String DOMAIN = SpiffeIds.trustDomain(LocalRrd.CLIENT_ID);
   private static final String LOGIN =
       "{\"userName\":\"root\",\"password\":\"" + ClusterFixture.PASSWORD + "\"}";
@@ -60,6 +53,7 @@ public class ClusterStepIssuedIT {
   private LocalRrd rrd;
   private Path caPem;
   private Path caKey;
+  private TestIssuerChains.Ca ca;
   private String certgen;
 
   @BeforeEach
@@ -73,18 +67,10 @@ public class ClusterStepIssuedIT {
         IssuerIT.run(List.of(certgen, "--help"), temp).contains("intermediate --csr"),
         "rr_certgen has no intermediate command (older than server 8f60c54):"
             + " ClusterStepIssuedIT skipped");
-    caPem = temp.resolve("test-clients-ca.pem");
-    caKey = temp.resolve("test-clients-ca.key");
     rrd = LocalRrd.start();
-    Files.writeString(caPem, TestIssuerChains.pem(CA.certificate()));
-    Files.writeString(
-        caKey, TestCertificates.block("PRIVATE KEY", CA.key().getPrivate().getEncoded()));
-    Files.setPosixFilePermissions(caKey, PosixFilePermissions.fromString("rw-------"));
-    Path served = rrd.file("tls/clients-ca.pem");
-    Files.writeString(served, Files.readString(served) + Files.readString(caPem));
-    // LocalRrd.restart() starts a stopped server only.
-    rrd.stop();
-    rrd.restart();
+    caPem = rrd.file("tls/clients-ca.pem");
+    caKey = rrd.file("ca/clients-ca.key");
+    ca = ClusterFixture.clientCa(rrd);
   }
 
   @AfterEach
@@ -125,8 +111,8 @@ public class ClusterStepIssuedIT {
       expect(200, b.post("/api/session/unlock", UNLOCK));
       expect(200, b.put(path + "/issuer", chain(pem)));
 
-      // The first user enrolls with LocalRrd's admin ID under the test's client CA.
-      TestEnrollments.Leaf root = TestEnrollments.leaf(CA, LocalRrd.CLIENT_ID).make();
+      // The first user enrolls with LocalRrd's admin ID under LocalRrd's client CA.
+      TestEnrollments.Leaf root = TestEnrollments.leaf(ca, LocalRrd.CLIENT_ID).make();
       JsonNode challenge = expect(201, b.post(path + "/certificate/challenge", "")).json();
       String signature =
           TestEnrollments.sign(root.key().getPrivate(), TestEnrollments.bytes(challenge));
@@ -156,8 +142,8 @@ public class ClusterStepIssuedIT {
   }
 
   /**
-   * The operator's side: signs the waiting CSR with {@code rr_certgen intermediate} and the test's
-   * client CA, running the command the UI gives.
+   * The operator's side: signs the waiting CSR with {@code rr_certgen intermediate} and {@link
+   * LocalRrd}'s client CA, running the command the UI gives.
    *
    * @return the chain file's text
    */

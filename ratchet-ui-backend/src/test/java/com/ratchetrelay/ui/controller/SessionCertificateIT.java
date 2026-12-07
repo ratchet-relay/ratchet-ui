@@ -14,7 +14,6 @@ import com.ratchetrelay.client.RatchetClient;
 import com.ratchetrelay.test.LocalRrd;
 import com.ratchetrelay.ui.ClusterFixture;
 import com.ratchetrelay.ui.RunningUi;
-import com.ratchetrelay.ui.TestCertificates;
 import com.ratchetrelay.ui.TestIssuerChains;
 import com.ratchetrelay.ui.config.ClientPool;
 import com.ratchetrelay.ui.config.SessionCertificates;
@@ -26,7 +25,6 @@ import com.ratchetrelay.ui.support.Pem;
 import com.ratchetrelay.ui.support.SpiffeIds;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.attribute.PosixFilePermissions;
 import java.security.SecureRandom;
 import java.security.cert.X509Certificate;
 import java.time.Duration;
@@ -44,22 +42,17 @@ import tools.jackson.databind.JsonNode;
 
 /**
  * Session certificates against a real server (u5.md section 10, U5b-1): the UI's CSR signed by the
- * real {@code rr_certgen intermediate} with a client CA the test adds to the file {@code rrd}
- * trusts ({@link LocalRrd}'s own has pathlen 0, as the server's installer makes it, which no
- * intermediate under it can pass), the enrollment row inserted directly (until U5b-2), then calls
- * as the user over a session certificate. The server takes it only if the leaf and the intermediate
- * are both sent. The key manager is read at each handshake: after a restart of the server the same
- * client reconnects, refused with a certificate the server does not trust, and taken once the call
- * has renewed it. A rekey's upload closes the clients; the next call works under the new
- * intermediate. Skipped, with a message, when {@code rrd} is not built or {@code rr_certgen} has no
- * {@code intermediate} command.
+ * real {@code rr_certgen intermediate} with {@link LocalRrd}'s client CA, the enrollment row
+ * inserted directly (until U5b-2), then calls as the user over a session certificate. The server
+ * takes it only if the leaf and the intermediate are both sent. The key manager is read at each
+ * handshake: after a restart of the server the same client reconnects, refused with a certificate
+ * the server does not trust, and taken once the call has renewed it. A rekey's upload closes the
+ * clients; the next call works under the new intermediate. Skipped, with a message, when {@code
+ * rrd} is not built or {@code rr_certgen} has no {@code intermediate} command.
  */
 public class SessionCertificateIT {
 
   @TempDir Path temp;
-
-  private static final TestIssuerChains.Ca CA =
-      TestIssuerChains.clientCa("ui-test-clients-ca", Duration.ofDays(30));
 
   private LocalRrd rrd;
   private Path caPem;
@@ -77,20 +70,9 @@ public class SessionCertificateIT {
         IssuerIT.run(List.of(certgen, "--help"), temp).contains("intermediate --csr"),
         "rr_certgen has no intermediate command (older than server 8f60c54):"
             + " SessionCertificateIT skipped");
-    caPem = temp.resolve("test-clients-ca.pem");
-    caKey = temp.resolve("test-clients-ca.key");
     rrd = LocalRrd.start();
-    // LocalRrd's client CA has pathlen 0, as the server's installer makes it, so nothing under
-    // an intermediate it signs verifies. A second client CA without one is added to the file
-    // rrd trusts, and the tool signs the UI's intermediates with it.
-    Files.writeString(caPem, TestIssuerChains.pem(CA.certificate()));
-    Files.writeString(
-        caKey, TestCertificates.block("PRIVATE KEY", CA.key().getPrivate().getEncoded()));
-    Files.setPosixFilePermissions(caKey, PosixFilePermissions.fromString("rw-------"));
-    Path served = rrd.file("tls/clients-ca.pem");
-    Files.writeString(served, Files.readString(served) + Files.readString(caPem));
-    rrd.stop();
-    rrd.restart();
+    caPem = rrd.file("tls/clients-ca.pem");
+    caKey = rrd.file("ca/clients-ca.key");
   }
 
   @AfterEach
