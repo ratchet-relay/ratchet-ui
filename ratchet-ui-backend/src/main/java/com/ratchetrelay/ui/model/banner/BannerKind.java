@@ -4,15 +4,15 @@ import java.util.Locale;
 
 /** What a banner tells. */
 public enum BannerKind {
-    /** A cluster's intermediate CA ends within {@code issuer.banner-days}. */
-    ISSUER_EXPIRING,
-    /** A cluster's intermediate CA has ended: its users cannot connect until a rekey. */
-    ISSUER_EXPIRED;
+  /** A cluster's intermediate CA ends within {@code issuer.banner-days}. */
+  ISSUER_EXPIRING,
+  /** A cluster's intermediate CA has ended: its users cannot connect until a rekey. */
+  ISSUER_EXPIRED;
 
-    /**
-     * @return the sent form, such as {@code issuer-expiring}
-     */
-    public String id() {
-        return name().toLowerCase(Locale.ROOT).replace('_', '-');
-    }
+  /**
+   * @return the sent form, such as {@code issuer-expiring}
+   */
+  public String id() {
+    return name().toLowerCase(Locale.ROOT).replace('_', '-');
+  }
 }

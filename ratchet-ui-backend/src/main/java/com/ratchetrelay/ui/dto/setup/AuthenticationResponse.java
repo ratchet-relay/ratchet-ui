@@ -14,28 +14,23 @@ import java.util.Map;
  * what each falls back to on a reset.
  */
 public record AuthenticationResponse(
-        List<String> allowedDomains,
-        boolean localEmailVerification,
-        boolean localAccounts,
-        Map<String, String> sources,
-        Map<String, Object> defaults) {
+    List<String> allowedDomains,
+    boolean localEmailVerification,
+    boolean localAccounts,
+    Map<String, String> sources,
+    Map<String, Object> defaults) {
 
-    public static AuthenticationResponse of(Registration r, boolean localAccounts) {
-        Map<String, String> sources = new LinkedHashMap<>();
-        sources.put("allowedDomains", r.allowedDomainsSetting().source().id());
-        sources.put("localEmailVerification", r.localEmailVerificationSetting().source().id());
-        Map<String, Object> defaults = new LinkedHashMap<>();
-        defaults.put(
-                "allowedDomains",
-                r.allowedDomainsSetting().fallback().orElseGet(AllowedDomains::any).domains());
-        defaults.put(
-                "localEmailVerification",
-                r.localEmailVerificationSetting().fallback().orElse(false));
-        return new AuthenticationResponse(
-                r.allowedDomains().domains(),
-                r.localEmailVerification(),
-                localAccounts,
-                sources,
-                defaults);
-    }
+  public static AuthenticationResponse of(Registration r, boolean localAccounts) {
+    Map<String, String> sources = new LinkedHashMap<>();
+    sources.put("allowedDomains", r.allowedDomainsSetting().source().id());
+    sources.put("localEmailVerification", r.localEmailVerificationSetting().source().id());
+    Map<String, Object> defaults = new LinkedHashMap<>();
+    defaults.put(
+        "allowedDomains",
+        r.allowedDomainsSetting().fallback().orElseGet(AllowedDomains::any).domains());
+    defaults.put(
+        "localEmailVerification", r.localEmailVerificationSetting().fallback().orElse(false));
+    return new AuthenticationResponse(
+        r.allowedDomains().domains(), r.localEmailVerification(), localAccounts, sources, defaults);
+  }
 }

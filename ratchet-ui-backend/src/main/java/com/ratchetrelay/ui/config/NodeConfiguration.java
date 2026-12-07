@@ -12,27 +12,25 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 public class NodeConfiguration {
 
-    /** Reads through the SDK (tests put a fake in its place). */
-    @Bean
-    NodeRepository nodeGateway() {
-        return new NodeRepositoryImpl();
-    }
+  /** Reads through the SDK (tests put a fake in its place). */
+  @Bean
+  NodeRepository nodeGateway() {
+    return new NodeRepositoryImpl();
+  }
 
-    /**
-     * The nodes, groups and settings.
-     *
-     * @param ui the properties: how long a membership, leader or settings change waits for the
-     *     cluster before answering 202 (property {@code ratchet.ui.cluster.change-wait}, 30
-     *     seconds)
-     */
-    @Bean
-    ClusterNodeService clusterNodes(
-            ClusterCalls calls,
-            ClusterWrites writes,
-            NodeRepository gateway,
-            ClusterRepository clusters,
-            RatchetUiConfiguration ui) {
-        return new ClusterNodeServiceImpl(
-                calls, writes, gateway, clusters, ui.cluster().changeWait());
-    }
+  /**
+   * The nodes, groups and settings.
+   *
+   * @param ui the properties: how long a membership, leader or settings change waits for the
+   *     cluster before answering 202 (property {@code ratchet.ui.cluster.change-wait}, 30 seconds)
+   */
+  @Bean
+  ClusterNodeService clusterNodes(
+      ClusterCalls calls,
+      ClusterWrites writes,
+      NodeRepository gateway,
+      ClusterRepository clusters,
+      RatchetUiConfiguration ui) {
+    return new ClusterNodeServiceImpl(calls, writes, gateway, clusters, ui.cluster().changeWait());
+  }
 }

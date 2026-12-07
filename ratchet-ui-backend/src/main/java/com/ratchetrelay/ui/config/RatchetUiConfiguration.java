@@ -32,198 +32,198 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  */
 @ConfigurationProperties(RatchetUiConfiguration.PREFIX)
 public record RatchetUiConfiguration(
-        String publicUrl,
-        @DefaultValue Db db,
-        String masterKey,
-        List<String> allowedDomains,
-        @DefaultValue Passphrase passphrase,
-        @DefaultValue Cluster cluster,
-        @DefaultValue Rights rights,
-        @DefaultValue Admin admin,
-        @DefaultValue Audit audit,
-        @DefaultValue Registration registration,
-        @DefaultValue Recovery recovery,
-        @DefaultValue Issuer issuer,
-        @DefaultValue GitHub github,
-        @DefaultValue Login login,
-        @DefaultValue Smtp smtp) {
+    String publicUrl,
+    @DefaultValue Db db,
+    String masterKey,
+    List<String> allowedDomains,
+    @DefaultValue Passphrase passphrase,
+    @DefaultValue Cluster cluster,
+    @DefaultValue Rights rights,
+    @DefaultValue Admin admin,
+    @DefaultValue Audit audit,
+    @DefaultValue Registration registration,
+    @DefaultValue Recovery recovery,
+    @DefaultValue Issuer issuer,
+    @DefaultValue GitHub github,
+    @DefaultValue Login login,
+    @DefaultValue Smtp smtp) {
 
-    /** The prefix of every property. */
-    public static final String PREFIX = "ratchet.ui";
+  /** The prefix of every property. */
+  public static final String PREFIX = "ratchet.ui";
 
-    /**
-     * The property of an access setting (its default), as given.
-     *
-     * @param setting the setting
-     * @return the value, null when not set
-     */
-    public String accessProperty(AccessSetting setting) {
-        return switch (setting) {
-            case IDLE_CLOSE -> cluster.idleCloseSeconds();
-            case RIGHTS_CACHE -> rights.cacheSeconds();
-            case ADMIN_PROOF -> admin.proofHours();
-            case SESSION_CERT_MINUTES -> issuer.sessionCertMinutes();
-            case ISSUER_BANNER_DAYS -> issuer.bannerDays();
-        };
-    }
+  /**
+   * The property of an access setting (its default), as given.
+   *
+   * @param setting the setting
+   * @return the value, null when not set
+   */
+  public String accessProperty(AccessSetting setting) {
+    return switch (setting) {
+      case IDLE_CLOSE -> cluster.idleCloseSeconds();
+      case RIGHTS_CACHE -> rights.cacheSeconds();
+      case ADMIN_PROOF -> admin.proofHours();
+      case SESSION_CERT_MINUTES -> issuer.sessionCertMinutes();
+      case ISSUER_BANNER_DAYS -> issuer.bannerDays();
+    };
+  }
+
+  @Override
+  public String toString() {
+    return "RatchetUiConfiguration{publicUrl=" + publicUrl + "}";
+  }
+
+  /**
+   * {@code ratchet.ui.db.*}: the PostgreSQL database, from {@code RATCHET_UI_DB_URL}, {@code
+   * RATCHET_UI_DB_USERNAME} and {@code RATCHET_UI_DB_PASSWORD}.
+   *
+   * @param url the JDBC URL, {@code jdbc:postgresql://host:port/database}
+   * @param username the user
+   * @param password the password, or {@code file:} and an absolute path to a file holding it
+   */
+  public record Db(String url, String username, String password) {
 
     @Override
     public String toString() {
-        return "RatchetUiConfiguration{publicUrl=" + publicUrl + "}";
+      return "Db{url=" + url + ", username=" + username + ", password=(hidden)}";
     }
+  }
+
+  /**
+   * {@code ratchet.ui.passphrase.*}.
+   *
+   * @param kdf the Argon2id parameters for new passphrases ({@code m=KiB,t=iterations,p=lanes})
+   */
+  public record Passphrase(@DefaultValue("m=65536,t=3,p=1") String kdf) {}
+
+  /**
+   * {@code ratchet.ui.cluster.*}.
+   *
+   * @param changeWait how long a replicated change is waited for before answering 202
+   * @param idleCloseSeconds the idle time after which a pooled client closes (default)
+   */
+  public record Cluster(@DefaultValue("30s") Duration changeWait, String idleCloseSeconds) {}
+
+  /**
+   * {@code ratchet.ui.rights.*}.
+   *
+   * @param cacheSeconds how long a user's rights on a cluster are cached (default)
+   */
+  public record Rights(String cacheSeconds) {}
+
+  /**
+   * {@code ratchet.ui.admin.*}.
+   *
+   * @param proofHours how long a stored proof of admin on {@code *} counts (default)
+   */
+  public record Admin(String proofHours) {}
+
+  /**
+   * {@code ratchet.ui.audit.*}.
+   *
+   * @param retentionDays how many days audit events are kept (default)
+   */
+  public record Audit(String retentionDays) {}
+
+  /**
+   * {@code ratchet.ui.registration.*}.
+   *
+   * @param mode {@code open} or {@code approval} (default)
+   * @param localEmailVerification whether local accounts need a confirmed e-mail address (default;
+   *     {@code true} or {@code false})
+   */
+  public record Registration(String mode, String localEmailVerification) {}
+
+  /**
+   * {@code ratchet.ui.recovery.*}.
+   *
+   * @param clearAdminsDefault whether recovery offers to clear the UI admins (default)
+   */
+  public record Recovery(String clearAdminsDefault) {}
+
+  /**
+   * {@code ratchet.ui.issuer.*}: the UI's intermediate CAs (mode {@code issued}).
+   *
+   * @param sessionCertMinutes how long a session certificate lasts (default)
+   * @param bannerDays how many days before an intermediate ends its banner shows (default)
+   */
+  public record Issuer(String sessionCertMinutes, String bannerDays) {}
+
+  /**
+   * {@code ratchet.ui.github.*}: GitHub's endpoints, for GitHub Enterprise or a test double.
+   *
+   * @param authorizationUri the authorization endpoint
+   * @param tokenUri the token endpoint
+   * @param apiUri the API
+   */
+  public record GitHub(
+      @DefaultValue("https://github.com/login/oauth/authorize") String authorizationUri,
+      @DefaultValue("https://github.com/login/oauth/access_token") String tokenUri,
+      @DefaultValue("https://api.github.com") String apiUri) {}
+
+  /**
+   * {@code ratchet.ui.login.*}: login methods set by properties.
+   *
+   * @param oidc OIDC methods ({@code login.oidc[0].*})
+   * @param github the GitHub method, null when not set
+   * @param local whether local accounts are on
+   * @param passkey whether passkey sign-in is on
+   */
+  public record Login(
+      List<Method> oidc,
+      Method github,
+      @DefaultValue("false") boolean local,
+      @DefaultValue("false") boolean passkey) {
 
     /**
-     * {@code ratchet.ui.db.*}: the PostgreSQL database, from {@code RATCHET_UI_DB_URL}, {@code
-     * RATCHET_UI_DB_USERNAME} and {@code RATCHET_UI_DB_PASSWORD}.
+     * One login method as set.
      *
-     * @param url the JDBC URL, {@code jdbc:postgresql://host:port/database}
-     * @param username the user
-     * @param password the password, or {@code file:} and an absolute path to a file holding it
+     * @param slug the slug (from the name when not set)
+     * @param name the name shown
+     * @param issuer the OIDC issuer
+     * @param clientId the client id
+     * @param clientSecret the client secret
+     * @param verifiesEmail whether the provider's addresses count as verified (OIDC)
+     * @param enabled whether it is on (default on)
      */
-    public record Db(String url, String username, String password) {
+    public record Method(
+        String slug,
+        String name,
+        String issuer,
+        String clientId,
+        String clientSecret,
+        Boolean verifiesEmail,
+        Boolean enabled) {
 
-        @Override
-        public String toString() {
-            return "Db{url=" + url + ", username=" + username + ", password=(hidden)}";
-        }
+      @Override
+      public String toString() {
+        return "Method{slug=" + slug + ", clientSecret=(hidden)}";
+      }
     }
+  }
 
-    /**
-     * {@code ratchet.ui.passphrase.*}.
-     *
-     * @param kdf the Argon2id parameters for new passphrases ({@code m=KiB,t=iterations,p=lanes})
-     */
-    public record Passphrase(@DefaultValue("m=65536,t=3,p=1") String kdf) {}
+  /**
+   * {@code ratchet.ui.smtp.*}.
+   *
+   * @param enabled whether mail goes out
+   * @param host the SMTP server
+   * @param port its port
+   * @param security {@code starttls}, {@code tls} or {@code none}
+   * @param userName the sign-in
+   * @param password the password
+   * @param from the from address
+   */
+  public record Smtp(
+      Boolean enabled,
+      String host,
+      Integer port,
+      String security,
+      String userName,
+      String password,
+      String from) {
 
-    /**
-     * {@code ratchet.ui.cluster.*}.
-     *
-     * @param changeWait how long a replicated change is waited for before answering 202
-     * @param idleCloseSeconds the idle time after which a pooled client closes (default)
-     */
-    public record Cluster(@DefaultValue("30s") Duration changeWait, String idleCloseSeconds) {}
-
-    /**
-     * {@code ratchet.ui.rights.*}.
-     *
-     * @param cacheSeconds how long a user's rights on a cluster are cached (default)
-     */
-    public record Rights(String cacheSeconds) {}
-
-    /**
-     * {@code ratchet.ui.admin.*}.
-     *
-     * @param proofHours how long a stored proof of admin on {@code *} counts (default)
-     */
-    public record Admin(String proofHours) {}
-
-    /**
-     * {@code ratchet.ui.audit.*}.
-     *
-     * @param retentionDays how many days audit events are kept (default)
-     */
-    public record Audit(String retentionDays) {}
-
-    /**
-     * {@code ratchet.ui.registration.*}.
-     *
-     * @param mode {@code open} or {@code approval} (default)
-     * @param localEmailVerification whether local accounts need a confirmed e-mail address
-     *     (default; {@code true} or {@code false})
-     */
-    public record Registration(String mode, String localEmailVerification) {}
-
-    /**
-     * {@code ratchet.ui.recovery.*}.
-     *
-     * @param clearAdminsDefault whether recovery offers to clear the UI admins (default)
-     */
-    public record Recovery(String clearAdminsDefault) {}
-
-    /**
-     * {@code ratchet.ui.issuer.*}: the UI's intermediate CAs (mode {@code issued}).
-     *
-     * @param sessionCertMinutes how long a session certificate lasts (default)
-     * @param bannerDays how many days before an intermediate ends its banner shows (default)
-     */
-    public record Issuer(String sessionCertMinutes, String bannerDays) {}
-
-    /**
-     * {@code ratchet.ui.github.*}: GitHub's endpoints, for GitHub Enterprise or a test double.
-     *
-     * @param authorizationUri the authorization endpoint
-     * @param tokenUri the token endpoint
-     * @param apiUri the API
-     */
-    public record GitHub(
-            @DefaultValue("https://github.com/login/oauth/authorize") String authorizationUri,
-            @DefaultValue("https://github.com/login/oauth/access_token") String tokenUri,
-            @DefaultValue("https://api.github.com") String apiUri) {}
-
-    /**
-     * {@code ratchet.ui.login.*}: login methods set by properties.
-     *
-     * @param oidc OIDC methods ({@code login.oidc[0].*})
-     * @param github the GitHub method, null when not set
-     * @param local whether local accounts are on
-     * @param passkey whether passkey sign-in is on
-     */
-    public record Login(
-            List<Method> oidc,
-            Method github,
-            @DefaultValue("false") boolean local,
-            @DefaultValue("false") boolean passkey) {
-
-        /**
-         * One login method as set.
-         *
-         * @param slug the slug (from the name when not set)
-         * @param name the name shown
-         * @param issuer the OIDC issuer
-         * @param clientId the client id
-         * @param clientSecret the client secret
-         * @param verifiesEmail whether the provider's addresses count as verified (OIDC)
-         * @param enabled whether it is on (default on)
-         */
-        public record Method(
-                String slug,
-                String name,
-                String issuer,
-                String clientId,
-                String clientSecret,
-                Boolean verifiesEmail,
-                Boolean enabled) {
-
-            @Override
-            public String toString() {
-                return "Method{slug=" + slug + ", clientSecret=(hidden)}";
-            }
-        }
+    @Override
+    public String toString() {
+      return "Smtp{host=" + host + ", password=(hidden)}";
     }
-
-    /**
-     * {@code ratchet.ui.smtp.*}.
-     *
-     * @param enabled whether mail goes out
-     * @param host the SMTP server
-     * @param port its port
-     * @param security {@code starttls}, {@code tls} or {@code none}
-     * @param userName the sign-in
-     * @param password the password
-     * @param from the from address
-     */
-    public record Smtp(
-            Boolean enabled,
-            String host,
-            Integer port,
-            String security,
-            String userName,
-            String password,
-            String from) {
-
-        @Override
-        public String toString() {
-            return "Smtp{host=" + host + ", password=(hidden)}";
-        }
-    }
+  }
 }

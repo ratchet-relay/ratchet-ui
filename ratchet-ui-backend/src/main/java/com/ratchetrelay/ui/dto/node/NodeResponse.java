@@ -16,29 +16,29 @@ import java.util.List;
  * @param healthReportAgeMs that report's age in milliseconds, null when none came yet
  */
 public record NodeResponse(
-        int id,
-        String address,
-        boolean voting,
-        boolean readOnly,
-        boolean answering,
-        String health,
-        Long healthReportAgeMs) {
+    int id,
+    String address,
+    boolean voting,
+    boolean readOnly,
+    boolean answering,
+    String health,
+    Long healthReportAgeMs) {
 
-    public static List<NodeResponse> of(List<Node> views) {
-        List<NodeResponse> out = new ArrayList<>();
+  public static List<NodeResponse> of(List<Node> views) {
+    List<NodeResponse> out = new ArrayList<>();
 
-        for (Node n : views) {
-            out.add(
-                    new NodeResponse(
-                            n.id(),
-                            n.address(),
-                            n.voting(),
-                            n.readOnly(),
-                            n.answering(),
-                            n.health().state(),
-                            n.healthReportAge().map(d -> d.toMillis()).orElse(null)));
-        }
-
-        return out;
+    for (Node n : views) {
+      out.add(
+          new NodeResponse(
+              n.id(),
+              n.address(),
+              n.voting(),
+              n.readOnly(),
+              n.answering(),
+              n.health().state(),
+              n.healthReportAge().map(d -> d.toMillis()).orElse(null)));
     }
+
+    return out;
+  }
 }

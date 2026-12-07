@@ -16,14 +16,14 @@ package com.ratchetrelay.ui.dto.topic;
  * @param droppedGroupBytes that group's transaction log bytes
  */
 public record TopicDropResponse(
-        boolean dryRun,
-        int partitions,
-        long messageCount,
-        long bytes,
-        long aclRules,
-        long activeConsumers,
-        long cursors,
-        long stagedTransactions,
-        long preparedTransactions,
-        String droppedGroup,
-        long droppedGroupBytes) {}
+    boolean dryRun,
+    int partitions,
+    long messageCount,
+    long bytes,
+    long aclRules,
+    long activeConsumers,
+    long cursors,
+    long stagedTransactions,
+    long preparedTransactions,
+    String droppedGroup,
+    long droppedGroupBytes) {}

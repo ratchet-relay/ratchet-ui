@@ -13,70 +13,70 @@ import org.springframework.security.core.context.SecurityContextHolder;
  */
 public final class SessionUser implements Principal, Serializable {
 
-    @Serial private static final long serialVersionUID = 2L;
+  @Serial private static final long serialVersionUID = 2L;
 
-    private final long id;
-    private final int version;
+  private final long id;
+  private final int version;
 
-    /**
-     * @param id the user's id
-     * @param version the user's session version at sign-in
-     */
-    public SessionUser(long id, int version) {
-        this.id = id;
-        this.version = version;
-    }
+  /**
+   * @param id the user's id
+   * @param version the user's session version at sign-in
+   */
+  public SessionUser(long id, int version) {
+    this.id = id;
+    this.version = version;
+  }
 
-    /**
-     * The signed-in user of an authentication.
-     *
-     * @param authentication the authentication, or null
-     * @return the user, empty for none (no session, or a setup session only)
-     */
-    public static Optional<SessionUser> of(Authentication authentication) {
-        return authentication != null && authentication.getPrincipal() instanceof SessionUser u
-                ? Optional.of(u)
-                : Optional.empty();
-    }
+  /**
+   * The signed-in user of an authentication.
+   *
+   * @param authentication the authentication, or null
+   * @return the user, empty for none (no session, or a setup session only)
+   */
+  public static Optional<SessionUser> of(Authentication authentication) {
+    return authentication != null && authentication.getPrincipal() instanceof SessionUser u
+        ? Optional.of(u)
+        : Optional.empty();
+  }
 
-    /**
-     * @return the signed-in user of the current request, if any
-     */
-    public static Optional<SessionUser> current() {
-        return of(SecurityContextHolder.getContext().getAuthentication());
-    }
+  /**
+   * @return the signed-in user of the current request, if any
+   */
+  public static Optional<SessionUser> current() {
+    return of(SecurityContextHolder.getContext().getAuthentication());
+  }
 
-    /**
-     * @return the user's id
-     */
-    public long id() {
-        return id;
-    }
+  /**
+   * @return the user's id
+   */
+  public long id() {
+    return id;
+  }
 
-    /**
-     * @return the session version it signed in under
-     */
-    public int version() {
-        return version;
-    }
+  /**
+   * @return the session version it signed in under
+   */
+  public int version() {
+    return version;
+  }
 
-    @Override
-    public String getName() {
-        return "user-" + id;
-    }
+  @Override
+  public String getName() {
+    return "user-" + id;
+  }
 
-    @Override
-    public boolean equals(Object o) {
-        return o instanceof SessionUser other && other.id == id && other.version == version;
-    }
+  @Override
+  public boolean equals(Object o) {
+    return o instanceof SessionUser other && other.id == id && other.version == version;
+  }
 
-    @Override
-    public int hashCode() {
-        return Long.hashCode(id) * 31 + version;
-    }
+  @Override
+  public int hashCode() {
+    return Long.hashCode(id) * 31 + version;
+  }
 
-    @Override
-    public String toString() {
-        return getName();
-    }
+  @Override
+  public String toString() {
+    return getName();
+  }
 }

@@ -22,66 +22,64 @@ import java.util.Optional;
  */
 public final class PendingServiceImpl implements PendingService {
 
-    private final UserAdminService users;
-    private final ClusterRepository clusters;
-    private final IssuerRepository issuers;
-    private final RightsService rights;
+  private final UserAdminService users;
+  private final ClusterRepository clusters;
+  private final IssuerRepository issuers;
+  private final RightsService rights;
 
-    /**
-     * @param users the users (pending registrations)
-     * @param clusters the cluster entries (names, pending ones)
-     * @param issuers the issuers (what a pending cluster waits on)
-     * @param rights the session's marks
-     */
-    public PendingServiceImpl(
-            UserAdminService users,
-            ClusterRepository clusters,
-            IssuerRepository issuers,
-            RightsService rights) {
-        this.users = users;
-        this.clusters = clusters;
-        this.issuers = issuers;
-        this.rights = rights;
+  /**
+   * @param users the users (pending registrations)
+   * @param clusters the cluster entries (names, pending ones)
+   * @param issuers the issuers (what a pending cluster waits on)
+   * @param rights the session's marks
+   */
+  public PendingServiceImpl(
+      UserAdminService users,
+      ClusterRepository clusters,
+      IssuerRepository issuers,
+      RightsService rights) {
+    this.users = users;
+    this.clusters = clusters;
+    this.issuers = issuers;
+    this.rights = rights;
+  }
+
+  @Override
+  public PendingActions pending(long userId, String sessionId, boolean admin) {
+    List<PendingActions.ChangedCluster> changed = new ArrayList<>();
+
+    for (RightsChange c : rights.rightsChanged(userId, sessionId)) {
+      Optional<Cluster> cluster = clusters.find(c.clusterId());
+
+      if (cluster.isPresent()) {
+        changed.add(new PendingActions.ChangedCluster(c, cluster.get().name()));
+      }
     }
 
-    @Override
-    public PendingActions pending(long userId, String sessionId, boolean admin) {
-        List<PendingActions.ChangedCluster> changed = new ArrayList<>();
+    PendingActions.Builder b = PendingActions.builder().rightsChanged(changed);
 
-        for (RightsChange c : rights.rightsChanged(userId, sessionId)) {
-            Optional<Cluster> cluster = clusters.find(c.clusterId());
-
-            if (cluster.isPresent()) {
-                changed.add(new PendingActions.ChangedCluster(c, cluster.get().name()));
-            }
-        }
-
-        PendingActions.Builder b = PendingActions.builder().rightsChanged(changed);
-
-        if (admin) {
-            b.registrations(users.pendingCount());
-            b.pendingClusters(waitingOnChain(userId));
-        }
-
-        return b.build();
+    if (admin) {
+      b.registrations(users.pendingCount());
+      b.pendingClusters(waitingOnChain(userId));
     }
 
-    /** The user's pending clusters with no active issuer: they wait on the operator's chain. */
-    private List<PendingActions.PendingCluster> waitingOnChain(long userId) {
-        List<PendingActions.PendingCluster> out = new ArrayList<>();
+    return b.build();
+  }
 
-        for (Cluster c : clusters.pendingCreatedBy(userId)) {
-            if (issuers.find(c.id(), IssuerState.ACTIVE).isPresent()) {
-                continue;
-            }
+  /** The user's pending clusters with no active issuer: they wait on the operator's chain. */
+  private List<PendingActions.PendingCluster> waitingOnChain(long userId) {
+    List<PendingActions.PendingCluster> out = new ArrayList<>();
 
-            Instant since =
-                    issuers.find(c.id(), IssuerState.WAITING)
-                            .map(Issuer::createdAt)
-                            .orElse(c.createdAt());
-            out.add(new PendingActions.PendingCluster(c.id(), c.name(), since));
-        }
+    for (Cluster c : clusters.pendingCreatedBy(userId)) {
+      if (issuers.find(c.id(), IssuerState.ACTIVE).isPresent()) {
+        continue;
+      }
 
-        return out;
+      Instant since =
+          issuers.find(c.id(), IssuerState.WAITING).map(Issuer::createdAt).orElse(c.createdAt());
+      out.add(new PendingActions.PendingCluster(c.id(), c.name(), since));
     }
+
+    return out;
+  }
 }

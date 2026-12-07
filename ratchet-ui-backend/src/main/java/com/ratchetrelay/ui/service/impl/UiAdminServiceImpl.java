@@ -23,92 +23,92 @@ import org.springframework.context.event.EventListener;
  */
 public final class UiAdminServiceImpl implements UiAdminService {
 
-    /** How long an answer is cached. */
-    public static final Duration CACHE = Duration.ofSeconds(30);
+  /** How long an answer is cached. */
+  public static final Duration CACHE = Duration.ofSeconds(30);
 
-    private final UserCertRepository certificates;
-    private final AccessSettingService settings;
-    private final Clock clock;
-    private final Map<Long, Cached> cache = new ConcurrentHashMap<>();
-    // Raised at every drop: an answer read before a drop is not cached after it.
-    private final AtomicLong generation = new AtomicLong();
+  private final UserCertRepository certificates;
+  private final AccessSettingService settings;
+  private final Clock clock;
+  private final Map<Long, Cached> cache = new ConcurrentHashMap<>();
+  // Raised at every drop: an answer read before a drop is not cached after it.
+  private final AtomicLong generation = new AtomicLong();
 
-    /**
-     * @param certificates the stored certificates and proofs
-     * @param settings the settings (the proof time)
-     * @param clock the clock
-     */
-    public UiAdminServiceImpl(
-            UserCertRepository certificates, AccessSettingService settings, Clock clock) {
-        this.certificates = certificates;
-        this.settings = settings;
-        this.clock = clock;
+  /**
+   * @param certificates the stored certificates and proofs
+   * @param settings the settings (the proof time)
+   * @param clock the clock
+   */
+  public UiAdminServiceImpl(
+      UserCertRepository certificates, AccessSettingService settings, Clock clock) {
+    this.certificates = certificates;
+    this.settings = settings;
+    this.clock = clock;
+  }
+
+  @Override
+  public boolean isAdmin(long userId) {
+    Instant now = clock.instant();
+    Duration proof = settings.current().adminProof();
+    Cached hit = cache.get(userId);
+
+    if (hit != null && hit.proof.equals(proof) && hit.at.plus(CACHE).isAfter(now)) {
+      return hit.admin;
     }
 
-    @Override
-    public boolean isAdmin(long userId) {
-        Instant now = clock.instant();
-        Duration proof = settings.current().adminProof();
-        Cached hit = cache.get(userId);
+    long before = generation.get();
+    boolean admin = certificates.hasAdminProof(userId, now.minus(proof), now);
 
-        if (hit != null && hit.proof.equals(proof) && hit.at.plus(CACHE).isAfter(now)) {
-            return hit.admin;
-        }
-
-        long before = generation.get();
-        boolean admin = certificates.hasAdminProof(userId, now.minus(proof), now);
-
-        if (generation.get() == before) {
-            cache.put(userId, new Cached(admin, now, proof));
-        }
-
-        return admin;
+    if (generation.get() == before) {
+      cache.put(userId, new Cached(admin, now, proof));
     }
 
-    /**
-     * @param event a certificate added, replaced or deleted
-     */
-    @EventListener
-    public void certificateChanged(CertificateChangedEvent event) {
-        generation.incrementAndGet();
-        cache.remove(event.userId());
+    return admin;
+  }
+
+  /**
+   * @param event a certificate added, replaced or deleted
+   */
+  @EventListener
+  public void certificateChanged(CertificateChangedEvent event) {
+    generation.incrementAndGet();
+    cache.remove(event.userId());
+  }
+
+  /**
+   * @param event a proof that flipped
+   */
+  @EventListener
+  public void adminProofChanged(AdminProofChangedEvent event) {
+    generation.incrementAndGet();
+    cache.remove(event.userId());
+  }
+
+  /**
+   * @param event a cluster changed or removed (with every user's certificate for it)
+   */
+  @EventListener
+  public void clusterChanged(ClusterChangedEvent event) {
+    generation.incrementAndGet();
+    cache.clear();
+  }
+
+  /**
+   * @return how many users are cached (for tests)
+   */
+  public int size() {
+    return cache.size();
+  }
+
+  private static final class Cached {
+
+    private final boolean admin;
+    private final Instant at;
+    private final Duration proof;
+
+    private Cached(boolean admin, Instant at, Duration proof) {
+      this.admin = admin;
+      this.at = at;
+      this.proof = proof;
     }
-
-    /**
-     * @param event a proof that flipped
-     */
-    @EventListener
-    public void adminProofChanged(AdminProofChangedEvent event) {
-        generation.incrementAndGet();
-        cache.remove(event.userId());
-    }
-
-    /**
-     * @param event a cluster changed or removed (with every user's certificate for it)
-     */
-    @EventListener
-    public void clusterChanged(ClusterChangedEvent event) {
-        generation.incrementAndGet();
-        cache.clear();
-    }
-
-    /**
-     * @return how many users are cached (for tests)
-     */
-    public int size() {
-        return cache.size();
-    }
-
-    private static final class Cached {
-
-        private final boolean admin;
-        private final Instant at;
-        private final Duration proof;
-
-        private Cached(boolean admin, Instant at, Duration proof) {
-            this.admin = admin;
-            this.at = at;
-            this.proof = proof;
-        }
-    }
+  }
 }

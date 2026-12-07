@@ -9,11 +9,11 @@ import com.ratchetrelay.ui.security.Authorities;
  */
 public interface UiAdminService {
 
-    /**
-     * Whether a user is a UI admin.
-     *
-     * @param userId the user, active
-     * @return true for an admin
-     */
-    boolean isAdmin(long userId);
+  /**
+   * Whether a user is a UI admin.
+   *
+   * @param userId the user, active
+   * @return true for an admin
+   */
+  boolean isAdmin(long userId);
 }

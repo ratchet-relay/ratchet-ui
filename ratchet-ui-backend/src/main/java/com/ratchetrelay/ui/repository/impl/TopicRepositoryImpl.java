@@ -33,228 +33,221 @@ import java.util.Set;
 /** The {@link TopicRepository} over the SDK's {@code admin().topics()}. */
 public final class TopicRepositoryImpl implements TopicRepository {
 
-    @Override
-    public List<Topic> topics(RatchetClient client, String pattern) {
-        List<TopicInfo> infos =
-                pattern == null
-                        ? client.admin().topics().list()
-                        : client.admin().topics().list(pattern);
-        List<Topic> out = new ArrayList<>();
+  @Override
+  public List<Topic> topics(RatchetClient client, String pattern) {
+    List<TopicInfo> infos =
+        pattern == null ? client.admin().topics().list() : client.admin().topics().list(pattern);
+    List<Topic> out = new ArrayList<>();
 
-        for (TopicInfo t : infos) {
-            out.add(view(t));
-        }
-
-        return out;
+    for (TopicInfo t : infos) {
+      out.add(view(t));
     }
 
-    @Override
-    public Optional<Topic> topic(RatchetClient client, String name) {
-        return client.admin().topics().get(name).map(TopicRepositoryImpl::view);
+    return out;
+  }
+
+  @Override
+  public Optional<Topic> topic(RatchetClient client, String name) {
+    return client.admin().topics().get(name).map(TopicRepositoryImpl::view);
+  }
+
+  @Override
+  public Optional<TopicSample> sample(RatchetClient client, String name, int budgetBytes) {
+    return client.admin().topics().sample(name, budgetBytes).map(TopicRepositoryImpl::view);
+  }
+
+  @Override
+  public Topic create(RatchetClient client, TopicSpec spec) {
+    TopicOptions.Builder o = TopicOptions.builder();
+    spec.partitions().ifPresent(o::partitions);
+    spec.maxMessageBytes().ifPresent(o::maxMessageBytes);
+    spec.segmentBytes().ifPresent(o::segmentBytes);
+
+    if (spec.retainForever()) {
+      o.retention(Retention.forever());
+    } else {
+      spec.retention().ifPresent(d -> o.retention(Retention.of(d)));
     }
 
-    @Override
-    public Optional<TopicSample> sample(RatchetClient client, String name, int budgetBytes) {
-        return client.admin().topics().sample(name, budgetBytes).map(TopicRepositoryImpl::view);
+    o.encryption(Encryption.valueOf(spec.encryption().name()));
+    spec.group().ifPresent(o::group);
+    spec.createGroup().ifPresent(o::createGroup);
+
+    if (!spec.extensions().isEmpty()) {
+      o.extensions(spec.extensions().toArray(new String[0]));
     }
 
-    @Override
-    public Topic create(RatchetClient client, TopicSpec spec) {
-        TopicOptions.Builder o = TopicOptions.builder();
-        spec.partitions().ifPresent(o::partitions);
-        spec.maxMessageBytes().ifPresent(o::maxMessageBytes);
-        spec.segmentBytes().ifPresent(o::segmentBytes);
+    return view(client.admin().topics().create(spec.name(), o.build()));
+  }
 
-        if (spec.retainForever()) {
-            o.retention(Retention.forever());
-        } else {
-            spec.retention().ifPresent(d -> o.retention(Retention.of(d)));
-        }
+  @Override
+  public AlterImpactReport previewAlter(RatchetClient client, TopicEdit edit) {
+    return view(client.admin().topics().previewAlter(change(client, edit)));
+  }
 
-        o.encryption(Encryption.valueOf(spec.encryption().name()));
-        spec.group().ifPresent(o::group);
-        spec.createGroup().ifPresent(o::createGroup);
+  @Override
+  public AlterImpactReport alter(RatchetClient client, TopicEdit edit) {
+    return view(client.admin().topics().alter(change(client, edit)));
+  }
 
-        if (!spec.extensions().isEmpty()) {
-            o.extensions(spec.extensions().toArray(new String[0]));
-        }
+  @Override
+  public DropImpactReport previewDrop(RatchetClient client, String name) {
+    return view(client.admin().topics().previewDrop(name));
+  }
 
-        return view(client.admin().topics().create(spec.name(), o.build()));
+  @Override
+  public DropImpactReport drop(RatchetClient client, String name) {
+    return view(client.admin().topics().drop(name));
+  }
+
+  @Override
+  public ExtensionImpactReport previewExtensions(RatchetClient client, ExtensionEdit edit) {
+    return view(client.admin().topics().previewExtensions(change(client, edit)));
+  }
+
+  @Override
+  public ExtensionImpactReport changeExtensions(RatchetClient client, ExtensionEdit edit) {
+    return view(client.admin().topics().changeExtensions(change(client, edit)));
+  }
+
+  private static TopicInfo read(RatchetClient client, String name) {
+    return client
+        .admin()
+        .topics()
+        .get(name)
+        .orElseThrow(() ->
+            new RefusedException(
+                RefusedException.Reason.NOT_FOUND,
+                "the cluster has no such topic, or you may not see it",
+                Map.of("retryable", false)));
+  }
+
+  private static TopicChange change(RatchetClient client, TopicEdit edit) {
+    TopicInfo info = read(client, edit.name());
+
+    if (info.settingsVersion() != edit.settingsVersion()) {
+      throw new StaleVersionException(
+          "settings version " + info.settingsVersion() + ", not " + edit.settingsVersion());
     }
 
-    @Override
-    public AlterImpactReport previewAlter(RatchetClient client, TopicEdit edit) {
-        return view(client.admin().topics().previewAlter(change(client, edit)));
+    TopicChange change = TopicChange.from(info);
+
+    if (edit.retainForever()) {
+      change = change.retention(Retention.forever());
+    } else if (edit.retention().isPresent()) {
+      change = change.retention(Retention.of(edit.retention().get()));
     }
 
-    @Override
-    public AlterImpactReport alter(RatchetClient client, TopicEdit edit) {
-        return view(client.admin().topics().alter(change(client, edit)));
+    if (edit.maxMessageBytes().isPresent()) {
+      change = change.maxMessageBytes(edit.maxMessageBytes().get());
     }
 
-    @Override
-    public DropImpactReport previewDrop(RatchetClient client, String name) {
-        return view(client.admin().topics().previewDrop(name));
+    if (edit.segmentBytes().isPresent()) {
+      change = change.segmentBytes(edit.segmentBytes().get());
     }
 
-    @Override
-    public DropImpactReport drop(RatchetClient client, String name) {
-        return view(client.admin().topics().drop(name));
+    return change;
+  }
+
+  private static ExtensionChange change(RatchetClient client, ExtensionEdit edit) {
+    TopicInfo info = read(client, edit.name());
+
+    if (info.extensionVersion() != edit.extensionVersion()) {
+      throw new StaleVersionException(
+          "extension version " + info.extensionVersion() + ", not " + edit.extensionVersion());
     }
 
-    @Override
-    public ExtensionImpactReport previewExtensions(RatchetClient client, ExtensionEdit edit) {
-        return view(client.admin().topics().previewExtensions(change(client, edit)));
+    ExtensionChange change = ExtensionChange.from(info);
+
+    if (!edit.enable().isEmpty()) {
+      change = change.enable(edit.enable().toArray(new String[0]));
     }
 
-    @Override
-    public ExtensionImpactReport changeExtensions(RatchetClient client, ExtensionEdit edit) {
-        return view(client.admin().topics().changeExtensions(change(client, edit)));
+    if (!edit.disable().isEmpty()) {
+      change = change.disable(edit.disable().toArray(new String[0]));
     }
 
-    private static TopicInfo read(RatchetClient client, String name) {
-        return client.admin()
-                .topics()
-                .get(name)
-                .orElseThrow(() ->
-                        new RefusedException(
-                                RefusedException.Reason.NOT_FOUND,
-                                "the cluster has no such topic, or you may not see it",
-                                Map.of("retryable", false)));
+    return change;
+  }
+
+  private static AlterImpactReport view(AlterImpact a) {
+    return AlterImpactReport.builder(a.topicId(), a.settingsVersion())
+        .changed(names(a.changed()))
+        .reductions(names(a.reductions()))
+        .retentionMs(millis(a.oldRetention()), millis(a.newRetention()))
+        .maxMessageBytes(a.oldMaxMessageBytes(), a.newMaxMessageBytes())
+        .segmentBytes(a.oldSegmentBytes(), a.newSegmentBytes())
+        .removed(a.removedFiles(), a.removedBytes(), a.removedMessages())
+        .build();
+  }
+
+  private static DropImpactReport view(DropImpact d) {
+    return DropImpactReport.builder(d.topicId())
+        .partitions(d.partitions())
+        .messageCount(d.messageCount())
+        .bytes(d.bytes())
+        .aclRules(d.aclRules())
+        .activeConsumers(d.activeConsumers())
+        .cursors(d.cursors())
+        .transactions(d.stagedTransactions(), d.preparedTransactions())
+        .droppedGroup(d.droppedGroup().orElse(null), d.droppedGroupBytes())
+        .build();
+  }
+
+  private static ExtensionImpactReport view(ExtensionImpact e) {
+    return new ExtensionImpactReport(
+        e.topicId(), e.extensionVersion(), e.added(), e.removed(), e.enabledCount());
+  }
+
+  private static List<String> names(Set<TopicSetting> settings) {
+    List<String> out = new ArrayList<>();
+
+    for (TopicSetting s : TopicSetting.values()) {
+      if (settings.contains(s)) {
+        out.add(s.name());
+      }
     }
 
-    private static TopicChange change(RatchetClient client, TopicEdit edit) {
-        TopicInfo info = read(client, edit.name());
+    return out;
+  }
 
-        if (info.settingsVersion() != edit.settingsVersion()) {
-            throw new StaleVersionException(
-                    "settings version "
-                            + info.settingsVersion()
-                            + ", not "
-                            + edit.settingsVersion());
-        }
-
-        TopicChange change = TopicChange.from(info);
-
-        if (edit.retainForever()) {
-            change = change.retention(Retention.forever());
-        } else if (edit.retention().isPresent()) {
-            change = change.retention(Retention.of(edit.retention().get()));
-        }
-
-        if (edit.maxMessageBytes().isPresent()) {
-            change = change.maxMessageBytes(edit.maxMessageBytes().get());
-        }
-
-        if (edit.segmentBytes().isPresent()) {
-            change = change.segmentBytes(edit.segmentBytes().get());
-        }
-
-        return change;
+  private static Long millis(Retention r) {
+    if (r.isForever()) {
+      return AlterImpactReport.FOREVER;
     }
 
-    private static ExtensionChange change(RatchetClient client, ExtensionEdit edit) {
-        TopicInfo info = read(client, edit.name());
+    return r.duration().map(Duration::toMillis).orElse(null);
+  }
 
-        if (info.extensionVersion() != edit.extensionVersion()) {
-            throw new StaleVersionException(
-                    "extension version "
-                            + info.extensionVersion()
-                            + ", not "
-                            + edit.extensionVersion());
-        }
+  static Topic view(TopicInfo t) {
+    Topic.Builder b =
+        Topic.builder(t.name(), t.id(), t.group())
+            .partitions(t.partitions())
+            .maxMessageBytes(t.maxMessageBytes())
+            .segmentBytes(t.segmentBytes())
+            .messageCount(t.messageCount())
+            .encrypted(t.encrypted())
+            .settingsVersion(t.settingsVersion())
+            .extensionVersion(t.extensionVersion())
+            .extensions(t.extensions());
+    Retention r = t.retention();
 
-        ExtensionChange change = ExtensionChange.from(info);
-
-        if (!edit.enable().isEmpty()) {
-            change = change.enable(edit.enable().toArray(new String[0]));
-        }
-
-        if (!edit.disable().isEmpty()) {
-            change = change.disable(edit.disable().toArray(new String[0]));
-        }
-
-        return change;
+    if (r.isForever()) {
+      b.retainForever();
+    } else if (r.isServerDefault()) {
+      b.retentionServerDefault();
+    } else {
+      r.duration().ifPresent(b::retention);
     }
 
-    private static AlterImpactReport view(AlterImpact a) {
-        return AlterImpactReport.builder(a.topicId(), a.settingsVersion())
-                .changed(names(a.changed()))
-                .reductions(names(a.reductions()))
-                .retentionMs(millis(a.oldRetention()), millis(a.newRetention()))
-                .maxMessageBytes(a.oldMaxMessageBytes(), a.newMaxMessageBytes())
-                .segmentBytes(a.oldSegmentBytes(), a.newSegmentBytes())
-                .removed(a.removedFiles(), a.removedBytes(), a.removedMessages())
-                .build();
-    }
+    return b.build();
+  }
 
-    private static DropImpactReport view(DropImpact d) {
-        return DropImpactReport.builder(d.topicId())
-                .partitions(d.partitions())
-                .messageCount(d.messageCount())
-                .bytes(d.bytes())
-                .aclRules(d.aclRules())
-                .activeConsumers(d.activeConsumers())
-                .cursors(d.cursors())
-                .transactions(d.stagedTransactions(), d.preparedTransactions())
-                .droppedGroup(d.droppedGroup().orElse(null), d.droppedGroupBytes())
-                .build();
-    }
-
-    private static ExtensionImpactReport view(ExtensionImpact e) {
-        return new ExtensionImpactReport(
-                e.topicId(), e.extensionVersion(), e.added(), e.removed(), e.enabledCount());
-    }
-
-    private static List<String> names(Set<TopicSetting> settings) {
-        List<String> out = new ArrayList<>();
-
-        for (TopicSetting s : TopicSetting.values()) {
-            if (settings.contains(s)) {
-                out.add(s.name());
-            }
-        }
-
-        return out;
-    }
-
-    private static Long millis(Retention r) {
-        if (r.isForever()) {
-            return AlterImpactReport.FOREVER;
-        }
-
-        return r.duration().map(Duration::toMillis).orElse(null);
-    }
-
-    static Topic view(TopicInfo t) {
-        Topic.Builder b =
-                Topic.builder(t.name(), t.id(), t.group())
-                        .partitions(t.partitions())
-                        .maxMessageBytes(t.maxMessageBytes())
-                        .segmentBytes(t.segmentBytes())
-                        .messageCount(t.messageCount())
-                        .encrypted(t.encrypted())
-                        .settingsVersion(t.settingsVersion())
-                        .extensionVersion(t.extensionVersion())
-                        .extensions(t.extensions());
-        Retention r = t.retention();
-
-        if (r.isForever()) {
-            b.retainForever();
-        } else if (r.isServerDefault()) {
-            b.retentionServerDefault();
-        } else {
-            r.duration().ifPresent(b::retention);
-        }
-
-        return b.build();
-    }
-
-    private static TopicSample view(SampledMessage m) {
-        return TopicSample.builder(m.sequence(), m.commitTime(), m.messageId().toString())
-                .valueSize(m.valueSize())
-                .schemaVersion(m.schemaVersion())
-                .value(m.value().orElse(null))
-                .build();
-    }
+  private static TopicSample view(SampledMessage m) {
+    return TopicSample.builder(m.sequence(), m.commitTime(), m.messageId().toString())
+        .valueSize(m.valueSize())
+        .schemaVersion(m.schemaVersion())
+        .value(m.value().orElse(null))
+        .build();
+  }
 }

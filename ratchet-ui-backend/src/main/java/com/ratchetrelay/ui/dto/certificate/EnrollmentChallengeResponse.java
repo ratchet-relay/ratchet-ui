@@ -16,17 +16,17 @@ import java.util.List;
  * @param algorithms the signatures taken, as JOSE names them
  */
 public record EnrollmentChallengeResponse(
-        String challengeId, String challenge, Instant expiresAt, List<String> algorithms) {
+    String challengeId, String challenge, Instant expiresAt, List<String> algorithms) {
 
-    /**
-     * @param c the challenge
-     * @return its view
-     */
-    public static EnrollmentChallengeResponse of(EnrollmentChallenge c) {
-        return new EnrollmentChallengeResponse(
-                c.id(),
-                Base64.getUrlEncoder().withoutPadding().encodeToString(c.bytes()),
-                c.expiresAt(),
-                ChallengeSignatures.ALGORITHMS);
-    }
+  /**
+   * @param c the challenge
+   * @return its view
+   */
+  public static EnrollmentChallengeResponse of(EnrollmentChallenge c) {
+    return new EnrollmentChallengeResponse(
+        c.id(),
+        Base64.getUrlEncoder().withoutPadding().encodeToString(c.bytes()),
+        c.expiresAt(),
+        ChallengeSignatures.ALGORITHMS);
+  }
 }

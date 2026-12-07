@@ -14,60 +14,60 @@ import com.puppycrawl.tools.checkstyle.api.TokenTypes;
  */
 public final class BlankLinesAroundControlCheck extends AbstractCheck {
 
-    private static final int[] TOKENS = {
-        TokenTypes.LITERAL_IF,
-        TokenTypes.LITERAL_SWITCH,
-        TokenTypes.LITERAL_FOR,
-        TokenTypes.LITERAL_WHILE,
-        TokenTypes.LITERAL_DO,
-        TokenTypes.LITERAL_TRY,
-        TokenTypes.LITERAL_SYNCHRONIZED,
-    };
+  private static final int[] TOKENS = {
+    TokenTypes.LITERAL_IF,
+    TokenTypes.LITERAL_SWITCH,
+    TokenTypes.LITERAL_FOR,
+    TokenTypes.LITERAL_WHILE,
+    TokenTypes.LITERAL_DO,
+    TokenTypes.LITERAL_TRY,
+    TokenTypes.LITERAL_SYNCHRONIZED,
+  };
 
-    @Override
-    public int[] getDefaultTokens() {
-        return TOKENS.clone();
+  @Override
+  public int[] getDefaultTokens() {
+    return TOKENS.clone();
+  }
+
+  @Override
+  public int[] getAcceptableTokens() {
+    return TOKENS.clone();
+  }
+
+  @Override
+  public int[] getRequiredTokens() {
+    return TOKENS.clone();
+  }
+
+  @Override
+  public void visitToken(DetailAST ast) {
+    if (ast.getParent() == null || ast.getParent().getType() != TokenTypes.SLIST) {
+      return;
     }
 
-    @Override
-    public int[] getAcceptableTokens() {
-        return TOKENS.clone();
+    String[] text = getLines();
+    String name = ast.getText();
+    DetailAST before = ast.getPreviousSibling();
+
+    if (before != null && !Lines.blankBetween(text, Lines.last(before), ast.getLineNo())) {
+      log(
+          ast.getLineNo(),
+          "a blank line goes before this " + name + " (above its comment, if any)");
     }
 
-    @Override
-    public int[] getRequiredTokens() {
-        return TOKENS.clone();
+    DetailAST after = ast.getNextSibling();
+    int end = Lines.last(ast);
+
+    if (after != null
+        && after.getType() != TokenTypes.RCURLY
+        && !Lines.blankBetween(text, end, Lines.first(after))) {
+      log(
+          end,
+          "a blank line goes after this "
+              + name
+              + " (the one starting on line "
+              + ast.getLineNo()
+              + ")");
     }
-
-    @Override
-    public void visitToken(DetailAST ast) {
-        if (ast.getParent() == null || ast.getParent().getType() != TokenTypes.SLIST) {
-            return;
-        }
-
-        String[] text = getLines();
-        String name = ast.getText();
-        DetailAST before = ast.getPreviousSibling();
-
-        if (before != null && !Lines.blankBetween(text, Lines.last(before), ast.getLineNo())) {
-            log(
-                    ast.getLineNo(),
-                    "a blank line goes before this " + name + " (above its comment, if any)");
-        }
-
-        DetailAST after = ast.getNextSibling();
-        int end = Lines.last(ast);
-
-        if (after != null
-                && after.getType() != TokenTypes.RCURLY
-                && !Lines.blankBetween(text, end, Lines.first(after))) {
-            log(
-                    end,
-                    "a blank line goes after this "
-                            + name
-                            + " (the one starting on line "
-                            + ast.getLineNo()
-                            + ")");
-        }
-    }
+  }
 }

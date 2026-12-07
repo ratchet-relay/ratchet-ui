@@ -7,8 +7,8 @@ package com.ratchetrelay.ui.dto.setup;
  */
 public record FirstAccountRequest(String userName, String password, String name, String email) {
 
-    @Override
-    public String toString() {
-        return "FirstAccountRequest{userName=" + userName + ", password=(hidden)}";
-    }
+  @Override
+  public String toString() {
+    return "FirstAccountRequest{userName=" + userName + ", password=(hidden)}";
+  }
 }

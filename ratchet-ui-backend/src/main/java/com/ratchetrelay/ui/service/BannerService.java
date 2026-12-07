@@ -9,14 +9,14 @@ import java.util.List;
  */
 public interface BannerService {
 
-    /**
-     * The banners for a signed-in user: each cluster whose intermediate CA ends within {@code
-     * issuer.banner-days} or has ended, to the users with a certificate there and to every UI admin
-     * (and to the creator of a pending cluster).
-     *
-     * @param userId the user
-     * @param admin whether the user is a UI admin
-     * @return the banners, soonest end first
-     */
-    List<Banner> banners(long userId, boolean admin);
+  /**
+   * The banners for a signed-in user: each cluster whose intermediate CA ends within {@code
+   * issuer.banner-days} or has ended, to the users with a certificate there and to every UI admin
+   * (and to the creator of a pending cluster).
+   *
+   * @param userId the user
+   * @param admin whether the user is a UI admin
+   * @return the banners, soonest end first
+   */
+  List<Banner> banners(long userId, boolean admin);
 }

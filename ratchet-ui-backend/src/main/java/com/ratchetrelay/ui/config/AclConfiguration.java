@@ -11,9 +11,9 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 public class AclConfiguration {
 
-    @Bean
-    AclService acls(
-            ClusterCalls calls, ClusterWrites writes, AclRepository gateway, RightsService rights) {
-        return new AclServiceImpl(calls, writes, gateway, rights);
-    }
+  @Bean
+  AclService acls(
+      ClusterCalls calls, ClusterWrites writes, AclRepository gateway, RightsService rights) {
+    return new AclServiceImpl(calls, writes, gateway, rights);
+  }
 }

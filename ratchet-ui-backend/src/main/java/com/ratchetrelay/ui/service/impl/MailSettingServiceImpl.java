@@ -29,197 +29,190 @@ import java.util.Optional;
  */
 public final class MailSettingServiceImpl implements MailSettingService {
 
-    /** The prefix of the presets. */
-    public static final String PREFIX = RatchetUiConfiguration.PREFIX + ".smtp";
+  /** The prefix of the presets. */
+  public static final String PREFIX = RatchetUiConfiguration.PREFIX + ".smtp";
 
-    static final String ENABLED = "smtp.enabled";
-    static final String HOST = "smtp.host";
-    static final String PORT = "smtp.port";
-    static final String SECURITY = "smtp.security";
-    static final String USER_NAME = "smtp.user-name";
-    static final String PASSWORD = "smtp.password";
-    static final String FROM = "smtp.from";
-    private static final String PASSWORD_CONTEXT = "setting:" + PASSWORD;
+  static final String ENABLED = "smtp.enabled";
+  static final String HOST = "smtp.host";
+  static final String PORT = "smtp.port";
+  static final String SECURITY = "smtp.security";
+  static final String USER_NAME = "smtp.user-name";
+  static final String PASSWORD = "smtp.password";
+  static final String FROM = "smtp.from";
+  private static final String PASSWORD_CONTEXT = "setting:" + PASSWORD;
 
-    private final Database database;
-    private final SettingRepository settings;
-    private final Keyring keyring;
-    private final AuditService audit;
-    private final boolean preset;
-    private final Boolean presetEnabled;
-    private final SmtpSettings presetSettings;
+  private final Database database;
+  private final SettingRepository settings;
+  private final Keyring keyring;
+  private final AuditService audit;
+  private final boolean preset;
+  private final Boolean presetEnabled;
+  private final SmtpSettings presetSettings;
 
-    /**
-     * @param ui the properties (the preset)
-     * @param database the database
-     * @param settings the setting table
-     * @param keyring seals the password
-     * @param audit the audit log
-     * @throws IllegalStateException when the preset is not valid (the start stops)
-     */
-    public MailSettingServiceImpl(
-            RatchetUiConfiguration ui,
-            Database database,
-            SettingRepository settings,
-            Keyring keyring,
-            AuditService audit) {
-        this.database = database;
-        this.settings = settings;
-        this.keyring = keyring;
-        this.audit = audit;
-        RatchetUiConfiguration.Smtp p = ui.smtp();
-        boolean hostGiven = p.host() != null && !p.host().isBlank();
+  /**
+   * @param ui the properties (the preset)
+   * @param database the database
+   * @param settings the setting table
+   * @param keyring seals the password
+   * @param audit the audit log
+   * @throws IllegalStateException when the preset is not valid (the start stops)
+   */
+  public MailSettingServiceImpl(
+      RatchetUiConfiguration ui,
+      Database database,
+      SettingRepository settings,
+      Keyring keyring,
+      AuditService audit) {
+    this.database = database;
+    this.settings = settings;
+    this.keyring = keyring;
+    this.audit = audit;
+    RatchetUiConfiguration.Smtp p = ui.smtp();
+    boolean hostGiven = p.host() != null && !p.host().isBlank();
 
-        if ((!hostGiven
-                && p.enabled() == null
-                && p.from() == null
-                && p.userName() == null
-                && p.password() == null
-                && p.port() == null
-                && p.security() == null)) {
-            this.preset = false;
-            this.presetEnabled = null;
-            this.presetSettings = null;
-        } else if (!hostGiven && Boolean.FALSE.equals(p.enabled())) {
-            this.preset = true;
-            this.presetEnabled = false;
-            this.presetSettings = null;
-        } else {
-            try {
-                this.presetSettings =
-                        SmtpSettings.builder()
-                                .host(p.host())
-                                .port(p.port())
-                                .security(
-                                        p.security() == null
-                                                ? null
-                                                : SmtpSecurity.fromId(p.security()))
-                                .userName(p.userName())
-                                .password(p.password())
-                                .from(p.from())
-                                .build();
-            } catch (IllegalArgumentException e) {
-                throw new IllegalStateException(
-                        "Cannot start: " + PREFIX + ": " + e.getMessage(), e);
-            }
+    if ((!hostGiven
+        && p.enabled() == null
+        && p.from() == null
+        && p.userName() == null
+        && p.password() == null
+        && p.port() == null
+        && p.security() == null)) {
+      this.preset = false;
+      this.presetEnabled = null;
+      this.presetSettings = null;
+    } else if (!hostGiven && Boolean.FALSE.equals(p.enabled())) {
+      this.preset = true;
+      this.presetEnabled = false;
+      this.presetSettings = null;
+    } else {
+      try {
+        this.presetSettings =
+            SmtpSettings.builder()
+                .host(p.host())
+                .port(p.port())
+                .security(p.security() == null ? null : SmtpSecurity.fromId(p.security()))
+                .userName(p.userName())
+                .password(p.password())
+                .from(p.from())
+                .build();
+      } catch (IllegalArgumentException e) {
+        throw new IllegalStateException("Cannot start: " + PREFIX + ": " + e.getMessage(), e);
+      }
 
-            this.preset = true;
-            this.presetEnabled = !Boolean.FALSE.equals(p.enabled());
-        }
+      this.preset = true;
+      this.presetEnabled = !Boolean.FALSE.equals(p.enabled());
+    }
+  }
+
+  @Override
+  public Optional<Boolean> enabled() {
+    if (preset) {
+      return Optional.of(presetEnabled);
     }
 
-    @Override
-    public Optional<Boolean> enabled() {
-        if (preset) {
-            return Optional.of(presetEnabled);
-        }
+    return settings.get(ENABLED).map(Boolean::valueOf);
+  }
 
-        return settings.get(ENABLED).map(Boolean::valueOf);
+  @Override
+  public Optional<SmtpSettings> current() {
+    return enabled().orElse(false) ? stored() : Optional.empty();
+  }
+
+  @Override
+  public Optional<SmtpSettings> stored() {
+    if (preset) {
+      return Optional.ofNullable(presetSettings);
     }
 
-    @Override
-    public Optional<SmtpSettings> current() {
-        return enabled().orElse(false) ? stored() : Optional.empty();
+    Map<String, String> all = settings.all();
+
+    if (all.get(HOST) == null) {
+      return Optional.empty();
     }
 
-    @Override
-    public Optional<SmtpSettings> stored() {
-        if (preset) {
-            return Optional.ofNullable(presetSettings);
-        }
+    String sealed = all.get(PASSWORD);
+    String password =
+        sealed == null
+            ? null
+            : new String(
+                keyring.open(Base64.getDecoder().decode(sealed), PASSWORD_CONTEXT),
+                StandardCharsets.UTF_8);
+    return Optional.of(
+        SmtpSettings.builder()
+            .host(all.get(HOST))
+            .port(Integer.valueOf(all.get(PORT)))
+            .security(SmtpSecurity.fromId(all.get(SECURITY)))
+            .userName(all.get(USER_NAME))
+            .password(password)
+            .from(all.get(FROM))
+            .build());
+  }
 
-        Map<String, String> all = settings.all();
+  @Override
+  public boolean isPreset() {
+    return preset;
+  }
 
-        if (all.get(HOST) == null) {
-            return Optional.empty();
-        }
+  @Override
+  public void save(SmtpSettings s) {
+    requireNotPreset();
+    database.inTransaction(() -> {
+      Optional<SmtpSettings> before = stored();
+      settings.put(ENABLED, "true");
+      settings.put(HOST, s.host());
+      settings.put(PORT, Integer.toString(s.port()));
+      settings.put(SECURITY, s.security().id());
+      settings.put(FROM, s.from());
 
-        String sealed = all.get(PASSWORD);
-        String password =
-                sealed == null
-                        ? null
-                        : new String(
-                                keyring.open(Base64.getDecoder().decode(sealed), PASSWORD_CONTEXT),
-                                StandardCharsets.UTF_8);
-        return Optional.of(
-                SmtpSettings.builder()
-                        .host(all.get(HOST))
-                        .port(Integer.valueOf(all.get(PORT)))
-                        .security(SmtpSecurity.fromId(all.get(SECURITY)))
-                        .userName(all.get(USER_NAME))
-                        .password(password)
-                        .from(all.get(FROM))
-                        .build());
+      if (s.userName().isPresent()) {
+        settings.put(USER_NAME, s.userName().get());
+        settings.put(
+            PASSWORD,
+            Base64.getEncoder()
+                .encodeToString(
+                    keyring.seal(
+                        s.password().orElseThrow().getBytes(StandardCharsets.UTF_8),
+                        PASSWORD_CONTEXT)));
+      } else {
+        settings.remove(USER_NAME);
+        settings.remove(PASSWORD);
+      }
+
+      boolean passwordChanged =
+          !Objects.equals(
+              before.flatMap(SmtpSettings::password).orElse(null), s.password().orElse(null));
+      audit.record(
+          AuditEvent.builder("settings.smtp", AuditOutcome.OK)
+              .target("smtp")
+              .detail("enabled", "true")
+              .detail("host", s.host())
+              .detail("port", Integer.toString(s.port()))
+              .detail("security", s.security().id())
+              .detail("from", s.from())
+              .detail("user-name", s.userName().orElse(null))
+              .detail("password-changed", Boolean.toString(passwordChanged))
+              .build());
+      return null;
+    });
+  }
+
+  @Override
+  public void turnOff() {
+    requireNotPreset();
+    database.inTransaction(() -> {
+      settings.put(ENABLED, "false");
+      audit.record(
+          AuditEvent.builder("settings.smtp", AuditOutcome.OK)
+              .target("smtp")
+              .detail("enabled", "false")
+              .build());
+      return null;
+    });
+  }
+
+  private void requireNotPreset() {
+    if (preset) {
+      throw new RefusedException(RefusedException.Reason.PRESET, "set by " + PREFIX + ".*");
     }
-
-    @Override
-    public boolean isPreset() {
-        return preset;
-    }
-
-    @Override
-    public void save(SmtpSettings s) {
-        requireNotPreset();
-        database.inTransaction(() -> {
-            Optional<SmtpSettings> before = stored();
-            settings.put(ENABLED, "true");
-            settings.put(HOST, s.host());
-            settings.put(PORT, Integer.toString(s.port()));
-            settings.put(SECURITY, s.security().id());
-            settings.put(FROM, s.from());
-
-            if (s.userName().isPresent()) {
-                settings.put(USER_NAME, s.userName().get());
-                settings.put(
-                        PASSWORD,
-                        Base64.getEncoder()
-                                .encodeToString(
-                                        keyring.seal(
-                                                s.password()
-                                                        .orElseThrow()
-                                                        .getBytes(StandardCharsets.UTF_8),
-                                                PASSWORD_CONTEXT)));
-            } else {
-                settings.remove(USER_NAME);
-                settings.remove(PASSWORD);
-            }
-
-            boolean passwordChanged =
-                    !Objects.equals(
-                            before.flatMap(SmtpSettings::password).orElse(null),
-                            s.password().orElse(null));
-            audit.record(
-                    AuditEvent.builder("settings.smtp", AuditOutcome.OK)
-                            .target("smtp")
-                            .detail("enabled", "true")
-                            .detail("host", s.host())
-                            .detail("port", Integer.toString(s.port()))
-                            .detail("security", s.security().id())
-                            .detail("from", s.from())
-                            .detail("user-name", s.userName().orElse(null))
-                            .detail("password-changed", Boolean.toString(passwordChanged))
-                            .build());
-            return null;
-        });
-    }
-
-    @Override
-    public void turnOff() {
-        requireNotPreset();
-        database.inTransaction(() -> {
-            settings.put(ENABLED, "false");
-            audit.record(
-                    AuditEvent.builder("settings.smtp", AuditOutcome.OK)
-                            .target("smtp")
-                            .detail("enabled", "false")
-                            .build());
-            return null;
-        });
-    }
-
-    private void requireNotPreset() {
-        if (preset) {
-            throw new RefusedException(RefusedException.Reason.PRESET, "set by " + PREFIX + ".*");
-        }
-    }
+  }
 }

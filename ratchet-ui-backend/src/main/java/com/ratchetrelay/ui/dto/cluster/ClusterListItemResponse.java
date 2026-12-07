@@ -13,9 +13,9 @@ import com.ratchetrelay.ui.dto.certificate.CertificateStateResponse;
  * @param certificate the caller's certificate there, null for none
  */
 public record ClusterListItemResponse(
-        long id,
-        String name,
-        String mode,
-        String state,
-        ClusterResponse.IssuerSummary issuer,
-        CertificateStateResponse certificate) {}
+    long id,
+    String name,
+    String mode,
+    String state,
+    ClusterResponse.IssuerSummary issuer,
+    CertificateStateResponse certificate) {}

@@ -31,61 +31,56 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
  */
 public final class IdTokenDecoderFactory implements JwtDecoderFactory<ClientRegistration> {
 
-    private final Map<String, JwtDecoder> decoders = new ConcurrentHashMap<>();
+  private final Map<String, JwtDecoder> decoders = new ConcurrentHashMap<>();
 
-    @Override
-    public JwtDecoder createDecoder(ClientRegistration registration) {
-        String key =
-                registration.getRegistrationId()
-                        + "\n"
-                        + registration.getProviderDetails().getIssuerUri()
-                        + "\n"
-                        + registration.getProviderDetails().getJwkSetUri()
-                        + "\n"
-                        + registration.getClientId();
-        return decoders.computeIfAbsent(key, k -> decoder(registration));
+  @Override
+  public JwtDecoder createDecoder(ClientRegistration registration) {
+    String key =
+        registration.getRegistrationId()
+            + "\n"
+            + registration.getProviderDetails().getIssuerUri()
+            + "\n"
+            + registration.getProviderDetails().getJwkSetUri()
+            + "\n"
+            + registration.getClientId();
+    return decoders.computeIfAbsent(key, k -> decoder(registration));
+  }
+
+  private static JwtDecoder decoder(ClientRegistration registration) {
+    String jwkSetUri = registration.getProviderDetails().getJwkSetUri();
+
+    if (jwkSetUri == null || jwkSetUri.isBlank()) {
+      throw new OAuth2AuthenticationException(
+          new OAuth2Error(
+              "missing_signature_verifier",
+              "no JWK set URI for the login method \"" + registration.getRegistrationId() + "\"",
+              null));
     }
 
-    private static JwtDecoder decoder(ClientRegistration registration) {
-        String jwkSetUri = registration.getProviderDetails().getJwkSetUri();
+    JWKSource<SecurityContext> keys;
 
-        if (jwkSetUri == null || jwkSetUri.isBlank()) {
-            throw new OAuth2AuthenticationException(
-                    new OAuth2Error(
-                            "missing_signature_verifier",
-                            "no JWK set URI for the login method \""
-                                    + registration.getRegistrationId()
-                                    + "\"",
-                            null));
-        }
-
-        JWKSource<SecurityContext> keys;
-
-        try {
-            keys =
-                    JWKSourceBuilder.create(URI.create(jwkSetUri).toURL(), ProviderHttp.jwks())
-                            .build();
-        } catch (MalformedURLException | IllegalArgumentException e) {
-            throw new OAuth2AuthenticationException(
-                    new OAuth2Error(
-                            "missing_signature_verifier",
-                            "the JWK set URI of the login method \""
-                                    + registration.getRegistrationId()
-                                    + "\" is not a URL",
-                            null));
-        }
-
-        DefaultJWTProcessor<SecurityContext> processor = new DefaultJWTProcessor<>();
-        processor.setJWSKeySelector(new JWSVerificationKeySelector<>(JWSAlgorithm.RS256, keys));
-        // The claims are checked by Spring's validators below, as Spring's own builder does.
-        processor.setJWTClaimsSetVerifier((claims, context) -> {});
-        NimbusJwtDecoder decoder = new NimbusJwtDecoder(processor);
-        decoder.setJwtValidator(
-                new DelegatingOAuth2TokenValidator<>(
-                        new JwtTimestampValidator(), new OidcIdTokenValidator(registration)));
-        decoder.setClaimSetConverter(
-                new ClaimTypeConverter(
-                        OidcIdTokenDecoderFactory.createDefaultClaimTypeConverters()));
-        return decoder;
+    try {
+      keys = JWKSourceBuilder.create(URI.create(jwkSetUri).toURL(), ProviderHttp.jwks()).build();
+    } catch (MalformedURLException | IllegalArgumentException e) {
+      throw new OAuth2AuthenticationException(
+          new OAuth2Error(
+              "missing_signature_verifier",
+              "the JWK set URI of the login method \""
+                  + registration.getRegistrationId()
+                  + "\" is not a URL",
+              null));
     }
+
+    DefaultJWTProcessor<SecurityContext> processor = new DefaultJWTProcessor<>();
+    processor.setJWSKeySelector(new JWSVerificationKeySelector<>(JWSAlgorithm.RS256, keys));
+    // The claims are checked by Spring's validators below, as Spring's own builder does.
+    processor.setJWTClaimsSetVerifier((claims, context) -> {});
+    NimbusJwtDecoder decoder = new NimbusJwtDecoder(processor);
+    decoder.setJwtValidator(
+        new DelegatingOAuth2TokenValidator<>(
+            new JwtTimestampValidator(), new OidcIdTokenValidator(registration)));
+    decoder.setClaimSetConverter(
+        new ClaimTypeConverter(OidcIdTokenDecoderFactory.createDefaultClaimTypeConverters()));
+    return decoder;
+  }
 }

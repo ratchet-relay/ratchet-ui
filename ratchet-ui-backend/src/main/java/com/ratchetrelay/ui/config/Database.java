@@ -10,27 +10,27 @@ import org.springframework.jdbc.core.simple.JdbcClient;
  */
 public interface Database {
 
-    /**
-     * The JDBC client over the pool.
-     *
-     * @return the client
-     */
-    JdbcClient jdbc();
+  /**
+   * The JDBC client over the pool.
+   *
+   * @return the client
+   */
+  JdbcClient jdbc();
 
-    /**
-     * Runs work in one transaction: every {@link #jdbc()} call in it commits together, or none does
-     * when it throws.
-     *
-     * @param work the work
-     * @param <T> what it returns
-     * @return what the work returned
-     */
-    <T> T inTransaction(Supplier<T> work);
+  /**
+   * Runs work in one transaction: every {@link #jdbc()} call in it commits together, or none does
+   * when it throws.
+   *
+   * @param work the work
+   * @param <T> what it returns
+   * @return what the work returned
+   */
+  <T> T inTransaction(Supplier<T> work);
 
-    /**
-     * What the start found: server, version, database, user.
-     *
-     * @return the server
-     */
-    DatabaseServer server();
+  /**
+   * What the start found: server, version, database, user.
+   *
+   * @return the server
+   */
+  DatabaseServer server();
 }

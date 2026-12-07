@@ -18,69 +18,69 @@ import java.util.Locale;
 /** The {@link AclRepository} over the SDK's {@code admin().acls()}. */
 public final class AclRepositoryImpl implements AclRepository {
 
-    @Override
-    public AclRuleSet list(RatchetClient client) {
-        return view(client.admin().acls().list());
+  @Override
+  public AclRuleSet list(RatchetClient client) {
+    return view(client.admin().acls().list());
+  }
+
+  @Override
+  public AclRuleSet list(RatchetClient client, String principal) {
+    return view(client.admin().acls().list(principal));
+  }
+
+  /**
+   * @param table the SDK's table
+   * @return it as a UI value; actions in lower case, in the SDK's order
+   */
+  @Override
+  public long change(RatchetClient client, AclEdit edit) {
+    Acls acls = client.admin().acls();
+    AclTable table = acls.list();
+
+    if (table.version() != edit.version()) {
+      throw new StaleVersionException(
+          "ACL table version " + table.version() + ", not " + edit.version());
     }
 
-    @Override
-    public AclRuleSet list(RatchetClient client, String principal) {
-        return view(client.admin().acls().list(principal));
+    AclChange change = AclChange.from(table);
+
+    for (AclEdit.Row row : edit.rows()) {
+      change =
+          switch (row.op()) {
+            case GRANT -> change.grant(row.principal(), row.topic(), actions(row));
+            case REVOKE -> change.revoke(row.principal(), row.topic(), actions(row));
+            case REMOVE_PRINCIPAL -> change.removePrincipal(row.principal());
+          };
     }
 
-    /**
-     * @param table the SDK's table
-     * @return it as a UI value; actions in lower case, in the SDK's order
-     */
-    @Override
-    public long change(RatchetClient client, AclEdit edit) {
-        Acls acls = client.admin().acls();
-        AclTable table = acls.list();
+    return acls.change(change);
+  }
 
-        if (table.version() != edit.version()) {
-            throw new StaleVersionException(
-                    "ACL table version " + table.version() + ", not " + edit.version());
+  private static AclAction[] actions(AclEdit.Row row) {
+    List<AclAction> out = new ArrayList<>();
+
+    for (String a : row.actions()) {
+      out.add(AclAction.valueOf(a.toUpperCase(Locale.ROOT)));
+    }
+
+    return out.toArray(new AclAction[0]);
+  }
+
+  static AclRuleSet view(AclTable table) {
+    List<AclRuleEntry> rules = new ArrayList<>();
+
+    for (AclRule r : table.rules()) {
+      List<String> actions = new ArrayList<>();
+
+      for (AclAction a : AclAction.values()) {
+        if (r.actions().contains(a)) {
+          actions.add(a.name().toLowerCase(Locale.ROOT));
         }
+      }
 
-        AclChange change = AclChange.from(table);
-
-        for (AclEdit.Row row : edit.rows()) {
-            change =
-                    switch (row.op()) {
-                        case GRANT -> change.grant(row.principal(), row.topic(), actions(row));
-                        case REVOKE -> change.revoke(row.principal(), row.topic(), actions(row));
-                        case REMOVE_PRINCIPAL -> change.removePrincipal(row.principal());
-                    };
-        }
-
-        return acls.change(change);
+      rules.add(new AclRuleEntry(r.principalPattern(), r.topicPattern(), actions));
     }
 
-    private static AclAction[] actions(AclEdit.Row row) {
-        List<AclAction> out = new ArrayList<>();
-
-        for (String a : row.actions()) {
-            out.add(AclAction.valueOf(a.toUpperCase(Locale.ROOT)));
-        }
-
-        return out.toArray(new AclAction[0]);
-    }
-
-    static AclRuleSet view(AclTable table) {
-        List<AclRuleEntry> rules = new ArrayList<>();
-
-        for (AclRule r : table.rules()) {
-            List<String> actions = new ArrayList<>();
-
-            for (AclAction a : AclAction.values()) {
-                if (r.actions().contains(a)) {
-                    actions.add(a.name().toLowerCase(Locale.ROOT));
-                }
-            }
-
-            rules.add(new AclRuleEntry(r.principalPattern(), r.topicPattern(), actions));
-        }
-
-        return new AclRuleSet(table.version(), rules);
-    }
+    return new AclRuleSet(table.version(), rules);
+  }
 }

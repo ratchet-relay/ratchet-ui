@@ -12,70 +12,67 @@ import com.ratchetrelay.ui.support.SecretReference;
  */
 public final class EnvironmentMasterKeySource implements MasterKeySource {
 
-    /** The variable, as messages name it. */
-    public static final String VARIABLE = "RATCHET_UI_MASTER_KEY";
+  /** The variable, as messages name it. */
+  public static final String VARIABLE = "RATCHET_UI_MASTER_KEY";
 
-    private final RatchetUiConfiguration ui;
+  private final RatchetUiConfiguration ui;
 
-    /**
-     * @param ui the properties
-     */
-    public EnvironmentMasterKeySource(RatchetUiConfiguration ui) {
-        this.ui = ui;
+  /**
+   * @param ui the properties
+   */
+  public EnvironmentMasterKeySource(RatchetUiConfiguration ui) {
+    this.ui = ui;
+  }
+
+  @Override
+  public String describe() {
+    String given = given();
+
+    if (given == null) {
+      return "nothing: " + VARIABLE + " is not set";
     }
 
-    @Override
-    public String describe() {
-        String given = given();
-
-        if (given == null) {
-            return "nothing: " + VARIABLE + " is not set";
-        }
-
-        if (SecretReference.isFile(given)) {
-            try {
-                return "the file " + SecretReference.path(VARIABLE, given);
-            } catch (IllegalStateException e) {
-                return "a file reference that is not valid";
-            }
-        }
-
-        return "the variable " + VARIABLE;
+    if (SecretReference.isFile(given)) {
+      try {
+        return "the file " + SecretReference.path(VARIABLE, given);
+      } catch (IllegalStateException e) {
+        return "a file reference that is not valid";
+      }
     }
 
-    @Override
-    public MasterKey load() {
-        String given = given();
+    return "the variable " + VARIABLE;
+  }
 
-        if (given == null) {
-            throw new CryptoException(
-                    VARIABLE
-                            + " (or ratchet.ui.master-key) is not set: base64 of 32 random bytes"
-                            + " (openssl rand -base64 32), or file:/absolute/path to a file"
-                            + " holding that");
-        }
+  @Override
+  public MasterKey load() {
+    String given = given();
 
-        String text;
-
-        try {
-            text = SecretReference.resolve(VARIABLE, given);
-        } catch (IllegalStateException e) {
-            throw new CryptoException(e.getMessage(), e);
-        }
-
-        try {
-            return MasterKey.fromBase64(text);
-        } catch (CryptoException e) {
-            throw new CryptoException(
-                    VARIABLE
-                            + (SecretReference.isFile(given) ? " (its file)" : "")
-                            + ": "
-                            + e.getMessage());
-        }
+    if (given == null) {
+      throw new CryptoException(
+          VARIABLE
+              + " (or ratchet.ui.master-key) is not set: base64 of 32 random bytes"
+              + " (openssl rand -base64 32), or file:/absolute/path to a file"
+              + " holding that");
     }
 
-    private String given() {
-        String value = ui.masterKey();
-        return value == null || value.isBlank() ? null : value.strip();
+    String text;
+
+    try {
+      text = SecretReference.resolve(VARIABLE, given);
+    } catch (IllegalStateException e) {
+      throw new CryptoException(e.getMessage(), e);
     }
+
+    try {
+      return MasterKey.fromBase64(text);
+    } catch (CryptoException e) {
+      throw new CryptoException(
+          VARIABLE + (SecretReference.isFile(given) ? " (its file)" : "") + ": " + e.getMessage());
+    }
+  }
+
+  private String given() {
+    String value = ui.masterKey();
+    return value == null || value.isBlank() ? null : value.strip();
+  }
 }

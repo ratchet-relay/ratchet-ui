@@ -11,7 +11,7 @@ import java.util.List;
  * @param removePrincipals principal patterns whose rules all go
  */
 public record AclChangeRequest(
-        Long version,
-        List<AclRuleRequest> grant,
-        List<AclRuleRequest> revoke,
-        List<String> removePrincipals) {}
+    Long version,
+    List<AclRuleRequest> grant,
+    List<AclRuleRequest> revoke,
+    List<String> removePrincipals) {}

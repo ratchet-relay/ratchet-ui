@@ -13,33 +13,31 @@ import org.springframework.scheduling.annotation.Scheduled;
  */
 public final class AuditRetentionJob {
 
-    private static final Logger LOG = LoggerFactory.getLogger(AuditRetentionJob.class);
+  private static final Logger LOG = LoggerFactory.getLogger(AuditRetentionJob.class);
 
-    private final AuditRetentionService retention;
-    private final SetupService setup;
+  private final AuditRetentionService retention;
+  private final SetupService setup;
 
-    public AuditRetentionJob(AuditRetentionService retention, SetupService setup) {
-        this.retention = retention;
-        this.setup = setup;
+  public AuditRetentionJob(AuditRetentionService retention, SetupService setup) {
+    this.retention = retention;
+    this.setup = setup;
+  }
+
+  @Scheduled(initialDelay = 1, fixedDelay = 24 * 60, timeUnit = TimeUnit.MINUTES)
+  void run() {
+    if (!setup.isDone()) {
+      return;
     }
 
-    @Scheduled(initialDelay = 1, fixedDelay = 24 * 60, timeUnit = TimeUnit.MINUTES)
-    void run() {
-        if (!setup.isDone()) {
-            return;
-        }
+    try {
+      int deleted = retention.deleteExpired();
 
-        try {
-            int deleted = retention.deleteExpired();
-
-            if (deleted > 0) {
-                LOG.info(
-                        "Audit retention: {} events older than {} days deleted",
-                        deleted,
-                        retention.days());
-            }
-        } catch (RuntimeException e) {
-            LOG.warn("Audit retention: the delete failed; it runs again tomorrow", e);
-        }
+      if (deleted > 0) {
+        LOG.info(
+            "Audit retention: {} events older than {} days deleted", deleted, retention.days());
+      }
+    } catch (RuntimeException e) {
+      LOG.warn("Audit retention: the delete failed; it runs again tomorrow", e);
     }
+  }
 }

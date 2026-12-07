@@ -14,32 +14,32 @@ import org.springframework.context.event.EventListener;
  */
 public final class UnlockedKeysListener implements HttpSessionListener, HttpSessionIdListener {
 
-    private final UnlockedKeys keys;
+  private final UnlockedKeys keys;
 
-    /**
-     * @param keys the unlocked keys
-     */
-    public UnlockedKeysListener(UnlockedKeys keys) {
-        this.keys = keys;
-    }
+  /**
+   * @param keys the unlocked keys
+   */
+  public UnlockedKeysListener(UnlockedKeys keys) {
+    this.keys = keys;
+  }
 
-    @Override
-    public void sessionDestroyed(HttpSessionEvent se) {
-        keys.drop(se.getSession().getId());
-    }
+  @Override
+  public void sessionDestroyed(HttpSessionEvent se) {
+    keys.drop(se.getSession().getId());
+  }
 
-    @Override
-    public void sessionIdChanged(HttpSessionEvent event, String oldSessionId) {
-        keys.drop(oldSessionId);
-    }
+  @Override
+  public void sessionIdChanged(HttpSessionEvent event, String oldSessionId) {
+    keys.drop(oldSessionId);
+  }
 
-    /**
-     * Locks a user's sessions but the one kept.
-     *
-     * @param event the event
-     */
-    @EventListener
-    public void usersSessionsEnded(UserSessionsEndedEvent event) {
-        keys.dropUser(event.userId(), event.keepSessionId().orElse(null));
-    }
+  /**
+   * Locks a user's sessions but the one kept.
+   *
+   * @param event the event
+   */
+  @EventListener
+  public void usersSessionsEnded(UserSessionsEndedEvent event) {
+    keys.dropUser(event.userId(), event.keepSessionId().orElse(null));
+  }
 }

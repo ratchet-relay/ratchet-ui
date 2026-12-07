@@ -9,44 +9,44 @@ import java.util.Objects;
  */
 public final class RightsChange {
 
-    private final long clusterId;
-    private final Instant at;
+  private final long clusterId;
+  private final Instant at;
 
-    /**
-     * @param clusterId the cluster
-     * @param at when the loss was found
-     */
-    public RightsChange(long clusterId, Instant at) {
-        this.clusterId = clusterId;
-        this.at = Objects.requireNonNull(at, "at");
-    }
+  /**
+   * @param clusterId the cluster
+   * @param at when the loss was found
+   */
+  public RightsChange(long clusterId, Instant at) {
+    this.clusterId = clusterId;
+    this.at = Objects.requireNonNull(at, "at");
+  }
 
-    /**
-     * @return the cluster
-     */
-    public long clusterId() {
-        return clusterId;
-    }
+  /**
+   * @return the cluster
+   */
+  public long clusterId() {
+    return clusterId;
+  }
 
-    /**
-     * @return when the loss was found
-     */
-    public Instant at() {
-        return at;
-    }
+  /**
+   * @return when the loss was found
+   */
+  public Instant at() {
+    return at;
+  }
 
-    @Override
-    public boolean equals(Object o) {
-        return o instanceof RightsChange c && c.clusterId == clusterId && c.at.equals(at);
-    }
+  @Override
+  public boolean equals(Object o) {
+    return o instanceof RightsChange c && c.clusterId == clusterId && c.at.equals(at);
+  }
 
-    @Override
-    public int hashCode() {
-        return Long.hashCode(clusterId) * 31 + at.hashCode();
-    }
+  @Override
+  public int hashCode() {
+    return Long.hashCode(clusterId) * 31 + at.hashCode();
+  }
 
-    @Override
-    public String toString() {
-        return "RightsChange{cluster " + clusterId + ", at " + at + "}";
-    }
+  @Override
+  public String toString() {
+    return "RightsChange{cluster " + clusterId + ", at " + at + "}";
+  }
 }

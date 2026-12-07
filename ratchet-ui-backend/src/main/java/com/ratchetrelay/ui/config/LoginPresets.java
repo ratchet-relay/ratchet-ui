@@ -27,140 +27,131 @@ import java.util.Optional;
  */
 public final class LoginPresets {
 
-    /** The prefix of every login preset. */
-    public static final String PREFIX = RatchetUiConfiguration.PREFIX + ".login";
+  /** The prefix of every login preset. */
+  public static final String PREFIX = RatchetUiConfiguration.PREFIX + ".login";
 
-    private final Map<String, LoginMethod> methods;
-    private final Map<String, String> secrets;
+  private final Map<String, LoginMethod> methods;
+  private final Map<String, String> secrets;
 
-    private LoginPresets(Map<String, LoginMethod> methods, Map<String, String> secrets) {
-        this.methods = Collections.unmodifiableMap(methods);
-        this.secrets = Collections.unmodifiableMap(secrets);
+  private LoginPresets(Map<String, LoginMethod> methods, Map<String, String> secrets) {
+    this.methods = Collections.unmodifiableMap(methods);
+    this.secrets = Collections.unmodifiableMap(secrets);
+  }
+
+  /**
+   * @return no presets
+   */
+  public static LoginPresets none() {
+    return new LoginPresets(new LinkedHashMap<>(), new LinkedHashMap<>());
+  }
+
+  /**
+   * Reads and checks the presets.
+   *
+   * @param properties the {@code ratchet.ui.login.*} properties
+   * @return the presets
+   * @throws IllegalStateException when one is not valid (the start stops)
+   */
+  public static LoginPresets read(RatchetUiConfiguration.Login properties) {
+    Map<String, LoginMethod> methods = new LinkedHashMap<>();
+    Map<String, String> secrets = new LinkedHashMap<>();
+    List<RatchetUiConfiguration.Login.Method> oidc =
+        properties.oidc() == null ? List.of() : properties.oidc();
+
+    for (int i = 0; i < oidc.size(); i++) {
+      add(methods, secrets, PREFIX + ".oidc[" + i + "]", LoginMethodKind.OIDC, oidc.get(i));
     }
 
-    /**
-     * @return no presets
-     */
-    public static LoginPresets none() {
-        return new LoginPresets(new LinkedHashMap<>(), new LinkedHashMap<>());
+    if (properties.github() != null) {
+      add(methods, secrets, PREFIX + ".github", LoginMethodKind.GITHUB, properties.github());
     }
 
-    /**
-     * Reads and checks the presets.
-     *
-     * @param properties the {@code ratchet.ui.login.*} properties
-     * @return the presets
-     * @throws IllegalStateException when one is not valid (the start stops)
-     */
-    public static LoginPresets read(RatchetUiConfiguration.Login properties) {
-        Map<String, LoginMethod> methods = new LinkedHashMap<>();
-        Map<String, String> secrets = new LinkedHashMap<>();
-        List<RatchetUiConfiguration.Login.Method> oidc =
-                properties.oidc() == null ? List.of() : properties.oidc();
-
-        for (int i = 0; i < oidc.size(); i++) {
-            add(methods, secrets, PREFIX + ".oidc[" + i + "]", LoginMethodKind.OIDC, oidc.get(i));
-        }
-
-        if (properties.github() != null) {
-            add(methods, secrets, PREFIX + ".github", LoginMethodKind.GITHUB, properties.github());
-        }
-
-        if (properties.local()) {
-            methods.put(
-                    LoginMethod.LOCAL_SLUG,
-                    LoginMethod.builder(
-                                    LoginMethod.LOCAL_SLUG,
-                                    LoginMethodKind.LOCAL,
-                                    "User name and password")
-                            .preset(true)
-                            .build());
-        }
-
-        if (properties.passkey()) {
-            methods.put(
-                    LoginMethod.PASSKEY_SLUG,
-                    LoginMethod.builder(
-                                    LoginMethod.PASSKEY_SLUG, LoginMethodKind.PASSKEY, "Passkey")
-                            .preset(true)
-                            .build());
-        }
-
-        return new LoginPresets(methods, secrets);
+    if (properties.local()) {
+      methods.put(
+          LoginMethod.LOCAL_SLUG,
+          LoginMethod.builder(
+                  LoginMethod.LOCAL_SLUG, LoginMethodKind.LOCAL, "User name and password")
+              .preset(true)
+              .build());
     }
 
-    /**
-     * @return the methods by slug, in order
-     */
-    public Map<String, LoginMethod> methods() {
-        return methods;
+    if (properties.passkey()) {
+      methods.put(
+          LoginMethod.PASSKEY_SLUG,
+          LoginMethod.builder(LoginMethod.PASSKEY_SLUG, LoginMethodKind.PASSKEY, "Passkey")
+              .preset(true)
+              .build());
     }
 
-    /**
-     * A preset method's client secret.
-     *
-     * @param slug the slug
-     * @return the secret
-     */
-    public Optional<String> secret(String slug) {
-        return Optional.ofNullable(secrets.get(slug));
+    return new LoginPresets(methods, secrets);
+  }
+
+  /**
+   * @return the methods by slug, in order
+   */
+  public Map<String, LoginMethod> methods() {
+    return methods;
+  }
+
+  /**
+   * A preset method's client secret.
+   *
+   * @param slug the slug
+   * @return the secret
+   */
+  public Optional<String> secret(String slug) {
+    return Optional.ofNullable(secrets.get(slug));
+  }
+
+  private static void add(
+      Map<String, LoginMethod> methods,
+      Map<String, String> secrets,
+      String where,
+      LoginMethodKind kind,
+      RatchetUiConfiguration.Login.Method p) {
+    try {
+      String slug =
+          p.slug() != null
+              ? LoginMethod.checkSlug(p.slug())
+              : kind == LoginMethodKind.GITHUB
+                  ? LoginMethod.GITHUB_SLUG
+                  : LoginMethod.slugFrom(p.name())
+                      .orElseThrow(() -> new IllegalArgumentException("slug or name is needed"));
+
+      if (slug.equals(LoginMethod.LOCAL_SLUG)) {
+        throw new IllegalArgumentException("the slug \"local\" is for local accounts");
+      }
+
+      if (methods.containsKey(slug)) {
+        throw new IllegalArgumentException("the slug \"" + slug + "\" is used twice");
+      }
+
+      if (blank(p.clientId()) || blank(p.clientSecret())) {
+        throw new IllegalArgumentException("client-id and client-secret are needed");
+      }
+
+      String issuer =
+          kind == LoginMethodKind.OIDC ? OidcDiscoveryImpl.checkIssuer(p.issuer()) : null;
+      String name =
+          !blank(p.name()) ? p.name().strip() : kind == LoginMethodKind.GITHUB ? "GitHub" : slug;
+      methods.put(
+          slug,
+          LoginMethod.builder(slug, kind, name)
+              .clientId(p.clientId().strip())
+              .issuer(issuer)
+              .verifiesEmail(kind == LoginMethodKind.OIDC && Boolean.TRUE.equals(p.verifiesEmail()))
+              .enabled(!Boolean.FALSE.equals(p.enabled()))
+              .preset(true)
+              .hasClientSecret(true)
+              .build());
+      secrets.put(slug, p.clientSecret());
+    } catch (IllegalArgumentException e) {
+      throw new IllegalStateException(
+          "Cannot start: login method " + where + ": " + e.getMessage(), e);
     }
+  }
 
-    private static void add(
-            Map<String, LoginMethod> methods,
-            Map<String, String> secrets,
-            String where,
-            LoginMethodKind kind,
-            RatchetUiConfiguration.Login.Method p) {
-        try {
-            String slug =
-                    p.slug() != null
-                            ? LoginMethod.checkSlug(p.slug())
-                            : kind == LoginMethodKind.GITHUB
-                                    ? LoginMethod.GITHUB_SLUG
-                                    : LoginMethod.slugFrom(p.name())
-                                            .orElseThrow(() ->
-                                                    new IllegalArgumentException(
-                                                            "slug or name is needed"));
-
-            if (slug.equals(LoginMethod.LOCAL_SLUG)) {
-                throw new IllegalArgumentException("the slug \"local\" is for local accounts");
-            }
-
-            if (methods.containsKey(slug)) {
-                throw new IllegalArgumentException("the slug \"" + slug + "\" is used twice");
-            }
-
-            if (blank(p.clientId()) || blank(p.clientSecret())) {
-                throw new IllegalArgumentException("client-id and client-secret are needed");
-            }
-
-            String issuer =
-                    kind == LoginMethodKind.OIDC ? OidcDiscoveryImpl.checkIssuer(p.issuer()) : null;
-            String name =
-                    !blank(p.name())
-                            ? p.name().strip()
-                            : kind == LoginMethodKind.GITHUB ? "GitHub" : slug;
-            methods.put(
-                    slug,
-                    LoginMethod.builder(slug, kind, name)
-                            .clientId(p.clientId().strip())
-                            .issuer(issuer)
-                            .verifiesEmail(
-                                    kind == LoginMethodKind.OIDC
-                                            && Boolean.TRUE.equals(p.verifiesEmail()))
-                            .enabled(!Boolean.FALSE.equals(p.enabled()))
-                            .preset(true)
-                            .hasClientSecret(true)
-                            .build());
-            secrets.put(slug, p.clientSecret());
-        } catch (IllegalArgumentException e) {
-            throw new IllegalStateException(
-                    "Cannot start: login method " + where + ": " + e.getMessage(), e);
-        }
-    }
-
-    private static boolean blank(String s) {
-        return s == null || s.isBlank();
-    }
+  private static boolean blank(String s) {
+    return s == null || s.isBlank();
+  }
 }

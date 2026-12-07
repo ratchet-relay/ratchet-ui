@@ -11,60 +11,60 @@ import java.util.Optional;
  */
 public final class ChangeOutcome<T> {
 
-    private static final ChangeOutcome<Object> PENDING = new ChangeOutcome<>(null, false);
+  private static final ChangeOutcome<Object> PENDING = new ChangeOutcome<>(null, false);
 
-    private final T value;
-    private final boolean done;
+  private final T value;
+  private final boolean done;
 
-    private ChangeOutcome(T value, boolean done) {
-        this.value = value;
-        this.done = done;
-    }
+  private ChangeOutcome(T value, boolean done) {
+    this.value = value;
+    this.done = done;
+  }
 
-    /**
-     * @param value what the change gave
-     * @param <T> its type
-     * @return a done change
-     */
-    public static <T> ChangeOutcome<T> done(T value) {
-        return new ChangeOutcome<>(Objects.requireNonNull(value, "value"), true);
-    }
+  /**
+   * @param value what the change gave
+   * @param <T> its type
+   * @return a done change
+   */
+  public static <T> ChangeOutcome<T> done(T value) {
+    return new ChangeOutcome<>(Objects.requireNonNull(value, "value"), true);
+  }
 
-    /**
-     * @param <T> what a done change would give
-     * @return a change whose wait ran out
-     */
-    @SuppressWarnings("unchecked")
-    public static <T> ChangeOutcome<T> pending() {
-        return (ChangeOutcome<T>) PENDING;
-    }
+  /**
+   * @param <T> what a done change would give
+   * @return a change whose wait ran out
+   */
+  @SuppressWarnings("unchecked")
+  public static <T> ChangeOutcome<T> pending() {
+    return (ChangeOutcome<T>) PENDING;
+  }
 
-    /**
-     * @return whether the change finished within the wait
-     */
-    public boolean isDone() {
-        return done;
-    }
+  /**
+   * @return whether the change finished within the wait
+   */
+  public boolean isDone() {
+    return done;
+  }
 
-    /**
-     * @return what the change gave; empty while pending
-     */
-    public Optional<T> value() {
-        return Optional.ofNullable(value);
-    }
+  /**
+   * @return what the change gave; empty while pending
+   */
+  public Optional<T> value() {
+    return Optional.ofNullable(value);
+  }
 
-    @Override
-    public boolean equals(Object o) {
-        return o instanceof ChangeOutcome<?> c && c.done == done && Objects.equals(c.value, value);
-    }
+  @Override
+  public boolean equals(Object o) {
+    return o instanceof ChangeOutcome<?> c && c.done == done && Objects.equals(c.value, value);
+  }
 
-    @Override
-    public int hashCode() {
-        return Objects.hash(value, done);
-    }
+  @Override
+  public int hashCode() {
+    return Objects.hash(value, done);
+  }
 
-    @Override
-    public String toString() {
-        return done ? "ChangeOutcome{done " + value + "}" : "ChangeOutcome{pending}";
-    }
+  @Override
+  public String toString() {
+    return done ? "ChangeOutcome{done " + value + "}" : "ChangeOutcome{pending}";
+  }
 }

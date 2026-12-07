@@ -8,20 +8,20 @@ import java.io.Serial;
  */
 public final class CryptoException extends RuntimeException {
 
-    @Serial private static final long serialVersionUID = 1L;
+  @Serial private static final long serialVersionUID = 1L;
 
-    /**
-     * @param message what failed; never a key or a secret
-     */
-    public CryptoException(String message) {
-        super(message);
-    }
+  /**
+   * @param message what failed; never a key or a secret
+   */
+  public CryptoException(String message) {
+    super(message);
+  }
 
-    /**
-     * @param message what failed; never a key or a secret
-     * @param cause the cause
-     */
-    public CryptoException(String message, Throwable cause) {
-        super(message, cause);
-    }
+  /**
+   * @param message what failed; never a key or a secret
+   * @param cause the cause
+   */
+  public CryptoException(String message, Throwable cause) {
+    super(message, cause);
+  }
 }

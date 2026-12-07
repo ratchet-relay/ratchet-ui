@@ -12,38 +12,38 @@ import java.util.Objects;
  */
 public final class ClientKey {
 
-    private final PrivateKey privateKey;
-    private final List<X509Certificate> chain;
+  private final PrivateKey privateKey;
+  private final List<X509Certificate> chain;
 
-    /**
-     * @param privateKey the private key; a secret
-     * @param chain the chain, leaf first
-     */
-    public ClientKey(PrivateKey privateKey, List<X509Certificate> chain) {
-        this.privateKey = Objects.requireNonNull(privateKey, "privateKey");
-        this.chain = List.copyOf(chain);
+  /**
+   * @param privateKey the private key; a secret
+   * @param chain the chain, leaf first
+   */
+  public ClientKey(PrivateKey privateKey, List<X509Certificate> chain) {
+    this.privateKey = Objects.requireNonNull(privateKey, "privateKey");
+    this.chain = List.copyOf(chain);
 
-        if (this.chain.isEmpty()) {
-            throw new IllegalArgumentException("a chain needs its leaf");
-        }
+    if (this.chain.isEmpty()) {
+      throw new IllegalArgumentException("a chain needs its leaf");
     }
+  }
 
-    /**
-     * @return the private key; a secret
-     */
-    public PrivateKey privateKey() {
-        return privateKey;
-    }
+  /**
+   * @return the private key; a secret
+   */
+  public PrivateKey privateKey() {
+    return privateKey;
+  }
 
-    /**
-     * @return the chain, leaf first
-     */
-    public List<X509Certificate> chain() {
-        return chain;
-    }
+  /**
+   * @return the chain, leaf first
+   */
+  public List<X509Certificate> chain() {
+    return chain;
+  }
 
-    @Override
-    public String toString() {
-        return "ClientKey{" + chain.get(0).getSubjectX500Principal().getName() + "}";
-    }
+  @Override
+  public String toString() {
+    return "ClientKey{" + chain.get(0).getSubjectX500Principal().getName() + "}";
+  }
 }

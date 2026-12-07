@@ -7,34 +7,34 @@ package com.ratchetrelay.ui.event;
  */
 public final class IssuerChangedEvent {
 
-    private final long clusterId;
+  private final long clusterId;
 
-    /**
-     * @param clusterId the cluster
-     */
-    public IssuerChangedEvent(long clusterId) {
-        this.clusterId = clusterId;
-    }
+  /**
+   * @param clusterId the cluster
+   */
+  public IssuerChangedEvent(long clusterId) {
+    this.clusterId = clusterId;
+  }
 
-    /**
-     * @return the cluster
-     */
-    public long clusterId() {
-        return clusterId;
-    }
+  /**
+   * @return the cluster
+   */
+  public long clusterId() {
+    return clusterId;
+  }
 
-    @Override
-    public boolean equals(Object o) {
-        return o instanceof IssuerChangedEvent e && e.clusterId == clusterId;
-    }
+  @Override
+  public boolean equals(Object o) {
+    return o instanceof IssuerChangedEvent e && e.clusterId == clusterId;
+  }
 
-    @Override
-    public int hashCode() {
-        return Long.hashCode(clusterId);
-    }
+  @Override
+  public int hashCode() {
+    return Long.hashCode(clusterId);
+  }
 
-    @Override
-    public String toString() {
-        return "IssuerChangedEvent{" + clusterId + "}";
-    }
+  @Override
+  public String toString() {
+    return "IssuerChangedEvent{" + clusterId + "}";
+  }
 }

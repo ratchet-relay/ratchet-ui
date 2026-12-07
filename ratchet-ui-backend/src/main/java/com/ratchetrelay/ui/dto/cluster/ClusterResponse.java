@@ -25,68 +25,68 @@ import java.util.List;
  * @param updatedAt when last changed
  */
 public record ClusterResponse(
-        long id,
-        String name,
-        String mode,
-        String state,
-        IssuerSummary issuer,
-        List<String> nodes,
-        String serverCa,
-        String serverIdentity,
-        List<AddressMappingRequest> addressMap,
-        Long createdBy,
-        Instant createdAt,
-        Instant updatedAt) {
+    long id,
+    String name,
+    String mode,
+    String state,
+    IssuerSummary issuer,
+    List<String> nodes,
+    String serverCa,
+    String serverIdentity,
+    List<AddressMappingRequest> addressMap,
+    Long createdBy,
+    Instant createdAt,
+    Instant updatedAt) {
 
-    /**
-     * The issuer of a cluster in mode {@code issued}, in short.
-     *
-     * @param ready whether a signed intermediate is in date
-     * @param notAfter its end, null when none is signed
-     */
-    public record IssuerSummary(boolean ready, Instant notAfter) {
-
-        /**
-         * @param c the cluster
-         * @param active its active issuer, or null
-         * @param now now
-         * @return the summary; null for a cluster in mode {@code uploaded}
-         */
-        public static IssuerSummary of(Cluster c, Issuer active, Instant now) {
-            if (c.mode() != ClusterMode.ISSUED) {
-                return null;
-            }
-
-            return active == null
-                    ? new IssuerSummary(false, null)
-                    : new IssuerSummary(active.isUsable(now), active.notAfter().orElse(null));
-        }
-    }
+  /**
+   * The issuer of a cluster in mode {@code issued}, in short.
+   *
+   * @param ready whether a signed intermediate is in date
+   * @param notAfter its end, null when none is signed
+   */
+  public record IssuerSummary(boolean ready, Instant notAfter) {
 
     /**
      * @param c the cluster
-     * @param issuer its issuer in short, null for mode {@code uploaded}
-     * @return the response
+     * @param active its active issuer, or null
+     * @param now now
+     * @return the summary; null for a cluster in mode {@code uploaded}
      */
-    public static ClusterResponse of(Cluster c, IssuerSummary issuer) {
-        List<AddressMappingRequest> map = new ArrayList<>();
+    public static IssuerSummary of(Cluster c, Issuer active, Instant now) {
+      if (c.mode() != ClusterMode.ISSUED) {
+        return null;
+      }
 
-        for (AddressMapping m : c.addressMap()) {
-            map.add(new AddressMappingRequest(m.from(), m.to()));
-        }
-
-        return new ClusterResponse(
-                c.id(),
-                c.name(),
-                c.mode().id(),
-                c.state().id(),
-                issuer,
-                c.nodes(),
-                c.serverCa(),
-                c.serverIdentity(),
-                map,
-                c.createdBy().orElse(null),
-                c.createdAt(),
-                c.updatedAt());
+      return active == null
+          ? new IssuerSummary(false, null)
+          : new IssuerSummary(active.isUsable(now), active.notAfter().orElse(null));
     }
+  }
+
+  /**
+   * @param c the cluster
+   * @param issuer its issuer in short, null for mode {@code uploaded}
+   * @return the response
+   */
+  public static ClusterResponse of(Cluster c, IssuerSummary issuer) {
+    List<AddressMappingRequest> map = new ArrayList<>();
+
+    for (AddressMapping m : c.addressMap()) {
+      map.add(new AddressMappingRequest(m.from(), m.to()));
+    }
+
+    return new ClusterResponse(
+        c.id(),
+        c.name(),
+        c.mode().id(),
+        c.state().id(),
+        issuer,
+        c.nodes(),
+        c.serverCa(),
+        c.serverIdentity(),
+        map,
+        c.createdBy().orElse(null),
+        c.createdAt(),
+        c.updatedAt());
+  }
 }

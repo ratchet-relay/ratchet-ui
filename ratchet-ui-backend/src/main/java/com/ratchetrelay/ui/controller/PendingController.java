@@ -18,25 +18,21 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class PendingController {
 
-    private final PendingService pending;
+  private final PendingService pending;
 
-    PendingController(PendingService pending) {
-        this.pending = pending;
-    }
+  PendingController(PendingService pending) {
+    this.pending = pending;
+  }
 
-    @GetMapping("/api/pending")
-    PendingActionsResponse pending(HttpServletRequest request) {
-        long userId =
-                SessionUser.current()
-                        .orElseThrow(() ->
-                                new RefusedException(
-                                        RefusedException.Reason.STATE,
-                                        "a signed-in user is needed"))
-                        .id();
-        boolean admin =
-                Sessions.has(
-                        SecurityContextHolder.getContext().getAuthentication(), Authorities.ADMIN);
-        return PendingActionsResponse.of(
-                pending.pending(userId, request.getSession().getId(), admin));
-    }
+  @GetMapping("/api/pending")
+  PendingActionsResponse pending(HttpServletRequest request) {
+    long userId =
+        SessionUser.current()
+            .orElseThrow(() ->
+                new RefusedException(RefusedException.Reason.STATE, "a signed-in user is needed"))
+            .id();
+    boolean admin =
+        Sessions.has(SecurityContextHolder.getContext().getAuthentication(), Authorities.ADMIN);
+    return PendingActionsResponse.of(pending.pending(userId, request.getSession().getId(), admin));
+  }
 }

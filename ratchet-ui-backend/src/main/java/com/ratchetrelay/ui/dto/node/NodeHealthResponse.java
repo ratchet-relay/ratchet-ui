@@ -12,7 +12,7 @@ import java.util.List;
  */
 public record NodeHealthResponse(String state, List<String> reasons, long unknownReasonBits) {
 
-    public static NodeHealthResponse of(NodeHealthStatus h) {
-        return new NodeHealthResponse(h.state(), h.reasons(), h.unknownReasonBits());
-    }
+  public static NodeHealthResponse of(NodeHealthStatus h) {
+    return new NodeHealthResponse(h.state(), h.reasons(), h.unknownReasonBits());
+  }
 }

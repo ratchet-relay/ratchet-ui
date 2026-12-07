@@ -11,7 +11,7 @@ import com.ratchetrelay.ui.model.unlock.UnlockState;
  */
 public record SessionUnlockResponse(boolean unlocked, int passkeys, boolean passphrase) {
 
-    static SessionUnlockResponse of(UnlockState s) {
-        return new SessionUnlockResponse(s.unlocked(), s.passkeys(), s.passphrase());
-    }
+  static SessionUnlockResponse of(UnlockState s) {
+    return new SessionUnlockResponse(s.unlocked(), s.passkeys(), s.passphrase());
+  }
 }

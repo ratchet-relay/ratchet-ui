@@ -20,36 +20,36 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 public class ClusterConfiguration {
 
-    @Bean
-    ClusterService clusters(
-            Database database,
-            ClusterRepository clusters,
-            UserCertRepository certificateRows,
-            UserCertificateService certificates,
-            CertificateUploadService uploads,
-            ClientCredentialService credentials,
-            ClientFactory factory,
-            ClientPool pool,
-            RightsService rights,
-            UnlockMethodService unlockMethods,
-            IssuerService issuers,
-            AuditService audit,
-            Clock clock,
-            ApplicationEventPublisher events) {
-        return new ClusterServiceImpl(
-                database,
-                clusters,
-                certificateRows,
-                certificates,
-                uploads,
-                credentials,
-                factory,
-                pool,
-                rights,
-                unlockMethods,
-                issuers,
-                audit,
-                clock,
-                events);
-    }
+  @Bean
+  ClusterService clusters(
+      Database database,
+      ClusterRepository clusters,
+      UserCertRepository certificateRows,
+      UserCertificateService certificates,
+      CertificateUploadService uploads,
+      ClientCredentialService credentials,
+      ClientFactory factory,
+      ClientPool pool,
+      RightsService rights,
+      UnlockMethodService unlockMethods,
+      IssuerService issuers,
+      AuditService audit,
+      Clock clock,
+      ApplicationEventPublisher events) {
+    return new ClusterServiceImpl(
+        database,
+        clusters,
+        certificateRows,
+        certificates,
+        uploads,
+        credentials,
+        factory,
+        pool,
+        rights,
+        unlockMethods,
+        issuers,
+        audit,
+        clock,
+        events);
+  }
 }

@@ -22,25 +22,24 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/admin/smtp")
 public class AdminSmtpController {
 
-    private final SmtpForms smtp;
+  private final SmtpForms smtp;
 
-    AdminSmtpController(MailSettingService settings, MailSetupService setup) {
-        this.smtp = new SmtpForms(settings, setup);
-    }
+  AdminSmtpController(MailSettingService settings, MailSetupService setup) {
+    this.smtp = new SmtpForms(settings, setup);
+  }
 
-    @GetMapping
-    SmtpResponse smtp(HttpServletRequest request) {
-        return smtp.view(request);
-    }
+  @GetMapping
+  SmtpResponse smtp(HttpServletRequest request) {
+    return smtp.view(request);
+  }
 
-    @PutMapping
-    ResponseEntity<SmtpResponse> setSmtp(
-            @RequestBody SmtpRequest body, HttpServletRequest request) {
-        return smtp.put(body, request);
-    }
+  @PutMapping
+  ResponseEntity<SmtpResponse> setSmtp(@RequestBody SmtpRequest body, HttpServletRequest request) {
+    return smtp.put(body, request);
+  }
 
-    @PostMapping("/confirm")
-    SmtpResponse confirm(@RequestBody SmtpForms.SmtpCodeRequest body, HttpServletRequest request) {
-        return smtp.confirm(body, request);
-    }
+  @PostMapping("/confirm")
+  SmtpResponse confirm(@RequestBody SmtpForms.SmtpCodeRequest body, HttpServletRequest request) {
+    return smtp.confirm(body, request);
+  }
 }

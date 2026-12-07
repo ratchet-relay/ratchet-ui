@@ -10,14 +10,14 @@ import java.util.List;
  * admin}) and what a reset falls back to ({@code default}).
  */
 public record AllowedDomainsResponse(
-        List<String> allowedDomains,
-        String source,
-        @JsonProperty("default") List<String> defaultDomains) {
+    List<String> allowedDomains,
+    String source,
+    @JsonProperty("default") List<String> defaultDomains) {
 
-    public static AllowedDomainsResponse of(SettingValue<AllowedDomains> s) {
-        return new AllowedDomainsResponse(
-                s.value().orElseGet(AllowedDomains::any).domains(),
-                s.source().id(),
-                s.fallback().orElseGet(AllowedDomains::any).domains());
-    }
+  public static AllowedDomainsResponse of(SettingValue<AllowedDomains> s) {
+    return new AllowedDomainsResponse(
+        s.value().orElseGet(AllowedDomains::any).domains(),
+        s.source().id(),
+        s.fallback().orElseGet(AllowedDomains::any).domains());
+  }
 }

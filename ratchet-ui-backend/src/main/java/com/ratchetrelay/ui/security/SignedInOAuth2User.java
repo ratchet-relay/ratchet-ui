@@ -12,29 +12,29 @@ import org.springframework.security.oauth2.core.user.DefaultOAuth2User;
  */
 public final class SignedInOAuth2User extends DefaultOAuth2User implements SignedIn {
 
-    @Serial private static final long serialVersionUID = 1L;
+  @Serial private static final long serialVersionUID = 1L;
 
-    private final Authentication session;
+  private final Authentication session;
 
-    SignedInOAuth2User(String id, Authentication session) {
-        super(session.getAuthorities(), Map.of("id", id), "id");
-        this.session = session;
-    }
+  SignedInOAuth2User(String id, Authentication session) {
+    super(session.getAuthorities(), Map.of("id", id), "id");
+    this.session = session;
+  }
 
-    @Override
-    public Authentication session() {
-        return session;
-    }
+  @Override
+  public Authentication session() {
+    return session;
+  }
 
-    @Override
-    public boolean equals(Object o) {
-        return o instanceof SignedInOAuth2User other
-                && super.equals(o)
-                && session.equals(other.session);
-    }
+  @Override
+  public boolean equals(Object o) {
+    return o instanceof SignedInOAuth2User other
+        && super.equals(o)
+        && session.equals(other.session);
+  }
 
-    @Override
-    public int hashCode() {
-        return Objects.hash(super.hashCode(), session);
-    }
+  @Override
+  public int hashCode() {
+    return Objects.hash(super.hashCode(), session);
+  }
 }

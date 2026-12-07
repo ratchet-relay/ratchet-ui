@@ -25,112 +25,112 @@ import org.springframework.mock.env.MockEnvironment;
 /** {@link UiAdminServiceImpl}: the proof time, the 30 s cache and its drops. */
 public class UiAdminServiceImplTest {
 
-    private final MovingClock clock = new MovingClock();
-    private final List<Instant> asked = new ArrayList<>();
-    private Instant proofAt = clock.instant();
-    private Instant notAfter = clock.instant().plus(Duration.ofDays(30));
+  private final MovingClock clock = new MovingClock();
+  private final List<Instant> asked = new ArrayList<>();
+  private Instant proofAt = clock.instant();
+  private Instant notAfter = clock.instant().plus(Duration.ofDays(30));
 
-    @Test
-    void aProofCountsForTheProofTime() {
-        UiAdminServiceImpl admins = admins(new MockEnvironment());
-        assertTrue(admins.isAdmin(1));
-        clock.advance(Duration.ofHours(24));
-        assertTrue(admins.isAdmin(1), "24 hours old still counts");
-        clock.advance(Duration.ofSeconds(30));
-        assertFalse(admins.isAdmin(1), "older than 24 hours");
-        assertEquals(clock.instant().minus(Duration.ofHours(24)), asked.getLast());
+  @Test
+  void aProofCountsForTheProofTime() {
+    UiAdminServiceImpl admins = admins(new MockEnvironment());
+    assertTrue(admins.isAdmin(1));
+    clock.advance(Duration.ofHours(24));
+    assertTrue(admins.isAdmin(1), "24 hours old still counts");
+    clock.advance(Duration.ofSeconds(30));
+    assertFalse(admins.isAdmin(1), "older than 24 hours");
+    assertEquals(clock.instant().minus(Duration.ofHours(24)), asked.getLast());
 
-        UiAdminServiceImpl longer =
-                admins(new MockEnvironment().withProperty("ratchet.ui.admin.proof-hours", "48"));
-        assertTrue(longer.isAdmin(1), "the setting");
+    UiAdminServiceImpl longer =
+        admins(new MockEnvironment().withProperty("ratchet.ui.admin.proof-hours", "48"));
+    assertTrue(longer.isAdmin(1), "the setting");
+  }
+
+  @Test
+  void anExpiredCertificateDoesNotCount() {
+    UiAdminServiceImpl admins = admins(new MockEnvironment());
+    notAfter = clock.instant();
+    assertFalse(admins.isAdmin(1));
+  }
+
+  @Test
+  void theCacheAndItsDrops() {
+    UiAdminServiceImpl admins = admins(new MockEnvironment());
+    assertTrue(admins.isAdmin(1));
+    assertTrue(admins.isAdmin(2));
+    assertEquals(2, asked.size());
+    assertTrue(admins.isAdmin(1));
+    assertEquals(2, asked.size(), "one query per user for 30 s");
+
+    clock.advance(Duration.ofSeconds(31));
+    admins.isAdmin(1);
+    assertEquals(3, asked.size(), "asked again after 30 s");
+
+    admins.certificateChanged(new CertificateChangedEvent(1, 7));
+    assertEquals(1, admins.size(), "only that user");
+    admins.isAdmin(1);
+    admins.adminProofChanged(new AdminProofChangedEvent(1, 7, false));
+    assertEquals(1, admins.size());
+    admins.isAdmin(1);
+    admins.clusterChanged(new ClusterChangedEvent(7, true));
+    assertEquals(0, admins.size(), "every user");
+  }
+
+  private UiAdminServiceImpl admins(MockEnvironment environment) {
+    UserCertRepository certificates =
+        (UserCertRepository)
+            Proxy.newProxyInstance(
+                getClass().getClassLoader(),
+                new Class<?>[] {UserCertRepository.class},
+                (proxy, method, args) -> {
+                  if (!method.getName().equals("hasAdminProof")) {
+                    throw new UnsupportedOperationException(method.getName());
+                  }
+
+                  Instant since = (Instant) args[1];
+                  Instant now = (Instant) args[2];
+                  asked.add(since);
+                  return !proofAt.isBefore(since) && notAfter.isAfter(now);
+                });
+    // Nothing stored, so the settings give the defaults or the presets.
+    SettingRepository nothing =
+        (SettingRepository)
+            Proxy.newProxyInstance(
+                getClass().getClassLoader(),
+                new Class<?>[] {SettingRepository.class},
+                (proxy, method, args) -> {
+                  if (method.getName().equals("get")) {
+                    return Optional.empty();
+                  }
+
+                  throw new UnsupportedOperationException(method.getName());
+                });
+    AccessSettingServiceImpl settings =
+        new AccessSettingServiceImpl(TestProperties.of(environment), null, nothing, null);
+    return new UiAdminServiceImpl(certificates, settings, clock);
+  }
+
+  /** A clock the test moves. */
+  private static final class MovingClock extends Clock {
+
+    private Instant now = Instant.parse("2026-12-05T00:00:00Z");
+
+    void advance(Duration d) {
+      now = now.plus(d);
     }
 
-    @Test
-    void anExpiredCertificateDoesNotCount() {
-        UiAdminServiceImpl admins = admins(new MockEnvironment());
-        notAfter = clock.instant();
-        assertFalse(admins.isAdmin(1));
+    @Override
+    public ZoneId getZone() {
+      return ZoneOffset.UTC;
     }
 
-    @Test
-    void theCacheAndItsDrops() {
-        UiAdminServiceImpl admins = admins(new MockEnvironment());
-        assertTrue(admins.isAdmin(1));
-        assertTrue(admins.isAdmin(2));
-        assertEquals(2, asked.size());
-        assertTrue(admins.isAdmin(1));
-        assertEquals(2, asked.size(), "one query per user for 30 s");
-
-        clock.advance(Duration.ofSeconds(31));
-        admins.isAdmin(1);
-        assertEquals(3, asked.size(), "asked again after 30 s");
-
-        admins.certificateChanged(new CertificateChangedEvent(1, 7));
-        assertEquals(1, admins.size(), "only that user");
-        admins.isAdmin(1);
-        admins.adminProofChanged(new AdminProofChangedEvent(1, 7, false));
-        assertEquals(1, admins.size());
-        admins.isAdmin(1);
-        admins.clusterChanged(new ClusterChangedEvent(7, true));
-        assertEquals(0, admins.size(), "every user");
+    @Override
+    public Clock withZone(ZoneId zone) {
+      return this;
     }
 
-    private UiAdminServiceImpl admins(MockEnvironment environment) {
-        UserCertRepository certificates =
-                (UserCertRepository)
-                        Proxy.newProxyInstance(
-                                getClass().getClassLoader(),
-                                new Class<?>[] {UserCertRepository.class},
-                                (proxy, method, args) -> {
-                                    if (!method.getName().equals("hasAdminProof")) {
-                                        throw new UnsupportedOperationException(method.getName());
-                                    }
-
-                                    Instant since = (Instant) args[1];
-                                    Instant now = (Instant) args[2];
-                                    asked.add(since);
-                                    return !proofAt.isBefore(since) && notAfter.isAfter(now);
-                                });
-        // Nothing stored, so the settings give the defaults or the presets.
-        SettingRepository nothing =
-                (SettingRepository)
-                        Proxy.newProxyInstance(
-                                getClass().getClassLoader(),
-                                new Class<?>[] {SettingRepository.class},
-                                (proxy, method, args) -> {
-                                    if (method.getName().equals("get")) {
-                                        return Optional.empty();
-                                    }
-
-                                    throw new UnsupportedOperationException(method.getName());
-                                });
-        AccessSettingServiceImpl settings =
-                new AccessSettingServiceImpl(TestProperties.of(environment), null, nothing, null);
-        return new UiAdminServiceImpl(certificates, settings, clock);
+    @Override
+    public Instant instant() {
+      return now;
     }
-
-    /** A clock the test moves. */
-    private static final class MovingClock extends Clock {
-
-        private Instant now = Instant.parse("2026-12-05T00:00:00Z");
-
-        void advance(Duration d) {
-            now = now.plus(d);
-        }
-
-        @Override
-        public ZoneId getZone() {
-            return ZoneOffset.UTC;
-        }
-
-        @Override
-        public Clock withZone(ZoneId zone) {
-            return this;
-        }
-
-        @Override
-        public Instant instant() {
-            return now;
-        }
-    }
+  }
 }

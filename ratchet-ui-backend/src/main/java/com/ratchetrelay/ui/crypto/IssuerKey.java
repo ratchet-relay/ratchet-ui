@@ -13,35 +13,35 @@ import org.bouncycastle.operator.ContentSigner;
  */
 public interface IssuerKey {
 
-    /**
-     * @return the public key
-     */
-    PublicKey publicKey();
+  /**
+   * @return the public key
+   */
+  PublicKey publicKey();
 
-    /**
-     * A signer for one signature (SHA-256 with ECDSA), as Bouncy Castle's builders take it.
-     *
-     * @return the signer
-     */
-    ContentSigner signer();
+  /**
+   * A signer for one signature (SHA-256 with ECDSA), as Bouncy Castle's builders take it.
+   *
+   * @return the signer
+   */
+  ContentSigner signer();
 
-    /**
-     * @return the SHA-256 of the public key's SubjectPublicKeyInfo, hex
-     */
-    default String publicKeySha256() {
-        return publicKeySha256(publicKey());
+  /**
+   * @return the SHA-256 of the public key's SubjectPublicKeyInfo, hex
+   */
+  default String publicKeySha256() {
+    return publicKeySha256(publicKey());
+  }
+
+  /**
+   * @param key a public key
+   * @return the SHA-256 of its SubjectPublicKeyInfo, hex
+   */
+  static String publicKeySha256(PublicKey key) {
+    try {
+      return HexFormat.of()
+          .formatHex(MessageDigest.getInstance("SHA-256").digest(key.getEncoded()));
+    } catch (NoSuchAlgorithmException e) {
+      throw new IllegalStateException("SHA-256 of a public key", e);
     }
-
-    /**
-     * @param key a public key
-     * @return the SHA-256 of its SubjectPublicKeyInfo, hex
-     */
-    static String publicKeySha256(PublicKey key) {
-        try {
-            return HexFormat.of()
-                    .formatHex(MessageDigest.getInstance("SHA-256").digest(key.getEncoded()));
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 of a public key", e);
-        }
-    }
+  }
 }

@@ -16,46 +16,46 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 /** The {@link AuditService} over the {@link AuditRepository}. */
 public final class AuditServiceImpl implements AuditService {
 
-    private final AuditRepository events;
-    private final Clock clock;
+  private final AuditRepository events;
+  private final Clock clock;
 
-    /**
-     * @param events the audit table
-     * @param clock the clock
-     */
-    public AuditServiceImpl(AuditRepository events, Clock clock) {
-        this.events = events;
-        this.clock = clock;
+  /**
+   * @param events the audit table
+   * @param clock the clock
+   */
+  public AuditServiceImpl(AuditRepository events, Clock clock) {
+    this.events = events;
+    this.clock = clock;
+  }
+
+  @Override
+  public void record(AuditEvent event) {
+    events.insert(event.completed(null, clock.instant(), currentClient(), currentUser()));
+  }
+
+  @Override
+  public List<AuditEvent> find(AuditQuery query) {
+    return events.find(query);
+  }
+
+  @Override
+  public int deleteBefore(Instant cut) {
+    return events.deleteBefore(cut);
+  }
+
+  /** The signed-in user of the current request, for events that name none. */
+  private static Long currentUser() {
+    return SessionUser.current().map(SessionUser::id).orElse(null);
+  }
+
+  private static String currentClient() {
+    RequestAttributes attributes = RequestContextHolder.getRequestAttributes();
+
+    if (attributes instanceof ServletRequestAttributes servlet) {
+      HttpServletRequest request = servlet.getRequest();
+      return request.getRemoteAddr();
     }
 
-    @Override
-    public void record(AuditEvent event) {
-        events.insert(event.completed(null, clock.instant(), currentClient(), currentUser()));
-    }
-
-    @Override
-    public List<AuditEvent> find(AuditQuery query) {
-        return events.find(query);
-    }
-
-    @Override
-    public int deleteBefore(Instant cut) {
-        return events.deleteBefore(cut);
-    }
-
-    /** The signed-in user of the current request, for events that name none. */
-    private static Long currentUser() {
-        return SessionUser.current().map(SessionUser::id).orElse(null);
-    }
-
-    private static String currentClient() {
-        RequestAttributes attributes = RequestContextHolder.getRequestAttributes();
-
-        if (attributes instanceof ServletRequestAttributes servlet) {
-            HttpServletRequest request = servlet.getRequest();
-            return request.getRemoteAddr();
-        }
-
-        return null;
-    }
+    return null;
+  }
 }

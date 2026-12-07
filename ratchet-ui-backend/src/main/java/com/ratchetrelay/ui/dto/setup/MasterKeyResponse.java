@@ -9,8 +9,8 @@ import com.ratchetrelay.ui.service.SetupService;
  */
 public record MasterKeyResponse(String keyId, String source, boolean keyStored, String warning) {
 
-    public static MasterKeyResponse of(MasterKeyInfo info) {
-        return new MasterKeyResponse(
-                info.keyId(), info.source(), info.keyStored(), SetupService.MASTER_KEY_WARNING);
-    }
+  public static MasterKeyResponse of(MasterKeyInfo info) {
+    return new MasterKeyResponse(
+        info.keyId(), info.source(), info.keyStored(), SetupService.MASTER_KEY_WARNING);
+  }
 }

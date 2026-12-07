@@ -17,25 +17,22 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class MeController {
 
-    private final RightsService rights;
+  private final RightsService rights;
 
-    MeController(RightsService rights) {
-        this.rights = rights;
-    }
+  MeController(RightsService rights) {
+    this.rights = rights;
+  }
 
-    @GetMapping("/api/clusters/{id}/me")
-    MeResponse me(
-            @PathVariable long id,
-            @RequestParam(defaultValue = "false") boolean refresh,
-            HttpServletRequest request) {
-        long userId =
-                SessionUser.current()
-                        .orElseThrow(() ->
-                                new RefusedException(
-                                        RefusedException.Reason.STATE,
-                                        "a signed-in user is needed"))
-                        .id();
-        return MeResponse.of(
-                rights.meForBrowser(userId, request.getSession().getId(), id, refresh));
-    }
+  @GetMapping("/api/clusters/{id}/me")
+  MeResponse me(
+      @PathVariable long id,
+      @RequestParam(defaultValue = "false") boolean refresh,
+      HttpServletRequest request) {
+    long userId =
+        SessionUser.current()
+            .orElseThrow(() ->
+                new RefusedException(RefusedException.Reason.STATE, "a signed-in user is needed"))
+            .id();
+    return MeResponse.of(rights.meForBrowser(userId, request.getSession().getId(), id, refresh));
+  }
 }

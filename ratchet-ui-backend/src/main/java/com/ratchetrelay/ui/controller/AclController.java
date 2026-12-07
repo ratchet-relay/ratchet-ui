@@ -30,95 +30,93 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class AclController {
 
-    private final AclService acls;
-    private final RightsService rights;
+  private final AclService acls;
+  private final RightsService rights;
 
-    AclController(AclService acls, RightsService rights) {
-        this.acls = acls;
-        this.rights = rights;
+  AclController(AclService acls, RightsService rights) {
+    this.acls = acls;
+    this.rights = rights;
+  }
+
+  @GetMapping("/api/clusters/{id}/acls")
+  AclTableResponse list(
+      @PathVariable long id,
+      @RequestParam(required = false) String principal,
+      HttpServletRequest request) {
+    long userId = userId();
+    String sessionId = request.getSession().getId();
+    return response(acls.list(userId, sessionId, id, principal), userId, sessionId, id);
+  }
+
+  @GetMapping("/api/clusters/{id}/topics/{name}/acls")
+  AclTableResponse forTopic(
+      @PathVariable long id, @PathVariable String name, HttpServletRequest request) {
+    long userId = userId();
+    String sessionId = request.getSession().getId();
+    return response(acls.forTopic(userId, sessionId, id, name), userId, sessionId, id);
+  }
+
+  /** Changes rules, all or none; audited ({@code acl.change}). */
+  @PostMapping("/api/clusters/{id}/acls/changes")
+  AclChangeResponse change(
+      @PathVariable long id, @RequestBody AclChangeRequest body, HttpServletRequest request) {
+    if (body.version() == null) {
+      throw new RefusedException(
+          RefusedException.Reason.INVALID, "version is the table's version you read");
     }
 
-    @GetMapping("/api/clusters/{id}/acls")
-    AclTableResponse list(
-            @PathVariable long id,
-            @RequestParam(required = false) String principal,
-            HttpServletRequest request) {
-        long userId = userId();
-        String sessionId = request.getSession().getId();
-        return response(acls.list(userId, sessionId, id, principal), userId, sessionId, id);
+    AclEdit.Builder edit = AclEdit.builder(body.version());
+
+    for (AclRuleRequest r : orEmpty(body.grant())) {
+      edit.grant(text(r.principal()), text(r.topic()), orEmpty(r.actions()));
     }
 
-    @GetMapping("/api/clusters/{id}/topics/{name}/acls")
-    AclTableResponse forTopic(
-            @PathVariable long id, @PathVariable String name, HttpServletRequest request) {
-        long userId = userId();
-        String sessionId = request.getSession().getId();
-        return response(acls.forTopic(userId, sessionId, id, name), userId, sessionId, id);
+    for (AclRuleRequest r : orEmpty(body.revoke())) {
+      edit.revoke(text(r.principal()), text(r.topic()), orEmpty(r.actions()));
     }
 
-    /** Changes rules, all or none; audited ({@code acl.change}). */
-    @PostMapping("/api/clusters/{id}/acls/changes")
-    AclChangeResponse change(
-            @PathVariable long id, @RequestBody AclChangeRequest body, HttpServletRequest request) {
-        if (body.version() == null) {
-            throw new RefusedException(
-                    RefusedException.Reason.INVALID, "version is the table's version you read");
-        }
-
-        AclEdit.Builder edit = AclEdit.builder(body.version());
-
-        for (AclRuleRequest r : orEmpty(body.grant())) {
-            edit.grant(text(r.principal()), text(r.topic()), orEmpty(r.actions()));
-        }
-
-        for (AclRuleRequest r : orEmpty(body.revoke())) {
-            edit.revoke(text(r.principal()), text(r.topic()), orEmpty(r.actions()));
-        }
-
-        for (String p : orEmpty(body.removePrincipals())) {
-            edit.removePrincipal(text(p));
-        }
-
-        return new AclChangeResponse(
-                acls.change(userId(), request.getSession().getId(), id, edit.build()));
+    for (String p : orEmpty(body.removePrincipals())) {
+      edit.removePrincipal(text(p));
     }
 
-    private static <T> List<T> orEmpty(List<T> list) {
-        if (list == null) {
-            return List.of();
-        }
+    return new AclChangeResponse(
+        acls.change(userId(), request.getSession().getId(), id, edit.build()));
+  }
 
-        for (T t : list) {
-            if (t == null) {
-                throw new RefusedException(
-                        RefusedException.Reason.INVALID, "a list holds a null entry");
-            }
-        }
-
-        return list;
+  private static <T> List<T> orEmpty(List<T> list) {
+    if (list == null) {
+      return List.of();
     }
 
-    private static String text(String value) {
-        return value == null ? "" : value;
+    for (T t : list) {
+      if (t == null) {
+        throw new RefusedException(RefusedException.Reason.INVALID, "a list holds a null entry");
+      }
     }
 
-    private AclTableResponse response(
-            AclRuleSet table, long userId, String sessionId, long clusterId) {
-        List<AclRuleResponse> rules = new ArrayList<>();
+    return list;
+  }
 
-        for (AclRuleEntry r : table.rules()) {
-            rules.add(new AclRuleResponse(r.principal(), r.topic(), r.actions()));
-        }
+  private static String text(String value) {
+    return value == null ? "" : value;
+  }
 
-        String view = rights.me(userId, sessionId, clusterId, false).can().acls().id();
-        return new AclTableResponse(table.version(), view, rules);
+  private AclTableResponse response(
+      AclRuleSet table, long userId, String sessionId, long clusterId) {
+    List<AclRuleResponse> rules = new ArrayList<>();
+
+    for (AclRuleEntry r : table.rules()) {
+      rules.add(new AclRuleResponse(r.principal(), r.topic(), r.actions()));
     }
 
-    private static long userId() {
-        return SessionUser.current()
-                .orElseThrow(() ->
-                        new RefusedException(
-                                RefusedException.Reason.STATE, "a signed-in user is needed"))
-                .id();
-    }
+    String view = rights.me(userId, sessionId, clusterId, false).can().acls().id();
+    return new AclTableResponse(table.version(), view, rules);
+  }
+
+  private static long userId() {
+    return SessionUser.current()
+        .orElseThrow(
+            () -> new RefusedException(RefusedException.Reason.STATE, "a signed-in user is needed"))
+        .id();
+  }
 }

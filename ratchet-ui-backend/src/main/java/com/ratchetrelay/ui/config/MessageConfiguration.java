@@ -11,14 +11,14 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 public class MessageConfiguration {
 
-    /** Messaging calls through the SDK (tests put a fake in its place). */
-    @Bean
-    MessageRepository messageGateway() {
-        return new MessageRepositoryImpl();
-    }
+  /** Messaging calls through the SDK (tests put a fake in its place). */
+  @Bean
+  MessageRepository messageGateway() {
+    return new MessageRepositoryImpl();
+  }
 
-    @Bean
-    MessageService messages(ClusterCalls calls, ClusterWrites writes, MessageRepository gateway) {
-        return new MessageServiceImpl(calls, writes, gateway);
-    }
+  @Bean
+  MessageService messages(ClusterCalls calls, ClusterWrites writes, MessageRepository gateway) {
+    return new MessageServiceImpl(calls, writes, gateway);
+  }
 }

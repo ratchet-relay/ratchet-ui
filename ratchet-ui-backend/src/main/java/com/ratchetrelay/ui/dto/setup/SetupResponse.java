@@ -6,23 +6,25 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/** Where setup stands: the steps in this install's order and the id of the next one. */
+/**
+ * Where setup stands: {@code mode} ({@code setup}: setup mode; {@code cluster}: setup mode ended,
+ * the cluster step waits; {@code done}), the steps in this install's order and the id of the next
+ * one.
+ */
 public record SetupResponse(String mode, List<SetupStepResponse> steps, String next) {
 
-    public static SetupResponse of(SetupStatus status) {
-        List<SetupStepResponse> steps = new ArrayList<>();
+  public static SetupResponse of(SetupStatus status) {
+    List<SetupStepResponse> steps = new ArrayList<>();
 
-        for (SetupStep s : status.steps()) {
-            steps.add(
-                    new SetupStepResponse(
-                            s.id(),
-                            status.position(s),
-                            status.state(s).name().toLowerCase(Locale.ROOT)));
-        }
-
-        return new SetupResponse(
-                status.isDone() ? "done" : "setup",
-                steps,
-                status.next().map(SetupStep::id).orElse(null));
+    for (SetupStep s : status.steps()) {
+      steps.add(
+          new SetupStepResponse(
+              s.id(), status.position(s), status.state(s).name().toLowerCase(Locale.ROOT)));
     }
+
+    return new SetupResponse(
+        status.installState().name().toLowerCase(Locale.ROOT),
+        steps,
+        status.next().map(SetupStep::id).orElse(null));
+  }
 }

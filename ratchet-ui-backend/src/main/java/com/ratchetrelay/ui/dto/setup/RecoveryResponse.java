@@ -9,12 +9,9 @@ import com.ratchetrelay.ui.model.setting.SettingValue;
  * property gives one).
  */
 public record RecoveryResponse(
-        Boolean clearAdminsByDefault,
-        String source,
-        @JsonProperty("default") Boolean defaultValue) {
+    Boolean clearAdminsByDefault, String source, @JsonProperty("default") Boolean defaultValue) {
 
-    public static RecoveryResponse of(SettingValue<Boolean> s) {
-        return new RecoveryResponse(
-                s.value().orElse(null), s.source().id(), s.fallback().orElse(null));
-    }
+  public static RecoveryResponse of(SettingValue<Boolean> s) {
+    return new RecoveryResponse(s.value().orElse(null), s.source().id(), s.fallback().orElse(null));
+  }
 }

@@ -11,46 +11,46 @@ import java.util.Optional;
  */
 public interface MailSettingService {
 
-    /**
-     * Whether mail is on.
-     *
-     * @return true or false once decided (the wizard's SMTP step); empty before
-     */
-    Optional<Boolean> enabled();
+  /**
+   * Whether mail is on.
+   *
+   * @return true or false once decided (the wizard's SMTP step); empty before
+   */
+  Optional<Boolean> enabled();
 
-    /**
-     * The server mail goes out through, when mail is on.
-     *
-     * @return the settings; empty when mail is off or not decided
-     */
-    Optional<SmtpSettings> current();
+  /**
+   * The server mail goes out through, when mail is on.
+   *
+   * @return the settings; empty when mail is off or not decided
+   */
+  Optional<SmtpSettings> current();
 
-    /**
-     * The settings kept, on or off: turning mail off keeps them.
-     *
-     * @return the settings, empty when none were ever saved
-     */
-    Optional<SmtpSettings> stored();
+  /**
+   * The settings kept, on or off: turning mail off keeps them.
+   *
+   * @return the settings, empty when none were ever saved
+   */
+  Optional<SmtpSettings> stored();
 
-    /**
-     * Whether a property or environment variable sets mail (the UI does not change it).
-     *
-     * @return true for a preset
-     */
-    boolean isPreset();
+  /**
+   * Whether a property or environment variable sets mail (the UI does not change it).
+   *
+   * @return true for a preset
+   */
+  boolean isPreset();
 
-    /**
-     * Turns mail on with these settings (already checked by mail). Audited.
-     *
-     * @param settings the settings
-     * @throws com.ratchetrelay.ui.exception.RefusedException PRESET
-     */
-    void save(SmtpSettings settings);
+  /**
+   * Turns mail on with these settings (already checked by mail). Audited.
+   *
+   * @param settings the settings
+   * @throws com.ratchetrelay.ui.exception.RefusedException PRESET
+   */
+  void save(SmtpSettings settings);
 
-    /**
-     * Turns mail off, keeping the settings. Audited.
-     *
-     * @throws com.ratchetrelay.ui.exception.RefusedException PRESET
-     */
-    void turnOff();
+  /**
+   * Turns mail off, keeping the settings. Audited.
+   *
+   * @throws com.ratchetrelay.ui.exception.RefusedException PRESET
+   */
+  void turnOff();
 }

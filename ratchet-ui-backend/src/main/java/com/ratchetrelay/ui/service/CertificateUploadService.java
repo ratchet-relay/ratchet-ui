@@ -11,13 +11,13 @@ import com.ratchetrelay.ui.model.certificate.UploadedCertificate;
  */
 public interface CertificateUploadService {
 
-    /**
-     * Checks an upload.
-     *
-     * @param upload the upload
-     * @return the certificate and key
-     * @throws RefusedException CERTIFICATE_INVALID, KEY_MISMATCH, NO_SPIFFE_ID, EXPIRED,
-     *     NOT_YET_VALID
-     */
-    UploadedCertificate check(CertificateUpload upload);
+  /**
+   * Checks an upload.
+   *
+   * @param upload the upload
+   * @return the certificate and key
+   * @throws RefusedException CERTIFICATE_INVALID, KEY_MISMATCH, NO_SPIFFE_ID, EXPIRED,
+   *     NOT_YET_VALID
+   */
+  UploadedCertificate check(CertificateUpload upload);
 }

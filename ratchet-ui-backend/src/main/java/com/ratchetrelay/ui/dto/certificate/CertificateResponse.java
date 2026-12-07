@@ -22,39 +22,39 @@ import java.time.Instant;
  * @param enrolled whether it is an enrollment (mode {@code issued}: no key is stored)
  */
 public record CertificateResponse(
-        String spiffeId,
-        String subject,
-        String issuer,
-        String serialNumber,
-        Instant notBefore,
-        Instant notAfter,
-        String fingerprintSha256,
-        int chainLength,
-        String keyAlgorithm,
-        Instant uploadedAt,
-        boolean adminAll,
-        Instant rightsCheckedAt,
-        boolean enrolled) {
+    String spiffeId,
+    String subject,
+    String issuer,
+    String serialNumber,
+    Instant notBefore,
+    Instant notAfter,
+    String fingerprintSha256,
+    int chainLength,
+    String keyAlgorithm,
+    Instant uploadedAt,
+    boolean adminAll,
+    Instant rightsCheckedAt,
+    boolean enrolled) {
 
-    /**
-     * @param c the stored certificate
-     * @return its view
-     */
-    public static CertificateResponse of(UserCertificate c) {
-        CertificateInfo i = c.info();
-        return new CertificateResponse(
-                i.spiffeId(),
-                i.subject(),
-                i.issuer(),
-                i.serialNumber(),
-                i.notBefore(),
-                i.notAfter(),
-                i.fingerprintSha256(),
-                i.chainLength(),
-                i.keyAlgorithm(),
-                c.createdAt(),
-                c.adminAll(),
-                c.rightsCheckedAt().orElse(null),
-                c.privateKey().isEmpty());
-    }
+  /**
+   * @param c the stored certificate
+   * @return its view
+   */
+  public static CertificateResponse of(UserCertificate c) {
+    CertificateInfo i = c.info();
+    return new CertificateResponse(
+        i.spiffeId(),
+        i.subject(),
+        i.issuer(),
+        i.serialNumber(),
+        i.notBefore(),
+        i.notAfter(),
+        i.fingerprintSha256(),
+        i.chainLength(),
+        i.keyAlgorithm(),
+        c.createdAt(),
+        c.adminAll(),
+        c.rightsCheckedAt().orElse(null),
+        c.privateKey().isEmpty());
+  }
 }

@@ -18,62 +18,62 @@ import org.springframework.context.event.EventListener;
  */
 public final class ClientPoolListener implements HttpSessionListener, HttpSessionIdListener {
 
-    private final ClientPool pool;
+  private final ClientPool pool;
 
-    /**
-     * @param pool the pool
-     */
-    public ClientPoolListener(ClientPool pool) {
-        this.pool = pool;
-    }
+  /**
+   * @param pool the pool
+   */
+  public ClientPoolListener(ClientPool pool) {
+    this.pool = pool;
+  }
 
-    @Override
-    public void sessionDestroyed(HttpSessionEvent se) {
-        pool.closeSession(se.getSession().getId());
-    }
+  @Override
+  public void sessionDestroyed(HttpSessionEvent se) {
+    pool.closeSession(se.getSession().getId());
+  }
 
-    @Override
-    public void sessionIdChanged(HttpSessionEvent event, String oldSessionId) {
-        pool.closeSession(oldSessionId);
-    }
+  @Override
+  public void sessionIdChanged(HttpSessionEvent event, String oldSessionId) {
+    pool.closeSession(oldSessionId);
+  }
 
-    /**
-     * @param event a user's sessions ended (but one kept)
-     */
-    @EventListener
-    public void userSessionsEnded(UserSessionsEndedEvent event) {
-        pool.closeUser(event.userId(), event.keepSessionId().orElse(null));
-    }
+  /**
+   * @param event a user's sessions ended (but one kept)
+   */
+  @EventListener
+  public void userSessionsEnded(UserSessionsEndedEvent event) {
+    pool.closeUser(event.userId(), event.keepSessionId().orElse(null));
+  }
 
-    /**
-     * @param event a session locked
-     */
-    @EventListener
-    public void sessionLocked(SessionLockedEvent event) {
-        pool.closeSession(event.sessionId());
-    }
+  /**
+   * @param event a session locked
+   */
+  @EventListener
+  public void sessionLocked(SessionLockedEvent event) {
+    pool.closeSession(event.sessionId());
+  }
 
-    /**
-     * @param event a certificate replaced or deleted
-     */
-    @EventListener
-    public void certificateChanged(CertificateChangedEvent event) {
-        pool.closeUserCluster(event.userId(), event.clusterId());
-    }
+  /**
+   * @param event a certificate replaced or deleted
+   */
+  @EventListener
+  public void certificateChanged(CertificateChangedEvent event) {
+    pool.closeUserCluster(event.userId(), event.clusterId());
+  }
 
-    /**
-     * @param event a cluster changed or removed
-     */
-    @EventListener
-    public void clusterChanged(ClusterChangedEvent event) {
-        pool.closeCluster(event.clusterId());
-    }
+  /**
+   * @param event a cluster changed or removed
+   */
+  @EventListener
+  public void clusterChanged(ClusterChangedEvent event) {
+    pool.closeCluster(event.clusterId());
+  }
 
-    /**
-     * @param event a cluster's issuer changed
-     */
-    @EventListener
-    public void issuerChanged(IssuerChangedEvent event) {
-        pool.closeCluster(event.clusterId());
-    }
+  /**
+   * @param event a cluster's issuer changed
+   */
+  @EventListener
+  public void issuerChanged(IssuerChangedEvent event) {
+    pool.closeCluster(event.clusterId());
+  }
 }

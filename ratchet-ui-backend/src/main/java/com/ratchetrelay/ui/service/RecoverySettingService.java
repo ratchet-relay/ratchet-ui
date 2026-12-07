@@ -9,29 +9,29 @@ import com.ratchetrelay.ui.model.setting.SettingValue;
  */
 public interface RecoverySettingService {
 
-    /** Where it is stored in the {@code setting} table. */
-    String CLEAR_ADMINS_DEFAULT = "recovery.clear-admins-default";
+  /** Where it is stored in the {@code setting} table. */
+  String CLEAR_ADMINS_DEFAULT = "recovery.clear-admins-default";
 
-    /**
-     * The setting in effect.
-     *
-     * @return the value (none before the recovery step when no property gives one), its source and
-     *     what a reset falls back to
-     */
-    SettingValue<Boolean> clearAdminsByDefault();
+  /**
+   * The setting in effect.
+   *
+   * @return the value (none before the recovery step when no property gives one), its source and
+   *     what a reset falls back to
+   */
+  SettingValue<Boolean> clearAdminsByDefault();
 
-    /**
-     * Stores it; a value equal to the one in force is no change (nothing stored).
-     *
-     * @param value the value
-     */
-    void setClearAdminsByDefault(boolean value);
+  /**
+   * Stores it; a value equal to the one in force is no change (nothing stored).
+   *
+   * @param value the value
+   */
+  void setClearAdminsByDefault(boolean value);
 
-    /**
-     * Deletes the stored value: the property applies again. Nothing happens when none is stored.
-     *
-     * @throws com.ratchetrelay.ui.exception.RefusedException STATE when no property gives a value
-     *     to fall back to
-     */
-    void reset();
+  /**
+   * Deletes the stored value: the property applies again. Nothing happens when none is stored.
+   *
+   * @throws com.ratchetrelay.ui.exception.RefusedException STATE when no property gives a value to
+   *     fall back to
+   */
+  void reset();
 }

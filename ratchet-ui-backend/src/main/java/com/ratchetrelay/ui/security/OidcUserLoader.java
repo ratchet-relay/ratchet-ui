@@ -25,71 +25,65 @@ import org.springframework.security.oauth2.core.oidc.user.OidcUser;
  */
 public final class OidcUserLoader implements OAuth2UserService<OidcUserRequest, OidcUser> {
 
-    private final OidcUserService delegate = new OidcUserService();
-    private final LoginMethodService methods;
-    private final SignInService signIns;
-    private final SignInGate gate;
+  private final OidcUserService delegate = new OidcUserService();
+  private final LoginMethodService methods;
+  private final SignInService signIns;
+  private final SignInGate gate;
 
-    public OidcUserLoader(LoginMethodService methods, SignInService signIns, SignInGate gate) {
-        DefaultOAuth2UserService userInfo = new DefaultOAuth2UserService();
-        userInfo.setRestOperations(ProviderHttp.userInfo());
-        delegate.setOauth2UserService(userInfo);
-        this.methods = methods;
-        this.signIns = signIns;
-        this.gate = gate;
+  public OidcUserLoader(LoginMethodService methods, SignInService signIns, SignInGate gate) {
+    DefaultOAuth2UserService userInfo = new DefaultOAuth2UserService();
+    userInfo.setRestOperations(ProviderHttp.userInfo());
+    delegate.setOauth2UserService(userInfo);
+    this.methods = methods;
+    this.signIns = signIns;
+    this.gate = gate;
+  }
+
+  @Override
+  public OidcUser loadUser(OidcUserRequest request) {
+    String slug = request.getClientRegistration().getRegistrationId();
+    Authentication before = SecurityContextHolder.getContext().getAuthentication();
+
+    try {
+      SignInMode mode = gate.mode(before, slug);
+      OidcUser oidc = delegate.loadUser(request);
+      boolean switchOn = methods.find(slug).map(LoginMethod::verifiesEmail).orElse(false);
+      ExternalIdentity identity =
+          ExternalIdentity.builder(
+                  slug,
+                  request.getClientRegistration().getProviderDetails().getIssuerUri(),
+                  oidc.getSubject())
+              .email(
+                  oidc.getEmail(),
+                  emailVerified(oidc.getEmail(), oidc.getEmailVerified(), switchOn))
+              .displayName(
+                  oidc.getFullName() != null ? oidc.getFullName() : oidc.getPreferredUsername())
+              .build();
+      AppUser user = signIns.external(identity, mode);
+      return new SignedInOidcUser(oidc, Sessions.authentication(user, Sessions.hasSetup(before)));
+    } catch (SignInRefusedException e) {
+      throw refused(e);
+    }
+  }
+
+  /**
+   * Whether an OIDC e-mail counts as verified.
+   *
+   * @param email the {@code email} claim, or null
+   * @param claim the {@code email_verified} claim, or null when absent
+   * @param switchOn the method's "verifies e-mail" switch
+   * @return true when the claim says so, or the claim is absent and the switch is on
+   */
+  static boolean emailVerified(String email, Boolean claim, boolean switchOn) {
+    if (email == null || email.isBlank()) {
+      return false;
     }
 
-    @Override
-    public OidcUser loadUser(OidcUserRequest request) {
-        String slug = request.getClientRegistration().getRegistrationId();
-        Authentication before = SecurityContextHolder.getContext().getAuthentication();
+    return claim != null ? claim : switchOn;
+  }
 
-        try {
-            SignInMode mode = gate.mode(before, slug);
-            OidcUser oidc = delegate.loadUser(request);
-            boolean switchOn = methods.find(slug).map(LoginMethod::verifiesEmail).orElse(false);
-            ExternalIdentity identity =
-                    ExternalIdentity.builder(
-                                    slug,
-                                    request.getClientRegistration()
-                                            .getProviderDetails()
-                                            .getIssuerUri(),
-                                    oidc.getSubject())
-                            .email(
-                                    oidc.getEmail(),
-                                    emailVerified(
-                                            oidc.getEmail(), oidc.getEmailVerified(), switchOn))
-                            .displayName(
-                                    oidc.getFullName() != null
-                                            ? oidc.getFullName()
-                                            : oidc.getPreferredUsername())
-                            .build();
-            AppUser user = signIns.external(identity, mode);
-            return new SignedInOidcUser(
-                    oidc, Sessions.authentication(user, Sessions.hasSetup(before)));
-        } catch (SignInRefusedException e) {
-            throw refused(e);
-        }
-    }
-
-    /**
-     * Whether an OIDC e-mail counts as verified.
-     *
-     * @param email the {@code email} claim, or null
-     * @param claim the {@code email_verified} claim, or null when absent
-     * @param switchOn the method's "verifies e-mail" switch
-     * @return true when the claim says so, or the claim is absent and the switch is on
-     */
-    static boolean emailVerified(String email, Boolean claim, boolean switchOn) {
-        if (email == null || email.isBlank()) {
-            return false;
-        }
-
-        return claim != null ? claim : switchOn;
-    }
-
-    static OAuth2AuthenticationException refused(SignInRefusedException e) {
-        return new OAuth2AuthenticationException(
-                new OAuth2Error(e.reason().id(), e.getMessage(), null), e.getMessage(), e);
-    }
+  static OAuth2AuthenticationException refused(SignInRefusedException e) {
+    return new OAuth2AuthenticationException(
+        new OAuth2Error(e.reason().id(), e.getMessage(), null), e.getMessage(), e);
+  }
 }

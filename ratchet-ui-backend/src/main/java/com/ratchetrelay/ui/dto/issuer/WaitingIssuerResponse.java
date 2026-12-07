@@ -17,28 +17,28 @@ import java.time.Instant;
  * @param createdAt when the key was made
  */
 public record WaitingIssuerResponse(
-        String csr,
-        String csrFile,
-        String command,
-        String chainFile,
-        String notice,
-        String publicKeySha256,
-        Instant createdAt) {
+    String csr,
+    String csrFile,
+    String command,
+    String chainFile,
+    String notice,
+    String publicKeySha256,
+    Instant createdAt) {
 
-    /**
-     * @param cluster the cluster
-     * @param i its waiting issuer
-     * @return the response
-     */
-    public static WaitingIssuerResponse of(Cluster cluster, Issuer i) {
-        String base = IssuerChains.fileBase(cluster);
-        return new WaitingIssuerResponse(
-                i.csr(),
-                base + ".csr",
-                IssuerChains.command(cluster),
-                base + "-chain.pem",
-                IssuerChains.notice(cluster),
-                i.publicKeySha256(),
-                i.createdAt());
-    }
+  /**
+   * @param cluster the cluster
+   * @param i its waiting issuer
+   * @return the response
+   */
+  public static WaitingIssuerResponse of(Cluster cluster, Issuer i) {
+    String base = IssuerChains.fileBase(cluster);
+    return new WaitingIssuerResponse(
+        i.csr(),
+        base + ".csr",
+        IssuerChains.command(cluster),
+        base + "-chain.pem",
+        IssuerChains.notice(cluster),
+        i.publicKeySha256(),
+        i.createdAt());
+  }
 }

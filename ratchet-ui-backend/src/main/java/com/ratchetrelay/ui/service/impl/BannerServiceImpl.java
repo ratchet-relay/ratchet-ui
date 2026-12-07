@@ -28,85 +28,81 @@ import java.util.Set;
  */
 public final class BannerServiceImpl implements BannerService {
 
-    private final IssuerRepository issuers;
-    private final ClusterRepository clusters;
-    private final UserCertRepository certificates;
-    private final AccessSettingService settings;
-    private final Clock clock;
+  private final IssuerRepository issuers;
+  private final ClusterRepository clusters;
+  private final UserCertRepository certificates;
+  private final AccessSettingService settings;
+  private final Clock clock;
 
-    /**
-     * @param issuers the issuers
-     * @param clusters the cluster entries
-     * @param certificates the users' certificates
-     * @param settings the banner window and the admin proof's age
-     * @param clock the clock
-     */
-    public BannerServiceImpl(
-            IssuerRepository issuers,
-            ClusterRepository clusters,
-            UserCertRepository certificates,
-            AccessSettingService settings,
-            Clock clock) {
-        this.issuers = issuers;
-        this.clusters = clusters;
-        this.certificates = certificates;
-        this.settings = settings;
-        this.clock = clock;
+  /**
+   * @param issuers the issuers
+   * @param clusters the cluster entries
+   * @param certificates the users' certificates
+   * @param settings the banner window and the admin proof's age
+   * @param clock the clock
+   */
+  public BannerServiceImpl(
+      IssuerRepository issuers,
+      ClusterRepository clusters,
+      UserCertRepository certificates,
+      AccessSettingService settings,
+      Clock clock) {
+    this.issuers = issuers;
+    this.clusters = clusters;
+    this.certificates = certificates;
+    this.settings = settings;
+    this.clock = clock;
+  }
+
+  @Override
+  public List<Banner> banners(long userId, boolean admin) {
+    Instant now = clock.instant();
+    AccessTimes times = settings.current();
+    List<Issuer> ending = issuers.activeEndingBefore(now.plus(times.issuerBanner()));
+    List<Banner> out = new ArrayList<>();
+
+    if (ending.isEmpty()) {
+      return out;
     }
 
-    @Override
-    public List<Banner> banners(long userId, boolean admin) {
-        Instant now = clock.instant();
-        AccessTimes times = settings.current();
-        List<Issuer> ending = issuers.activeEndingBefore(now.plus(times.issuerBanner()));
-        List<Banner> out = new ArrayList<>();
+    Set<Long> enrolled = new HashSet<>();
 
-        if (ending.isEmpty()) {
-            return out;
-        }
-
-        Set<Long> enrolled = new HashSet<>();
-
-        for (UserCertificate c : certificates.forUser(userId)) {
-            enrolled.add(c.clusterId());
-        }
-
-        Set<Long> proven =
-                certificates.adminProofClusters(userId, now.minus(times.adminProof()), now);
-
-        for (Issuer i : ending) {
-            Optional<Cluster> found = clusters.find(i.clusterId());
-
-            if (found.isEmpty()) {
-                continue;
-            }
-
-            Cluster cluster = found.get();
-            boolean creator = cluster.createdBy().map(c -> c == userId).orElse(false);
-
-            if (!admin && !enrolled.contains(cluster.id()) && !(cluster.isPending() && creator)) {
-                continue;
-            }
-
-            Instant end = i.notAfter().orElseThrow();
-            out.add(
-                    Banner.builder()
-                            .kind(
-                                    end.isAfter(now)
-                                            ? BannerKind.ISSUER_EXPIRING
-                                            : BannerKind.ISSUER_EXPIRED)
-                            .clusterId(cluster.id())
-                            .clusterName(cluster.name())
-                            .notAfter(end)
-                            .daysLeft(Math.max(0, Duration.between(now, end).toDays()))
-                            .waitingKey(issuers.find(cluster.id(), IssuerState.WAITING).isPresent())
-                            .canAct(
-                                    cluster.isPending()
-                                            ? creator || (admin && cluster.createdBy().isEmpty())
-                                            : proven.contains(cluster.id()))
-                            .build());
-        }
-
-        return out;
+    for (UserCertificate c : certificates.forUser(userId)) {
+      enrolled.add(c.clusterId());
     }
+
+    Set<Long> proven = certificates.adminProofClusters(userId, now.minus(times.adminProof()), now);
+
+    for (Issuer i : ending) {
+      Optional<Cluster> found = clusters.find(i.clusterId());
+
+      if (found.isEmpty()) {
+        continue;
+      }
+
+      Cluster cluster = found.get();
+      boolean creator = cluster.createdBy().map(c -> c == userId).orElse(false);
+
+      if (!admin && !enrolled.contains(cluster.id()) && !(cluster.isPending() && creator)) {
+        continue;
+      }
+
+      Instant end = i.notAfter().orElseThrow();
+      out.add(
+          Banner.builder()
+              .kind(end.isAfter(now) ? BannerKind.ISSUER_EXPIRING : BannerKind.ISSUER_EXPIRED)
+              .clusterId(cluster.id())
+              .clusterName(cluster.name())
+              .notAfter(end)
+              .daysLeft(Math.max(0, Duration.between(now, end).toDays()))
+              .waitingKey(issuers.find(cluster.id(), IssuerState.WAITING).isPresent())
+              .canAct(
+                  cluster.isPending()
+                      ? creator || (admin && cluster.createdBy().isEmpty())
+                      : proven.contains(cluster.id()))
+              .build());
+    }
+
+    return out;
+  }
 }

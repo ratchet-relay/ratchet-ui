@@ -260,7 +260,7 @@
           <java>
             <googleJavaFormat>
               <version>${google-java-format.version}</version>
-              <style>AOSP</style>
+              <style>GOOGLE</style>
             </googleJavaFormat>
           </java>
         </configuration>

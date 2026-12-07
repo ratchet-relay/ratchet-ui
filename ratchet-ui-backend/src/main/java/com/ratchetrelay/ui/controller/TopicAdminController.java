@@ -41,151 +41,147 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class TopicAdminController {
 
-    private final TopicService topics;
-    private final RightsService rights;
+  private final TopicService topics;
+  private final RightsService rights;
 
-    TopicAdminController(TopicService topics, RightsService rights) {
-        this.topics = topics;
-        this.rights = rights;
+  TopicAdminController(TopicService topics, RightsService rights) {
+    this.topics = topics;
+    this.rights = rights;
+  }
+
+  @PostMapping("/api/clusters/{id}/topics")
+  @ResponseStatus(HttpStatus.CREATED)
+  TopicResponse create(
+      @PathVariable long id, @RequestBody TopicCreateRequest body, HttpServletRequest request) {
+    long userId = userId();
+    String sessionId = request.getSession().getId();
+    TopicSpec.Builder spec =
+        TopicSpec.builder(body.name() == null ? "" : body.name())
+            .partitions(body.partitions())
+            .maxMessageBytes(body.maxMessageBytes())
+            .segmentBytes(body.segmentBytes())
+            .encryption(encryption(body.encryption()))
+            .group(body.group())
+            .createGroup(body.createGroup())
+            .extensions(body.extensions() == null ? List.of() : body.extensions());
+    Long retentionMs = body.retentionMs();
+
+    if (retentionMs != null) {
+      if (retentionMs == AlterImpactReport.FOREVER) {
+        spec.retainForever();
+      } else {
+        spec.retention(retention(retentionMs));
+      }
     }
 
-    @PostMapping("/api/clusters/{id}/topics")
-    @ResponseStatus(HttpStatus.CREATED)
-    TopicResponse create(
-            @PathVariable long id,
-            @RequestBody TopicCreateRequest body,
-            HttpServletRequest request) {
-        long userId = userId();
-        String sessionId = request.getSession().getId();
-        TopicSpec.Builder spec =
-                TopicSpec.builder(body.name() == null ? "" : body.name())
-                        .partitions(body.partitions())
-                        .maxMessageBytes(body.maxMessageBytes())
-                        .segmentBytes(body.segmentBytes())
-                        .encryption(encryption(body.encryption()))
-                        .group(body.group())
-                        .createGroup(body.createGroup())
-                        .extensions(body.extensions() == null ? List.of() : body.extensions());
-        Long retentionMs = body.retentionMs();
+    Topic t = topics.create(userId, sessionId, id, spec.build());
+    return TopicResponse.of(t, rights.me(userId, sessionId, id, false).canOn(t.name()));
+  }
 
-        if (retentionMs != null) {
-            if (retentionMs == AlterImpactReport.FOREVER) {
-                spec.retainForever();
-            } else {
-                spec.retention(retention(retentionMs));
-            }
-        }
-
-        Topic t = topics.create(userId, sessionId, id, spec.build());
-        return TopicResponse.of(t, rights.me(userId, sessionId, id, false).canOn(t.name()));
+  @PatchMapping("/api/clusters/{id}/topics/{name}")
+  TopicAlterResponse alter(
+      @PathVariable long id,
+      @PathVariable String name,
+      @RequestParam(defaultValue = "false") boolean dryRun,
+      @RequestBody TopicAlterRequest body,
+      HttpServletRequest request) {
+    if (body.settingsVersion() == null) {
+      throw invalid("settingsVersion is the topic's settings version you read");
     }
 
-    @PatchMapping("/api/clusters/{id}/topics/{name}")
-    TopicAlterResponse alter(
-            @PathVariable long id,
-            @PathVariable String name,
-            @RequestParam(defaultValue = "false") boolean dryRun,
-            @RequestBody TopicAlterRequest body,
-            HttpServletRequest request) {
-        if (body.settingsVersion() == null) {
-            throw invalid("settingsVersion is the topic's settings version you read");
-        }
+    TopicEdit.Builder edit =
+        TopicEdit.builder(name, body.settingsVersion())
+            .maxMessageBytes(body.maxMessageBytes())
+            .segmentBytes(body.segmentBytes())
+            .confirmReductions(Boolean.TRUE.equals(body.confirmReductions()));
+    Long retentionMs = body.retentionMs();
 
-        TopicEdit.Builder edit =
-                TopicEdit.builder(name, body.settingsVersion())
-                        .maxMessageBytes(body.maxMessageBytes())
-                        .segmentBytes(body.segmentBytes())
-                        .confirmReductions(Boolean.TRUE.equals(body.confirmReductions()));
-        Long retentionMs = body.retentionMs();
-
-        if (retentionMs != null) {
-            if (retentionMs == AlterImpactReport.FOREVER) {
-                edit.retainForever();
-            } else {
-                edit.retention(retention(retentionMs));
-            }
-        }
-
-        return TopicAlterResponse.of(
-                topics.alter(userId(), request.getSession().getId(), id, edit.build(), dryRun),
-                dryRun);
+    if (retentionMs != null) {
+      if (retentionMs == AlterImpactReport.FOREVER) {
+        edit.retainForever();
+      } else {
+        edit.retention(retention(retentionMs));
+      }
     }
 
-    @DeleteMapping("/api/clusters/{id}/topics/{name}")
-    TopicDropResponse drop(
-            @PathVariable long id,
-            @PathVariable String name,
-            @RequestParam(required = false) String confirm,
-            @RequestParam(defaultValue = "false") boolean dryRun,
-            HttpServletRequest request) {
-        DropImpactReport d =
-                topics.drop(userId(), request.getSession().getId(), id, name, confirm, dryRun);
-        return new TopicDropResponse(
-                dryRun,
-                d.partitions(),
-                d.messageCount(),
-                d.bytes(),
-                d.aclRules(),
-                d.activeConsumers(),
-                d.cursors(),
-                d.stagedTransactions(),
-                d.preparedTransactions(),
-                d.droppedGroup().orElse(null),
-                d.droppedGroupBytes());
+    return TopicAlterResponse.of(
+        topics.alter(userId(), request.getSession().getId(), id, edit.build(), dryRun), dryRun);
+  }
+
+  @DeleteMapping("/api/clusters/{id}/topics/{name}")
+  TopicDropResponse drop(
+      @PathVariable long id,
+      @PathVariable String name,
+      @RequestParam(required = false) String confirm,
+      @RequestParam(defaultValue = "false") boolean dryRun,
+      HttpServletRequest request) {
+    DropImpactReport d =
+        topics.drop(userId(), request.getSession().getId(), id, name, confirm, dryRun);
+    return new TopicDropResponse(
+        dryRun,
+        d.partitions(),
+        d.messageCount(),
+        d.bytes(),
+        d.aclRules(),
+        d.activeConsumers(),
+        d.cursors(),
+        d.stagedTransactions(),
+        d.preparedTransactions(),
+        d.droppedGroup().orElse(null),
+        d.droppedGroupBytes());
+  }
+
+  @PutMapping("/api/clusters/{id}/topics/{name}/extensions")
+  TopicExtensionResponse extensions(
+      @PathVariable long id,
+      @PathVariable String name,
+      @RequestParam(defaultValue = "false") boolean dryRun,
+      @RequestBody TopicExtensionRequest body,
+      HttpServletRequest request) {
+    if (body.extensionVersion() == null) {
+      throw invalid("extensionVersion is the topic's extension version you read");
     }
 
-    @PutMapping("/api/clusters/{id}/topics/{name}/extensions")
-    TopicExtensionResponse extensions(
-            @PathVariable long id,
-            @PathVariable String name,
-            @RequestParam(defaultValue = "false") boolean dryRun,
-            @RequestBody TopicExtensionRequest body,
-            HttpServletRequest request) {
-        if (body.extensionVersion() == null) {
-            throw invalid("extensionVersion is the topic's extension version you read");
-        }
+    ExtensionEdit edit =
+        new ExtensionEdit(
+            name,
+            body.extensionVersion(),
+            body.enable() == null ? List.of() : body.enable(),
+            body.disable() == null ? List.of() : body.disable());
+    ExtensionImpactReport e =
+        topics.changeExtensions(userId(), request.getSession().getId(), id, edit, dryRun);
+    return new TopicExtensionResponse(
+        dryRun, e.extensionVersion(), e.added(), e.removed(), e.enabledCount());
+  }
 
-        ExtensionEdit edit =
-                new ExtensionEdit(
-                        name,
-                        body.extensionVersion(),
-                        body.enable() == null ? List.of() : body.enable(),
-                        body.disable() == null ? List.of() : body.disable());
-        ExtensionImpactReport e =
-                topics.changeExtensions(userId(), request.getSession().getId(), id, edit, dryRun);
-        return new TopicExtensionResponse(
-                dryRun, e.extensionVersion(), e.added(), e.removed(), e.enabledCount());
+  private static Duration retention(long ms) {
+    if (ms < 1) {
+      throw invalid("retentionMs is -1 for forever, or 1 or more");
     }
 
-    private static Duration retention(long ms) {
-        if (ms < 1) {
-            throw invalid("retentionMs is -1 for forever, or 1 or more");
-        }
+    return Duration.ofMillis(ms);
+  }
 
-        return Duration.ofMillis(ms);
+  private static TopicSpec.Encryption encryption(String value) {
+    if (value == null) {
+      return TopicSpec.Encryption.SERVER_DEFAULT;
     }
 
-    private static TopicSpec.Encryption encryption(String value) {
-        if (value == null) {
-            return TopicSpec.Encryption.SERVER_DEFAULT;
-        }
-
-        try {
-            return TopicSpec.Encryption.valueOf(value.toUpperCase(Locale.ROOT));
-        } catch (IllegalArgumentException e) {
-            throw invalid("encryption is SERVER_DEFAULT, ON or OFF");
-        }
+    try {
+      return TopicSpec.Encryption.valueOf(value.toUpperCase(Locale.ROOT));
+    } catch (IllegalArgumentException e) {
+      throw invalid("encryption is SERVER_DEFAULT, ON or OFF");
     }
+  }
 
-    private static RefusedException invalid(String message) {
-        return new RefusedException(RefusedException.Reason.INVALID, message);
-    }
+  private static RefusedException invalid(String message) {
+    return new RefusedException(RefusedException.Reason.INVALID, message);
+  }
 
-    private static long userId() {
-        return SessionUser.current()
-                .orElseThrow(() ->
-                        new RefusedException(
-                                RefusedException.Reason.STATE, "a signed-in user is needed"))
-                .id();
-    }
+  private static long userId() {
+    return SessionUser.current()
+        .orElseThrow(
+            () -> new RefusedException(RefusedException.Reason.STATE, "a signed-in user is needed"))
+        .id();
+  }
 }

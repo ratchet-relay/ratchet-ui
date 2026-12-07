@@ -19,51 +19,50 @@ import java.util.function.Function;
  */
 public final class ClusterConnectionsImpl implements ClusterConnections {
 
-    private final ClusterRepository clusters;
-    private final ClientCredentialService credentials;
-    private final ClientFactory factory;
-    private final ClientPool pool;
+  private final ClusterRepository clusters;
+  private final ClientCredentialService credentials;
+  private final ClientFactory factory;
+  private final ClientPool pool;
 
-    /**
-     * @param clusters the cluster entries
-     * @param credentials what each session presents (and the checks at the start of a call)
-     * @param factory builds clients
-     * @param pool the pool
-     */
-    public ClusterConnectionsImpl(
-            ClusterRepository clusters,
-            ClientCredentialService credentials,
-            ClientFactory factory,
-            ClientPool pool) {
-        this.clusters = clusters;
-        this.credentials = credentials;
-        this.factory = factory;
-        this.pool = pool;
+  /**
+   * @param clusters the cluster entries
+   * @param credentials what each session presents (and the checks at the start of a call)
+   * @param factory builds clients
+   * @param pool the pool
+   */
+  public ClusterConnectionsImpl(
+      ClusterRepository clusters,
+      ClientCredentialService credentials,
+      ClientFactory factory,
+      ClientPool pool) {
+    this.clusters = clusters;
+    this.credentials = credentials;
+    this.factory = factory;
+    this.pool = pool;
+  }
+
+  @Override
+  public <T> T call(
+      long userId, String sessionId, long clusterId, Function<RatchetClient, T> work) {
+    credentials.check(userId, sessionId, clusterId);
+
+    try {
+      return pool.use(
+          sessionId,
+          userId,
+          clusterId,
+          () -> {
+            Cluster cluster =
+                clusters
+                    .find(clusterId)
+                    .orElseThrow(() ->
+                        new RefusedException(
+                            RefusedException.Reason.NOT_FOUND, "no cluster " + clusterId));
+            return factory.connect(cluster, credentials.keyManager(userId, sessionId, cluster));
+          },
+          work);
+    } catch (RatchetException e) {
+      throw ConnectErrors.map(e, clusterId, userId);
     }
-
-    @Override
-    public <T> T call(
-            long userId, String sessionId, long clusterId, Function<RatchetClient, T> work) {
-        credentials.check(userId, sessionId, clusterId);
-
-        try {
-            return pool.use(
-                    sessionId,
-                    userId,
-                    clusterId,
-                    () -> {
-                        Cluster cluster =
-                                clusters.find(clusterId)
-                                        .orElseThrow(() ->
-                                                new RefusedException(
-                                                        RefusedException.Reason.NOT_FOUND,
-                                                        "no cluster " + clusterId));
-                        return factory.connect(
-                                cluster, credentials.keyManager(userId, sessionId, cluster));
-                    },
-                    work);
-        } catch (RatchetException e) {
-            throw ConnectErrors.map(e, clusterId, userId);
-        }
-    }
+  }
 }

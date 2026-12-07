@@ -14,7 +14,7 @@ import com.ratchetrelay.ui.dto.issuer.IssuerResponse;
  * @param issuer the issuer; left out for mode {@code uploaded}
  */
 public record ClusterCreatedResponse(
-        ClusterResponse cluster,
-        @JsonInclude(JsonInclude.Include.NON_NULL) CertificateResponse certificate,
-        @JsonInclude(JsonInclude.Include.NON_NULL) MeResponse me,
-        @JsonInclude(JsonInclude.Include.NON_NULL) IssuerResponse issuer) {}
+    ClusterResponse cluster,
+    @JsonInclude(JsonInclude.Include.NON_NULL) CertificateResponse certificate,
+    @JsonInclude(JsonInclude.Include.NON_NULL) MeResponse me,
+    @JsonInclude(JsonInclude.Include.NON_NULL) IssuerResponse issuer) {}

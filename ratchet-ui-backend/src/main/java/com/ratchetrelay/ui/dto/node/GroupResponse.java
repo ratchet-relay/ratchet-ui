@@ -22,17 +22,17 @@ import java.util.List;
  * @param transferRunning whether a leader transfer is running
  */
 public record GroupResponse(
-        String name,
-        boolean cluster,
-        @JsonProperty("default") boolean defaultGroup,
-        Integer leader,
-        List<Integer> members,
-        List<Integer> voters,
-        List<Integer> learners,
-        long topicCount,
-        long txlogBytes,
-        String zoneFilter,
-        List<String> tagFilters,
-        boolean degraded,
-        boolean hostedByAnsweringNode,
-        boolean transferRunning) {}
+    String name,
+    boolean cluster,
+    @JsonProperty("default") boolean defaultGroup,
+    Integer leader,
+    List<Integer> members,
+    List<Integer> voters,
+    List<Integer> learners,
+    long topicCount,
+    long txlogBytes,
+    String zoneFilter,
+    List<String> tagFilters,
+    boolean degraded,
+    boolean hostedByAnsweringNode,
+    boolean transferRunning) {}

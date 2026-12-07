@@ -13,33 +13,33 @@ import java.util.Set;
  */
 public interface AccessSettingService {
 
-    /**
-     * @return the values in force
-     */
-    AccessTimes current();
+  /**
+   * @return the values in force
+   */
+  AccessTimes current();
 
-    /**
-     * @return each setting with its source and what a reset falls back to
-     */
-    Map<AccessSetting, SettingValue<Long>> settings();
+  /**
+   * @return each setting with its source and what a reset falls back to
+   */
+  Map<AccessSetting, SettingValue<Long>> settings();
 
-    /**
-     * Stores admins' values: every value is checked before any is saved; a value equal to the one
-     * in force is no change (nothing stored, so a setting a property gives keeps following it).
-     * Each change is audited.
-     *
-     * @param changes the new values, in each setting's unit
-     * @return the values now in force
-     * @throws RefusedException INVALID (out of bounds)
-     */
-    AccessTimes change(Map<AccessSetting, Long> changes);
+  /**
+   * Stores admins' values: every value is checked before any is saved; a value equal to the one in
+   * force is no change (nothing stored, so a setting a property gives keeps following it). Each
+   * change is audited.
+   *
+   * @param changes the new values, in each setting's unit
+   * @return the values now in force
+   * @throws RefusedException INVALID (out of bounds)
+   */
+  AccessTimes change(Map<AccessSetting, Long> changes);
 
-    /**
-     * Deletes stored values: the property applies again, else the built-in default. A setting with
-     * nothing stored is left alone. Each reset is audited.
-     *
-     * @param resets the settings
-     * @return the values now in force
-     */
-    AccessTimes reset(Set<AccessSetting> resets);
+  /**
+   * Deletes stored values: the property applies again, else the built-in default. A setting with
+   * nothing stored is left alone. Each reset is audited.
+   *
+   * @param resets the settings
+   * @return the values now in force
+   */
+  AccessTimes reset(Set<AccessSetting> resets);
 }

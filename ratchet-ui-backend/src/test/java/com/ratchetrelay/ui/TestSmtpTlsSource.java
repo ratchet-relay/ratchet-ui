@@ -11,9 +11,9 @@ import org.springframework.context.annotation.Primary;
  */
 public final class TestSmtpTlsSource {
 
-    @Bean
-    @Primary
-    SmtpTls testSmtpTls() {
-        return TestMail::trusting;
-    }
+  @Bean
+  @Primary
+  SmtpTls testSmtpTls() {
+    return TestMail::trusting;
+  }
 }

@@ -19,46 +19,42 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class ClusterSettingsController {
 
-    private final ClusterNodeService nodes;
+  private final ClusterNodeService nodes;
 
-    ClusterSettingsController(ClusterNodeService nodes) {
-        this.nodes = nodes;
+  ClusterSettingsController(ClusterNodeService nodes) {
+    this.nodes = nodes;
+  }
+
+  @GetMapping("/api/clusters/{id}/settings")
+  ClusterSettingListResponse settings(@PathVariable long id, HttpServletRequest request) {
+    ClusterSettingValues s =
+        nodes.settings(NodeController.userId(), request.getSession().getId(), id);
+    return new ClusterSettingListResponse(
+        s.maxFrameBytes(), s.maxInflightAppends(), s.minVoters(), s.maxGroups());
+  }
+
+  /**
+   * Sets one setting: 200 {@code {"restartRequired": ..}}, or 202 {@code {"done": false}}. One per
+   * request: each is its own replicated change.
+   */
+  @PutMapping("/api/clusters/{id}/settings/{name}")
+  ResponseEntity<Object> set(
+      @PathVariable long id,
+      @PathVariable String name,
+      @RequestBody ClusterSettingRequest body,
+      HttpServletRequest request) {
+    if (body.value() == null) {
+      throw new RefusedException(RefusedException.Reason.INVALID, "value is needed");
     }
 
-    @GetMapping("/api/clusters/{id}/settings")
-    ClusterSettingListResponse settings(@PathVariable long id, HttpServletRequest request) {
-        ClusterSettingValues s =
-                nodes.settings(NodeController.userId(), request.getSession().getId(), id);
-        return new ClusterSettingListResponse(
-                s.maxFrameBytes(), s.maxInflightAppends(), s.minVoters(), s.maxGroups());
+    ChangeOutcome<Boolean> set =
+        nodes.setSetting(
+            NodeController.userId(), request.getSession().getId(), id, name, body.value());
+
+    if (!set.isDone()) {
+      return NodeController.pending();
     }
 
-    /**
-     * Sets one setting: 200 {@code {"restartRequired": ..}}, or 202 {@code {"done": false}}. One
-     * per request: each is its own replicated change.
-     */
-    @PutMapping("/api/clusters/{id}/settings/{name}")
-    ResponseEntity<Object> set(
-            @PathVariable long id,
-            @PathVariable String name,
-            @RequestBody ClusterSettingRequest body,
-            HttpServletRequest request) {
-        if (body.value() == null) {
-            throw new RefusedException(RefusedException.Reason.INVALID, "value is needed");
-        }
-
-        ChangeOutcome<Boolean> set =
-                nodes.setSetting(
-                        NodeController.userId(),
-                        request.getSession().getId(),
-                        id,
-                        name,
-                        body.value());
-
-        if (!set.isDone()) {
-            return NodeController.pending();
-        }
-
-        return ResponseEntity.ok(new ClusterSettingResponse(set.value().orElseThrow()));
-    }
+    return ResponseEntity.ok(new ClusterSettingResponse(set.value().orElseThrow()));
+  }
 }

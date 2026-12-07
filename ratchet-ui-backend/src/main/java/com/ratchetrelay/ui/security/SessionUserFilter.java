@@ -1,5 +1,6 @@
 package com.ratchetrelay.ui.security;
 
+import com.ratchetrelay.ui.model.setup.InstallState;
 import com.ratchetrelay.ui.model.user.AppUser;
 import com.ratchetrelay.ui.model.user.UserState;
 import com.ratchetrelay.ui.service.SetupService;
@@ -27,79 +28,83 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * session version raised since the sign-in (a password reset or change), ends the session (the
  * request goes on signed out); otherwise the session gets the authorities of the user as it is now:
  * its state, whether it must confirm its e-mail address (local accounts need one), whether it must
- * change its password (an admin set it), and whether {@link UiAdminService} names it; a setup
- * session keeps its setup authority only while setup is not finished. Part of the security filter
- * chain, not a bean.
+ * change its password (an admin set it), whether {@link UiAdminService} names it, and whether it is
+ * the first account while the cluster step waits ({@link Authorities#CLUSTER_STEP}); a setup
+ * session keeps its setup authority only in setup mode. Part of the security filter chain, not a
+ * bean.
  */
 public final class SessionUserFilter extends OncePerRequestFilter {
 
-    private final UserService users;
-    private final UiAdminService admins;
-    private final SecurityContextRepository contexts;
-    private final SetupService setup;
+  private final UserService users;
+  private final UiAdminService admins;
+  private final SecurityContextRepository contexts;
+  private final SetupService setup;
 
-    public SessionUserFilter(
-            UserService users,
-            UiAdminService admins,
-            SecurityContextRepository contexts,
-            SetupService setup) {
-        this.users = users;
-        this.admins = admins;
-        this.contexts = contexts;
-        this.setup = setup;
-    }
+  public SessionUserFilter(
+      UserService users,
+      UiAdminService admins,
+      SecurityContextRepository contexts,
+      SetupService setup) {
+    this.users = users;
+    this.admins = admins;
+    this.contexts = contexts;
+    this.setup = setup;
+  }
 
-    @Override
-    protected void doFilterInternal(
-            HttpServletRequest request, HttpServletResponse response, FilterChain chain)
-            throws ServletException, IOException {
-        Authentication current = SecurityContextHolder.getContext().getAuthentication();
-        Optional<SessionUser> signedIn = SessionUser.of(current);
+  @Override
+  protected void doFilterInternal(
+      HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+      throws ServletException, IOException {
+    Authentication current = SecurityContextHolder.getContext().getAuthentication();
+    Optional<SessionUser> signedIn = SessionUser.of(current);
 
-        if (signedIn.isPresent()) {
-            Optional<AppUser> user = users.find(signedIn.get().id());
+    if (signedIn.isPresent()) {
+      Optional<AppUser> user = users.find(signedIn.get().id());
 
-            if (user.isEmpty()
-                    || user.get().state() == UserState.DISABLED
-                    || user.get().sessionVersion() != signedIn.get().version()) {
-                SecurityContextHolder.clearContext();
-                HttpSession session = request.getSession(false);
+      if (user.isEmpty()
+          || user.get().state() == UserState.DISABLED
+          || user.get().sessionVersion() != signedIn.get().version()) {
+        SecurityContextHolder.clearContext();
+        HttpSession session = request.getSession(false);
 
-                if (session != null) {
-                    session.invalidate();
-                }
-            } else {
-                boolean inSetup = Sessions.hasSetup(current) && !setup.isDone();
-                long id = user.get().id();
-                boolean active = user.get().state() == UserState.ACTIVE;
-                boolean mustConfirm = users.mustConfirmEmail(id);
-                boolean mustChange = active && !mustConfirm && users.mustChangePassword(id);
-                boolean admin = active && !mustConfirm && !mustChange && admins.isAdmin(id);
-                List<GrantedAuthority> expected =
-                        Sessions.authorities(
-                                user.get().state(), mustConfirm, mustChange, admin, inSetup);
-
-                if (!names(expected).equals(names(current.getAuthorities()))) {
-                    Sessions.save(
-                            UsernamePasswordAuthenticationToken.authenticated(
-                                    signedIn.get(), null, expected),
-                            request,
-                            response,
-                            contexts);
-                }
-            }
+        if (session != null) {
+          session.invalidate();
         }
+      } else {
+        InstallState state = setup.state();
+        boolean inSetup = Sessions.hasSetup(current) && state == InstallState.SETUP;
+        long id = user.get().id();
+        boolean active = user.get().state() == UserState.ACTIVE;
+        boolean mustConfirm = users.mustConfirmEmail(id);
+        boolean mustChange = active && !mustConfirm && users.mustChangePassword(id);
+        boolean admin = active && !mustConfirm && !mustChange && admins.isAdmin(id);
+        boolean clusterStep =
+            state == InstallState.CLUSTER
+                && setup.firstUserId().map(first -> first == id).orElse(false);
+        List<GrantedAuthority> expected =
+            Sessions.authorities(
+                user.get().state(), mustConfirm, mustChange, admin, clusterStep, inSetup);
 
-        chain.doFilter(request, response);
-    }
-
-    private static Set<String> names(Iterable<? extends GrantedAuthority> authorities) {
-        Set<String> out = new HashSet<>();
-
-        for (GrantedAuthority a : authorities) {
-            out.add(a.getAuthority());
+        if (!names(expected).equals(names(current.getAuthorities()))) {
+          Sessions.save(
+              UsernamePasswordAuthenticationToken.authenticated(signedIn.get(), null, expected),
+              request,
+              response,
+              contexts);
         }
-
-        return out;
+      }
     }
+
+    chain.doFilter(request, response);
+  }
+
+  private static Set<String> names(Iterable<? extends GrantedAuthority> authorities) {
+    Set<String> out = new HashSet<>();
+
+    for (GrantedAuthority a : authorities) {
+      out.add(a.getAuthority());
+    }
+
+    return out;
+  }
 }

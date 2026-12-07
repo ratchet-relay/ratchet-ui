@@ -22,42 +22,42 @@ import java.util.List;
  * @param can what the user's rules allow on it
  */
 public record TopicResponse(
-        String name,
-        long id,
-        String group,
-        int partitions,
-        long maxMessageBytes,
-        long segmentBytes,
-        Long retentionMs,
-        long messageCount,
-        boolean encrypted,
-        long settingsVersion,
-        long extensionVersion,
-        List<String> extensions,
-        TopicCanResponse can) {
+    String name,
+    long id,
+    String group,
+    int partitions,
+    long maxMessageBytes,
+    long segmentBytes,
+    Long retentionMs,
+    long messageCount,
+    boolean encrypted,
+    long settingsVersion,
+    long extensionVersion,
+    List<String> extensions,
+    TopicCanResponse can) {
 
-    public static TopicResponse of(Topic t, TopicCan can) {
-        Long retentionMs;
+  public static TopicResponse of(Topic t, TopicCan can) {
+    Long retentionMs;
 
-        if (t.retainForever()) {
-            retentionMs = -1L;
-        } else {
-            retentionMs = t.retention().map(d -> d.toMillis()).orElse(null);
-        }
-
-        return new TopicResponse(
-                t.name(),
-                t.id(),
-                t.group(),
-                t.partitions(),
-                t.maxMessageBytes(),
-                t.segmentBytes(),
-                retentionMs,
-                t.messageCount(),
-                t.encrypted(),
-                t.settingsVersion(),
-                t.extensionVersion(),
-                t.extensions(),
-                new TopicCanResponse(can.admin(), can.publish(), can.consume()));
+    if (t.retainForever()) {
+      retentionMs = -1L;
+    } else {
+      retentionMs = t.retention().map(d -> d.toMillis()).orElse(null);
     }
+
+    return new TopicResponse(
+        t.name(),
+        t.id(),
+        t.group(),
+        t.partitions(),
+        t.maxMessageBytes(),
+        t.segmentBytes(),
+        retentionMs,
+        t.messageCount(),
+        t.encrypted(),
+        t.settingsVersion(),
+        t.extensionVersion(),
+        t.extensions(),
+        new TopicCanResponse(can.admin(), can.publish(), can.consume()));
+  }
 }

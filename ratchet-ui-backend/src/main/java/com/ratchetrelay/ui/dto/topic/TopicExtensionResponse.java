@@ -10,4 +10,4 @@ package com.ratchetrelay.ui.dto.topic;
  * @param enabledCount how many are enabled after it
  */
 public record TopicExtensionResponse(
-        boolean dryRun, long extensionVersion, long added, long removed, long enabledCount) {}
+    boolean dryRun, long extensionVersion, long added, long removed, long enabledCount) {}

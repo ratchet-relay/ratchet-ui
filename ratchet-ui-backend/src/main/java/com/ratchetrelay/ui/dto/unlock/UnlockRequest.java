@@ -8,8 +8,8 @@ import tools.jackson.databind.JsonNode;
  */
 public record UnlockRequest(String method, JsonNode credential, String prf, String passphrase) {
 
-    @Override
-    public String toString() {
-        return "UnlockRequest{method=" + method + ", secrets=(hidden)}";
-    }
+  @Override
+  public String toString() {
+    return "UnlockRequest{method=" + method + ", secrets=(hidden)}";
+  }
 }
