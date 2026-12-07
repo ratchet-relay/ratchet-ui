@@ -16,7 +16,8 @@ import java.util.List;
  * @param notAfter its end
  * @param nameConstraint the trust domain it is limited to, null for none
  * @param anchor the CA it chains to
- * @param keyStore where its key is kept: {@code database}
+ * @param keyStore where its key is kept: {@code database} or {@code pkcs11}
+ * @param keyRef its label on the PKCS#11 token; null in the database
  */
 public record ActiveIssuerResponse(
     String subject,
@@ -25,7 +26,8 @@ public record ActiveIssuerResponse(
     Instant notAfter,
     String nameConstraint,
     IssuerAnchorResponse anchor,
-    String keyStore) {
+    String keyStore,
+    String keyRef) {
 
   /**
    * @param i an active issuer
@@ -45,6 +47,7 @@ public record ActiveIssuerResponse(
             anchor.getSubjectX500Principal().getName(),
             CertificateUploadServiceImpl.fingerprint(anchor),
             anchor.getNotAfter().toInstant()),
-        i.keyStore().id());
+        i.keyStore().id(),
+        i.keyRef().orElse(null));
   }
 }

@@ -3,9 +3,12 @@ package com.ratchetrelay.ui.service.impl;
 import com.ratchetrelay.ui.config.Database;
 import com.ratchetrelay.ui.crypto.CertificateMinter;
 import com.ratchetrelay.ui.crypto.DatabaseIssuerKey;
+import com.ratchetrelay.ui.crypto.IssuerKey;
 import com.ratchetrelay.ui.crypto.IssuerKeySeal;
 import com.ratchetrelay.ui.crypto.IssuerSigner;
+import com.ratchetrelay.ui.crypto.Pkcs11Token;
 import com.ratchetrelay.ui.event.IssuerChangedEvent;
+import com.ratchetrelay.ui.exception.IssuerUnavailableException;
 import com.ratchetrelay.ui.exception.RefusedException;
 import com.ratchetrelay.ui.model.acl.Rights;
 import com.ratchetrelay.ui.model.audit.AuditEvent;
@@ -26,23 +29,32 @@ import com.ratchetrelay.ui.service.IssuerService;
 import com.ratchetrelay.ui.service.RightsService;
 import com.ratchetrelay.ui.support.IssuerChains;
 import com.ratchetrelay.ui.support.Pem;
+import java.security.PublicKey;
 import java.security.SecureRandom;
 import java.security.cert.X509Certificate;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
 
 /**
  * The {@link IssuerService}. Keys are kept in the database, sealed with the master key ({@link
- * IssuerKeySeal}). Audited: {@code issuer.key-made}, {@code issuer.upload} (ok, failed, denied),
- * {@code issuer.discard}; never a key, a sealed value or a CSR.
+ * IssuerKeySeal}), or on the PKCS#11 token when one is configured ({@link Pkcs11Token}; the label
+ * in {@code key_ref}). Audited: {@code issuer.key-made}, {@code issuer.upload} (ok, failed,
+ * denied), {@code issuer.discard}; never a key, a sealed value, a PIN or a CSR. A token key the UI
+ * stops using (discarded, replaced) is left on the token: its row names it ({@code
+ * key-left-on-token}, {@code replaced-key-left-on-token}).
  */
 public final class IssuerServiceImpl implements IssuerService {
+
+  private static final Logger LOG = LoggerFactory.getLogger(IssuerServiceImpl.class);
 
   private static final String KEY_MADE = "issuer.key-made";
   private static final String UPLOAD = "issuer.upload";
@@ -61,6 +73,7 @@ public final class IssuerServiceImpl implements IssuerService {
   private final Clock clock;
   private final SecureRandom random;
   private final ApplicationEventPublisher events;
+  private final Pkcs11Token token;
 
   /**
    * @param database the database (transactions)
@@ -75,6 +88,7 @@ public final class IssuerServiceImpl implements IssuerService {
    * @param clock the clock
    * @param random the source of the keys
    * @param events publishes {@link IssuerChangedEvent}
+   * @param token the PKCS#11 token, when one is configured
    */
   public IssuerServiceImpl(
       Database database,
@@ -88,7 +102,8 @@ public final class IssuerServiceImpl implements IssuerService {
       AuditService audit,
       Clock clock,
       SecureRandom random,
-      ApplicationEventPublisher events) {
+      ApplicationEventPublisher events,
+      Optional<Pkcs11Token> token) {
     this.database = database;
     this.clusters = clusters;
     this.issuers = issuers;
@@ -101,22 +116,22 @@ public final class IssuerServiceImpl implements IssuerService {
     this.clock = clock;
     this.random = random;
     this.events = events;
+    this.token = token.orElse(null);
   }
 
   @Override
-  public Issuer makeKey(long userId, Cluster cluster, boolean rekey) {
-    DatabaseIssuerKey key = DatabaseIssuerKey.generate(random);
-    Issuer draft =
-        Issuer.builder()
-            .clusterId(cluster.id())
-            .state(IssuerState.WAITING)
-            .keyStore(IssuerKeyStore.DATABASE)
-            .publicKeySha256(key.publicKeySha256())
-            .csr(minter.csr(key, cluster.name()))
-            .createdBy(userId)
-            .createdAt(clock.instant())
-            .build();
-    return database.inTransaction(() -> insertWithKey(userId, cluster, rekey, draft, key));
+  public List<IssuerKeyStore> keyStores() {
+    return token == null
+        ? List.of(IssuerKeyStore.DATABASE)
+        : List.of(IssuerKeyStore.DATABASE, IssuerKeyStore.PKCS11);
+  }
+
+  @Override
+  public Issuer makeKey(long userId, Cluster cluster, boolean rekey, IssuerKeyStore keyStore) {
+    return switch (keyStore) {
+      case DATABASE -> makeDatabaseKey(userId, cluster, rekey);
+      case PKCS11 -> makeTokenKey(userId, cluster, rekey);
+    };
   }
 
   @Override
@@ -162,18 +177,25 @@ public final class IssuerServiceImpl implements IssuerService {
       throw e;
     }
 
+    Optional<Issuer> replaced = issuers.find(clusterId, IssuerState.ACTIVE);
     database.inTransaction(() -> {
       activate(userId, cluster, principal, waiting, checked, now);
       return null;
     });
     events.publishEvent(new IssuerChangedEvent(clusterId));
+    replaced.ifPresent(IssuerServiceImpl::leftOnToken);
     return status(cluster);
   }
 
   @Override
-  public IssuerStatus rekey(long userId, String sessionId, boolean admin, long clusterId) {
+  public IssuerStatus rekey(
+      long userId, String sessionId, boolean admin, long clusterId, IssuerKeyStore keyStore) {
     Cluster cluster = cluster(userId, admin, clusterId);
     requireActor(userId, sessionId, admin, cluster, REKEY);
+    Optional<Issuer> active = issuers.find(clusterId, IssuerState.ACTIVE);
+    IssuerKeyStore store =
+        keyStore != null ? keyStore : active.map(Issuer::keyStore).orElse(IssuerKeyStore.DATABASE);
+    requireKeyStore(store);
 
     if (issuers.find(clusterId, IssuerState.WAITING).isPresent()) {
       throw new RefusedException(
@@ -183,7 +205,7 @@ public final class IssuerServiceImpl implements IssuerService {
               + ": upload its chain or discard it first");
     }
 
-    makeKey(userId, cluster, issuers.find(clusterId, IssuerState.ACTIVE).isPresent());
+    makeKey(userId, cluster, active.isPresent(), store);
     return status(cluster);
   }
 
@@ -203,14 +225,28 @@ public final class IssuerServiceImpl implements IssuerService {
       audit.record(
           event(DISCARD, AuditOutcome.OK, userId, cluster, principal)
               .detail("issuer-id", Long.toString(waiting.id()))
+              .detail("key-store", waiting.keyStore().id())
+              .detail("key-left-on-token", tokenLabel(waiting))
               .build());
       return null;
     });
+    leftOnToken(waiting);
   }
 
   @Override
   public Optional<Issuer> active(long clusterId) {
     return issuers.find(clusterId, IssuerState.ACTIVE);
+  }
+
+  @Override
+  public List<String> tokenKeyLabels(long clusterId) {
+    List<String> labels = new ArrayList<>();
+
+    for (IssuerState state : List.of(IssuerState.ACTIVE, IssuerState.WAITING)) {
+      issuers.find(clusterId, state).map(IssuerServiceImpl::tokenLabel).ifPresent(labels::add);
+    }
+
+    return labels;
   }
 
   @Override
@@ -223,23 +259,111 @@ public final class IssuerServiceImpl implements IssuerService {
       throw issuerExpired(clusterId, end);
     }
 
-    if (active.keyStore() != IssuerKeyStore.DATABASE) {
-      throw new IllegalStateException("issuer keys are kept in the database only");
-    }
-
     X509Certificate intermediate =
         Pem.certificates(active.certificate().orElseThrow(), "stored intermediate").get(0);
-    String sealed =
-        issuers
-            .sealedKey(active.id())
-            .orElseThrow(
-                () -> new IllegalStateException("issuer " + active.id() + " has no stored key"));
     return new IssuerSigner(
         active.id(),
         clusterId,
-        seal.open(clusterId, active.id(), sealed, intermediate.getPublicKey()),
+        openKey(active, intermediate.getPublicKey()),
         intermediate,
         active.fingerprint().orElseThrow());
+  }
+
+  /** The active issuer's key, opened for one issuance from where it is kept. */
+  private IssuerKey openKey(Issuer active, PublicKey expected) {
+    return switch (active.keyStore()) {
+      case DATABASE -> {
+        String sealed =
+            issuers
+                .sealedKey(active.id())
+                .orElseThrow(() ->
+                    new IllegalStateException("issuer " + active.id() + " has no stored key"));
+        yield seal.open(active.clusterId(), active.id(), sealed, expected);
+      }
+      case PKCS11 -> {
+        if (token == null) {
+          throw new IssuerUnavailableException(
+              "the issuer key of cluster "
+                  + active.clusterId()
+                  + " is on a PKCS#11 token, and none is configured: set"
+                  + " RATCHET_UI_ISSUER_PKCS11_LIBRARY and the others");
+        }
+
+        yield token.open(active.keyRef().orElseThrow(), expected);
+      }
+    };
+  }
+
+  private Issuer makeDatabaseKey(long userId, Cluster cluster, boolean rekey) {
+    DatabaseIssuerKey key = DatabaseIssuerKey.generate(random);
+    Issuer draft = draft(userId, cluster, IssuerKeyStore.DATABASE, key, null);
+    return database.inTransaction(() -> insert(userId, cluster, rekey, draft, key));
+  }
+
+  /**
+   * Makes the key on the token first, then stores its row. A row that is not stored leaves the key
+   * on the token: logged, for the operator.
+   */
+  private Issuer makeTokenKey(long userId, Cluster cluster, boolean rekey) {
+    requireKeyStore(IssuerKeyStore.PKCS11);
+    byte[] suffix = new byte[6];
+    random.nextBytes(suffix);
+    String label = "ratchet-ui-" + cluster.id() + "-" + HexFormat.of().formatHex(suffix);
+    IssuerKey key = token.make(label);
+    Issuer draft = draft(userId, cluster, IssuerKeyStore.PKCS11, key, label);
+
+    try {
+      return database.inTransaction(() -> insert(userId, cluster, rekey, draft, null));
+    } catch (RuntimeException | Error e) {
+      LOG.warn(
+          "The issuer key {} was made on the PKCS#11 token but not stored: delete it from the"
+              + " token",
+          label);
+      throw e;
+    }
+  }
+
+  private Issuer draft(
+      long userId, Cluster cluster, IssuerKeyStore store, IssuerKey key, String label) {
+    return Issuer.builder()
+        .clusterId(cluster.id())
+        .state(IssuerState.WAITING)
+        .keyStore(store)
+        .keyRef(label)
+        .publicKeySha256(key.publicKeySha256())
+        .csr(minter.csr(key, cluster.name()))
+        .createdBy(userId)
+        .createdAt(clock.instant())
+        .build();
+  }
+
+  /**
+   * @throws RefusedException KEY_STORE_UNAVAILABLE
+   */
+  private void requireKeyStore(IssuerKeyStore store) {
+    if (!keyStores().contains(store)) {
+      throw new RefusedException(
+          RefusedException.Reason.KEY_STORE_UNAVAILABLE,
+          "keyStore "
+              + store.id()
+              + ": no PKCS#11 token is configured on this UI (RATCHET_UI_ISSUER_PKCS11_LIBRARY)");
+    }
+  }
+
+  /** The label of an issuer's key on the token, or null when it is kept in the database. */
+  private static String tokenLabel(Issuer issuer) {
+    return issuer.keyStore() == IssuerKeyStore.PKCS11 ? issuer.keyRef().orElse(null) : null;
+  }
+
+  /** Says in the log that a token key is no longer used, for the operator to delete. */
+  private static void leftOnToken(Issuer dropped) {
+    String label = tokenLabel(dropped);
+
+    if (label != null) {
+      LOG.info(
+          "The issuer key {} on the PKCS#11 token is no longer used: delete it from the token",
+          label);
+    }
   }
 
   /**
@@ -384,10 +508,15 @@ public final class IssuerServiceImpl implements IssuerService {
         .principal(principal);
   }
 
-  private Issuer insertWithKey(
-      long userId, Cluster cluster, boolean rekey, Issuer draft, DatabaseIssuerKey key) {
+  /** Stores the row, and the sealed key when it is kept in the database. */
+  private Issuer insert(
+      long userId, Cluster cluster, boolean rekey, Issuer draft, DatabaseIssuerKey sealable) {
     Issuer saved = issuers.insert(draft);
-    issuers.storeKey(saved.id(), seal.seal(cluster.id(), saved.id(), key));
+
+    if (sealable != null) {
+      issuers.storeKey(saved.id(), seal.seal(cluster.id(), saved.id(), sealable));
+    }
+
     audit.record(
         AuditEvent.builder(KEY_MADE, AuditOutcome.OK)
             .userId(userId)
@@ -395,6 +524,7 @@ public final class IssuerServiceImpl implements IssuerService {
             .clusterId(cluster.id())
             .detail("issuer-id", Long.toString(saved.id()))
             .detail("key-store", saved.keyStore().id())
+            .detail("key-ref", tokenLabel(saved))
             .detail("public-key-sha256", saved.publicKeySha256())
             .detail("rekey", Boolean.toString(rekey))
             .build());
@@ -427,6 +557,8 @@ public final class IssuerServiceImpl implements IssuerService {
             .detail("name-constraint", checked.nameConstraint().orElse(null))
             .detail("anchor-fingerprint", checked.anchorFingerprint())
             .detail("replaced", old.flatMap(Issuer::fingerprint).orElse(null))
+            .detail(
+                "replaced-key-left-on-token", old.map(IssuerServiceImpl::tokenLabel).orElse(null))
             .detail("warning", warnings)
             .build());
   }

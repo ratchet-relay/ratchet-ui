@@ -7,12 +7,14 @@ import com.ratchetrelay.ui.dto.cluster.ClusterListItemResponse;
 import com.ratchetrelay.ui.dto.cluster.ClusterRequest;
 import com.ratchetrelay.ui.dto.cluster.ClusterResponse;
 import com.ratchetrelay.ui.dto.cluster.MeResponse;
+import com.ratchetrelay.ui.dto.issuer.IssuerKeyStoresResponse;
 import com.ratchetrelay.ui.dto.issuer.IssuerResponse;
 import com.ratchetrelay.ui.exception.RefusedException;
 import com.ratchetrelay.ui.model.certificate.UserCertificate;
 import com.ratchetrelay.ui.model.cluster.Cluster;
 import com.ratchetrelay.ui.model.cluster.ClusterCreated;
 import com.ratchetrelay.ui.model.cluster.ClusterMode;
+import com.ratchetrelay.ui.model.issuer.IssuerKeyStore;
 import com.ratchetrelay.ui.security.Authorities;
 import com.ratchetrelay.ui.security.SessionUser;
 import com.ratchetrelay.ui.security.Sessions;
@@ -107,7 +109,8 @@ public class ClusterController {
                 + " issuer is signed");
       }
 
-      Cluster pending = clusters.createIssued(userId(), sessionId, body.definition());
+      Cluster pending =
+          clusters.createIssued(userId(), sessionId, body.definition(), body.issuerKeyStore());
       return ResponseEntity.status(HttpStatus.CREATED)
           .body(
               new ClusterCreatedResponse(
@@ -115,6 +118,11 @@ public class ClusterController {
                   null,
                   null,
                   IssuerResponse.of(issuers.status(userId(), admin(), pending.id()))));
+    }
+
+    if (body.keyStore() != null) {
+      throw new RefusedException(
+          RefusedException.Reason.INVALID, "keyStore: for a cluster in mode issued only");
     }
 
     long userId = userId();
@@ -133,6 +141,21 @@ public class ClusterController {
                 CertificateResponse.of(created.certificate().certificate()),
                 MeResponse.of(created.certificate().rights()),
                 null));
+  }
+
+  /**
+   * Where a new issuer key may be kept: for the page that adds a cluster in mode {@code issued} (UI
+   * admins, and the first account in the cluster step).
+   */
+  @GetMapping("/issuer-key-stores")
+  IssuerKeyStoresResponse keyStores() {
+    List<String> stores = new ArrayList<>();
+
+    for (IssuerKeyStore s : issuers.keyStores()) {
+      stores.add(s.id());
+    }
+
+    return new IssuerKeyStoresResponse(stores);
   }
 
   @GetMapping("/{id}")

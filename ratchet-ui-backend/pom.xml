@@ -170,7 +170,12 @@
           <classesDirectory>${project.build.outputDirectory}</classesDirectory>
           <systemPropertyVariables>
             <ratchet.server>${ratchet.server}</ratchet.server>
+            <ratchet.ui.test.softhsm.conf>${project.build.directory}/softhsm/softhsm2.conf</ratchet.ui.test.softhsm.conf>
           </systemPropertyVariables>
+          <!-- SoftHSM2 reads its configuration when its library loads: TestSoftHsm writes it there. -->
+          <environmentVariables>
+            <SOFTHSM2_CONF>${project.build.directory}/softhsm/softhsm2.conf</SOFTHSM2_CONF>
+          </environmentVariables>
         </configuration>
         <executions>
           <execution>

@@ -20,6 +20,7 @@ import com.ratchetrelay.ui.model.cluster.ClusterCreated;
 import com.ratchetrelay.ui.model.cluster.ClusterDefinition;
 import com.ratchetrelay.ui.model.cluster.ClusterMode;
 import com.ratchetrelay.ui.model.cluster.ClusterState;
+import com.ratchetrelay.ui.model.issuer.IssuerKeyStore;
 import com.ratchetrelay.ui.repository.ClusterRepository;
 import com.ratchetrelay.ui.repository.UserCertRepository;
 import com.ratchetrelay.ui.service.AuditService;
@@ -135,7 +136,8 @@ public final class ClusterServiceImpl implements ClusterService {
   }
 
   @Override
-  public Cluster createIssued(long userId, String sessionId, ClusterDefinition definition) {
+  public Cluster createIssued(
+      long userId, String sessionId, ClusterDefinition definition, IssuerKeyStore keyStore) {
     ClusterDefinition d = ClusterChecks.check(definition);
     // The trust domain goes in the CSR's command (--domain), so the intermediate is
     // constrained to it.
@@ -164,7 +166,7 @@ public final class ClusterServiceImpl implements ClusterService {
     return database.inTransaction(() -> {
       Cluster saved = clusters.insert(draft);
       audit.record(describe(AuditEvent.builder(CREATE, AuditOutcome.OK), userId, saved).build());
-      issuers.makeKey(userId, saved, false);
+      issuers.makeKey(userId, saved, false, keyStore);
       return saved;
     });
   }
@@ -458,6 +460,8 @@ public final class ClusterServiceImpl implements ClusterService {
 
   private int deleteAndRecord(long userId, long id, Cluster current, String principal) {
     int count = certificateRows.countForCluster(id);
+    // The issuer rows go with the cluster; keys on the PKCS#11 token stay for the operator.
+    List<String> onToken = issuers.tokenKeyLabels(id);
 
     if (!clusters.delete(id)) {
       throw notFound(id);
@@ -467,6 +471,7 @@ public final class ClusterServiceImpl implements ClusterService {
         describe(AuditEvent.builder(DELETE, AuditOutcome.OK), userId, current)
             .principal(principal)
             .detail("certificates-removed", Integer.toString(count))
+            .detail("keys-left-on-token", onToken.isEmpty() ? null : String.join(",", onToken))
             .build());
     return count;
   }

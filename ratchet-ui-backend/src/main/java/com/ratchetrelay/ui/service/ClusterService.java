@@ -7,6 +7,7 @@ import com.ratchetrelay.ui.model.cluster.Cluster;
 import com.ratchetrelay.ui.model.cluster.ClusterCreated;
 import com.ratchetrelay.ui.model.cluster.ClusterDefinition;
 import com.ratchetrelay.ui.model.cluster.ClusterMode;
+import com.ratchetrelay.ui.model.issuer.IssuerKeyStore;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -92,11 +93,16 @@ public interface ClusterService {
    * @param sessionId the adder's session, unlocked
    * @param definition the definition, with a trust domain or a server identity (the CSR's command
    *     constrains the intermediate to its trust domain)
+   * @param keyStore where the issuer key is kept
    * @return the cluster, pending
-   * @throws RefusedException INVALID (also when neither is given), EXISTS, NO_UNLOCK_METHOD
+   * @throws RefusedException INVALID (also when neither is given), EXISTS, NO_UNLOCK_METHOD,
+   *     KEY_STORE_UNAVAILABLE
    * @throws LockedException when the session is locked
+   * @throws com.ratchetrelay.ui.exception.IssuerUnavailableException the token failed: nothing is
+   *     saved
    */
-  Cluster createIssued(long userId, String sessionId, ClusterDefinition definition);
+  Cluster createIssued(
+      long userId, String sessionId, ClusterDefinition definition, IssuerKeyStore keyStore);
 
   /**
    * Changes a cluster. An active one: after connecting to the new definition with the caller's key;

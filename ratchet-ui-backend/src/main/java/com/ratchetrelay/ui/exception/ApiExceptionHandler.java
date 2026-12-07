@@ -38,6 +38,7 @@ public class ApiExceptionHandler {
               NOT_YET_VALID,
               ISSUER_INVALID,
               ISSUER_KEY_MISMATCH,
+              KEY_STORE_UNAVAILABLE,
               CHALLENGE_INVALID,
               SIGNATURE_INVALID,
               UNTRUSTED_CERTIFICATE,
@@ -101,6 +102,19 @@ public class ApiExceptionHandler {
     problem.setTitle("Locked");
     problem.setProperty("reason", "locked");
     problem.setProperty("unlockWith", e.unlockWith());
+    return problem;
+  }
+
+  /**
+   * An issuer key on a PKCS#11 token cannot be used now: 503, retryable. The cause is logged where
+   * it happened; the detail never holds a PIN or a key.
+   */
+  @ExceptionHandler(IssuerUnavailableException.class)
+  ProblemDetail issuerUnavailable(IssuerUnavailableException e) {
+    ProblemDetail problem =
+        ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, e.getMessage());
+    problem.setProperty("reason", "issuer-unavailable");
+    problem.setProperty("retryable", true);
     return problem;
   }
 

@@ -15,6 +15,8 @@ import java.time.Instant;
  * @param notice what the operator signs, said plainly
  * @param publicKeySha256 the SHA-256 of the key's public key, hex
  * @param createdAt when the key was made
+ * @param keyStore where the key is kept, {@code database} or {@code pkcs11}
+ * @param keyRef its label on the PKCS#11 token; null in the database
  */
 public record WaitingIssuerResponse(
     String csr,
@@ -23,7 +25,9 @@ public record WaitingIssuerResponse(
     String chainFile,
     String notice,
     String publicKeySha256,
-    Instant createdAt) {
+    Instant createdAt,
+    String keyStore,
+    String keyRef) {
 
   /**
    * @param cluster the cluster
@@ -39,6 +43,8 @@ public record WaitingIssuerResponse(
         base + "-chain.pem",
         IssuerChains.notice(cluster),
         i.publicKeySha256(),
-        i.createdAt());
+        i.createdAt(),
+        i.keyStore().id(),
+        i.keyRef().orElse(null));
   }
 }
