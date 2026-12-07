@@ -8,6 +8,7 @@ import java.net.HttpCookie;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.http.HttpClient;
+import java.net.http.HttpHeaders;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
@@ -492,13 +493,18 @@ public final class RunningUi implements AutoCloseable {
     return dump.toString();
   }
 
+  /** An answer, once {@link ApiShapes} has held it to the OpenAPI document. */
   private static Reply reply(HttpResponse<String> r) {
+    String contentType = r.headers().firstValue("Content-Type").orElse("");
+    String path = r.request().uri().getRawPath();
+    ApiShapes.check(r.request().method(), path, r.statusCode(), contentType, r.body());
     return new Reply(
         r.statusCode(),
         r.body(),
         r.headers().firstValue("Content-Type").orElse(""),
         r.headers().allValues("Set-Cookie"),
-        r.headers().firstValue("Retry-After").orElse(null));
+        r.headers().firstValue("Retry-After").orElse(null),
+        r.headers());
   }
 
   /**
@@ -545,7 +551,22 @@ public final class RunningUi implements AutoCloseable {
 
   /** An HTTP answer. */
   public record Reply(
-      int status, String body, String contentType, List<String> setCookies, String retryAfter) {
+      int status,
+      String body,
+      String contentType,
+      List<String> setCookies,
+      String retryAfter,
+      HttpHeaders headers) {
+
+    /**
+     * One header of this answer.
+     *
+     * @param name the header's name
+     * @return its first value, or null when the answer has no such header
+     */
+    public String header(String name) {
+      return headers.firstValue(name).orElse(null);
+    }
 
     /**
      * The {@code Set-Cookie} header of one cookie in this answer.

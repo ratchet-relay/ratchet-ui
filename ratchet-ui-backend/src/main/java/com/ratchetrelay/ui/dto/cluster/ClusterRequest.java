@@ -9,6 +9,7 @@ import com.ratchetrelay.ui.model.cluster.ClusterMode;
 import com.ratchetrelay.ui.model.issuer.IssuerKeyStore;
 import java.util.ArrayList;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * A cluster to add or change. {@code mode} and {@code certificate} only when adding; no {@code
@@ -29,14 +30,14 @@ import java.util.List;
  */
 public record ClusterRequest(
     String name,
-    String mode,
+    @Nullable String mode,
     List<String> nodes,
     String serverCa,
-    String serverIdentity,
-    String trustDomain,
-    List<AddressMappingRequest> addressMap,
-    CertificateRequest certificate,
-    String keyStore) {
+    @Nullable String serverIdentity,
+    @Nullable String trustDomain,
+    @Nullable List<AddressMappingRequest> addressMap,
+    @Nullable CertificateRequest certificate,
+    @Nullable String keyStore) {
 
   /**
    * @return the mode; {@code uploaded} when left out

@@ -5,6 +5,7 @@ import com.ratchetrelay.ui.model.certificate.CertificateUpload;
 import com.ratchetrelay.ui.service.impl.CertificateUploadServiceImpl;
 import com.ratchetrelay.ui.support.EnrollmentChecks;
 import java.util.Base64;
+import org.jspecify.annotations.Nullable;
 
 /**
  * A certificate in a request: uploaded, {@code {"format": "pem", "certificate", "privateKey"}} or
@@ -22,12 +23,12 @@ import java.util.Base64;
  */
 public record CertificateRequest(
     String format,
-    String certificate,
-    String privateKey,
-    String pkcs12,
-    String password,
-    String challengeId,
-    String signature) {
+    @Nullable String certificate,
+    @Nullable String privateKey,
+    @Nullable String pkcs12,
+    @Nullable String password,
+    @Nullable String challengeId,
+    @Nullable String signature) {
 
   /**
    * @return the upload

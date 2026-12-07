@@ -7,6 +7,7 @@ import com.ratchetrelay.ui.model.issuer.Issuer;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * A cluster.
@@ -18,7 +19,7 @@ import java.util.List;
  * @param issuer mode {@code issued}: whether its issuer is signed and in date; null otherwise
  * @param nodes the nodes
  * @param serverCa the server CA, PEM
- * @param serverIdentity the server identity pattern; null on a pending cluster before it is known
+ * @param serverIdentity the server identity pattern
  * @param addressMap the address map
  * @param createdBy who added it, null once gone
  * @param createdAt when added
@@ -29,12 +30,12 @@ public record ClusterResponse(
     String name,
     String mode,
     String state,
-    IssuerSummary issuer,
+    @Nullable IssuerSummary issuer,
     List<String> nodes,
     String serverCa,
     String serverIdentity,
     List<AddressMappingRequest> addressMap,
-    Long createdBy,
+    @Nullable Long createdBy,
     Instant createdAt,
     Instant updatedAt) {
 
@@ -44,7 +45,7 @@ public record ClusterResponse(
    * @param ready whether a signed intermediate is in date
    * @param notAfter its end, null when none is signed
    */
-  public record IssuerSummary(boolean ready, Instant notAfter) {
+  public record IssuerSummary(boolean ready, @Nullable Instant notAfter) {
 
     /**
      * @param c the cluster

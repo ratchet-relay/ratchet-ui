@@ -7,6 +7,7 @@ import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Base64;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One message of a topic.
@@ -25,8 +26,8 @@ public record TopicSampleResponse(
     String messageId,
     long valueSize,
     long schemaVersion,
-    String value,
-    String text) {
+    @Nullable String value,
+    @Nullable String text) {
 
   public static TopicSampleResponse of(TopicSample s) {
     byte[] value = s.value().orElse(null);

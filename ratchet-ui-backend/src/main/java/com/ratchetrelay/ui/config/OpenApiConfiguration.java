@@ -13,8 +13,10 @@ import io.swagger.v3.oas.models.media.MediaType;
 import io.swagger.v3.oas.models.media.Schema;
 import io.swagger.v3.oas.models.responses.ApiResponse;
 import io.swagger.v3.oas.models.servers.Server;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import org.springdoc.core.customizers.JavaNullablePropertyCustomizer;
 import org.springdoc.core.customizers.OpenApiCustomizer;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.info.BuildProperties;
@@ -65,9 +67,81 @@ public class OpenApiConfiguration {
     return new OpenAPI().info(info).servers(List.of(new Server().url("/")));
   }
 
+  /**
+   * The problem bodies first, so {@link #markRequired} covers the {@code Problem} schema too. The
+   * {@code Problem} schema is read with springdoc's nullable step (present whenever the document is
+   * served), so its {@code @Nullable} components take {@code null} as the controllers' bodies do.
+   */
   @Bean
-  OpenApiCustomizer problemBodies() {
-    return OpenApiConfiguration::addProblemBodies;
+  OpenApiCustomizer problemBodiesAndRequiredProperties(
+      ObjectProvider<JavaNullablePropertyCustomizer> nullable) {
+    return api -> {
+      ModelConverters converters = new ModelConverters(true);
+      nullable.ifAvailable(converters::addConverter);
+      addProblemBodies(api, converters);
+      markRequired(api);
+    };
+  }
+
+  /**
+   * Marks every property of every schema required unless it is nullable: a DTO component that may
+   * be null or left out carries {@code @Nullable} (springdoc then lets the property's schema take
+   * {@code null}), every other one is always there.
+   *
+   * @param api the document
+   */
+  static void markRequired(OpenAPI api) {
+    if (api.getComponents() == null || api.getComponents().getSchemas() == null) {
+      return;
+    }
+
+    for (Schema<?> schema : api.getComponents().getSchemas().values()) {
+      markRequired(schema);
+    }
+  }
+
+  private static void markRequired(Schema<?> schema) {
+    if (schema.getProperties() == null) {
+      return;
+    }
+
+    List<String> required = new ArrayList<>();
+
+    for (String name : schema.getProperties().keySet()) {
+      Schema<?> property = schema.getProperties().get(name);
+
+      if (!nullable(property)) {
+        required.add(name);
+      }
+    }
+
+    schema.setRequired(required.isEmpty() ? null : required);
+  }
+
+  /**
+   * Whether a property's schema takes {@code null}: its types name {@code null} (OpenAPI 3.1), it
+   * says {@code nullable}, or it is a {@code oneOf} with a {@code null} branch (a nullable
+   * reference).
+   */
+  private static boolean nullable(Schema<?> property) {
+    if (Boolean.TRUE.equals(property.getNullable()) || takesNull(property)) {
+      return true;
+    }
+
+    if (property.getOneOf() != null) {
+      for (Schema<?> choice : property.getOneOf()) {
+        if (takesNull(choice)) {
+          return true;
+        }
+      }
+    }
+
+    return false;
+  }
+
+  private static boolean takesNull(Schema<?> schema) {
+    return (schema.getTypes() != null && schema.getTypes().contains("null"))
+        || "null".equals(schema.getType());
   }
 
   /**
@@ -76,14 +150,15 @@ public class OpenApiConfiguration {
    * and takes the guessed body off every 204.
    *
    * @param api the document
+   * @param converters what reads the {@code Problem} schema
    */
-  static void addProblemBodies(OpenAPI api) {
+  static void addProblemBodies(OpenAPI api, ModelConverters converters) {
     if (api.getComponents() == null) {
       api.setComponents(new Components());
     }
 
     Components components = api.getComponents();
-    ModelConverters.getInstance().readAll(ProblemResponse.class).forEach(components::addSchemas);
+    converters.readAll(ProblemResponse.class).forEach(components::addSchemas);
     Schema<?> problem = new Schema<>().$ref("#/components/schemas/Problem");
     Content body = new Content().addMediaType(PROBLEM_JSON, new MediaType().schema(problem));
 

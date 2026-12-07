@@ -6886,19 +6886,19 @@
         "type" : "object",
         "properties" : {
           "grant" : {
-            "type" : "array",
+            "type" : [ "array", "null" ],
             "items" : {
               "$ref" : "#/components/schemas/AclRuleRequest"
             }
           },
           "removePrincipals" : {
-            "type" : "array",
+            "type" : [ "array", "null" ],
             "items" : {
               "type" : "string"
             }
           },
           "revoke" : {
-            "type" : "array",
+            "type" : [ "array", "null" ],
             "items" : {
               "$ref" : "#/components/schemas/AclRuleRequest"
             }
@@ -6907,7 +6907,8 @@
             "type" : "integer",
             "format" : "int64"
           }
-        }
+        },
+        "required" : [ "version" ]
       },
       "AclChangeResponse" : {
         "type" : "object",
@@ -6916,7 +6917,8 @@
             "type" : "integer",
             "format" : "int64"
           }
-        }
+        },
+        "required" : [ "version" ]
       },
       "AclRuleRequest" : {
         "type" : "object",
@@ -6933,7 +6935,8 @@
           "topic" : {
             "type" : "string"
           }
-        }
+        },
+        "required" : [ "actions", "principal", "topic" ]
       },
       "AclRuleResponse" : {
         "type" : "object",
@@ -6950,7 +6953,8 @@
           "topic" : {
             "type" : "string"
           }
-        }
+        },
+        "required" : [ "actions", "principal", "topic" ]
       },
       "AclTableResponse" : {
         "type" : "object",
@@ -6968,7 +6972,8 @@
           "view" : {
             "type" : "string"
           }
-        }
+        },
+        "required" : [ "rules", "version", "view" ]
       },
       "ActiveIssuerResponse" : {
         "type" : "object",
@@ -6980,13 +6985,13 @@
             "type" : "string"
           },
           "keyRef" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "keyStore" : {
             "type" : "string"
           },
           "nameConstraint" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "notAfter" : {
             "type" : "string",
@@ -6999,7 +7004,8 @@
           "subject" : {
             "type" : "string"
           }
-        }
+        },
+        "required" : [ "anchor", "fingerprintSha256", "keyStore", "notAfter", "notBefore", "subject" ]
       },
       "AddressMappingRequest" : {
         "type" : "object",
@@ -7010,48 +7016,49 @@
           "to" : {
             "type" : "string"
           }
-        }
+        },
+        "required" : [ "from", "to" ]
       },
       "AdminSettingsRequest" : {
         "type" : "object",
         "properties" : {
           "adminProofHours" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int64"
           },
           "auditRetentionDays" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int32"
           },
           "clusterIdleCloseSeconds" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int64"
           },
           "issuerBannerDays" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int64"
           },
           "localEmailVerification" : {
-            "type" : "boolean"
+            "type" : [ "boolean", "null" ]
           },
           "recoveryClearAdminsDefault" : {
-            "type" : "boolean"
+            "type" : [ "boolean", "null" ]
           },
           "registrationMode" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "reset" : {
-            "type" : "array",
+            "type" : [ "array", "null" ],
             "items" : {
               "type" : "string"
             }
           },
           "rightsCacheSeconds" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int64"
           },
           "sessionCertMinutes" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int64"
           }
         }
@@ -7083,10 +7090,10 @@
             "type" : "boolean"
           },
           "recoveryClearAdminsDefault" : {
-            "type" : "boolean"
+            "type" : [ "boolean", "null" ]
           },
           "registrationMode" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "rightsCacheSeconds" : {
             "type" : "integer",
@@ -7102,7 +7109,8 @@
               "type" : "string"
             }
           }
-        }
+        },
+        "required" : [ "adminProofHours", "auditRetentionDays", "clusterIdleCloseSeconds", "defaults", "issuerBannerDays", "localEmailVerification", "rightsCacheSeconds", "sessionCertMinutes", "sources" ]
       },
       "AllowedDomainsRequest" : {
         "type" : "object",
@@ -7113,7 +7121,8 @@
               "type" : "string"
             }
           }
-        }
+        },
+        "required" : [ "allowedDomains" ]
       },
       "AllowedDomainsResponse" : {
         "type" : "object",
@@ -7133,7 +7142,8 @@
           "source" : {
             "type" : "string"
           }
-        }
+        },
+        "required" : [ "allowedDomains", "default", "source" ]
       },
       "AuditEventResponse" : {
         "type" : "object",
@@ -7145,10 +7155,10 @@
             "type" : "string"
           },
           "client" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "clusterId" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int64"
           },
           "details" : {
@@ -7158,7 +7168,7 @@
             }
           },
           "error" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "id" : {
             "type" : "integer",
@@ -7168,31 +7178,32 @@
             "type" : "string"
           },
           "principal" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "target" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "userId" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int64"
           },
           "userName" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           }
-        }
+        },
+        "required" : [ "action", "at", "details", "id", "outcome" ]
       },
       "AuthenticationRequest" : {
         "type" : "object",
         "properties" : {
           "allowedDomains" : {
-            "type" : "array",
+            "type" : [ "array", "null" ],
             "items" : {
               "type" : "string"
             }
           },
           "localEmailVerification" : {
-            "type" : "boolean"
+            "type" : [ "boolean", "null" ]
           }
         }
       },
@@ -7221,7 +7232,8 @@
               "type" : "string"
             }
           }
-        }
+        },
+        "required" : [ "allowedDomains", "defaults", "localAccounts", "localEmailVerification", "sources" ]
       },
       "BannerListResponse" : {
         "type" : "object",
@@ -7232,58 +7244,60 @@
               "$ref" : "#/components/schemas/BannerResponse"
             }
           }
-        }
+        },
+        "required" : [ "banners" ]
       },
       "BannerResponse" : {
         "type" : "object",
         "properties" : {
           "canAct" : {
-            "type" : "boolean"
+            "type" : [ "boolean", "null" ]
           },
           "claimedBy" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "cleared" : {
-            "type" : "boolean"
+            "type" : [ "boolean", "null" ]
           },
           "clearedCount" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int32"
           },
           "cluster" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "clusterId" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int64"
           },
           "daysLeft" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int64"
           },
           "finishedAt" : {
-            "type" : "string",
+            "type" : [ "string", "null" ],
             "format" : "date-time"
           },
           "kind" : {
             "type" : "string"
           },
           "notAfter" : {
-            "type" : "string",
+            "type" : [ "string", "null" ],
             "format" : "date-time"
           },
           "runId" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int64"
           },
           "startedAt" : {
-            "type" : "string",
+            "type" : [ "string", "null" ],
             "format" : "date-time"
           },
           "waitingKey" : {
-            "type" : "boolean"
+            "type" : [ "boolean", "null" ]
           }
-        }
+        },
+        "required" : [ "kind" ]
       },
       "CanBody" : {
         "type" : "object",
@@ -7333,33 +7347,35 @@
           "transferLeader" : {
             "type" : "boolean"
           }
-        }
+        },
+        "required" : [ "acls", "changeSettings", "consume", "groups", "health", "membership", "nodes", "publish", "settings", "topicAdmin", "transactions", "transferLeader" ]
       },
       "CertificateRequest" : {
         "type" : "object",
         "properties" : {
           "certificate" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "challengeId" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "format" : {
             "type" : "string"
           },
           "password" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "pkcs12" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "privateKey" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "signature" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           }
-        }
+        },
+        "required" : [ "format" ]
       },
       "CertificateResponse" : {
         "type" : "object",
@@ -7392,7 +7408,7 @@
             "format" : "date-time"
           },
           "rightsCheckedAt" : {
-            "type" : "string",
+            "type" : [ "string", "null" ],
             "format" : "date-time"
           },
           "serialNumber" : {
@@ -7408,7 +7424,8 @@
             "type" : "string",
             "format" : "date-time"
           }
-        }
+        },
+        "required" : [ "adminAll", "chainLength", "enrolled", "fingerprintSha256", "issuer", "keyAlgorithm", "notAfter", "notBefore", "serialNumber", "spiffeId", "subject", "uploadedAt" ]
       },
       "CertificateStateResponse" : {
         "type" : "object",
@@ -7423,7 +7440,8 @@
           "spiffeId" : {
             "type" : "string"
           }
-        }
+        },
+        "required" : [ "expired", "notAfter", "spiffeId" ]
       },
       "CertificateUploadResponse" : {
         "type" : "object",
@@ -7434,7 +7452,8 @@
           "me" : {
             "$ref" : "#/components/schemas/MeResponse"
           }
-        }
+        },
+        "required" : [ "certificate", "me" ]
       },
       "ClusterBody" : {
         "type" : "object",
@@ -7447,26 +7466,40 @@
             "type" : "string"
           },
           "provedAt" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           }
-        }
+        },
+        "required" : [ "clusterId", "name" ]
       },
       "ClusterCreatedResponse" : {
         "type" : "object",
         "properties" : {
           "certificate" : {
-            "$ref" : "#/components/schemas/CertificateResponse"
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/CertificateResponse"
+            }, {
+              "type" : "null"
+            } ]
           },
           "cluster" : {
             "$ref" : "#/components/schemas/ClusterResponse"
           },
           "issuer" : {
-            "$ref" : "#/components/schemas/IssuerResponse"
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/IssuerResponse"
+            }, {
+              "type" : "null"
+            } ]
           },
           "me" : {
-            "$ref" : "#/components/schemas/MeResponse"
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/MeResponse"
+            }, {
+              "type" : "null"
+            } ]
           }
-        }
+        },
+        "required" : [ "cluster" ]
       },
       "ClusterHealthResponse" : {
         "type" : "object",
@@ -7480,20 +7513,29 @@
           "worst" : {
             "type" : "string"
           }
-        }
+        },
+        "required" : [ "nodes", "worst" ]
       },
       "ClusterListItemResponse" : {
         "type" : "object",
         "properties" : {
           "certificate" : {
-            "$ref" : "#/components/schemas/CertificateStateResponse"
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/CertificateStateResponse"
+            }, {
+              "type" : "null"
+            } ]
           },
           "id" : {
             "type" : "integer",
             "format" : "int64"
           },
           "issuer" : {
-            "$ref" : "#/components/schemas/IssuerSummary"
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/IssuerSummary"
+            }, {
+              "type" : "null"
+            } ]
           },
           "mode" : {
             "type" : "string"
@@ -7504,25 +7546,30 @@
           "state" : {
             "type" : "string"
           }
-        }
+        },
+        "required" : [ "id", "mode", "name", "state" ]
       },
       "ClusterRequest" : {
         "type" : "object",
         "properties" : {
           "addressMap" : {
-            "type" : "array",
+            "type" : [ "array", "null" ],
             "items" : {
               "$ref" : "#/components/schemas/AddressMappingRequest"
             }
           },
           "certificate" : {
-            "$ref" : "#/components/schemas/CertificateRequest"
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/CertificateRequest"
+            }, {
+              "type" : "null"
+            } ]
           },
           "keyStore" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "mode" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "name" : {
             "type" : "string"
@@ -7537,12 +7584,13 @@
             "type" : "string"
           },
           "serverIdentity" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "trustDomain" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           }
-        }
+        },
+        "required" : [ "name", "nodes", "serverCa" ]
       },
       "ClusterResponse" : {
         "type" : "object",
@@ -7558,7 +7606,7 @@
             "format" : "date-time"
           },
           "createdBy" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int64"
           },
           "id" : {
@@ -7566,7 +7614,11 @@
             "format" : "int64"
           },
           "issuer" : {
-            "$ref" : "#/components/schemas/IssuerSummary"
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/IssuerSummary"
+            }, {
+              "type" : "null"
+            } ]
           },
           "mode" : {
             "type" : "string"
@@ -7593,7 +7645,8 @@
             "type" : "string",
             "format" : "date-time"
           }
-        }
+        },
+        "required" : [ "addressMap", "createdAt", "id", "mode", "name", "nodes", "serverCa", "serverIdentity", "state", "updatedAt" ]
       },
       "ClusterSettingListResponse" : {
         "type" : "object",
@@ -7614,7 +7667,8 @@
             "type" : "integer",
             "format" : "int32"
           }
-        }
+        },
+        "required" : [ "maxFrameBytes", "maxGroups", "maxInflightAppends", "minVoters" ]
       },
       "ClusterSettingRequest" : {
         "type" : "object",
@@ -7623,7 +7677,8 @@
             "type" : "integer",
             "format" : "int64"
           }
-        }
+        },
+        "required" : [ "value" ]
       },
       "ClusterSettingResponse" : {
         "type" : "object",
@@ -7631,7 +7686,8 @@
           "restartRequired" : {
             "type" : "boolean"
           }
-        }
+        },
+        "required" : [ "restartRequired" ]
       },
       "DatabaseResponse" : {
         "type" : "object",
@@ -7648,7 +7704,8 @@
           "version" : {
             "type" : "string"
           }
-        }
+        },
+        "required" : [ "database", "product", "user", "version" ]
       },
       "EmailChangeRequest" : {
         "type" : "object",
@@ -7659,7 +7716,8 @@
           "email" : {
             "type" : "string"
           }
-        }
+        },
+        "required" : [ "currentPassword", "email" ]
       },
       "EmailTokenRequest" : {
         "type" : "object",
@@ -7667,7 +7725,8 @@
           "token" : {
             "type" : "string"
           }
-        }
+        },
+        "required" : [ "token" ]
       },
       "EnrollmentChallengeResponse" : {
         "type" : "object",
@@ -7688,16 +7747,17 @@
             "type" : "string",
             "format" : "date-time"
           }
-        }
+        },
+        "required" : [ "algorithms", "challenge", "challengeId", "expiresAt" ]
       },
       "FirstAccountRequest" : {
         "type" : "object",
         "properties" : {
           "email" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "name" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "password" : {
             "type" : "string"
@@ -7705,7 +7765,8 @@
           "userName" : {
             "type" : "string"
           }
-        }
+        },
+        "required" : [ "password", "userName" ]
       },
       "GroupListResponse" : {
         "type" : "object",
@@ -7716,7 +7777,8 @@
               "$ref" : "#/components/schemas/GroupResponse"
             }
           }
-        }
+        },
+        "required" : [ "groups" ]
       },
       "GroupResponse" : {
         "type" : "object",
@@ -7734,7 +7796,7 @@
             "type" : "boolean"
           },
           "leader" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int32"
           },
           "learners" : {
@@ -7779,9 +7841,10 @@
             }
           },
           "zoneFilter" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           }
-        }
+        },
+        "required" : [ "cluster", "default", "degraded", "hostedByAnsweringNode", "learners", "members", "name", "tagFilters", "topicCount", "transferRunning", "txlogBytes", "voters" ]
       },
       "IssuerAnchorResponse" : {
         "type" : "object",
@@ -7796,7 +7859,8 @@
           "subject" : {
             "type" : "string"
           }
-        }
+        },
+        "required" : [ "fingerprintSha256", "notAfter", "subject" ]
       },
       "IssuerChainRequest" : {
         "type" : "object",
@@ -7804,7 +7868,8 @@
           "chain" : {
             "type" : "string"
           }
-        }
+        },
+        "required" : [ "chain" ]
       },
       "IssuerKeyStoresResponse" : {
         "type" : "object",
@@ -7815,13 +7880,14 @@
               "type" : "string"
             }
           }
-        }
+        },
+        "required" : [ "keyStores" ]
       },
       "IssuerRekeyRequest" : {
         "type" : "object",
         "properties" : {
           "keyStore" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           }
         }
       },
@@ -7829,14 +7895,22 @@
         "type" : "object",
         "properties" : {
           "active" : {
-            "$ref" : "#/components/schemas/ActiveIssuerResponse"
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/ActiveIssuerResponse"
+            }, {
+              "type" : "null"
+            } ]
           },
           "clusterId" : {
             "type" : "integer",
             "format" : "int64"
           },
           "waiting" : {
-            "$ref" : "#/components/schemas/WaitingIssuerResponse"
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/WaitingIssuerResponse"
+            }, {
+              "type" : "null"
+            } ]
           },
           "warnings" : {
             "type" : "array",
@@ -7844,19 +7918,21 @@
               "type" : "string"
             }
           }
-        }
+        },
+        "required" : [ "clusterId", "warnings" ]
       },
       "IssuerSummary" : {
         "type" : "object",
         "properties" : {
           "notAfter" : {
-            "type" : "string",
+            "type" : [ "string", "null" ],
             "format" : "date-time"
           },
           "ready" : {
             "type" : "boolean"
           }
-        }
+        },
+        "required" : [ "ready" ]
       },
       "JsonNode" : { },
       "LeaderResponse" : {
@@ -7866,13 +7942,14 @@
             "type" : "integer",
             "format" : "int32"
           }
-        }
+        },
+        "required" : [ "leader" ]
       },
       "LeaderTransferRequest" : {
         "type" : "object",
         "properties" : {
           "to" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int32"
           }
         }
@@ -7881,28 +7958,28 @@
         "type" : "object",
         "properties" : {
           "clientId" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "clientSecret" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "enabled" : {
-            "type" : "boolean"
+            "type" : [ "boolean", "null" ]
           },
           "issuer" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "kind" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "name" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "slug" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "verifiesEmail" : {
-            "type" : "boolean"
+            "type" : [ "boolean", "null" ]
           }
         }
       },
@@ -7910,7 +7987,7 @@
         "type" : "object",
         "properties" : {
           "clientId" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "enabled" : {
             "type" : "boolean"
@@ -7919,7 +7996,7 @@
             "type" : "boolean"
           },
           "issuer" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "kind" : {
             "type" : "string"
@@ -7931,7 +8008,7 @@
             "type" : "boolean"
           },
           "redirectUri" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "slug" : {
             "type" : "string"
@@ -7939,21 +8016,23 @@
           "verifiesEmail" : {
             "type" : "boolean"
           }
-        }
+        },
+        "required" : [ "enabled", "hasClientSecret", "kind", "name", "preset", "slug", "verifiesEmail" ]
       },
       "LoginMethodTestResponse" : {
         "type" : "object",
         "properties" : {
           "authorizationEndpoint" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "ok" : {
             "type" : "boolean"
           },
           "problem" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           }
-        }
+        },
+        "required" : [ "ok" ]
       },
       "LoginRequest" : {
         "type" : "object",
@@ -7964,7 +8043,8 @@
           "userName" : {
             "type" : "string"
           }
-        }
+        },
+        "required" : [ "password", "userName" ]
       },
       "MasterKeyRequest" : {
         "type" : "object",
@@ -7972,7 +8052,8 @@
           "keyStored" : {
             "type" : "boolean"
           }
-        }
+        },
+        "required" : [ "keyStored" ]
       },
       "MasterKeyResponse" : {
         "type" : "object",
@@ -7989,7 +8070,8 @@
           "warning" : {
             "type" : "string"
           }
-        }
+        },
+        "required" : [ "keyId", "keyStored", "source", "warning" ]
       },
       "MeResponse" : {
         "type" : "object",
@@ -8036,7 +8118,7 @@
             }
           },
           "tableVersion" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int64"
           },
           "topicAdmin" : {
@@ -8045,7 +8127,8 @@
               "type" : "string"
             }
           }
-        }
+        },
+        "required" : [ "admin", "can", "checkedAt", "clusterId", "consume", "monitor", "principal", "publish", "rightsKnown", "rules", "topicAdmin" ]
       },
       "NodeAddRequest" : {
         "type" : "object",
@@ -8054,12 +8137,13 @@
             "type" : "string"
           },
           "readOnly" : {
-            "type" : "boolean"
+            "type" : [ "boolean", "null" ]
           },
           "waitFor" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           }
-        }
+        },
+        "required" : [ "address" ]
       },
       "NodeHealthResponse" : {
         "type" : "object",
@@ -8077,7 +8161,8 @@
             "type" : "integer",
             "format" : "int64"
           }
-        }
+        },
+        "required" : [ "reasons", "state", "unknownReasonBits" ]
       },
       "NodeListResponse" : {
         "type" : "object",
@@ -8088,7 +8173,8 @@
               "$ref" : "#/components/schemas/NodeResponse"
             }
           }
-        }
+        },
+        "required" : [ "nodes" ]
       },
       "NodeMemberResponse" : {
         "type" : "object",
@@ -8103,7 +8189,7 @@
             "type" : "string"
           },
           "healthReportAgeMs" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int64"
           },
           "id" : {
@@ -8119,7 +8205,8 @@
           "voting" : {
             "type" : "boolean"
           }
-        }
+        },
+        "required" : [ "address", "answering", "health", "id", "readOnly", "seed", "voting" ]
       },
       "NodeRemovedResponse" : {
         "type" : "object",
@@ -8130,7 +8217,8 @@
           "seed" : {
             "type" : "boolean"
           }
-        }
+        },
+        "required" : [ "done", "seed" ]
       },
       "NodeResponse" : {
         "type" : "object",
@@ -8145,7 +8233,7 @@
             "type" : "string"
           },
           "healthReportAgeMs" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int64"
           },
           "id" : {
@@ -8158,7 +8246,8 @@
           "voting" : {
             "type" : "boolean"
           }
-        }
+        },
+        "required" : [ "address", "answering", "health", "id", "readOnly", "voting" ]
       },
       "PageResponseAuditEventResponse" : {
         "type" : "object",
@@ -8170,10 +8259,11 @@
             }
           },
           "next" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int64"
           }
-        }
+        },
+        "required" : [ "items" ]
       },
       "PageResponseUserResponse" : {
         "type" : "object",
@@ -8185,10 +8275,11 @@
             }
           },
           "next" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int64"
           }
-        }
+        },
+        "required" : [ "items" ]
       },
       "PasskeyCredentialRequest" : {
         "type" : "object",
@@ -8197,9 +8288,10 @@
             "$ref" : "#/components/schemas/JsonNode"
           },
           "prf" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           }
-        }
+        },
+        "required" : [ "credential" ]
       },
       "PasskeyLabelRequest" : {
         "type" : "object",
@@ -8207,7 +8299,8 @@
           "label" : {
             "type" : "string"
           }
-        }
+        },
+        "required" : [ "label" ]
       },
       "PasskeyOptionsResponse" : {
         "type" : "object",
@@ -8215,7 +8308,8 @@
           "publicKey" : {
             "$ref" : "#/components/schemas/JsonNode"
           }
-        }
+        },
+        "required" : [ "publicKey" ]
       },
       "PasskeyRegisteredResponse" : {
         "type" : "object",
@@ -8227,7 +8321,8 @@
           "publicKey" : {
             "$ref" : "#/components/schemas/JsonNode"
           }
-        }
+        },
+        "required" : [ "id", "publicKey" ]
       },
       "PasskeyResponse" : {
         "type" : "object",
@@ -8250,7 +8345,7 @@
             "type" : "string"
           },
           "lastUsedAt" : {
-            "type" : "string",
+            "type" : [ "string", "null" ],
             "format" : "date-time"
           },
           "transports" : {
@@ -8262,7 +8357,8 @@
           "unlocks" : {
             "type" : "boolean"
           }
-        }
+        },
+        "required" : [ "backedUp", "backupEligible", "createdAt", "id", "label", "transports", "unlocks" ]
       },
       "PassphraseRequest" : {
         "type" : "object",
@@ -8270,7 +8366,8 @@
           "passphrase" : {
             "type" : "string"
           }
-        }
+        },
+        "required" : [ "passphrase" ]
       },
       "PasswordChangeRequest" : {
         "type" : "object",
@@ -8281,7 +8378,8 @@
           "newPassword" : {
             "type" : "string"
           }
-        }
+        },
+        "required" : [ "currentPassword", "newPassword" ]
       },
       "PasswordResetConfirmRequest" : {
         "type" : "object",
@@ -8292,7 +8390,8 @@
           "token" : {
             "type" : "string"
           }
-        }
+        },
+        "required" : [ "newPassword", "token" ]
       },
       "PasswordResetRequest" : {
         "type" : "object",
@@ -8300,7 +8399,8 @@
           "email" : {
             "type" : "string"
           }
-        }
+        },
+        "required" : [ "email" ]
       },
       "PasswordSetRequest" : {
         "type" : "object",
@@ -8308,19 +8408,20 @@
           "password" : {
             "type" : "string"
           }
-        }
+        },
+        "required" : [ "password" ]
       },
       "PendingActionsResponse" : {
         "type" : "object",
         "properties" : {
           "pendingClusters" : {
-            "type" : "array",
+            "type" : [ "array", "null" ],
             "items" : {
               "$ref" : "#/components/schemas/PendingClusterResponse"
             }
           },
           "registrations" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int32"
           },
           "rightsChanged" : {
@@ -8333,7 +8434,8 @@
             "type" : "integer",
             "format" : "int32"
           }
-        }
+        },
+        "required" : [ "rightsChanged", "total" ]
       },
       "PendingClusterResponse" : {
         "type" : "object",
@@ -8349,7 +8451,8 @@
             "type" : "string",
             "format" : "date-time"
           }
-        }
+        },
+        "required" : [ "cluster", "clusterId", "waitingSince" ]
       },
       "PendingEmailResponse" : {
         "type" : "object",
@@ -8357,7 +8460,8 @@
           "pendingEmail" : {
             "type" : "string"
           }
-        }
+        },
+        "required" : [ "pendingEmail" ]
       },
       "PendingResponse" : {
         "type" : "object",
@@ -8365,46 +8469,82 @@
           "done" : {
             "type" : "boolean"
           }
-        }
+        },
+        "required" : [ "done" ]
       },
       "Problem" : {
+        "type" : "object",
         "description" : "An RFC 9457 problem detail with the UI's own fields.",
         "properties" : {
           "code" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "detail" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "enroll" : {
-            "type" : "boolean"
+            "type" : [ "boolean", "null" ]
           },
-          "impact" : {
-            "$ref" : "#/components/schemas/TopicAlterResponse"
+          "extension" : {
+            "type" : [ "string", "null" ]
           },
-          "instance" : {
-            "type" : "string"
-          },
-          "maxMessageBytes" : {
-            "type" : "integer",
+          "extensionCode" : {
+            "type" : [ "integer", "null" ],
             "format" : "int32"
           },
+          "extensionText" : {
+            "type" : [ "string", "null" ]
+          },
+          "group" : {
+            "type" : [ "string", "null" ]
+          },
+          "impact" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/TopicAlterResponse"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "instance" : {
+            "type" : [ "string", "null" ]
+          },
+          "leader" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "maxMessageBytes" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "node" : {
+            "type" : [ "string", "null" ]
+          },
           "notAfter" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
+          },
+          "op" : {
+            "type" : [ "string", "null" ]
+          },
+          "principal" : {
+            "type" : [ "string", "null" ]
           },
           "reason" : {
-            "type" : "string",
+            "type" : [ "string", "null" ],
             "description" : "Why, lower camel case.",
             "example" : "staleVersion"
           },
           "retryable" : {
-            "type" : "boolean"
+            "type" : [ "boolean", "null" ]
           },
           "rightsChanged" : {
-            "type" : "boolean"
+            "type" : [ "boolean", "null" ]
+          },
+          "row" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
           },
           "smtpReply" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "status" : {
             "type" : "integer",
@@ -8413,20 +8553,28 @@
           "title" : {
             "type" : "string"
           },
+          "topic" : {
+            "type" : [ "string", "null" ]
+          },
+          "topicId" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
           "type" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "unlockWith" : {
-            "type" : "array",
+            "type" : [ "array", "null" ],
             "items" : {
               "type" : "string"
             }
           },
           "version" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int64"
           }
-        }
+        },
+        "required" : [ "status", "title" ]
       },
       "PublicUrlRequest" : {
         "type" : "object",
@@ -8434,19 +8582,20 @@
           "url" : {
             "type" : "string"
           }
-        }
+        },
+        "required" : [ "url" ]
       },
       "PublicUrlResponse" : {
         "type" : "object",
         "properties" : {
           "redirectUriTemplate" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "relyingPartyId" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "url" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           }
         }
       },
@@ -8459,7 +8608,8 @@
           "result" : {
             "type" : "string"
           }
-        }
+        },
+        "required" : [ "messageId", "result" ]
       },
       "RecoveryAdminResponse" : {
         "type" : "object",
@@ -8480,13 +8630,14 @@
             "type" : "integer",
             "format" : "int64"
           }
-        }
+        },
+        "required" : [ "clusters", "name", "state", "userId" ]
       },
       "RecoveryFinishRequest" : {
         "type" : "object",
         "properties" : {
           "clearAdmins" : {
-            "type" : "boolean"
+            "type" : [ "boolean", "null" ]
           }
         }
       },
@@ -8508,7 +8659,8 @@
           "slug" : {
             "type" : "string"
           }
-        }
+        },
+        "required" : [ "enabled", "kind", "name", "preset", "slug" ]
       },
       "RecoveryRequest" : {
         "type" : "object",
@@ -8516,89 +8668,96 @@
           "clearAdminsByDefault" : {
             "type" : "boolean"
           }
-        }
+        },
+        "required" : [ "clearAdminsByDefault" ]
       },
       "RecoveryResponse" : {
         "type" : "object",
         "properties" : {
           "clearAdminsByDefault" : {
-            "type" : "boolean"
+            "type" : [ "boolean", "null" ]
           },
           "default" : {
-            "type" : "boolean"
+            "type" : [ "boolean", "null" ]
           },
           "source" : {
             "type" : "string"
           }
-        }
+        },
+        "required" : [ "source" ]
       },
       "RecoverySummaryResponse" : {
         "type" : "object",
         "properties" : {
           "admins" : {
-            "type" : "array",
+            "type" : [ "array", "null" ],
             "items" : {
               "$ref" : "#/components/schemas/RecoveryAdminResponse"
             }
           },
           "allowedDomains" : {
-            "type" : "array",
+            "type" : [ "array", "null" ],
             "items" : {
               "type" : "string"
             }
           },
           "claimed" : {
-            "$ref" : "#/components/schemas/UserResponse"
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/UserResponse"
+            }, {
+              "type" : "null"
+            } ]
           },
           "claimedIsAdmin" : {
-            "type" : "boolean"
+            "type" : [ "boolean", "null" ]
           },
           "clearAdminsDefault" : {
-            "type" : "boolean"
+            "type" : [ "boolean", "null" ]
           },
           "disabled" : {
-            "type" : "array",
+            "type" : [ "array", "null" ],
             "items" : {
               "$ref" : "#/components/schemas/UserResponse"
             }
           },
           "disabledCount" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int32"
           },
           "localEmailVerification" : {
-            "type" : "boolean"
+            "type" : [ "boolean", "null" ]
           },
           "loginMethods" : {
-            "type" : "array",
+            "type" : [ "array", "null" ],
             "items" : {
               "$ref" : "#/components/schemas/RecoveryLoginMethodResponse"
             }
           },
           "pending" : {
-            "type" : "array",
+            "type" : [ "array", "null" ],
             "items" : {
               "$ref" : "#/components/schemas/UserResponse"
             }
           },
           "pendingCount" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int32"
           },
           "registrationMode" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "runId" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int64"
           },
           "running" : {
             "type" : "boolean"
           },
           "startedAt" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           }
-        }
+        },
+        "required" : [ "running" ]
       },
       "RecoveryTokenRequest" : {
         "type" : "object",
@@ -8606,16 +8765,17 @@
           "token" : {
             "type" : "string"
           }
-        }
+        },
+        "required" : [ "token" ]
       },
       "RegisterRequest" : {
         "type" : "object",
         "properties" : {
           "email" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "name" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "password" : {
             "type" : "string"
@@ -8623,7 +8783,8 @@
           "userName" : {
             "type" : "string"
           }
-        }
+        },
+        "required" : [ "password", "userName" ]
       },
       "RegistrationRequest" : {
         "type" : "object",
@@ -8631,21 +8792,23 @@
           "mode" : {
             "type" : "string"
           }
-        }
+        },
+        "required" : [ "mode" ]
       },
       "RegistrationResponse" : {
         "type" : "object",
         "properties" : {
           "default" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "mode" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "source" : {
             "type" : "string"
           }
-        }
+        },
+        "required" : [ "source" ]
       },
       "RightsChangedBody" : {
         "type" : "object",
@@ -8661,7 +8824,8 @@
             "type" : "integer",
             "format" : "int64"
           }
-        }
+        },
+        "required" : [ "at", "cluster", "clusterId" ]
       },
       "RuleBody" : {
         "type" : "object",
@@ -8678,13 +8842,14 @@
           "topic" : {
             "type" : "string"
           }
-        }
+        },
+        "required" : [ "actions", "principal", "topic" ]
       },
       "SessionLoginMethodResponse" : {
         "type" : "object",
         "properties" : {
           "kind" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "name" : {
             "type" : "string"
@@ -8692,7 +8857,8 @@
           "slug" : {
             "type" : "string"
           }
-        }
+        },
+        "required" : [ "name", "slug" ]
       },
       "SessionResponse" : {
         "type" : "object",
@@ -8701,7 +8867,7 @@
             "type" : "boolean"
           },
           "email" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "emailVerified" : {
             "type" : "boolean"
@@ -8723,7 +8889,7 @@
             "type" : "string"
           },
           "pendingEmail" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "setup" : {
             "type" : "boolean"
@@ -8735,9 +8901,10 @@
             "$ref" : "#/components/schemas/SessionUnlockResponse"
           },
           "userName" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           }
-        }
+        },
+        "required" : [ "admin", "emailVerified", "id", "methods", "mustChangePassword", "name", "setup", "state", "unlock" ]
       },
       "SessionUnlockResponse" : {
         "type" : "object",
@@ -8752,23 +8919,26 @@
           "unlocked" : {
             "type" : "boolean"
           }
-        }
+        },
+        "required" : [ "passkeys", "passphrase", "unlocked" ]
       },
       "Settings" : {
+        "type" : "object",
         "properties" : {
           "maxMessageBytes" : {
             "type" : "integer",
             "format" : "int64"
           },
           "retentionMs" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int64"
           },
           "segmentBytes" : {
             "type" : "integer",
             "format" : "int64"
           }
-        }
+        },
+        "required" : [ "maxMessageBytes", "segmentBytes" ]
       },
       "SetupResponse" : {
         "type" : "object",
@@ -8777,7 +8947,7 @@
             "type" : "string"
           },
           "next" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "steps" : {
             "type" : "array",
@@ -8785,7 +8955,8 @@
               "$ref" : "#/components/schemas/SetupStepResponse"
             }
           }
-        }
+        },
+        "required" : [ "mode", "steps" ]
       },
       "SetupStepResponse" : {
         "type" : "object",
@@ -8800,7 +8971,8 @@
           "state" : {
             "type" : "string"
           }
-        }
+        },
+        "required" : [ "id", "position", "state" ]
       },
       "SetupTokenRequest" : {
         "type" : "object",
@@ -8808,7 +8980,8 @@
           "token" : {
             "type" : "string"
           }
-        }
+        },
+        "required" : [ "token" ]
       },
       "SignInMethodResponse" : {
         "type" : "object",
@@ -8820,12 +8993,13 @@
             "type" : "string"
           },
           "signInUrl" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "slug" : {
             "type" : "string"
           }
-        }
+        },
+        "required" : [ "kind", "name", "slug" ]
       },
       "SignInMethodsResponse" : {
         "type" : "object",
@@ -8852,9 +9026,10 @@
             "type" : "boolean"
           },
           "registration" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           }
-        }
+        },
+        "required" : [ "emailRequired", "localRegistration", "localSignIn", "methods", "passkeySignIn", "passwordReset" ]
       },
       "SmtpCodeRequest" : {
         "type" : "object",
@@ -8862,7 +9037,8 @@
           "code" : {
             "type" : "string"
           }
-        }
+        },
+        "required" : [ "code" ]
       },
       "SmtpRequest" : {
         "type" : "object",
@@ -8871,87 +9047,91 @@
             "type" : "boolean"
           },
           "from" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "host" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "password" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "port" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int32"
           },
           "security" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "testTo" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "userName" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           }
-        }
+        },
+        "required" : [ "enabled" ]
       },
       "SmtpResponse" : {
         "type" : "object",
         "properties" : {
           "enabled" : {
-            "type" : "boolean"
+            "type" : [ "boolean", "null" ]
           },
           "from" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "host" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "passwordSet" : {
             "type" : "boolean"
           },
           "pendingTo" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "port" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int32"
           },
           "preset" : {
             "type" : "boolean"
           },
           "security" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "userName" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           }
-        }
+        },
+        "required" : [ "passwordSet", "preset" ]
       },
       "TopicAlterRequest" : {
         "type" : "object",
         "properties" : {
           "confirmReductions" : {
-            "type" : "boolean"
+            "type" : [ "boolean", "null" ]
           },
           "maxMessageBytes" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int64"
           },
           "retentionMs" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int64"
           },
           "segmentBytes" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int64"
           },
           "settingsVersion" : {
             "type" : "integer",
             "format" : "int64"
           }
-        }
+        },
+        "required" : [ "settingsVersion" ]
       },
       "TopicAlterResponse" : {
+        "type" : "object",
         "properties" : {
           "changed" : {
             "type" : "array",
@@ -8990,7 +9170,8 @@
             "type" : "integer",
             "format" : "int64"
           }
-        }
+        },
+        "required" : [ "changed", "dryRun", "new", "old", "reductions", "removedBytes", "removedFiles", "removedMessages", "settingsVersion" ]
       },
       "TopicCanResponse" : {
         "type" : "object",
@@ -9004,46 +9185,48 @@
           "publish" : {
             "type" : "boolean"
           }
-        }
+        },
+        "required" : [ "admin", "consume", "publish" ]
       },
       "TopicCreateRequest" : {
         "type" : "object",
         "properties" : {
           "createGroup" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "encryption" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "extensions" : {
-            "type" : "array",
+            "type" : [ "array", "null" ],
             "items" : {
               "type" : "string"
             }
           },
           "group" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "maxMessageBytes" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int64"
           },
           "name" : {
             "type" : "string"
           },
           "partitions" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int32"
           },
           "retentionMs" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int64"
           },
           "segmentBytes" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int64"
           }
-        }
+        },
+        "required" : [ "name" ]
       },
       "TopicDropResponse" : {
         "type" : "object",
@@ -9065,7 +9248,7 @@
             "format" : "int64"
           },
           "droppedGroup" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "droppedGroupBytes" : {
             "type" : "integer",
@@ -9090,19 +9273,20 @@
             "type" : "integer",
             "format" : "int64"
           }
-        }
+        },
+        "required" : [ "aclRules", "activeConsumers", "bytes", "cursors", "droppedGroupBytes", "dryRun", "messageCount", "partitions", "preparedTransactions", "stagedTransactions" ]
       },
       "TopicExtensionRequest" : {
         "type" : "object",
         "properties" : {
           "disable" : {
-            "type" : "array",
+            "type" : [ "array", "null" ],
             "items" : {
               "type" : "string"
             }
           },
           "enable" : {
-            "type" : "array",
+            "type" : [ "array", "null" ],
             "items" : {
               "type" : "string"
             }
@@ -9111,7 +9295,8 @@
             "type" : "integer",
             "format" : "int64"
           }
-        }
+        },
+        "required" : [ "extensionVersion" ]
       },
       "TopicExtensionResponse" : {
         "type" : "object",
@@ -9135,7 +9320,8 @@
             "type" : "integer",
             "format" : "int64"
           }
-        }
+        },
+        "required" : [ "added", "dryRun", "enabledCount", "extensionVersion", "removed" ]
       },
       "TopicListResponse" : {
         "type" : "object",
@@ -9146,7 +9332,8 @@
               "$ref" : "#/components/schemas/TopicResponse"
             }
           }
-        }
+        },
+        "required" : [ "topics" ]
       },
       "TopicResponse" : {
         "type" : "object",
@@ -9190,7 +9377,7 @@
             "format" : "int32"
           },
           "retentionMs" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int64"
           },
           "segmentBytes" : {
@@ -9201,7 +9388,8 @@
             "type" : "integer",
             "format" : "int64"
           }
-        }
+        },
+        "required" : [ "can", "encrypted", "extensionVersion", "extensions", "group", "id", "maxMessageBytes", "messageCount", "name", "partitions", "segmentBytes", "settingsVersion" ]
       },
       "TopicSampleResponse" : {
         "type" : "object",
@@ -9222,33 +9410,39 @@
             "format" : "int64"
           },
           "text" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "value" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "valueSize" : {
             "type" : "integer",
             "format" : "int64"
           }
-        }
+        },
+        "required" : [ "commitTime", "messageId", "schemaVersion", "sequence", "valueSize" ]
       },
       "UnlockRequest" : {
         "type" : "object",
         "properties" : {
           "credential" : {
-            "$ref" : "#/components/schemas/JsonNode"
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/JsonNode"
+            }, {
+              "type" : "null"
+            } ]
           },
           "method" : {
             "type" : "string"
           },
           "passphrase" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "prf" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           }
-        }
+        },
+        "required" : [ "method" ]
       },
       "UnlockResponse" : {
         "type" : "object",
@@ -9263,23 +9457,24 @@
           "unlocked" : {
             "type" : "boolean"
           }
-        }
+        },
+        "required" : [ "passkeys", "passphrase", "unlocked" ]
       },
       "UserResponse" : {
         "type" : "object",
         "properties" : {
           "approvedAt" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "approvedBy" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int64"
           },
           "createdAt" : {
             "type" : "string"
           },
           "email" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "emailVerified" : {
             "type" : "boolean"
@@ -9289,7 +9484,7 @@
             "format" : "int64"
           },
           "lastSignInAt" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "methods" : {
             "type" : "array",
@@ -9307,9 +9502,10 @@
             "type" : "string"
           },
           "userName" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           }
-        }
+        },
+        "required" : [ "createdAt", "emailVerified", "id", "methods", "mustChangePassword", "name", "state" ]
       },
       "WaitingIssuerResponse" : {
         "type" : "object",
@@ -9331,7 +9527,7 @@
             "type" : "string"
           },
           "keyRef" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "keyStore" : {
             "type" : "string"
@@ -9342,7 +9538,8 @@
           "publicKeySha256" : {
             "type" : "string"
           }
-        }
+        },
+        "required" : [ "chainFile", "command", "createdAt", "csr", "csrFile", "keyStore", "notice", "publicKeySha256" ]
       }
     }
   }

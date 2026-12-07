@@ -5,13 +5,14 @@ import com.ratchetrelay.ui.model.setup.SetupStep;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Where setup stands: {@code mode} ({@code setup}: setup mode; {@code cluster}: setup mode ended,
  * the cluster step waits; {@code done}), the steps in this install's order and the id of the next
  * one.
  */
-public record SetupResponse(String mode, List<SetupStepResponse> steps, String next) {
+public record SetupResponse(String mode, List<SetupStepResponse> steps, @Nullable String next) {
 
   public static SetupResponse of(SetupStatus status) {
     List<SetupStepResponse> steps = new ArrayList<>();

@@ -1,6 +1,7 @@
 package com.ratchetrelay.ui.dto.auth;
 
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The sign-in page's methods. {@code registration}: open or approval, null before the wizard's
@@ -12,7 +13,7 @@ public record SignInMethodsResponse(
     List<SignInMethodResponse> methods,
     boolean localSignIn,
     boolean localRegistration,
-    String registration,
+    @Nullable String registration,
     boolean passwordReset,
     boolean emailRequired,
     boolean passkeySignIn) {}

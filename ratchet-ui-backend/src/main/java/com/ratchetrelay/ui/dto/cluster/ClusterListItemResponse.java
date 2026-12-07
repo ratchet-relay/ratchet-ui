@@ -1,6 +1,7 @@
 package com.ratchetrelay.ui.dto.cluster;
 
 import com.ratchetrelay.ui.dto.certificate.CertificateStateResponse;
+import org.jspecify.annotations.Nullable;
 
 /**
  * A cluster in the list.
@@ -17,5 +18,5 @@ public record ClusterListItemResponse(
     String name,
     String mode,
     String state,
-    ClusterResponse.IssuerSummary issuer,
-    CertificateStateResponse certificate) {}
+    ClusterResponse.@Nullable IssuerSummary issuer,
+    @Nullable CertificateStateResponse certificate) {}

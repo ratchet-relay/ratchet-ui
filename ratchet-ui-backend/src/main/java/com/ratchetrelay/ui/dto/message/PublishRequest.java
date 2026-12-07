@@ -1,5 +1,7 @@
 package com.ratchetrelay.ui.dto.message;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * One message to publish.
  *
@@ -7,7 +9,7 @@ package com.ratchetrelay.ui.dto.message;
  * @param value the value, as the encoding says
  * @param encoding utf8 (the default) or base64
  */
-public record PublishRequest(String id, String value, String encoding) {
+public record PublishRequest(@Nullable String id, String value, @Nullable String encoding) {
 
   /** Never shows the value. */
   @Override

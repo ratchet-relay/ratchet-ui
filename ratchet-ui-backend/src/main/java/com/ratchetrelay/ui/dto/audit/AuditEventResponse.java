@@ -1,6 +1,7 @@
 package com.ratchetrelay.ui.dto.audit;
 
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One event. {@code at}: ISO-8601 in UTC; {@code userName}: the user's name now, null when the user
@@ -10,13 +11,13 @@ import java.util.Map;
 public record AuditEventResponse(
     long id,
     String at,
-    Long userId,
-    String userName,
-    String client,
+    @Nullable Long userId,
+    @Nullable String userName,
+    @Nullable String client,
     String action,
-    String target,
+    @Nullable String target,
     String outcome,
-    String error,
+    @Nullable String error,
     Map<String, String> details,
-    Long clusterId,
-    String principal) {}
+    @Nullable Long clusterId,
+    @Nullable String principal) {}

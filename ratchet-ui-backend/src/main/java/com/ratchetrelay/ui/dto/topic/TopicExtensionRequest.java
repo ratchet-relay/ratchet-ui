@@ -1,6 +1,7 @@
 package com.ratchetrelay.ui.dto.topic;
 
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * An extension change.
@@ -10,4 +11,4 @@ import java.util.List;
  * @param disable extensions to disable
  */
 public record TopicExtensionRequest(
-    Long extensionVersion, List<String> enable, List<String> disable) {}
+    Long extensionVersion, @Nullable List<String> enable, @Nullable List<String> disable) {}

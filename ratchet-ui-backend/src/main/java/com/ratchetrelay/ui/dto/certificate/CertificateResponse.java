@@ -3,6 +3,7 @@ package com.ratchetrelay.ui.dto.certificate;
 import com.ratchetrelay.ui.model.certificate.CertificateInfo;
 import com.ratchetrelay.ui.model.certificate.UserCertificate;
 import java.time.Instant;
+import org.jspecify.annotations.Nullable;
 
 /**
  * A user's certificate for a cluster, as the REST API shows it. Never the key.
@@ -33,7 +34,7 @@ public record CertificateResponse(
     String keyAlgorithm,
     Instant uploadedAt,
     boolean adminAll,
-    Instant rightsCheckedAt,
+    @Nullable Instant rightsCheckedAt,
     boolean enrolled) {
 
   /**

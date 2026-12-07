@@ -3,6 +3,7 @@ package com.ratchetrelay.ui.dto.setup;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.ratchetrelay.ui.model.user.Registration;
 import com.ratchetrelay.ui.model.user.RegistrationMode;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The registration step's output: the mode (null before it is set), its source ({@code builtIn},
@@ -10,7 +11,7 @@ import com.ratchetrelay.ui.model.user.RegistrationMode;
  * property gives one).
  */
 public record RegistrationResponse(
-    String mode, String source, @JsonProperty("default") String defaultValue) {
+    @Nullable String mode, String source, @JsonProperty("default") @Nullable String defaultValue) {
 
   public static RegistrationResponse of(Registration r) {
     return new RegistrationResponse(

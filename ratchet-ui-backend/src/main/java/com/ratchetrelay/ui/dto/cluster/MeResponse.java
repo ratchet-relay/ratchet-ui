@@ -6,6 +6,7 @@ import com.ratchetrelay.ui.model.acl.Rights;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * A user's rights on a cluster, as {@code GET /api/clusters/{id}/me} answers. {@code rightsKnown}
@@ -35,7 +36,7 @@ public record MeResponse(
     List<String> publish,
     List<String> consume,
     List<RuleBody> rules,
-    Long tableVersion,
+    @Nullable Long tableVersion,
     Instant checkedAt,
     CanBody can) {
 

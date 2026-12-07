@@ -7,6 +7,7 @@ import com.ratchetrelay.ui.model.user.UserAccount;
 import com.ratchetrelay.ui.service.LoginMethodService;
 import java.time.Instant;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * A user as UI admins see it. Times are ISO-8601 in UTC; {@code userName} is the local user name,
@@ -15,15 +16,15 @@ import java.util.List;
 public record UserResponse(
     long id,
     String name,
-    String email,
+    @Nullable String email,
     boolean emailVerified,
     String state,
-    String userName,
+    @Nullable String userName,
     List<SessionLoginMethodResponse> methods,
     String createdAt,
-    Long approvedBy,
-    String approvedAt,
-    String lastSignInAt,
+    @Nullable Long approvedBy,
+    @Nullable String approvedAt,
+    @Nullable String lastSignInAt,
     boolean mustChangePassword) {
 
   public static UserResponse of(UserAccount account, LoginMethodService loginMethods) {

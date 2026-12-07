@@ -3,6 +3,7 @@ package com.ratchetrelay.ui.dto.topic;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.ratchetrelay.ui.model.topic.AlterImpactReport;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * What a settings change does or did, as JSON: the answer of {@code PATCH /topics/{name}}, and the
@@ -37,7 +38,7 @@ public record TopicAlterResponse(
    * @param maxMessageBytes the largest message
    * @param segmentBytes the segment size
    */
-  public record Settings(Long retentionMs, long maxMessageBytes, long segmentBytes) {}
+  public record Settings(@Nullable Long retentionMs, long maxMessageBytes, long segmentBytes) {}
 
   /**
    * @param impact the impact
