@@ -1,5 +1,6 @@
 package com.ratchetrelay.ui.e2e.support;
 
+import com.ratchetrelay.ui.TestPostgres;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.IOException;
@@ -35,9 +36,10 @@ import org.junit.jupiter.api.extension.ExtensionContext;
 
 /**
  * The packaged application under test, one per test class: the backend's boot jar (frontend inside)
- * started with {@code java -jar} on a new database ({@link E2ePostgres}), a new master key and free
- * ports, as an operator would start it. Its output goes to {@code target/e2e-logs/<class>.log}; the
- * setup token is read from it. Register it as a static field with {@code @RegisterExtension}.
+ * started with {@code java -jar} on a new database ({@link TestPostgres}), a new master key and
+ * free ports, as an operator would start it. Its output goes to {@code
+ * target/e2e-logs/<class>.log}; the setup token is read from it. Register it as a static field with
+ * {@code @RegisterExtension}.
  */
 public final class RunningApp implements BeforeAllCallback, AfterAllCallback {
 
@@ -61,7 +63,7 @@ public final class RunningApp implements BeforeAllCallback, AfterAllCallback {
     String name = context.getRequiredTestClass().getSimpleName();
     int port = freePort();
     ProcessBuilder builder = new ProcessBuilder(command()).redirectErrorStream(true);
-    environment(builder.environment(), E2ePostgres.newDatabase(), port);
+    environment(builder.environment(), TestPostgres.newDatabase(), port);
     baseUrl = "http://localhost:" + port;
     process = start(builder);
     killer = new Thread(process::destroyForcibly, "kill-" + name);
@@ -120,11 +122,11 @@ public final class RunningApp implements BeforeAllCallback, AfterAllCallback {
   }
 
   /** Only what the tests set: nothing of the caller's own installation leaks in. */
-  private static void environment(Map<String, String> env, E2ePostgres.Database db, int port) {
+  private static void environment(Map<String, String> env, String databaseUrl, int port) {
     env.keySet().removeIf(k -> k.startsWith("RATCHET_UI_") || k.startsWith("SPRING_"));
-    env.put("RATCHET_UI_DB_URL", db.url());
-    env.put("RATCHET_UI_DB_USERNAME", db.username());
-    env.put("RATCHET_UI_DB_PASSWORD", db.password());
+    env.put("RATCHET_UI_DB_URL", databaseUrl);
+    env.put("RATCHET_UI_DB_USERNAME", TestPostgres.username());
+    env.put("RATCHET_UI_DB_PASSWORD", TestPostgres.password());
     env.put("RATCHET_UI_MASTER_KEY", masterKey());
     env.put("SERVER_PORT", Integer.toString(port));
     env.put("MANAGEMENT_SERVER_PORT", Integer.toString(freePort()));
