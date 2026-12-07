@@ -1,0 +1,4 @@
+# The images take only the built jar and the entrypoint: everything else stays out of the context.
+*
+!ratchet-ui-backend/target/ratchet-ui-backend-*.jar
+!docker/

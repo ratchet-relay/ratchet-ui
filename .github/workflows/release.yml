@@ -1,0 +1,339 @@
+# A release, from a version tag on main: v1.2.3, or v1.2.3-rc.1 for a prerelease. The tag sets the
+# version: main always says X.Y.Z-SNAPSHOT, and the version is set in the runner only, never
+# committed.
+#
+# 1. check:   the tag's form, its commit on main, and no SNAPSHOT SDK (a UI release never ships an
+#             SDK snapshot; the SDK comes from Maven Central, never from .github/ratchet-sdk.ref).
+# 2. build:   the jar at the tag's version, unit tests only (the merge queue ran the integration
+#             tests on this commit), and the release-dependency rule over the whole tree.
+# 3. smoke:   both images built from that jar and started: the local one alone, the server one
+#             against PostgreSQL; each must answer its health check and print a setup token.
+#             Nothing is pushed if they do not.
+# 4. publish: waits for approval in the environment "Release" (v* tags only). Pushes both images
+#             for linux/amd64 and linux/arm64 to ghcr.io/ratchet-relay/ratchet-ui (X.Y.Z, and
+#             X.Y.Z-local; latest and local for a tag without a suffix only) and makes the GitHub
+#             Release, its notes generated from the merged pull requests.
+# 5. bump:    for a tag without a suffix, a pull request moving main to X.Y.(Z+1)-SNAPSHOT, merged
+#             by the queue once its checks pass. RATCHET_CI_TOKEN (a fine-grained token: this
+#             repository, contents and pull requests read and write): main takes no direct push,
+#             and a pull request opened with the workflow's own token starts no checks.
+#
+# workflow_dispatch runs it again by hand: choose the tag as the ref.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/ratchet-relay/ratchet-ui
+
+jobs:
+  check:
+    name: check the tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.tag.outputs.version }}
+      final: ${{ steps.tag.outputs.final }}
+    steps:
+      - name: Read the version from the tag
+        id: tag
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if [ "$REF_TYPE" != tag ]; then
+            echo "::error::run this on a tag, not on $REF_TYPE $TAG"
+            exit 1
+          fi
+
+          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' \
+            || printf '%s' "$TAG" | grep -q SNAPSHOT; then
+            echo "::error::$TAG is not a release tag (v1.2.3 or v1.2.3-rc.1)"
+            exit 1
+          fi
+
+          version="${TAG#v}"
+          final=false
+
+          if [ "$version" = "${version%%-*}" ]; then
+            final=true
+          fi
+
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "final=$final" >> "$GITHUB_OUTPUT"
+          echo "version $version, final $final"
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check that the tag is on main
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::the tag's commit $GITHUB_SHA is not on main"
+            exit 1
+          fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: maven
+
+      # Before anything is built: the build job's rule finds the same, but only after it fails to
+      # resolve a snapshot that is not on Maven Central.
+      - name: Check that the SDK is a release
+        run: |
+          sdk=$(./mvnw -B -ntp -q help:evaluate -Dexpression=ratchet-sdk.version -DforceStdout)
+
+          case "$sdk" in
+            *-SNAPSHOT)
+              echo "::error::ratchet-sdk.version is $sdk: a release needs a released SDK"
+              exit 1
+              ;;
+          esac
+
+          echo "SDK $sdk"
+
+  build:
+    name: build the jar
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: maven
+
+      - name: Set the version
+        run: >-
+          ./mvnw -B -ntp -q org.codehaus.mojo:versions-maven-plugin:2.18.0:set
+          -DnewVersion="$VERSION" -DprocessAllModules=true -DgenerateBackupPoms=false
+
+      - name: Check that no dependency is a snapshot
+        run: >-
+          ./mvnw -B -ntp org.apache.maven.plugins:maven-enforcer-plugin:3.7.0:enforce
+          -Denforcer.rules=requireReleaseDeps
+
+      - name: Build, with the unit tests
+        run: ./mvnw -B -ntp verify -DskipITs
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jar
+          path: ratchet-ui-backend/target/ratchet-ui-backend-${{ needs.check.outputs.version }}.jar
+          if-no-files-found: error
+          retention-days: 7
+
+  smoke:
+    name: start both images
+    needs: [check, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:14
+        env:
+          POSTGRES_USER: ratchet_ui
+          POSTGRES_PASSWORD: smoke
+          POSTGRES_DB: ratchet_ui
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: jar
+          path: ratchet-ui-backend/target
+
+      - name: Build both images
+        run: |
+          docker build --target local -t ratchet-ui:local .
+          docker build --target server -t ratchet-ui:server .
+
+      - name: Start the local image
+        run: |
+          docker run -d --name local -p 127.0.0.1:18081:8081 ratchet-ui:local
+          docker/smoke.sh local 18081
+
+      # The service's port is on the runner, so the container uses the runner's network.
+      - name: Start the server image
+        run: |
+          docker run -d --name server --network host \
+            -e RATCHET_UI_DB_URL=jdbc:postgresql://127.0.0.1:5432/ratchet_ui \
+            -e RATCHET_UI_DB_USERNAME=ratchet_ui \
+            -e RATCHET_UI_DB_PASSWORD=smoke \
+            -e RATCHET_UI_MASTER_KEY="$(head -c 32 /dev/urandom | base64)" \
+            ratchet-ui:server
+          docker/smoke.sh server 8081
+
+  publish:
+    name: publish the images and the release
+    needs: [check, build, smoke]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: Release
+    permissions:
+      contents: write
+      packages: write
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+      FINAL: ${{ needs.check.outputs.final }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: jar
+          path: ratchet-ui-backend/target
+
+      - uses: docker/setup-qemu-action@v3
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Name the image tags
+        id: tags
+        run: |
+          server="$IMAGE:$VERSION"
+          local="$IMAGE:$VERSION-local"
+
+          if [ "$FINAL" = true ]; then
+            server="$server,$IMAGE:latest"
+            local="$local,$IMAGE:local"
+          fi
+
+          {
+            echo "server=$server"
+            echo "local=$local"
+            echo "created=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Push the server image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: server
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.tags.outputs.server }}
+          labels: |
+            org.opencontainers.image.version=${{ env.VERSION }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.created=${{ steps.tags.outputs.created }}
+
+      - name: Push the local image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: local
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.tags.outputs.local }}
+          labels: |
+            org.opencontainers.image.version=${{ env.VERSION }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.created=${{ steps.tags.outputs.created }}
+
+      - name: Make the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          prerelease=""
+
+          if [ "$FINAL" != true ]; then
+            prerelease="--prerelease"
+          fi
+
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "the release $TAG exists already"
+          else
+            gh release create "$TAG" --verify-tag --generate-notes $prerelease
+          fi
+
+  bump:
+    name: move main to the next snapshot
+    needs: [check, publish]
+    if: needs.check.outputs.final == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+      GH_TOKEN: ${{ secrets.RATCHET_CI_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          token: ${{ secrets.RATCHET_CI_TOKEN }}
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: maven
+
+      # Only when main is still at the released version: a later bump by hand wins.
+      - name: Work out the next version
+        id: next
+        run: |
+          current=$(./mvnw -B -ntp -q help:evaluate -Dexpression=project.version -DforceStdout)
+
+          if [ "$current" != "$VERSION-SNAPSHOT" ]; then
+            echo "main is at $current, not $VERSION-SNAPSHOT: nothing to do"
+            echo "next=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          IFS=. read -r major minor patch <<< "$VERSION"
+          echo "next=$major.$minor.$((patch + 1))-SNAPSHOT" >> "$GITHUB_OUTPUT"
+
+      # The commit is the token owner's, so the pull request's CLA check passes as for any of
+      # theirs.
+      - name: Open the pull request
+        if: steps.next.outputs.next != ''
+        env:
+          NEXT: ${{ steps.next.outputs.next }}
+        run: |
+          ./mvnw -B -ntp -q org.codehaus.mojo:versions-maven-plugin:2.18.0:set \
+            -DnewVersion="$NEXT" -DprocessAllModules=true -DgenerateBackupPoms=false
+          login=$(gh api user --jq .login)
+          id=$(gh api user --jq .id)
+          git config user.name "$login"
+          git config user.email "$id+$login@users.noreply.github.com"
+          git switch -c bot/next-snapshot
+          git commit -am "Move to $NEXT after the $VERSION release"
+          git push --force origin bot/next-snapshot
+
+          # A run again by hand finds the pull request open already.
+          if ! gh pr view bot/next-snapshot > /dev/null 2>&1; then
+            gh pr create --base main --head bot/next-snapshot \
+              --title "Move to $NEXT after the $VERSION release" \
+              --body "The ${VERSION} release is out: main moves to ${NEXT}."
+          fi
+
+          gh pr merge bot/next-snapshot --auto --squash
