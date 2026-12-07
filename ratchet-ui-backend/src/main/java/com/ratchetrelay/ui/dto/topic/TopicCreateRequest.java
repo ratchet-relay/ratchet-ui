@@ -1,6 +1,7 @@
 package com.ratchetrelay.ui.dto.topic;
 
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * A topic to create; an option left out takes the server's default.
@@ -17,11 +18,11 @@ import java.util.List;
  */
 public record TopicCreateRequest(
     String name,
-    Integer partitions,
-    Long maxMessageBytes,
-    Long segmentBytes,
-    Long retentionMs,
-    String encryption,
-    String group,
-    String createGroup,
-    List<String> extensions) {}
+    @Nullable Integer partitions,
+    @Nullable Long maxMessageBytes,
+    @Nullable Long segmentBytes,
+    @Nullable Long retentionMs,
+    @Nullable String encryption,
+    @Nullable String group,
+    @Nullable String createGroup,
+    @Nullable List<String> extensions) {}

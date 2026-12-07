@@ -80,6 +80,12 @@
       <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
     </dependency>
     <dependency>
+      <!-- @Nullable on the REST bodies' components; the OpenAPI document marks every other one
+           required. Already on the classpath through Spring; named here because the code uses it. -->
+      <groupId>org.jspecify</groupId>
+      <artifactId>jspecify</artifactId>
+    </dependency>
+    <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-micrometer-metrics</artifactId>
     </dependency>

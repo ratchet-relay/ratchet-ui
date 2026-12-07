@@ -3,13 +3,14 @@ package com.ratchetrelay.ui.dto.unlock;
 import com.ratchetrelay.ui.model.unlock.Passkey;
 import java.time.Instant;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /** A passkey as listed; {@code unlocks}: it wraps the data key (else it only signs in). */
 public record PasskeyResponse(
     long id,
     String label,
     Instant createdAt,
-    Instant lastUsedAt,
+    @Nullable Instant lastUsedAt,
     boolean backupEligible,
     boolean backedUp,
     List<String> transports,

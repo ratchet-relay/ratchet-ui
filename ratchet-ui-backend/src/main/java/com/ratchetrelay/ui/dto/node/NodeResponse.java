@@ -3,6 +3,7 @@ package com.ratchetrelay.ui.dto.node;
 import com.ratchetrelay.ui.model.node.Node;
 import java.util.ArrayList;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One node.
@@ -22,7 +23,7 @@ public record NodeResponse(
     boolean readOnly,
     boolean answering,
     String health,
-    Long healthReportAgeMs) {
+    @Nullable Long healthReportAgeMs) {
 
   public static List<NodeResponse> of(List<Node> views) {
     List<NodeResponse> out = new ArrayList<>();

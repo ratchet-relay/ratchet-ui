@@ -1,5 +1,7 @@
 package com.ratchetrelay.ui.dto.topic;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * What a drop removes or removed.
  *
@@ -25,5 +27,5 @@ public record TopicDropResponse(
     long cursors,
     long stagedTransactions,
     long preparedTransactions,
-    String droppedGroup,
+    @Nullable String droppedGroup,
     long droppedGroupBytes) {}

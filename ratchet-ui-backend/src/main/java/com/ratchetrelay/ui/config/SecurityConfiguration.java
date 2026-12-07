@@ -56,6 +56,7 @@ import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 
 /**
  * Who may call what. The setup API needs a setup session; {@code /api/auth/*} is open (sign-in);
@@ -70,7 +71,9 @@ import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
  * set holds neither until it sets a new one. OIDC and GitHub sign in through Spring Security's
  * OAuth2 login, over client registrations made from the login methods. CSRF: Spring Security's
  * single-page-app pattern (the token in the {@code XSRF-TOKEN} cookie, echoed in the {@code
- * X-XSRF-TOKEN} header).
+ * X-XSRF-TOKEN} header). Headers: Spring Security's defaults ({@code nosniff}, {@code
+ * X-Frame-Options: DENY}, HSTS over https, no caching), plus {@link #CONTENT_SECURITY_POLICY} and
+ * {@code Referrer-Policy: no-referrer}.
  */
 @Configuration(proxyBeanMethods = false)
 public class SecurityConfiguration {
@@ -95,6 +98,18 @@ public class SecurityConfiguration {
     "/api/session/unlock/**",
     "/api/session/lock"
   };
+
+  /**
+   * The content security policy of every answer: the app's own scripts, styles, fonts and API only;
+   * images also as {@code data:} URLs; no plugins, no {@code <base>}, forms posting only here, and
+   * never inside a frame. No inline script or {@code <style>} (Vite's build emits none).
+   */
+  static final String CONTENT_SECURITY_POLICY =
+      """
+      default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; \
+      font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; \
+      form-action 'self'; frame-ancestors 'none'\
+      """;
 
   /**
    * The admin routes a recovery session may use to fix sign-in ({@link RecoveryModeFilter} lets
@@ -158,6 +173,10 @@ public class SecurityConfiguration {
     http.csrf(csrf -> csrf.spa().csrfTokenRepository(csrfTokens));
     http.securityContext(context -> context.securityContextRepository(contexts));
     http.requestCache(cache -> cache.disable());
+    http.headers(headers -> {
+      headers.contentSecurityPolicy(csp -> csp.policyDirectives(CONTENT_SECURITY_POLICY));
+      headers.referrerPolicy(referrer -> referrer.policy(ReferrerPolicy.NO_REFERRER));
+    });
     http.oauth2Login(login -> {
       login.clientRegistrationRepository(registrations);
       login.authorizedClientRepository(new NoAuthorizedClients());

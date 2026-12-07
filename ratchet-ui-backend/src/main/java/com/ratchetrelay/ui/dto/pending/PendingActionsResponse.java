@@ -5,6 +5,7 @@ import com.ratchetrelay.ui.model.pending.PendingActions;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * {@code GET /api/pending}: what waits on the signed-in user (u4.md section 6).
@@ -18,9 +19,10 @@ import java.util.List;
  */
 public record PendingActionsResponse(
     int total,
-    @JsonInclude(JsonInclude.Include.NON_NULL) Integer registrations,
+    @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Integer registrations,
     List<RightsChangedBody> rightsChanged,
-    @JsonInclude(JsonInclude.Include.NON_NULL) List<PendingClusterResponse> pendingClusters) {
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+        @Nullable List<PendingClusterResponse> pendingClusters) {
 
   /**
    * One cluster where the rights shrank.

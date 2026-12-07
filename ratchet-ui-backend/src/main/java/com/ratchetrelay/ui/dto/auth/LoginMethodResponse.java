@@ -2,6 +2,7 @@ package com.ratchetrelay.ui.dto.auth;
 
 import com.ratchetrelay.ui.model.auth.LoginMethod;
 import com.ratchetrelay.ui.model.auth.LoginMethodKind;
+import org.jspecify.annotations.Nullable;
 
 /**
  * A login method as the wizard and admins see it, with the redirect URI to register at the provider
@@ -11,13 +12,13 @@ public record LoginMethodResponse(
     String slug,
     String kind,
     String name,
-    String clientId,
-    String issuer,
+    @Nullable String clientId,
+    @Nullable String issuer,
     boolean verifiesEmail,
     boolean enabled,
     boolean preset,
     boolean hasClientSecret,
-    String redirectUri) {
+    @Nullable String redirectUri) {
 
   /**
    * @param m the method

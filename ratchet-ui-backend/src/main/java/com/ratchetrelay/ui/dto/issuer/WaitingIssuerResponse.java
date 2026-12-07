@@ -4,6 +4,7 @@ import com.ratchetrelay.ui.model.cluster.Cluster;
 import com.ratchetrelay.ui.model.issuer.Issuer;
 import com.ratchetrelay.ui.support.IssuerChains;
 import java.time.Instant;
+import org.jspecify.annotations.Nullable;
 
 /**
  * A key and CSR waiting for the operator's signed chain, with what to do with them.
@@ -27,7 +28,7 @@ public record WaitingIssuerResponse(
     String publicKeySha256,
     Instant createdAt,
     String keyStore,
-    String keyRef) {
+    @Nullable String keyRef) {
 
   /**
    * @param cluster the cluster

@@ -3,6 +3,7 @@ package com.ratchetrelay.ui.dto.topic;
 import com.ratchetrelay.ui.model.acl.TopicCan;
 import com.ratchetrelay.ui.model.topic.Topic;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One topic.
@@ -28,7 +29,7 @@ public record TopicResponse(
     int partitions,
     long maxMessageBytes,
     long segmentBytes,
-    Long retentionMs,
+    @Nullable Long retentionMs,
     long messageCount,
     boolean encrypted,
     long settingsVersion,

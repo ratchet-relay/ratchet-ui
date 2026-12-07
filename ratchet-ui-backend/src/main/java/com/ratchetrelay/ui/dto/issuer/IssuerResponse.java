@@ -2,6 +2,7 @@ package com.ratchetrelay.ui.dto.issuer;
 
 import com.ratchetrelay.ui.model.issuer.IssuerStatus;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * {@code GET /api/clusters/{id}/issuer}: a cluster's issuers.
@@ -13,8 +14,8 @@ import java.util.List;
  */
 public record IssuerResponse(
     long clusterId,
-    ActiveIssuerResponse active,
-    WaitingIssuerResponse waiting,
+    @Nullable ActiveIssuerResponse active,
+    @Nullable WaitingIssuerResponse waiting,
     List<String> warnings) {
 
   /**

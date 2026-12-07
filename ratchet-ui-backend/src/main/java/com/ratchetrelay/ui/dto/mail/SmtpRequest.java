@@ -4,6 +4,7 @@ import com.ratchetrelay.ui.exception.RefusedException;
 import com.ratchetrelay.ui.model.mail.SmtpSecurity;
 import com.ratchetrelay.ui.model.mail.SmtpSettings;
 import java.util.Optional;
+import org.jspecify.annotations.Nullable;
 
 /**
  * {@code PUT /api/setup/smtp} and {@code /api/admin/smtp}. {@code enabled} false turns mail off
@@ -22,13 +23,13 @@ import java.util.Optional;
  */
 public record SmtpRequest(
     Boolean enabled,
-    String host,
-    Integer port,
-    String security,
-    String userName,
-    String password,
-    String from,
-    String testTo) {
+    @Nullable String host,
+    @Nullable Integer port,
+    @Nullable String security,
+    @Nullable String userName,
+    @Nullable String password,
+    @Nullable String from,
+    @Nullable String testTo) {
 
   /**
    * The settings this asks for.

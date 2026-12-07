@@ -4,6 +4,7 @@ import com.ratchetrelay.ui.model.recovery.RecoverySummary;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * A UI admin in the recovery summary: a user whose certificate holds {@code admin} on {@code *} on
@@ -24,7 +25,7 @@ public record RecoveryAdminResponse(
    * @param name its name
    * @param provedAt when the right was last proved, null when never
    */
-  public record ClusterBody(long clusterId, String name, String provedAt) {}
+  public record ClusterBody(long clusterId, String name, @Nullable String provedAt) {}
 
   /**
    * @param admin the admin

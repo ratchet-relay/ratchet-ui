@@ -13,6 +13,7 @@ import com.ratchetrelay.ui.service.UiAdminService;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import org.jspecify.annotations.Nullable;
 import org.springframework.security.core.Authentication;
 
 /**
@@ -27,15 +28,15 @@ import org.springframework.security.core.Authentication;
 public record SessionResponse(
     long id,
     String name,
-    String email,
+    @Nullable String email,
     boolean emailVerified,
     String state,
-    String userName,
+    @Nullable String userName,
     List<SessionLoginMethodResponse> methods,
     boolean setup,
     boolean mustChangePassword,
     boolean admin,
-    String pendingEmail,
+    @Nullable String pendingEmail,
     SessionUnlockResponse unlock) {
 
   public static SessionResponse of(

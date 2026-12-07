@@ -1,6 +1,7 @@
 package com.ratchetrelay.ui.dto.acl;
 
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * An ACL change.
@@ -12,6 +13,6 @@ import java.util.List;
  */
 public record AclChangeRequest(
     Long version,
-    List<AclRuleRequest> grant,
-    List<AclRuleRequest> revoke,
-    List<String> removePrincipals) {}
+    @Nullable List<AclRuleRequest> grant,
+    @Nullable List<AclRuleRequest> revoke,
+    @Nullable List<String> removePrincipals) {}

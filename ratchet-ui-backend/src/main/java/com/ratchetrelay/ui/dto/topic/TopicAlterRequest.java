@@ -1,5 +1,7 @@
 package com.ratchetrelay.ui.dto.topic;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * A settings change; a setting left out stays.
  *
@@ -11,7 +13,7 @@ package com.ratchetrelay.ui.dto.topic;
  */
 public record TopicAlterRequest(
     Long settingsVersion,
-    Long retentionMs,
-    Long maxMessageBytes,
-    Long segmentBytes,
-    Boolean confirmReductions) {}
+    @Nullable Long retentionMs,
+    @Nullable Long maxMessageBytes,
+    @Nullable Long segmentBytes,
+    @Nullable Boolean confirmReductions) {}

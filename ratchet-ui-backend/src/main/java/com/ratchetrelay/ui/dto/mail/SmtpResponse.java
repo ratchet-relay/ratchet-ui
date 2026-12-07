@@ -3,6 +3,7 @@ package com.ratchetrelay.ui.dto.mail;
 import com.ratchetrelay.ui.model.mail.SmtpSettings;
 import com.ratchetrelay.ui.service.MailSettingService;
 import java.util.Optional;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The mail settings as the API shows them; never the password.
@@ -18,15 +19,15 @@ import java.util.Optional;
  * @param pendingTo where a check code waiting for this session went, or null
  */
 public record SmtpResponse(
-    Boolean enabled,
-    String host,
-    Integer port,
-    String security,
-    String userName,
+    @Nullable Boolean enabled,
+    @Nullable String host,
+    @Nullable Integer port,
+    @Nullable String security,
+    @Nullable String userName,
     boolean passwordSet,
-    String from,
+    @Nullable String from,
     boolean preset,
-    String pendingTo) {
+    @Nullable String pendingTo) {
 
   /**
    * @param settings the mail settings

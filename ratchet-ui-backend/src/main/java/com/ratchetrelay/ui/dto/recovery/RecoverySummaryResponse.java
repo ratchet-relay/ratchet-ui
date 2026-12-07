@@ -10,6 +10,7 @@ import com.ratchetrelay.ui.service.LoginMethodService;
 import com.ratchetrelay.ui.service.UserService;
 import java.util.ArrayList;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * {@code GET /api/recovery}. Without a recovery session only {@code running}; with one, the
@@ -35,20 +36,20 @@ import java.util.List;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record RecoverySummaryResponse(
     boolean running,
-    Long runId,
-    String startedAt,
-    List<RecoveryAdminResponse> admins,
-    List<RecoveryLoginMethodResponse> loginMethods,
-    String registrationMode,
-    List<String> allowedDomains,
-    Boolean localEmailVerification,
-    Integer pendingCount,
-    List<UserResponse> pending,
-    Integer disabledCount,
-    List<UserResponse> disabled,
-    Boolean clearAdminsDefault,
-    UserResponse claimed,
-    Boolean claimedIsAdmin) {
+    @Nullable Long runId,
+    @Nullable String startedAt,
+    @Nullable List<RecoveryAdminResponse> admins,
+    @Nullable List<RecoveryLoginMethodResponse> loginMethods,
+    @Nullable String registrationMode,
+    @Nullable List<String> allowedDomains,
+    @Nullable Boolean localEmailVerification,
+    @Nullable Integer pendingCount,
+    @Nullable List<UserResponse> pending,
+    @Nullable Integer disabledCount,
+    @Nullable List<UserResponse> disabled,
+    @Nullable Boolean clearAdminsDefault,
+    @Nullable UserResponse claimed,
+    @Nullable Boolean claimedIsAdmin) {
 
   /**
    * The answer without a recovery session.

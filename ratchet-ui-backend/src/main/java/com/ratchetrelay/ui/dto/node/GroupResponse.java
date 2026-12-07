@@ -2,6 +2,7 @@ package com.ratchetrelay.ui.dto.node;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One data group.
@@ -25,13 +26,13 @@ public record GroupResponse(
     String name,
     boolean cluster,
     @JsonProperty("default") boolean defaultGroup,
-    Integer leader,
+    @Nullable Integer leader,
     List<Integer> members,
     List<Integer> voters,
     List<Integer> learners,
     long topicCount,
     long txlogBytes,
-    String zoneFilter,
+    @Nullable String zoneFilter,
     List<String> tagFilters,
     boolean degraded,
     boolean hostedByAnsweringNode,

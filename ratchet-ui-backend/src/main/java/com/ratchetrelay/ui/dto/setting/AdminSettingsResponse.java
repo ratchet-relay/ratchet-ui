@@ -1,6 +1,7 @@
 package com.ratchetrelay.ui.dto.setting;
 
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The settings in force. {@code sources} gives each field's source ({@code builtIn}, {@code
@@ -8,9 +9,9 @@ import java.util.Map;
  * else the built-in default; null where there is none).
  */
 public record AdminSettingsResponse(
-    String registrationMode,
+    @Nullable String registrationMode,
     boolean localEmailVerification,
-    Boolean recoveryClearAdminsDefault,
+    @Nullable Boolean recoveryClearAdminsDefault,
     int auditRetentionDays,
     long clusterIdleCloseSeconds,
     long rightsCacheSeconds,

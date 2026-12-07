@@ -6,6 +6,7 @@ import com.ratchetrelay.ui.support.Pem;
 import java.security.cert.X509Certificate;
 import java.time.Instant;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The active issuer: the public part of the signed intermediate.
@@ -24,10 +25,10 @@ public record ActiveIssuerResponse(
     String fingerprintSha256,
     Instant notBefore,
     Instant notAfter,
-    String nameConstraint,
+    @Nullable String nameConstraint,
     IssuerAnchorResponse anchor,
     String keyStore,
-    String keyRef) {
+    @Nullable String keyRef) {
 
   /**
    * @param i an active issuer

@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.ratchetrelay.ui.model.banner.Banner;
 import com.ratchetrelay.ui.model.banner.RecoveryBanner;
 import java.time.Instant;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One banner. A cluster's intermediate ({@code issuerExpiring}, {@code issuerExpired}) has the
@@ -29,18 +30,18 @@ import java.time.Instant;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record BannerResponse(
     String kind,
-    Long clusterId,
-    String cluster,
-    Instant notAfter,
-    Long daysLeft,
-    Boolean waitingKey,
-    Boolean canAct,
-    Long runId,
-    Instant startedAt,
-    Instant finishedAt,
-    String claimedBy,
-    Boolean cleared,
-    Integer clearedCount) {
+    @Nullable Long clusterId,
+    @Nullable String cluster,
+    @Nullable Instant notAfter,
+    @Nullable Long daysLeft,
+    @Nullable Boolean waitingKey,
+    @Nullable Boolean canAct,
+    @Nullable Long runId,
+    @Nullable Instant startedAt,
+    @Nullable Instant finishedAt,
+    @Nullable String claimedBy,
+    @Nullable Boolean cleared,
+    @Nullable Integer clearedCount) {
 
   /**
    * @param b the banner

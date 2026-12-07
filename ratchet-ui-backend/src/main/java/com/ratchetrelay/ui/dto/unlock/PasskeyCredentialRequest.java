@@ -1,5 +1,6 @@
 package com.ratchetrelay.ui.dto.unlock;
 
+import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -8,7 +9,7 @@ import tools.jackson.databind.JsonNode;
  * @param credential the credential as JSON ({@code PublicKeyCredential.toJSON()})
  * @param prf the PRF output, or null
  */
-public record PasskeyCredentialRequest(JsonNode credential, String prf) {
+public record PasskeyCredentialRequest(JsonNode credential, @Nullable String prf) {
 
   @Override
   public String toString() {

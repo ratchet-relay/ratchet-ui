@@ -1,6 +1,7 @@
 package com.ratchetrelay.ui.dto.common;
 
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One page of a list. {@code next}: what to pass for the next page ({@code after} or {@code
@@ -10,4 +11,4 @@ import java.util.List;
  * @param next where the next page starts, or null
  * @param <T> the items' type
  */
-public record PageResponse<T>(List<T> items, Long next) {}
+public record PageResponse<T>(List<T> items, @Nullable Long next) {}

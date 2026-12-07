@@ -1,5 +1,7 @@
 package com.ratchetrelay.ui.dto.node;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * A member after a change.
  *
@@ -20,5 +22,5 @@ public record NodeMemberResponse(
     boolean readOnly,
     boolean answering,
     String health,
-    Long healthReportAgeMs,
+    @Nullable Long healthReportAgeMs,
     boolean seed) {}
