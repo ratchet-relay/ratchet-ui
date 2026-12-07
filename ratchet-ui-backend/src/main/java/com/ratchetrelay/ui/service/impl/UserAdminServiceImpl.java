@@ -65,7 +65,7 @@ public final class UserAdminServiceImpl implements UserAdminService {
   }
 
   @Override
-  public AppUser approve(long id, long adminId) {
+  public AppUser approve(long id, Long adminId) {
     return database.inTransaction(() -> {
       if (!users.activate(id, UserState.PENDING, adminId, clock.instant())) {
         throw notIn(id, "pending");
@@ -77,7 +77,7 @@ public final class UserAdminServiceImpl implements UserAdminService {
   }
 
   @Override
-  public void refuse(long id, long adminId) {
+  public void refuse(long id, Long adminId) {
     database.inTransaction(() -> {
       AppUser user = users.find(id).orElseThrow(() -> notFound(id));
 
@@ -92,8 +92,8 @@ public final class UserAdminServiceImpl implements UserAdminService {
   }
 
   @Override
-  public AppUser disable(long id, long adminId) {
-    if (id == adminId) {
+  public AppUser disable(long id, Long adminId) {
+    if (adminId != null && id == adminId) {
       throw new RefusedException(
           RefusedException.Reason.SELF, "an admin cannot disable their own account");
     }
@@ -114,7 +114,7 @@ public final class UserAdminServiceImpl implements UserAdminService {
   }
 
   @Override
-  public AppUser enable(long id, long adminId) {
+  public AppUser enable(long id, Long adminId) {
     return database.inTransaction(() -> {
       if (!users.activate(id, UserState.DISABLED, adminId, clock.instant())) {
         throw notIn(id, "disabled");
@@ -159,7 +159,7 @@ public final class UserAdminServiceImpl implements UserAdminService {
     });
   }
 
-  private void record(String action, long id, long adminId, String name) {
+  private void record(String action, long id, Long adminId, String name) {
     audit.record(
         AuditEvent.builder(action, AuditOutcome.OK)
             .userId(adminId)

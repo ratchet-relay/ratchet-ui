@@ -7,7 +7,7 @@ import com.ratchetrelay.ui.exception.RefusedException;
 import com.ratchetrelay.ui.model.user.AppUser;
 import com.ratchetrelay.ui.model.user.UserState;
 import com.ratchetrelay.ui.security.Authorities;
-import com.ratchetrelay.ui.security.SessionUser;
+import com.ratchetrelay.ui.security.Sessions;
 import com.ratchetrelay.ui.service.LoginMethodService;
 import com.ratchetrelay.ui.service.UserAdminService;
 import com.ratchetrelay.ui.service.UserService;
@@ -26,8 +26,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Registrations and users, for UI admins ({@code /api/admin} needs {@link Authorities#ADMIN}).
- * Errors: {@code not-found} 404; {@code state}, {@code self}, {@code no-local-account} 409; {@code
- * invalid} 400.
+ * While recovery runs, a recovery session may list, approve and refuse registrations and enable and
+ * disable users; the rows then name no admin. Errors: {@code not-found} 404; {@code state}, {@code
+ * self}, {@code no-local-account} 409; {@code invalid} 400.
  */
 @RestController
 @RequestMapping("/api/admin")
@@ -122,7 +123,8 @@ public class AdminUserController {
     return out;
   }
 
-  private static long adminId(Authentication authentication) {
-    return SessionUser.of(authentication).orElseThrow().id();
+  /** The admin making the change; null for a recovery session. */
+  private static Long adminId(Authentication authentication) {
+    return Sessions.adminId(authentication);
   }
 }

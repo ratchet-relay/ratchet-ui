@@ -3,12 +3,14 @@ package com.ratchetrelay.ui.service.impl;
 import com.ratchetrelay.ui.model.audit.AuditEvent;
 import com.ratchetrelay.ui.model.audit.AuditQuery;
 import com.ratchetrelay.ui.repository.AuditRepository;
+import com.ratchetrelay.ui.security.RecoverySession;
 import com.ratchetrelay.ui.security.SessionUser;
 import com.ratchetrelay.ui.service.AuditService;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.web.context.request.RequestAttributes;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
@@ -30,7 +32,15 @@ public final class AuditServiceImpl implements AuditService {
 
   @Override
   public void record(AuditEvent event) {
-    events.insert(event.completed(null, clock.instant(), currentClient(), currentUser()));
+    AuditEvent completed = event.completed(null, clock.instant(), currentClient(), currentUser());
+    Optional<RecoverySession> recovery = RecoverySession.current();
+
+    // A recovery session has no user: its rows name the run instead.
+    if (recovery.isPresent()) {
+      completed = completed.withDetail(RECOVERY_RUN, Long.toString(recovery.get().runId()));
+    }
+
+    events.insert(completed);
   }
 
   @Override

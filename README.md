@@ -73,6 +73,29 @@ start the setup wizard.
 Other settings are Spring Boot properties under `ratchet.ui.*`, documented in
 `ratchet-ui-backend/src/main/resources/application.properties`.
 
+### Recovery
+
+If nobody can sign in any more (a login provider's secret rotated, a provider gone, a domain list
+that shuts everyone out, no admin left to approve registrations), recovery opens the sign-in
+settings again. It needs access to the server's environment and log; it grants nothing a
+certificate does not: becoming a UI admin still takes a certificate with `admin` on `*`.
+
+1. Run one instance only, and restart it with `RATCHET_UI_RECOVERY_ENABLED=true`. Recovery runs on
+   that instance alone; others started without the switch serve as usual.
+2. The log prints a recovery token. While recovery runs, the UI serves only its recovery page;
+   everything else answers 503.
+3. Open the UI and give it the token. The recovery page shows the UI admins, the login methods,
+   the registration settings and the users waiting or disabled, and lets you fix them: login
+   methods, allowed domains, settings, approving registrations, enabling and disabling users.
+   Every change is in the audit log, under the recovery run. (Until the recovery page is built,
+   use the API: `POST /api/recovery/session` with `{"token": "..."}`, `GET /api/recovery`, the
+   `/api/admin/*` routes, and `POST /api/recovery/finish` with `{"clearAdmins": false}`.)
+4. Finish recovery: the UI serves normally at once, with no restart.
+5. Remove `RATCHET_UI_RECOVERY_ENABLED` before the next start, or that start begins another
+   recovery (with a new token).
+
+The switch is ignored, with a warning, while setup is not finished: the setup token serves then.
+
 ## Run with Docker
 
 Two images are built from the one `Dockerfile`, and published with each release to

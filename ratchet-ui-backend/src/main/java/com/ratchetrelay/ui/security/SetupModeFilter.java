@@ -2,6 +2,7 @@ package com.ratchetrelay.ui.security;
 
 import com.ratchetrelay.ui.exception.Problems;
 import com.ratchetrelay.ui.model.setup.InstallState;
+import com.ratchetrelay.ui.service.RecoveryService;
 import com.ratchetrelay.ui.service.SetupService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -31,8 +32,12 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * /api/pending} and what adding a cluster needs under {@code /api/clusters}. Everything else, and
  * those for anyone else, answers 503 with reason {@code cluster-step}.
  *
- * <p>Part of the security filter chain, after {@link SessionUserFilter}, not a bean (a bean would
- * also be registered as a plain servlet filter).
+ * <p>While recovery runs (which may be during the cluster step), {@link RecoveryModeFilter} decides
+ * alone: this filter lets every request through. {@code /api/recovery/**} always goes through (it
+ * then says recovery is not running).
+ *
+ * <p>Part of the security filter chain, after {@link SessionUserFilter} and {@link
+ * RecoveryModeFilter}, not a bean (a bean would also be registered as a plain servlet filter).
  */
 public final class SetupModeFilter extends OncePerRequestFilter {
 
@@ -41,12 +46,15 @@ public final class SetupModeFilter extends OncePerRequestFilter {
       Pattern.compile("/api/clusters/[^/]+/(issuer|certificate|me)(/.*)?");
 
   private final SetupService setup;
+  private final RecoveryService recovery;
 
   /**
    * @param setup the setup service
+   * @param recovery the recovery service
    */
-  public SetupModeFilter(SetupService setup) {
+  public SetupModeFilter(SetupService setup, RecoveryService recovery) {
     this.setup = setup;
+    this.recovery = recovery;
   }
 
   @Override
@@ -55,7 +63,9 @@ public final class SetupModeFilter extends OncePerRequestFilter {
       throws ServletException, IOException {
     String path = request.getRequestURI().substring(request.getContextPath().length());
     boolean api = path.equals("/api") || path.startsWith("/api/");
-    InstallState state = api ? setup.state() : InstallState.DONE;
+    // Recovery's routes answer in every state: without recovery they only say it is not running.
+    boolean decides = api && !recovery.isRunning() && !under(path, "/api/recovery");
+    InstallState state = decides ? setup.state() : InstallState.DONE;
 
     if (state == InstallState.CLUSTER) {
       if (!clusterStepServes(path, request.getMethod())) {

@@ -12,7 +12,13 @@ import java.util.List;
 public interface AuditService {
 
   /**
-   * Records an event. Fills in the time and the current request's client address when left out.
+   * The detail naming the recovery run of the rows a recovery session makes (they name no user).
+   */
+  String RECOVERY_RUN = "recoveryRun";
+
+  /**
+   * Records an event. Fills in the time, the current request's client address and signed-in user
+   * when left out; for a recovery session, the detail {@link #RECOVERY_RUN}.
    *
    * @param event the event
    */

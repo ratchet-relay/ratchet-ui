@@ -136,9 +136,11 @@ public record RatchetUiConfiguration(
   /**
    * {@code ratchet.ui.recovery.*}.
    *
+   * @param enabled whether this start runs recovery ({@code RATCHET_UI_RECOVERY_ENABLED=true}):
+   *     read once at start, and only once setup is finished; remove it after recovery
    * @param clearAdminsDefault whether recovery offers to clear the UI admins (default)
    */
-  public record Recovery(String clearAdminsDefault) {}
+  public record Recovery(@DefaultValue("false") boolean enabled, String clearAdminsDefault) {}
 
   /**
    * {@code ratchet.ui.issuer.*}: the UI's intermediate CAs (mode {@code issued}).

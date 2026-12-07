@@ -307,7 +307,7 @@ public final class UserRepositoryImpl implements UserRepository {
   }
 
   @Override
-  public boolean activate(long id, UserState from, long by, Instant at) {
+  public boolean activate(long id, UserState from, Long by, Instant at) {
     return database
             .jdbc()
             .sql(
@@ -317,7 +317,7 @@ public final class UserRepositoryImpl implements UserRepository {
                 WHERE id = :id AND state = :from\
                 """)
             .param("active", UserState.ACTIVE.id())
-            .param("by", by)
+            .param("by", by, Types.BIGINT)
             .param("at", at.toEpochMilli())
             .param("id", id)
             .param("from", from.id())

@@ -3,6 +3,7 @@ package com.ratchetrelay.ui.config;
 import static com.ratchetrelay.ui.security.Authorities.ADMIN;
 import static com.ratchetrelay.ui.security.Authorities.CLUSTER_STEP;
 import static com.ratchetrelay.ui.security.Authorities.EMAIL_CONFIRM;
+import static com.ratchetrelay.ui.security.Authorities.RECOVERY;
 import static com.ratchetrelay.ui.security.Authorities.SETUP;
 import static com.ratchetrelay.ui.security.Authorities.USER;
 import static org.springframework.http.HttpMethod.GET;
@@ -18,6 +19,7 @@ import com.ratchetrelay.ui.security.OAuth2SignInResult;
 import com.ratchetrelay.ui.security.OidcDiscovery;
 import com.ratchetrelay.ui.security.OidcUserLoader;
 import com.ratchetrelay.ui.security.ProviderHttp;
+import com.ratchetrelay.ui.security.RecoveryModeFilter;
 import com.ratchetrelay.ui.security.SecureCookies;
 import com.ratchetrelay.ui.security.SessionUser;
 import com.ratchetrelay.ui.security.SessionUserFilter;
@@ -25,6 +27,7 @@ import com.ratchetrelay.ui.security.SetupModeFilter;
 import com.ratchetrelay.ui.security.SignInGate;
 import com.ratchetrelay.ui.service.AuditService;
 import com.ratchetrelay.ui.service.LoginMethodService;
+import com.ratchetrelay.ui.service.RecoveryService;
 import com.ratchetrelay.ui.service.SetupService;
 import com.ratchetrelay.ui.service.SignInService;
 import com.ratchetrelay.ui.service.UiAdminService;
@@ -56,13 +59,16 @@ import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 /**
  * Who may call what. The setup API needs a setup session; {@code /api/auth/*} is open (sign-in);
  * {@code /api/session} needs a session ({@code /api/session/audit} an active user); {@code
- * /api/admin} a UI admin; adding a cluster a UI admin, or the first account while the cluster step
- * waits; every other {@code /api} path an active user (and, before setup is finished, answers 503
- * outside what {@link com.ratchetrelay.ui.security.SetupModeFilter} lets through). A user whose
- * password an admin set holds neither until it sets a new one. OIDC and GitHub sign in through
- * Spring Security's OAuth2 login, over client registrations made from the login methods. CSRF:
- * Spring Security's single-page-app pattern (the token in the {@code XSRF-TOKEN} cookie, echoed in
- * the {@code X-XSRF-TOKEN} header).
+ * /api/admin} a UI admin (the routes that fix sign-in also take a recovery session); {@code
+ * /api/recovery/**} a recovery session, but for its status and the token; adding a cluster a UI
+ * admin, or the first account while the cluster step waits; every other {@code /api} path an active
+ * user (and, before setup is finished or while recovery runs, answers 503 outside what {@link
+ * com.ratchetrelay.ui.security.SetupModeFilter} or {@link
+ * com.ratchetrelay.ui.security.RecoveryModeFilter} lets through). A user whose password an admin
+ * set holds neither until it sets a new one. OIDC and GitHub sign in through Spring Security's
+ * OAuth2 login, over client registrations made from the login methods. CSRF: Spring Security's
+ * single-page-app pattern (the token in the {@code XSRF-TOKEN} cookie, echoed in the {@code
+ * X-XSRF-TOKEN} header).
  */
 @Configuration(proxyBeanMethods = false)
 public class SecurityConfiguration {
@@ -86,6 +92,22 @@ public class SecurityConfiguration {
     "/api/session/unlock",
     "/api/session/unlock/**",
     "/api/session/lock"
+  };
+
+  /**
+   * The admin routes a recovery session may use to fix sign-in ({@link RecoveryModeFilter} lets
+   * them through only while recovery runs).
+   */
+  private static final String[] RECOVERY_ADMIN_PATHS = {
+    "/api/admin/providers",
+    "/api/admin/providers/**",
+    "/api/admin/domains",
+    "/api/admin/settings",
+    "/api/admin/registrations",
+    "/api/admin/registrations/*/approve",
+    "/api/admin/registrations/*/refuse",
+    "/api/admin/users/*/enable",
+    "/api/admin/users/*/disable"
   };
 
   @Bean
@@ -119,7 +141,8 @@ public class SecurityConfiguration {
       UserService users,
       AuditService audit,
       SecureCookies secureCookies,
-      UiAdminService admins)
+      UiAdminService admins,
+      RecoveryService recovery)
       throws Exception {
     LoginMethodRegistrations registrations =
         new LoginMethodRegistrations(methods, discovery, setup, github);
@@ -154,7 +177,8 @@ public class SecurityConfiguration {
     });
     http.addFilterBefore(
         new SessionUserFilter(users, admins, contexts, setup), AuthorizationFilter.class);
-    http.addFilterBefore(new SetupModeFilter(setup), AuthorizationFilter.class);
+    http.addFilterBefore(new RecoveryModeFilter(recovery), AuthorizationFilter.class);
+    http.addFilterBefore(new SetupModeFilter(setup, recovery), AuthorizationFilter.class);
     return http.build();
   }
 
@@ -248,6 +272,10 @@ public class SecurityConfiguration {
     rules.requestMatchers(PUT, "/api/session/email").hasAnyAuthority(USER, EMAIL_CONFIRM);
     rules.requestMatchers(UNLOCK_PATHS).hasAuthority(USER);
     rules.requestMatchers("/api/session", "/api/session/**").authenticated();
+    rules.requestMatchers(GET, "/api/recovery").permitAll();
+    rules.requestMatchers(POST, "/api/recovery/session").permitAll();
+    rules.requestMatchers("/api/recovery/**").hasAuthority(RECOVERY);
+    rules.requestMatchers(RECOVERY_ADMIN_PATHS).hasAnyAuthority(ADMIN, RECOVERY);
     rules.requestMatchers("/api/admin", "/api/admin/**").hasAuthority(ADMIN);
     rules.requestMatchers(POST, "/api/clusters").hasAnyAuthority(ADMIN, CLUSTER_STEP);
     rules

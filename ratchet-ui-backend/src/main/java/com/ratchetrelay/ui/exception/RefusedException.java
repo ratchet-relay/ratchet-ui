@@ -134,7 +134,9 @@ public final class RefusedException extends RuntimeException {
      * An enrolled certificate's SPIFFE ID is outside the cluster's trust domain or its issuer's
      * name constraint (400).
      */
-    OUTSIDE_TRUST_DOMAIN;
+    OUTSIDE_TRUST_DOMAIN,
+    /** A recovery route while recovery is not running (409). */
+    NOT_RECOVERING;
 
     /**
      * @return the form in problem details, lower case
