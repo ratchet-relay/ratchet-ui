@@ -28,6 +28,7 @@ import com.ratchetrelay.ui.repository.AclRepository;
 import com.ratchetrelay.ui.repository.MessageRepository;
 import com.ratchetrelay.ui.repository.NodeRepository;
 import com.ratchetrelay.ui.repository.TopicRepository;
+import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.security.cert.X509Certificate;
@@ -185,16 +186,19 @@ public final class FakeCluster
         Proxy.newProxyInstance(
             RatchetClient.class.getClassLoader(),
             new Class<?>[] {RatchetClient.class},
-            (proxy, method, args) ->
-                switch (method.getName()) {
-                  case "close" -> null;
-                  case "toString" -> "FakeCluster client";
-                  case "hashCode" -> System.identityHashCode(proxy);
-                  case "equals" -> proxy == args[0];
-                  default ->
-                      throw new UnsupportedOperationException(
-                          "the fake client does not " + method.getName());
-                });
+            FakeCluster::answer);
+  }
+
+  /** What the fake client answers: it is closed and compared, nothing else. */
+  private static Object answer(Object proxy, Method method, Object[] args) {
+    return switch (method.getName()) {
+      case "close" -> null;
+      case "toString" -> "FakeCluster client";
+      case "hashCode" -> System.identityHashCode(proxy);
+      case "equals" -> proxy == args[0];
+      default ->
+          throw new UnsupportedOperationException("the fake client does not " + method.getName());
+    };
   }
 
   @Override

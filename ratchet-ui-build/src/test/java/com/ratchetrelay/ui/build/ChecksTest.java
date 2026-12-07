@@ -17,7 +17,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** The three checks on small sources: the lines each one reports. */
+/** The checks on small sources: the lines each one reports. */
 class ChecksTest {
 
   @TempDir Path temp;
@@ -148,6 +148,37 @@ class ChecksTest {
             "11: write the type instead of var",
             "11: write the type instead of var"),
         check(NoVarCheck.class, source));
+  }
+
+  @Test
+  void noDeepIndents() throws Exception {
+    String source =
+        """
+        class A {
+          String f(int x) {
+            String text =
+                \"""
+                                    text lines are not checked
+                \""";
+                            // nor comments that start the line
+            return x > 0
+                ? text
+                                 + "too deep"
+                : text; // trailing comments do not hide code
+          }
+          int g() {
+            return 1 +
+                             2; // too deep, with a trailing comment
+          }
+        }
+        """;
+    assertEquals(
+        List.of(
+            "10: indented 25 spaces, more than 20: restructure (a named method, class or variable)"
+                + " instead of nesting so deep",
+            "15: indented 21 spaces, more than 20: restructure (a named method, class or variable)"
+                + " instead of nesting so deep"),
+        check(MaxIndentCheck.class, source));
   }
 
   private List<String> check(Class<?> check, String source)

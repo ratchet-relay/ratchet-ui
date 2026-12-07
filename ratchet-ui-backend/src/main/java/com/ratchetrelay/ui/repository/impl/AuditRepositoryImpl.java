@@ -36,8 +36,11 @@ public final class AuditRepositoryImpl implements AuditRepository {
   public List<AuditEvent> find(AuditQuery query) {
     StringBuilder sql =
         new StringBuilder(
-            "SELECT id, occurred_at, user_id, client_address, action, target, "
-                + "outcome, error, details, cluster_id, principal FROM audit_event WHERE 1 = 1");
+            """
+            SELECT id, occurred_at, user_id, client_address, action, target, outcome, error, details,
+                cluster_id, principal
+            FROM audit_event WHERE 1 = 1\
+            """);
     Map<String, Object> params = new LinkedHashMap<>();
     query
         .userId()
@@ -112,9 +115,12 @@ public final class AuditRepositoryImpl implements AuditRepository {
     database
         .jdbc()
         .sql(
-            "INSERT INTO audit_event (occurred_at, user_id, client_address, action, target, outcome, error, "
-                + "details, cluster_id, principal) VALUES (:at, :user, :client, :action, :target, :outcome, :error, "
-                + ":details, :cluster, :principal)")
+            """
+            INSERT INTO audit_event (occurred_at, user_id, client_address, action, target, outcome,
+                error, details, cluster_id, principal)
+            VALUES (:at, :user, :client, :action, :target, :outcome, :error, :details, :cluster,
+                :principal)\
+            """)
         .param("at", e.at().orElseThrow().toEpochMilli())
         .param("user", e.userId().orElse(null))
         .param("client", e.client().orElse(null))

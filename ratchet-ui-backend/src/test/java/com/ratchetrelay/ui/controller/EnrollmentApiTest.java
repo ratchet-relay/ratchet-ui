@@ -28,6 +28,7 @@ import com.ratchetrelay.ui.model.audit.AuditEvent;
 import com.ratchetrelay.ui.model.audit.AuditOutcome;
 import com.ratchetrelay.ui.model.certificate.CertificateUpload;
 import com.ratchetrelay.ui.model.certificate.SessionCertificate;
+import com.ratchetrelay.ui.model.cluster.Cluster;
 import com.ratchetrelay.ui.service.EnrollmentService;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
@@ -37,6 +38,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -82,14 +84,9 @@ public class EnrollmentApiTest {
       TestEnrollments.Leaf ann = TestEnrollments.leaf(CLIENT_CA, ANN).make();
       String signature =
           TestEnrollments.sign(ann.key().getPrivate(), TestEnrollments.bytes(challenge));
-      JsonNode enrolled =
-          expect(
-                  201,
-                  ui.put(
-                      path,
-                      TestEnrollments.body(
-                          challenge.get("challengeId").asString(), ann.pem(), signature)))
-              .json();
+      String enrollment =
+          TestEnrollments.body(challenge.get("challengeId").asString(), ann.pem(), signature);
+      JsonNode enrolled = expect(201, ui.put(path, enrollment)).json();
       assertTrue(enrolled.get("certificate").get("enrolled").asBoolean());
       assertEquals(ANN, enrolled.get("certificate").get("spiffeId").asString());
       assertTrue(enrolled.get("certificate").get("adminAll").asBoolean());
@@ -183,21 +180,17 @@ public class EnrollmentApiTest {
       String session = ui.browser().cookie("JSESSIONID");
       List<Long> seen = new ArrayList<>();
 
+      Consumer<Cluster> failing =
+          activated -> {
+            seen.add(activated.id());
+            assertEquals("active", activated.state().id());
+            throw new IllegalStateException("no");
+          };
+      EnrollmentService enrollments = ui.bean(EnrollmentService.class);
       IllegalStateException thrown =
           Assertions.assertThrows(
               IllegalStateException.class,
-              () ->
-                  ui.bean(EnrollmentService.class)
-                      .enroll(
-                          root,
-                          session,
-                          id,
-                          upload,
-                          activated -> {
-                            seen.add(activated.id());
-                            assertEquals("active", activated.state().id());
-                            throw new IllegalStateException("no");
-                          }));
+              () -> enrollments.enroll(root, session, id, upload, failing));
       assertEquals("no", thrown.getMessage());
       assertEquals(List.of(id), seen);
       assertEquals(
@@ -533,7 +526,11 @@ public class EnrollmentApiTest {
         "\n",
         ui.bean(Database.class)
             .jdbc()
-            .sql("SELECT COALESCE(details, '') || ' ' || COALESCE(error, '')" + " FROM audit_event")
+            .sql(
+                """
+                SELECT COALESCE(details, '') || ' ' || COALESCE(error, '')
+                FROM audit_event\
+                """)
             .query(String.class)
             .list());
   }

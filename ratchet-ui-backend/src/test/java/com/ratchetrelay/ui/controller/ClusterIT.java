@@ -118,13 +118,9 @@ public class ClusterIT {
 
       assertEquals(
           2, expect(200, ui.get("/api/admin/audit?cluster=" + id)).json().get("items").size());
-      List<AuditEvent> denied =
-          ui.bean(AuditService.class)
-              .find(
-                  AuditQuery.builder()
-                      .action("cluster.create")
-                      .outcome(AuditOutcome.DENIED)
-                      .build());
+      AuditQuery deniedCreates =
+          AuditQuery.builder().action("cluster.create").outcome(AuditOutcome.DENIED).build();
+      List<AuditEvent> denied = ui.bean(AuditService.class).find(deniedCreates);
       assertEquals(1, denied.size(), "the peer");
 
       String key = Files.readString(rrd.file("client/client.key")).split("\n")[1];
@@ -242,12 +238,8 @@ public class ClusterIT {
       assertEquals(
           1, pool.size(), "a disabled user's clients close at once, not at their next request");
 
-      JsonNode changed =
-          expect(
-                  200,
-                  ui.put(
-                      path, ClusterFixture.changeBody("production", List.of(node()), serverCa())))
-              .json();
+      String change = ClusterFixture.changeBody("production", List.of(node()), serverCa());
+      JsonNode changed = expect(200, ui.put(path, change)).json();
       assertEquals("production", changed.get("name").asString());
       assertEquals("spiffe://example.org/node/*", changed.get("serverIdentity").asString(), "kept");
       assertEquals(0, pool.size(), "a cluster change closes every client of it");
@@ -334,12 +326,10 @@ public class ClusterIT {
     PrivateKey key =
         KeyFactory.getInstance("EC")
             .generatePrivate(new PKCS8EncodedKeySpec(Base64.getDecoder().decode(base64)));
+    byte[] crt =
+        Files.readString(rrd.file("client/" + who + ".crt")).getBytes(StandardCharsets.US_ASCII);
     Certificate cert =
-        CertificateFactory.getInstance("X.509")
-            .generateCertificate(
-                new ByteArrayInputStream(
-                    Files.readString(rrd.file("client/" + who + ".crt"))
-                        .getBytes(StandardCharsets.US_ASCII)));
+        CertificateFactory.getInstance("X.509").generateCertificate(new ByteArrayInputStream(crt));
     KeyStore store = KeyStore.getInstance("PKCS12");
     store.load(null, null);
     store.setKeyEntry(who, key, "p12-pass".toCharArray(), new Certificate[] {cert});

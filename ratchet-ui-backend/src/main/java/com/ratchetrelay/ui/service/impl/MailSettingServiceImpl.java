@@ -157,41 +157,7 @@ public final class MailSettingServiceImpl implements MailSettingService {
   public void save(SmtpSettings s) {
     requireNotPreset();
     database.inTransaction(() -> {
-      Optional<SmtpSettings> before = stored();
-      settings.put(ENABLED, "true");
-      settings.put(HOST, s.host());
-      settings.put(PORT, Integer.toString(s.port()));
-      settings.put(SECURITY, s.security().id());
-      settings.put(FROM, s.from());
-
-      if (s.userName().isPresent()) {
-        settings.put(USER_NAME, s.userName().get());
-        settings.put(
-            PASSWORD,
-            Base64.getEncoder()
-                .encodeToString(
-                    keyring.seal(
-                        s.password().orElseThrow().getBytes(StandardCharsets.UTF_8),
-                        PASSWORD_CONTEXT)));
-      } else {
-        settings.remove(USER_NAME);
-        settings.remove(PASSWORD);
-      }
-
-      boolean passwordChanged =
-          !Objects.equals(
-              before.flatMap(SmtpSettings::password).orElse(null), s.password().orElse(null));
-      audit.record(
-          AuditEvent.builder("settings.smtp", AuditOutcome.OK)
-              .target("smtp")
-              .detail("enabled", "true")
-              .detail("host", s.host())
-              .detail("port", Integer.toString(s.port()))
-              .detail("security", s.security().id())
-              .detail("from", s.from())
-              .detail("user-name", s.userName().orElse(null))
-              .detail("password-changed", Boolean.toString(passwordChanged))
-              .build());
+      store(s);
       return null;
     });
   }
@@ -214,5 +180,38 @@ public final class MailSettingServiceImpl implements MailSettingService {
     if (preset) {
       throw new RefusedException(RefusedException.Reason.PRESET, "set by " + PREFIX + ".*");
     }
+  }
+
+  private void store(SmtpSettings s) {
+    Optional<SmtpSettings> before = stored();
+    settings.put(ENABLED, "true");
+    settings.put(HOST, s.host());
+    settings.put(PORT, Integer.toString(s.port()));
+    settings.put(SECURITY, s.security().id());
+    settings.put(FROM, s.from());
+
+    if (s.userName().isPresent()) {
+      settings.put(USER_NAME, s.userName().get());
+      byte[] password = s.password().orElseThrow().getBytes(StandardCharsets.UTF_8);
+      settings.put(
+          PASSWORD, Base64.getEncoder().encodeToString(keyring.seal(password, PASSWORD_CONTEXT)));
+    } else {
+      settings.remove(USER_NAME);
+      settings.remove(PASSWORD);
+    }
+
+    String oldPassword = before.flatMap(SmtpSettings::password).orElse(null);
+    boolean passwordChanged = !Objects.equals(oldPassword, s.password().orElse(null));
+    audit.record(
+        AuditEvent.builder("settings.smtp", AuditOutcome.OK)
+            .target("smtp")
+            .detail("enabled", "true")
+            .detail("host", s.host())
+            .detail("port", Integer.toString(s.port()))
+            .detail("security", s.security().id())
+            .detail("from", s.from())
+            .detail("user-name", s.userName().orElse(null))
+            .detail("password-changed", Boolean.toString(passwordChanged))
+            .build());
   }
 }

@@ -111,16 +111,12 @@ class IssuerChainsTest {
         "at most 4",
         good + TestIssuerChains.pem(ca.certificate(), ca.certificate(), ca.certificate()));
 
+    String otherKey =
+        TestIssuerChains.intermediate(ca, TestIssuerChains.keyPair().getPublic()).chain();
     RefusedException other =
         assertThrows(
             RefusedException.class,
-            () ->
-                IssuerChains.check(
-                    TestIssuerChains.intermediate(ca, TestIssuerChains.keyPair().getPublic())
-                        .chain(),
-                    hash,
-                    Instant.now(),
-                    BANNER));
+            () -> IssuerChains.check(otherKey, hash, Instant.now(), BANNER));
     assertEquals(RefusedException.Reason.ISSUER_KEY_MISMATCH, other.reason());
 
     refused("is not a CA", TestIssuerChains.intermediate(ca, key.getPublic()).notCa().chain());

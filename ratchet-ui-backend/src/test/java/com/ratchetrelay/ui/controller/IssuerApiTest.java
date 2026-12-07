@@ -128,15 +128,10 @@ public class IssuerApiTest {
               ui.post("/api/clusters", issuedBody("open", NODES, SERVER_CA_PEM, null)));
       assertTrue(bare.get("detail").asString().contains("trustDomain"));
       // A server identity alone gives the trust domain.
-      JsonNode open =
-          expect(
-                  201,
-                  ui.post(
-                      "/api/clusters",
-                      issuedBody("open", NODES, SERVER_CA_PEM, null)
-                          .replace(
-                              "}", ",\"serverIdentity\":" + "\"spiffe://other.example/node/n1\"}")))
-              .json();
+      String withIdentity =
+          issuedBody("open", NODES, SERVER_CA_PEM, null)
+              .replace("}", ",\"serverIdentity\":\"spiffe://other.example/node/n1\"}");
+      JsonNode open = expect(201, ui.post("/api/clusters", withIdentity)).json();
       assertEquals(
           "spiffe://other.example/node/n1", open.get("cluster").get("serverIdentity").asString());
       assertTrue(
@@ -190,14 +185,9 @@ public class IssuerApiTest {
           400,
           "issuer-invalid",
           ui.put(path, chain(TestIssuerChains.pem(TestIssuerChains.intermediate(ca, key).make()))));
-      ClusterReadApiTest.reason(
-          400,
-          "issuer-key-mismatch",
-          ui.put(
-              path,
-              chain(
-                  TestIssuerChains.intermediate(ca, TestIssuerChains.keyPair().getPublic())
-                      .chain())));
+      PublicKey otherKey = TestIssuerChains.keyPair().getPublic();
+      String mismatched = chain(TestIssuerChains.intermediate(ca, otherKey).chain());
+      ClusterReadApiTest.reason(400, "issuer-key-mismatch", ui.put(path, mismatched));
       ClusterReadApiTest.reason(
           400,
           "issuer-invalid",
@@ -261,18 +251,17 @@ public class IssuerApiTest {
 
       // A cluster in mode uploaded has no issuer.
       Instant now = Instant.now();
-      Cluster uploaded =
-          ui.bean(ClusterRepository.class)
-              .insert(
-                  Cluster.builder()
-                      .name("b")
-                      .mode(ClusterMode.UPLOADED)
-                      .nodes(NODES)
-                      .serverCa(SERVER_CA_PEM)
-                      .serverIdentity("spiffe://example.org/node/*")
-                      .createdAt(now)
-                      .updatedAt(now)
-                      .build());
+      Cluster draft =
+          Cluster.builder()
+              .name("b")
+              .mode(ClusterMode.UPLOADED)
+              .nodes(NODES)
+              .serverCa(SERVER_CA_PEM)
+              .serverIdentity("spiffe://example.org/node/*")
+              .createdAt(now)
+              .updatedAt(now)
+              .build();
+      Cluster uploaded = ui.bean(ClusterRepository.class).insert(draft);
       ClusterReadApiTest.reason(409, "state", ui.get("/api/clusters/" + uploaded.id() + "/issuer"));
     }
   }

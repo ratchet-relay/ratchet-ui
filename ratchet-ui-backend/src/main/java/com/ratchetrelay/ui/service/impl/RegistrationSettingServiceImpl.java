@@ -114,55 +114,12 @@ public final class RegistrationSettingServiceImpl
 
   @Override
   public Registration setLocalEmailVerification(boolean on) {
-    return database.inTransaction(() -> {
-      SettingValue<Boolean> before = verificationSetting();
-
-      if (before.value().equals(Optional.of(on))) {
-        return current();
-      }
-
-      if (on) {
-        requireMail();
-      }
-
-      settings.put(LOCAL_EMAIL_VERIFICATION, Boolean.toString(on));
-      audit.record(
-          SettingAudits.event(
-              VERIFICATION_ACTION,
-              TARGET,
-              LOCAL_EMAIL_VERIFICATION,
-              before,
-              verificationSetting(),
-              false,
-              String::valueOf));
-      return current();
-    });
+    return database.inTransaction(() -> storeVerification(on));
   }
 
   @Override
   public Registration resetLocalEmailVerification() {
-    return database.inTransaction(() -> {
-      SettingValue<Boolean> before = verificationSetting();
-
-      if (before.isStored()) {
-        if (localEmailVerificationFallback() && !before.value().orElse(false)) {
-          requireMail();
-        }
-
-        settings.remove(LOCAL_EMAIL_VERIFICATION);
-        audit.record(
-            SettingAudits.event(
-                VERIFICATION_ACTION,
-                TARGET,
-                LOCAL_EMAIL_VERIFICATION,
-                before,
-                verificationSetting(),
-                true,
-                String::valueOf));
-      }
-
-      return current();
-    });
+    return database.inTransaction(() -> removeVerification());
   }
 
   @Override
@@ -178,79 +135,17 @@ public final class RegistrationSettingServiceImpl
 
   @Override
   public Registration set(RegistrationMode mode, AllowedDomains domains) {
-    return database.inTransaction(() -> {
-      SettingValue<RegistrationMode> modeBefore = modeSetting();
-
-      if (mode != null && !modeBefore.value().equals(Optional.of(mode))) {
-        settings.put(MODE, mode.id());
-        audit.record(
-            SettingAudits.event(
-                ACTION, TARGET, MODE, modeBefore, modeSetting(), false, RegistrationMode::id));
-      }
-
-      SettingValue<AllowedDomains> domainsBefore = domainsSetting();
-
-      if (domains != null && !domainsBefore.value().orElseThrow().equals(domains)) {
-        settings.put(DOMAINS, domains.format());
-        audit.record(
-            SettingAudits.event(
-                ACTION,
-                TARGET,
-                DOMAINS,
-                domainsBefore,
-                domainsSetting(),
-                false,
-                RegistrationSettingServiceImpl::format));
-      }
-
-      return current();
-    });
+    return database.inTransaction(() -> store(mode, domains));
   }
 
   @Override
   public Registration resetMode() {
-    return database.inTransaction(() -> {
-      SettingValue<RegistrationMode> before = modeSetting();
-
-      if (before.isStored()) {
-        if (before.fallback().isEmpty()) {
-          throw new RefusedException(
-              RefusedException.Reason.STATE,
-              "no default to fall back to: "
-                  + MODE_PROPERTY
-                  + " is not set, so choose open or approval");
-        }
-
-        settings.remove(MODE);
-        audit.record(
-            SettingAudits.event(
-                ACTION, TARGET, MODE, before, modeSetting(), true, RegistrationMode::id));
-      }
-
-      return current();
-    });
+    return database.inTransaction(() -> removeMode());
   }
 
   @Override
   public Registration resetDomains() {
-    return database.inTransaction(() -> {
-      SettingValue<AllowedDomains> before = domainsSetting();
-
-      if (before.isStored()) {
-        settings.remove(DOMAINS);
-        audit.record(
-            SettingAudits.event(
-                ACTION,
-                TARGET,
-                DOMAINS,
-                before,
-                domainsSetting(),
-                true,
-                RegistrationSettingServiceImpl::format));
-      }
-
-      return current();
-    });
+    return database.inTransaction(() -> removeDomains());
   }
 
   private SettingValue<RegistrationMode> modeSetting() {
@@ -292,5 +187,110 @@ public final class RegistrationSettingServiceImpl
 
   private static String format(AllowedDomains domains) {
     return domains.allowsAny() ? "any" : domains.format();
+  }
+
+  private Registration storeVerification(boolean on) {
+    SettingValue<Boolean> before = verificationSetting();
+
+    if (before.value().equals(Optional.of(on))) {
+      return current();
+    }
+
+    if (on) {
+      requireMail();
+    }
+
+    settings.put(LOCAL_EMAIL_VERIFICATION, Boolean.toString(on));
+    recordVerification(before, false);
+    return current();
+  }
+
+  private Registration removeVerification() {
+    SettingValue<Boolean> before = verificationSetting();
+
+    if (before.isStored()) {
+      if (localEmailVerificationFallback() && !before.value().orElse(false)) {
+        requireMail();
+      }
+
+      settings.remove(LOCAL_EMAIL_VERIFICATION);
+      recordVerification(before, true);
+    }
+
+    return current();
+  }
+
+  private Registration store(RegistrationMode mode, AllowedDomains domains) {
+    SettingValue<RegistrationMode> modeBefore = modeSetting();
+
+    if (mode != null && !modeBefore.value().equals(Optional.of(mode))) {
+      settings.put(MODE, mode.id());
+      recordMode(modeBefore, false);
+    }
+
+    SettingValue<AllowedDomains> domainsBefore = domainsSetting();
+
+    if (domains != null && !domainsBefore.value().orElseThrow().equals(domains)) {
+      settings.put(DOMAINS, domains.format());
+      recordDomains(domainsBefore, false);
+    }
+
+    return current();
+  }
+
+  private Registration removeMode() {
+    SettingValue<RegistrationMode> before = modeSetting();
+
+    if (before.isStored()) {
+      if (before.fallback().isEmpty()) {
+        throw new RefusedException(
+            RefusedException.Reason.STATE,
+            "no default to fall back to: "
+                + MODE_PROPERTY
+                + " is not set, so choose open or approval");
+      }
+
+      settings.remove(MODE);
+      recordMode(before, true);
+    }
+
+    return current();
+  }
+
+  private Registration removeDomains() {
+    SettingValue<AllowedDomains> before = domainsSetting();
+
+    if (before.isStored()) {
+      settings.remove(DOMAINS);
+      recordDomains(before, true);
+    }
+
+    return current();
+  }
+
+  private void recordVerification(SettingValue<Boolean> before, boolean reset) {
+    SettingValue<Boolean> after = verificationSetting();
+    audit.record(
+        SettingAudits.event(
+            VERIFICATION_ACTION,
+            TARGET,
+            LOCAL_EMAIL_VERIFICATION,
+            before,
+            after,
+            reset,
+            String::valueOf));
+  }
+
+  private void recordMode(SettingValue<RegistrationMode> before, boolean reset) {
+    SettingValue<RegistrationMode> after = modeSetting();
+    audit.record(
+        SettingAudits.event(ACTION, TARGET, MODE, before, after, reset, RegistrationMode::id));
+  }
+
+  private void recordDomains(SettingValue<AllowedDomains> before, boolean reset) {
+    SettingValue<AllowedDomains> after = domainsSetting();
+    audit.record(
+        SettingAudits.event(
+            ACTION, TARGET, DOMAINS, before, after, reset, RegistrationSettingServiceImpl::format));
   }
 }

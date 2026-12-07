@@ -105,17 +105,9 @@ public class ClusterStepIssuedIT {
       // The rule that proves the first user admin on * (only a real rule counts).
       ClusterFixture.grant(rrd, LocalRrd.CLIENT_ID, "*", AclAction.values());
       ClusterFixture.endSetupMode(ui);
-      JsonNode added =
-          expect(
-                  201,
-                  ui.post(
-                      "/api/clusters",
-                      issuedBody(
-                          "prod",
-                          List.of(rrd.address().toString()),
-                          ClusterFixture.read(rrd, "client/server-ca.crt"),
-                          DOMAIN)))
-              .json();
+      String serverCa = ClusterFixture.read(rrd, "client/server-ca.crt");
+      String body = issuedBody("prod", List.of(rrd.address().toString()), serverCa, DOMAIN);
+      JsonNode added = expect(201, ui.post("/api/clusters", body)).json();
       assertEquals("pending", added.get("cluster").get("state").asString());
       waiting = added.get("issuer").get("waiting");
       id = added.get("cluster").get("id").asLong();
@@ -136,17 +128,11 @@ public class ClusterStepIssuedIT {
       // The first user enrolls with LocalRrd's admin ID under the test's client CA.
       TestEnrollments.Leaf root = TestEnrollments.leaf(CA, LocalRrd.CLIENT_ID).make();
       JsonNode challenge = expect(201, b.post(path + "/certificate/challenge", "")).json();
-      JsonNode done =
-          expect(
-                  201,
-                  b.put(
-                      path + "/certificate",
-                      TestEnrollments.body(
-                          challenge.get("challengeId").asString(),
-                          root.pem(),
-                          TestEnrollments.sign(
-                              root.key().getPrivate(), TestEnrollments.bytes(challenge)))))
-              .json();
+      String signature =
+          TestEnrollments.sign(root.key().getPrivate(), TestEnrollments.bytes(challenge));
+      String enrollment =
+          TestEnrollments.body(challenge.get("challengeId").asString(), root.pem(), signature);
+      JsonNode done = expect(201, b.put(path + "/certificate", enrollment)).json();
       assertTrue(done.get("me").get("admin").asBoolean(), done.toString());
       assertEquals("done", ui.get("/api/setup").json().get("mode").asString());
       assertEquals(1, find(ui, "setup.first-cluster").size());

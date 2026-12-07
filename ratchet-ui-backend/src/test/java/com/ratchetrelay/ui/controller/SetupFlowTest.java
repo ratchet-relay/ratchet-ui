@@ -295,14 +295,8 @@ public class SetupFlowTest {
             () -> RunningUi.start(temp.resolve("data"), Map.of("ratchet.ui.db.url", "")).close());
     assertTrue(chain(e).contains("Cannot start: RATCHET_UI_DB_URL is not set"), chain(e));
 
-    e =
-        assertThrows(
-            Throwable.class,
-            () ->
-                RunningUi.start(
-                        temp.resolve("data"),
-                        Map.of("ratchet.ui.db.url", "jdbc:mysql://localhost/x"))
-                    .close());
+    Map<String, String> mysql = Map.of("ratchet.ui.db.url", "jdbc:mysql://localhost/x");
+    e = assertThrows(Throwable.class, () -> RunningUi.start(temp.resolve("data"), mysql).close());
     assertTrue(chain(e).contains("a PostgreSQL URL starts with jdbc:postgresql://"), chain(e));
 
     String missing =
@@ -350,8 +344,10 @@ public class SetupFlowTest {
         Statement s = c.createStatement();
         ResultSet rs =
             s.executeQuery(
-                "SELECT tablename FROM pg_tables WHERE schemaname = 'public' "
-                    + "ORDER BY tablename")) {
+                """
+                SELECT tablename FROM pg_tables WHERE schemaname = 'public'
+                ORDER BY tablename\
+                """)) {
       while (rs.next()) {
         out.add(rs.getString(1));
       }

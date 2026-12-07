@@ -28,18 +28,7 @@ public class OutboxMailerTest {
   void aFailureIsAuditedAndTheOutboxGoesOn() throws InterruptedException {
     List<String> sent = new CopyOnWriteArrayList<>();
     CountDownLatch two = new CountDownLatch(2);
-    SmtpClient smtp =
-        (settings, message) -> {
-          try {
-            if (message.purpose().equals("fails")) {
-              throw new SmtpFailedException("refused", "550 no such user");
-            }
-
-            sent.add(message.to());
-          } finally {
-            two.countDown();
-          }
-        };
+    SmtpClient smtp = (settings, message) -> send(message, sent, two);
     Audit audit = new Audit();
 
     try (OutboxMailer mailer = new OutboxMailer(new On(), smtp, audit)) {
@@ -150,6 +139,19 @@ public class OutboxMailerTest {
     @Override
     public int deleteBefore(Instant cut) {
       return 0;
+    }
+  }
+
+  /** Refuses a message for "fails" and takes the others; counts down each try. */
+  private static void send(MailMessage message, List<String> sent, CountDownLatch tries) {
+    try {
+      if (message.purpose().equals("fails")) {
+        throw new SmtpFailedException("refused", "550 no such user");
+      }
+
+      sent.add(message.to());
+    } finally {
+      tries.countDown();
     }
   }
 }

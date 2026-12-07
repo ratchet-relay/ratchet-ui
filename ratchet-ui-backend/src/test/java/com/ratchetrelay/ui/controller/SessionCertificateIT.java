@@ -108,17 +108,9 @@ public class SessionCertificateIT {
       // Root is admin on * through a real rule (the cluster step on B), so a UI admin.
       ClusterFixture.setUpThroughFirstCluster(ui, rrd);
       long root = ClusterFixture.id(ui.browser());
-      JsonNode created =
-          expect(
-                  201,
-                  ui.post(
-                      "/api/clusters",
-                      issuedBody(
-                          "issued",
-                          List.of(rrd.address().toString()),
-                          ClusterFixture.read(rrd, "client/server-ca.crt"),
-                          domain)))
-              .json();
+      String serverCa = ClusterFixture.read(rrd, "client/server-ca.crt");
+      String body = issuedBody("issued", List.of(rrd.address().toString()), serverCa, domain);
+      JsonNode created = expect(201, ui.post("/api/clusters", body)).json();
       long id = created.get("cluster").get("id").asLong();
       X509Certificate firstIntermediate =
           upload(ui, id, created.get("issuer").get("waiting"), "first");

@@ -103,29 +103,11 @@ public final class EmailAddressServiceImpl implements EmailAddressService {
 
   @Override
   public void sendConfirmation(long userId, String email) {
-    String userName =
-        users
-            .localUserName(userId)
-            .orElseThrow(() ->
-                new RefusedException(
-                    RefusedException.Reason.NO_LOCAL_ACCOUNT,
-                    "only local accounts give an e-mail address"));
+    String userName = users.localUserName(userId).orElseThrow(() -> noLocalAccount());
     String token = LinkTokens.newToken(random);
     Instant now = clock.instant();
     database.inTransaction(() -> {
-      tokens.replace(
-          userId,
-          EmailTokenPurpose.CONFIRM,
-          LinkTokens.hash(token),
-          email,
-          now,
-          now.plus(LIFETIME));
-      audit.record(
-          AuditEvent.builder("user.email-confirm-sent", AuditOutcome.OK)
-              .userId(userId)
-              .target(Long.toString(userId))
-              .detail("email-domain", AllowedDomains.domainOf(email).orElse(null))
-              .build());
+      replaceToken(userId, email, token, now);
       return null;
     });
     mailer.queue(MailTexts.confirmEmail(publicUrl(), userId, userName, email, token));
@@ -182,43 +164,7 @@ public final class EmailAddressServiceImpl implements EmailAddressService {
     Optional<String> old;
 
     try {
-      old =
-          database.inTransaction(() -> {
-            if (!tokens.delete(t.id())) {
-              throw tokenInvalid();
-            }
-
-            Optional<AppUser> holder = users.findByEmail(t.email()).filter(h -> h.id() != u.id());
-
-            if (holder.isPresent()) {
-              AppUser other = holder.get();
-
-              if (other.emailVerified()) {
-                throw new RefusedException(
-                    RefusedException.Reason.EMAIL_TAKEN, "another account holds this address now");
-              }
-
-              users.updateProfile(other.id(), other.displayName(), null, false);
-              audit.record(
-                  AuditEvent.builder("user.email-released", AuditOutcome.OK)
-                      .userId(other.id())
-                      .target(Long.toString(other.id()))
-                      .detail("reason", "confirmed-elsewhere")
-                      .build());
-            }
-
-            Optional<String> before = u.email().filter(e -> !e.equals(t.email()));
-            users.updateProfile(u.id(), u.displayName(), t.email(), true);
-            audit.record(
-                AuditEvent.builder("user.email-confirmed", AuditOutcome.OK)
-                    .userId(u.id())
-                    .target(Long.toString(u.id()))
-                    .client(client)
-                    .detail("email-domain", AllowedDomains.domainOf(t.email()).orElse(null))
-                    .detail("replaced", Boolean.toString(before.isPresent()))
-                    .build());
-            return before;
-          });
+      old = database.inTransaction(() -> confirm(t, u, client));
     } catch (DuplicateKeyException e) {
       throw new RefusedException(
           RefusedException.Reason.EMAIL_TAKEN, "another account holds this address now");
@@ -280,5 +226,57 @@ public final class EmailAddressServiceImpl implements EmailAddressService {
   @Override
   public int deleteExpiredLinks(Instant now) {
     return tokens.deleteExpired(now);
+  }
+
+  private void replaceToken(long userId, String email, String token, Instant now) {
+    tokens.replace(
+        userId, EmailTokenPurpose.CONFIRM, LinkTokens.hash(token), email, now, now.plus(LIFETIME));
+    audit.record(
+        AuditEvent.builder("user.email-confirm-sent", AuditOutcome.OK)
+            .userId(userId)
+            .target(Long.toString(userId))
+            .detail("email-domain", AllowedDomains.domainOf(email).orElse(null))
+            .build());
+  }
+
+  private Optional<String> confirm(EmailToken t, AppUser u, String client) {
+    if (!tokens.delete(t.id())) {
+      throw tokenInvalid();
+    }
+
+    Optional<AppUser> holder = users.findByEmail(t.email()).filter(h -> h.id() != u.id());
+    holder.ifPresent(other -> release(other));
+    Optional<String> before = u.email().filter(e -> !e.equals(t.email()));
+    users.updateProfile(u.id(), u.displayName(), t.email(), true);
+    audit.record(
+        AuditEvent.builder("user.email-confirmed", AuditOutcome.OK)
+            .userId(u.id())
+            .target(Long.toString(u.id()))
+            .client(client)
+            .detail("email-domain", AllowedDomains.domainOf(t.email()).orElse(null))
+            .detail("replaced", Boolean.toString(before.isPresent()))
+            .build());
+    return before;
+  }
+
+  /** Takes the address from another account that has not confirmed it. */
+  private void release(AppUser other) {
+    if (other.emailVerified()) {
+      throw new RefusedException(
+          RefusedException.Reason.EMAIL_TAKEN, "another account holds this address now");
+    }
+
+    users.updateProfile(other.id(), other.displayName(), null, false);
+    audit.record(
+        AuditEvent.builder("user.email-released", AuditOutcome.OK)
+            .userId(other.id())
+            .target(Long.toString(other.id()))
+            .detail("reason", "confirmed-elsewhere")
+            .build());
+  }
+
+  private static RefusedException noLocalAccount() {
+    return new RefusedException(
+        RefusedException.Reason.NO_LOCAL_ACCOUNT, "only local accounts give an e-mail address");
   }
 }

@@ -180,15 +180,7 @@ public final class EnrollmentChecks {
    * @throws RefusedException NO_SPIFFE_ID, OUTSIDE_TRUST_DOMAIN
    */
   public static String principal(X509Certificate leaf, String trustDomain, String nameConstraint) {
-    String spiffeId =
-        SpiffeIds.principal(leaf)
-            .orElseThrow(() ->
-                new RefusedException(
-                    RefusedException.Reason.NO_SPIFFE_ID,
-                    "the certificate has no SPIFFE ID the server takes as a"
-                        + " principal: a URI name"
-                        + " spiffe://<domain>/<path>, printable, at most"
-                        + " 2048 bytes, not under /node/"));
+    String spiffeId = SpiffeIds.principal(leaf).orElseThrow(() -> noSpiffeId());
     String domain = SpiffeIds.trustDomain(spiffeId);
 
     if (!domain.equals(trustDomain)) {
@@ -306,5 +298,12 @@ public final class EnrollmentChecks {
 
   private static RefusedException outside(String message) {
     return new RefusedException(RefusedException.Reason.OUTSIDE_TRUST_DOMAIN, message);
+  }
+
+  private static RefusedException noSpiffeId() {
+    return new RefusedException(
+        RefusedException.Reason.NO_SPIFFE_ID,
+        "the certificate has no SPIFFE ID the server takes as a principal: a URI name"
+            + " spiffe://<domain>/<path>, printable, at most 2048 bytes, not under /node/");
   }
 }

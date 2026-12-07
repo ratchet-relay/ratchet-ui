@@ -72,21 +72,18 @@ public class MailTest {
           "out_of_order",
           reason(ui.post("/api/setup/first-account", account("root", "root@example.com"))));
 
+      String noneOnARemoteHost =
+          """
+          {"enabled": true, "host": "smtp.example.com", "security": "none",
+           "from": "ui@example.com", "testTo": "a@example.com"}
+          """;
       assertEquals(
-          "invalid",
-          reason(
-              ui.put(
-                  "/api/setup/smtp",
-                  "{\"enabled\":true,\"host\":\"smtp.example.com\","
-                      + "\"security\":\"none\",\"from\":\"ui@example.com\",\"testTo\":\"a@example.com\"}")),
-          "none is local only");
-      assertEquals(
-          "invalid",
-          reason(
-              ui.put(
-                  "/api/setup/smtp",
-                  "{\"enabled\":true,\"host\":\"localhost\","
-                      + "\"from\":\"not an address\",\"testTo\":\"a@example.com\"}")));
+          "invalid", reason(ui.put("/api/setup/smtp", noneOnARemoteHost)), "none is local only");
+      String badFrom =
+          """
+          {"enabled": true, "host": "localhost", "from": "not an address", "testTo": "a@example.com"}
+          """;
+      assertEquals("invalid", reason(ui.put("/api/setup/smtp", badFrom)));
       assertEquals(
           "invalid",
           reason(ui.put("/api/setup/smtp", "{\"host\":\"localhost\"}")),
@@ -111,13 +108,8 @@ public class MailTest {
       assertEquals("todo", ui.get("/api/setup").step("smtp"));
 
       // The right settings: 202 and a code by mail; the step waits for the code.
-      JsonNode sent =
-          expect(
-                  202,
-                  ui.put(
-                      "/api/setup/smtp",
-                      mail.settings("starttls", TestMail.PASSWORD, "admin@example.com")))
-              .json();
+      String settings = mail.settings("starttls", TestMail.PASSWORD, "admin@example.com");
+      JsonNode sent = expect(202, ui.put("/api/setup/smtp", settings)).json();
       assertEquals("admin@example.com", sent.get("pendingTo").asString());
       assertTrue(sent.get("enabled").isNull());
       MimeMessage check = mail.last(1, "admin@example.com");
@@ -201,13 +193,8 @@ public class MailTest {
 
       // New settings (implicit TLS) wait for their code; the old ones stay in use and in
       // view.
-      JsonNode waiting =
-          expect(
-                  202,
-                  ui.put(
-                      "/api/admin/smtp",
-                      mail.settings("tls", TestMail.PASSWORD, "admin@example.com")))
-              .json();
+      String implicitTls = mail.settings("tls", TestMail.PASSWORD, "admin@example.com");
+      JsonNode waiting = expect(202, ui.put("/api/admin/smtp", implicitTls)).json();
       assertEquals("starttls", waiting.get("security").asString());
       assertEquals("admin@example.com", waiting.get("pendingTo").asString());
       String code = TestMail.code(mail.last(3, "admin@example.com"));

@@ -71,9 +71,12 @@ public final class LoginMethodRepositoryImpl implements LoginMethodRepository {
     database
         .jdbc()
         .sql(
-            "UPDATE auth_provider SET display_name = :name, client_id = :clientId, issuer = :issuer, "
-                + "verifies_email = :verifies, enabled = :enabled, updated_at = :now, "
-                + "client_secret = COALESCE(:secret, client_secret) WHERE slug = :slug")
+            """
+            UPDATE auth_provider SET display_name = :name, client_id = :clientId, issuer = :issuer,
+                verifies_email = :verifies, enabled = :enabled, updated_at = :now,
+                client_secret = COALESCE(:secret, client_secret)
+            WHERE slug = :slug\
+            """)
         .param("name", method.displayName())
         .param("clientId", method.clientId().orElse(null))
         .param("issuer", method.issuer().orElse(null))

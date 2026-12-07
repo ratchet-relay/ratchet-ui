@@ -270,22 +270,23 @@ public final class IssuerChains {
         throw invalid("certificate " + (i + 2) + " is not a CA (basicConstraints CA:TRUE)");
       }
 
+      int pathLength = issuer.getBasicConstraints();
+
       // Every certificate below it is a CA (the intermediate and those between): a path
       // length under their count leaves no leaf of the intermediate valid.
-      if (issuer.getBasicConstraints() < i + 1) {
+      if (pathLength < i + 1) {
+        String which = i == 0 ? "the client CA" : "certificate " + (i + 2);
+        String allows =
+            pathLength == 0
+                ? "no intermediate below it (pathlen:0)"
+                : "only " + pathLength + " CA below it (pathlen:" + pathLength + ")";
         throw invalid(
-            (i == 0 ? "the client CA" : "certificate " + (i + 2))
+            which
                 + " allows "
-                + (issuer.getBasicConstraints() == 0
-                    ? "no intermediate below it (pathlen:0)"
-                    : "only "
-                        + issuer.getBasicConstraints()
-                        + " CA below it (pathlen:"
-                        + issuer.getBasicConstraints()
-                        + ")")
-                + ": no certificate this issuer signs could connect; the"
-                + " operator must sign with CAs made without a path length,"
-                + " or with one that leaves room for the CAs below (pathlen:"
+                + allows
+                + ": no certificate this issuer signs could connect; the operator must sign"
+                + " with CAs made without a path length, or with one that leaves room for the CAs"
+                + " below (pathlen:"
                 + (i + 1)
                 + " or more here)");
       }

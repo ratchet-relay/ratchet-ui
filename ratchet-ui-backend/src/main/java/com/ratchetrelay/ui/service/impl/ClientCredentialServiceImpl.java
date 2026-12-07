@@ -111,15 +111,7 @@ public final class ClientCredentialServiceImpl implements ClientCredentialServic
     }
 
     UserCertificate enrolled =
-        certificates
-            .find(userId, clusterId)
-            .orElseThrow(() ->
-                new RefusedException(
-                    RefusedException.Reason.NO_CERTIFICATE,
-                    "you have not enrolled on cluster "
-                        + clusterId
-                        + ": enroll your certificate first",
-                    Map.of("enroll", true)));
+        certificates.find(userId, clusterId).orElseThrow(() -> notEnrolled(clusterId));
     Instant now = clock.instant();
 
     if (!enrolled.info().notAfter().isAfter(now)) {
@@ -137,13 +129,7 @@ public final class ClientCredentialServiceImpl implements ClientCredentialServic
     Issuer active =
         issuers
             .find(clusterId, IssuerState.ACTIVE)
-            .orElseThrow(() ->
-                new RefusedException(
-                    RefusedException.Reason.NO_ISSUER,
-                    "cluster "
-                        + clusterId
-                        + " has no signed issuer: its key waits for the"
-                        + " operator's chain"));
+            .orElseThrow(() -> IssuerServiceImpl.noSignedIssuer(clusterId));
     Instant end = active.notAfter().orElseThrow();
 
     if (!end.isAfter(now)) {
@@ -205,5 +191,12 @@ public final class ClientCredentialServiceImpl implements ClientCredentialServic
     }
 
     return c;
+  }
+
+  private static RefusedException notEnrolled(long clusterId) {
+    String message =
+        "you have not enrolled on cluster " + clusterId + ": enroll your certificate first";
+    return new RefusedException(
+        RefusedException.Reason.NO_CERTIFICATE, message, Map.of("enroll", true));
   }
 }

@@ -41,6 +41,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.config.ObjectPostProcessor;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configurers.AuthorizeHttpRequestsConfigurer;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClient;
@@ -128,22 +129,7 @@ public class SecurityConfiguration {
     CookieCsrfTokenRepository csrfTokens = CookieCsrfTokenRepository.withHttpOnlyFalse();
     csrfTokens.setCookieCustomizer(secureCookies::customize);
 
-    // Who may call what, path by path: the first rule that matches decides.
-    http.authorizeHttpRequests(rules -> {
-      rules.requestMatchers(GET, "/api/setup").permitAll();
-      rules.requestMatchers(POST, "/api/setup/session").permitAll();
-      rules.requestMatchers("/api/setup/**").hasAuthority(SETUP);
-      rules.requestMatchers(GET, "/api/auth/methods").permitAll();
-      rules.requestMatchers(POST, OPEN_AUTH_POSTS).permitAll();
-      rules.requestMatchers(GET, "/api/session/audit").hasAuthority(USER);
-      rules.requestMatchers(PUT, "/api/session/email").hasAnyAuthority(USER, EMAIL_CONFIRM);
-      rules.requestMatchers(UNLOCK_PATHS).hasAuthority(USER);
-      rules.requestMatchers("/api/session", "/api/session/**").authenticated();
-      rules.requestMatchers("/api/admin", "/api/admin/**").hasAuthority(ADMIN);
-      rules.requestMatchers(POST, "/api/clusters").hasAnyAuthority(ADMIN, CLUSTER_STEP);
-      rules.requestMatchers("/api", "/api/**").hasAuthority(USER);
-      rules.anyRequest().permitAll();
-    });
+    http.authorizeHttpRequests(SecurityConfiguration::accessRules);
     http.csrf(csrf -> csrf.spa().csrfTokenRepository(csrfTokens));
     http.securityContext(context -> context.securityContextRepository(contexts));
     http.requestCache(cache -> cache.disable());
@@ -247,5 +233,24 @@ public class SecurityConfiguration {
         Authentication principal,
         HttpServletRequest request,
         HttpServletResponse response) {}
+  }
+
+  /** Who may call what, path by path: the first rule that matches decides. */
+  private static void accessRules(
+      AuthorizeHttpRequestsConfigurer<HttpSecurity>.AuthorizationManagerRequestMatcherRegistry
+          rules) {
+    rules.requestMatchers(GET, "/api/setup").permitAll();
+    rules.requestMatchers(POST, "/api/setup/session").permitAll();
+    rules.requestMatchers("/api/setup/**").hasAuthority(SETUP);
+    rules.requestMatchers(GET, "/api/auth/methods").permitAll();
+    rules.requestMatchers(POST, OPEN_AUTH_POSTS).permitAll();
+    rules.requestMatchers(GET, "/api/session/audit").hasAuthority(USER);
+    rules.requestMatchers(PUT, "/api/session/email").hasAnyAuthority(USER, EMAIL_CONFIRM);
+    rules.requestMatchers(UNLOCK_PATHS).hasAuthority(USER);
+    rules.requestMatchers("/api/session", "/api/session/**").authenticated();
+    rules.requestMatchers("/api/admin", "/api/admin/**").hasAuthority(ADMIN);
+    rules.requestMatchers(POST, "/api/clusters").hasAnyAuthority(ADMIN, CLUSTER_STEP);
+    rules.requestMatchers("/api", "/api/**").hasAuthority(USER);
+    rules.anyRequest().permitAll();
   }
 }

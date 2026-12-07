@@ -6,6 +6,7 @@ import com.ratchetrelay.ui.config.ClusterCalls;
 import com.ratchetrelay.ui.config.ClusterWrites;
 import com.ratchetrelay.ui.exception.RefusedException;
 import com.ratchetrelay.ui.exception.RefusedException.Reason;
+import com.ratchetrelay.ui.model.audit.AuditDetails;
 import com.ratchetrelay.ui.model.cluster.AddressMapping;
 import com.ratchetrelay.ui.model.cluster.ChangeOutcome;
 import com.ratchetrelay.ui.model.cluster.Cluster;
@@ -23,6 +24,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
 /**
@@ -123,15 +125,13 @@ public final class ClusterNodeServiceImpl implements ClusterNodeService {
         address,
         (client, details) -> {
           details.put("read-only", readOnly).put("wait-for", until);
-
-          try {
-            Node n = gateway.add(client, address, readOnly, until.equals(VOTER), wait);
-            details.put("node-id", n.id());
-            return ChangeOutcome.done(n);
-          } catch (ChangePendingException e) {
-            details.pending();
-            return ChangeOutcome.pending();
-          }
+          return outcome(
+              details,
+              () -> {
+                Node n = gateway.add(client, address, readOnly, until.equals(VOTER), wait);
+                details.put("node-id", n.id());
+                return n;
+              });
         });
   }
 
@@ -146,13 +146,7 @@ public final class ClusterNodeServiceImpl implements ClusterNodeService {
         node.address(),
         (client, details) -> {
           details.put("node-id", nodeId);
-
-          try {
-            return ChangeOutcome.done(gateway.promote(client, node.address(), wait));
-          } catch (ChangePendingException e) {
-            details.pending();
-            return ChangeOutcome.pending();
-          }
+          return outcome(details, () -> gateway.promote(client, node.address(), wait));
         });
   }
 
@@ -167,14 +161,12 @@ public final class ClusterNodeServiceImpl implements ClusterNodeService {
         node.address(),
         (client, details) -> {
           details.put("node-id", nodeId);
-
-          try {
-            gateway.remove(client, node.address(), wait);
-            return ChangeOutcome.done(node);
-          } catch (ChangePendingException e) {
-            details.pending();
-            return ChangeOutcome.pending();
-          }
+          return outcome(
+              details,
+              () -> {
+                gateway.remove(client, node.address(), wait);
+                return node;
+              });
         });
   }
 
@@ -197,28 +189,20 @@ public final class ClusterNodeServiceImpl implements ClusterNodeService {
         group,
         (client, details) -> {
           details.put("to", toNodeId);
-
-          try {
-            Node leader = gateway.transferLeader(client, group, to, wait);
-            details.put("leader", leader.id());
-            return ChangeOutcome.done(leader.id());
-          } catch (ChangePendingException e) {
-            details.pending();
-            return ChangeOutcome.pending();
-          }
+          return outcome(
+              details,
+              () -> {
+                Node leader = gateway.transferLeader(client, group, to, wait);
+                details.put("leader", leader.id());
+                return leader.id();
+              });
         });
   }
 
   @Override
   public ChangeOutcome<Boolean> setSetting(
       long userId, String sessionId, long clusterId, String name, long value) {
-    ClusterSetting setting =
-        ClusterSetting.fromId(name)
-            .orElseThrow(() ->
-                new RefusedException(
-                    Reason.NOT_FOUND,
-                    "no such setting: max-frame-bytes, max-inflight-appends,"
-                        + " min-voters or max-groups"));
+    ClusterSetting setting = ClusterSetting.fromId(name).orElseThrow(() -> noSuchSetting());
 
     try {
       gateway.checkSetting(setting, value);
@@ -237,15 +221,13 @@ public final class ClusterNodeServiceImpl implements ClusterNodeService {
         setting.id(),
         (client, details) -> {
           details.put("old", old).put("new", value);
-
-          try {
-            boolean restart = gateway.setSetting(client, setting, value, wait);
-            details.put("restart-required", restart);
-            return ChangeOutcome.done(restart);
-          } catch (ChangePendingException e) {
-            details.pending();
-            return ChangeOutcome.pending();
-          }
+          return outcome(
+              details,
+              () -> {
+                boolean restart = gateway.setSetting(client, setting, value, wait);
+                details.put("restart-required", restart);
+                return restart;
+              });
         });
   }
 
@@ -290,5 +272,26 @@ public final class ClusterNodeServiceImpl implements ClusterNodeService {
 
   private static RefusedException invalid(String message) {
     return new RefusedException(Reason.INVALID, message);
+  }
+
+  /**
+   * @param details the audit row's details, marked pending if the change is
+   * @param change the change, which throws {@link ChangePendingException} if the wait ends first
+   * @param <T> what the change gives
+   * @return the change's result, or pending
+   */
+  private static <T> ChangeOutcome<T> outcome(AuditDetails details, Supplier<T> change) {
+    try {
+      return ChangeOutcome.done(change.get());
+    } catch (ChangePendingException e) {
+      details.pending();
+      return ChangeOutcome.pending();
+    }
+  }
+
+  private static RefusedException noSuchSetting() {
+    String message =
+        "no such setting: max-frame-bytes, max-inflight-appends, min-voters or max-groups";
+    return new RefusedException(Reason.NOT_FOUND, message);
   }
 }

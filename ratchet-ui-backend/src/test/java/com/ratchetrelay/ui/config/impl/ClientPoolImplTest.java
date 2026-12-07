@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.ratchetrelay.client.RatchetClient;
+import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.time.Clock;
 import java.time.Duration;
@@ -146,24 +147,24 @@ public class ClientPoolImplTest {
     builds.incrementAndGet();
     return (RatchetClient)
         Proxy.newProxyInstance(
-            getClass().getClassLoader(),
-            new Class<?>[] {RatchetClient.class},
-            (proxy, method, args) -> {
-              if (method.getName().equals("close")) {
-                closes.incrementAndGet();
-                return null;
-              }
+            getClass().getClassLoader(), new Class<?>[] {RatchetClient.class}, this::answer);
+  }
 
-              if (method.getName().equals("hashCode")) {
-                return System.identityHashCode(proxy);
-              }
+  private Object answer(Object proxy, Method method, Object[] args) {
+    if (method.getName().equals("close")) {
+      closes.incrementAndGet();
+      return null;
+    }
 
-              if (method.getName().equals("equals")) {
-                return proxy == args[0];
-              }
+    if (method.getName().equals("hashCode")) {
+      return System.identityHashCode(proxy);
+    }
 
-              return null;
-            });
+    if (method.getName().equals("equals")) {
+      return proxy == args[0];
+    }
+
+    return null;
   }
 
   private static void await(CountDownLatch latch) {

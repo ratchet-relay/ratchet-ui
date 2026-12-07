@@ -85,17 +85,9 @@ public class IssuerIT {
     try (RunningUi ui = RunningUi.start(temp.resolve("data"))) {
       long root = ClusterFixture.setUp(ui);
       ui.admins().grant(root);
-      JsonNode created =
-          expect(
-                  201,
-                  ui.post(
-                      "/api/clusters",
-                      issuedBody(
-                          "prod",
-                          List.of(rrd.address().toString()),
-                          ClusterFixture.read(rrd, "client/server-ca.crt"),
-                          domain)))
-              .json();
+      String serverCa = ClusterFixture.read(rrd, "client/server-ca.crt");
+      String body = issuedBody("prod", List.of(rrd.address().toString()), serverCa, domain);
+      JsonNode created = expect(201, ui.post("/api/clusters", body)).json();
       long id = created.get("cluster").get("id").asLong();
       JsonNode waiting = created.get("issuer").get("waiting");
       PublicKey key = TestIssuerChains.csrKey(waiting.get("csr").asString());

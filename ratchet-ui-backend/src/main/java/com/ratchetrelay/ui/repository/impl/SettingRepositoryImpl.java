@@ -45,8 +45,10 @@ public final class SettingRepositoryImpl implements SettingRepository {
     database
         .jdbc()
         .sql(
-            "INSERT INTO setting (name, setting_value) VALUES (:name, :value) "
-                + "ON CONFLICT (name) DO UPDATE SET setting_value = excluded.setting_value")
+            """
+            INSERT INTO setting (name, setting_value) VALUES (:name, :value)
+            ON CONFLICT (name) DO UPDATE SET setting_value = excluded.setting_value\
+            """)
         .param("name", name)
         .param("value", value)
         .update();

@@ -136,12 +136,11 @@ public class PasskeySignInTest {
 
       // A credential the UI does not know.
       TestAuthenticator stranger = new TestAuthenticator(ui.baseUrl());
-      stranger.create(
-          JsonMapper.builder()
-              .build()
-              .readTree(
-                  "{\"rp\":{\"id\":\"localhost\"},"
-                      + "\"user\":{\"id\":\"AAAA\"},\"challenge\":\"AAAA\"}"));
+      String unknown =
+          """
+          {"rp": {"id": "localhost"}, "user": {"id": "AAAA"}, "challenge": "AAAA"}
+          """;
+      stranger.create(JsonMapper.builder().build().readTree(unknown));
       assertEquals(
           "wrong-credentials",
           PasskeyFlows.signIn(ui.freshClient(), stranger, true).json().get("reason").asString());

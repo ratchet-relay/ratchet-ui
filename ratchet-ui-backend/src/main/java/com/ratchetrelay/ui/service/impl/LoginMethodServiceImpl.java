@@ -134,27 +134,25 @@ public final class LoginMethodServiceImpl implements LoginMethodService {
     boolean enabled = change.enabled().orElse(true);
     long now = clock.millis();
     String sealed = secret == null ? null : seal(slug, secret);
-    String finalClientId = clientId;
-    String finalIssuer = issuer;
+    LoginMethod method =
+        LoginMethod.builder(slug, kind, name)
+            .clientId(clientId)
+            .issuer(issuer)
+            .verifiesEmail(verifies)
+            .enabled(enabled)
+            .build();
+    AuditEvent event =
+        AuditEvent.builder("login-method.create", AuditOutcome.OK)
+            .target(slug)
+            .detail("kind", kind.id())
+            .detail("issuer", issuer)
+            .detail("client-id", clientId)
+            .detail("verifies-email", verifies ? "true" : null)
+            .detail("enabled", Boolean.toString(enabled))
+            .build();
     database.inTransaction(() -> {
-      methods.insert(
-          LoginMethod.builder(slug, kind, name)
-              .clientId(finalClientId)
-              .issuer(finalIssuer)
-              .verifiesEmail(verifies)
-              .enabled(enabled)
-              .build(),
-          sealed,
-          Instant.ofEpochMilli(now));
-      audit.record(
-          AuditEvent.builder("login-method.create", AuditOutcome.OK)
-              .target(slug)
-              .detail("kind", kind.id())
-              .detail("issuer", finalIssuer)
-              .detail("client-id", finalClientId)
-              .detail("verifies-email", verifies ? "true" : null)
-              .detail("enabled", Boolean.toString(enabled))
-              .build());
+      methods.insert(method, sealed, Instant.ofEpochMilli(now));
+      audit.record(event);
       return null;
     });
     return stored(slug).orElseThrow();
@@ -232,28 +230,23 @@ public final class LoginMethodServiceImpl implements LoginMethodService {
       return current;
     }
 
-    String n = name;
-    String c = clientId;
-    String i = issuer;
-    String s = sealed;
-    boolean v = verifies;
-    boolean e = enabled;
+    LoginMethod method =
+        LoginMethod.builder(slug, kind, name)
+            .clientId(clientId)
+            .issuer(issuer)
+            .verifiesEmail(verifies)
+            .enabled(enabled)
+            .build();
+    AuditEvent event =
+        AuditEvent.builder("login-method.update", AuditOutcome.OK)
+            .target(slug)
+            .detail("changed", changed.toString())
+            .detail("enabled", Boolean.toString(enabled))
+            .build();
+    String newSecret = sealed;
     database.inTransaction(() -> {
-      methods.update(
-          LoginMethod.builder(slug, current.kind(), n)
-              .clientId(c)
-              .issuer(i)
-              .verifiesEmail(v)
-              .enabled(e)
-              .build(),
-          s,
-          clock.instant());
-      audit.record(
-          AuditEvent.builder("login-method.update", AuditOutcome.OK)
-              .target(slug)
-              .detail("changed", changed.toString())
-              .detail("enabled", Boolean.toString(e))
-              .build());
+      methods.update(method, newSecret, clock.instant());
+      audit.record(event);
       return null;
     });
     return stored(slug).orElseThrow();
@@ -318,6 +311,16 @@ public final class LoginMethodServiceImpl implements LoginMethodService {
     return stored(slug).orElseThrow(() -> notFound(slug));
   }
 
+  /** The slug of a method created without one: github's for GitHub, else one from its name. */
+  private static String slugFromName(LoginMethodKind kind, LoginMethodChange change) {
+    if (kind == LoginMethodKind.GITHUB) {
+      return LoginMethod.GITHUB_SLUG;
+    }
+
+    Optional<String> fromName = LoginMethod.slugFrom(change.displayName().orElse(null));
+    return fromName.orElseThrow(() -> invalid("a slug or a name is needed"));
+  }
+
   private String slugFor(LoginMethodKind kind, LoginMethodChange change) {
     if (kind == LoginMethodKind.PASSKEY) {
       if (change.slug().isPresent() && !change.slug().get().equals(LoginMethod.PASSKEY_SLUG)) {
@@ -335,14 +338,7 @@ public final class LoginMethodServiceImpl implements LoginMethodService {
       return LoginMethod.LOCAL_SLUG;
     }
 
-    String slug =
-        change
-            .slug()
-            .orElseGet(() ->
-                kind == LoginMethodKind.GITHUB
-                    ? LoginMethod.GITHUB_SLUG
-                    : LoginMethod.slugFrom(change.displayName().orElse(null))
-                        .orElseThrow(() -> invalid("a slug or a name is needed")));
+    String slug = change.slug().orElseGet(() -> slugFromName(kind, change));
 
     try {
       LoginMethod.checkSlug(slug);

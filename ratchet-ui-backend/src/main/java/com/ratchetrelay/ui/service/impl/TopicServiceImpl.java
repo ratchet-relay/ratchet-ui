@@ -5,6 +5,7 @@ import com.ratchetrelay.ui.config.ClusterWrites;
 import com.ratchetrelay.ui.dto.topic.TopicAlterResponse;
 import com.ratchetrelay.ui.exception.RefusedException;
 import com.ratchetrelay.ui.exception.RefusedException.Reason;
+import com.ratchetrelay.ui.model.audit.AuditDetails;
 import com.ratchetrelay.ui.model.topic.AlterImpactReport;
 import com.ratchetrelay.ui.model.topic.DropImpactReport;
 import com.ratchetrelay.ui.model.topic.ExtensionEdit;
@@ -88,17 +89,7 @@ public final class TopicServiceImpl implements TopicService {
         "topic.create",
         spec.name(),
         (client, details) -> {
-          details
-              .put("partitions", spec.partitions().orElse(null))
-              .put("max-message-bytes", spec.maxMessageBytes().orElse(null))
-              .put("segment-bytes", spec.segmentBytes().orElse(null))
-              .put("retention-ms", retentionMs(spec))
-              .put("encryption", spec.encryption().name())
-              .put("group", spec.group().orElse(null))
-              .put("create-group", spec.createGroup().orElse(null))
-              .put(
-                  "extensions",
-                  spec.extensions().isEmpty() ? null : String.join(",", spec.extensions()));
+          putSpec(details, spec);
           Topic t = gateway.create(client, spec);
           details.put("topic-id", t.id());
           return t;
@@ -149,19 +140,7 @@ public final class TopicServiceImpl implements TopicService {
               .put("settings-version-before", edit.settingsVersion())
               .put("confirmed-reductions", edit.confirmReductions());
           AlterImpactReport done = gateway.alter(client, edit);
-          details
-              .put("settings-version-after", done.settingsVersion())
-              .put("changed", String.join(",", done.changed()))
-              .put("reductions", String.join(",", done.reductions()))
-              .put("retention-ms-old", done.oldRetentionMs().orElse(null))
-              .put("retention-ms-new", done.newRetentionMs().orElse(null))
-              .put("max-message-bytes-old", done.oldMaxMessageBytes())
-              .put("max-message-bytes-new", done.newMaxMessageBytes())
-              .put("segment-bytes-old", done.oldSegmentBytes())
-              .put("segment-bytes-new", done.newSegmentBytes())
-              .put("removed-files", done.removedFiles())
-              .put("removed-bytes", done.removedBytes())
-              .put("removed-messages", done.removedMessages());
+          putAlterImpact(details, done);
           return done;
         });
   }
@@ -186,17 +165,7 @@ public final class TopicServiceImpl implements TopicService {
         name,
         (client, details) -> {
           DropImpactReport d = gateway.drop(client, name);
-          details
-              .put("topic-id", d.topicId())
-              .put("partitions", d.partitions())
-              .put("message-count", d.messageCount())
-              .put("bytes", d.bytes())
-              .put("acl-rules", d.aclRules())
-              .put("active-consumers", d.activeConsumers())
-              .put("cursors", d.cursors())
-              .put("staged-transactions", d.stagedTransactions())
-              .put("prepared-transactions", d.preparedTransactions())
-              .put("dropped-group", d.droppedGroup().orElse(null));
+          putDropImpact(details, d);
           return d;
         });
   }
@@ -331,5 +300,48 @@ public final class TopicServiceImpl implements TopicService {
 
   private static RefusedException invalid(String message) {
     return new RefusedException(Reason.INVALID, message);
+  }
+
+  private static void putSpec(AuditDetails details, TopicSpec spec) {
+    String extensions = spec.extensions().isEmpty() ? null : String.join(",", spec.extensions());
+    details
+        .put("partitions", spec.partitions().orElse(null))
+        .put("max-message-bytes", spec.maxMessageBytes().orElse(null))
+        .put("segment-bytes", spec.segmentBytes().orElse(null))
+        .put("retention-ms", retentionMs(spec))
+        .put("encryption", spec.encryption().name())
+        .put("group", spec.group().orElse(null))
+        .put("create-group", spec.createGroup().orElse(null))
+        .put("extensions", extensions);
+  }
+
+  private static void putAlterImpact(AuditDetails details, AlterImpactReport done) {
+    details
+        .put("settings-version-after", done.settingsVersion())
+        .put("changed", String.join(",", done.changed()))
+        .put("reductions", String.join(",", done.reductions()))
+        .put("retention-ms-old", done.oldRetentionMs().orElse(null))
+        .put("retention-ms-new", done.newRetentionMs().orElse(null))
+        .put("max-message-bytes-old", done.oldMaxMessageBytes())
+        .put("max-message-bytes-new", done.newMaxMessageBytes())
+        .put("segment-bytes-old", done.oldSegmentBytes())
+        .put("segment-bytes-new", done.newSegmentBytes())
+        .put("removed-files", done.removedFiles())
+        .put("removed-bytes", done.removedBytes())
+        .put("removed-messages", done.removedMessages());
+  }
+
+  private static void putDropImpact(AuditDetails details, DropImpactReport d) {
+    details
+        .put("topic-id", d.topicId())
+        .put("partitions", d.partitions())
+        .put("message-count", d.messageCount())
+        .put("bytes", d.bytes())
+        .put("acl-rules", d.aclRules())
+        .put("active-consumers", d.activeConsumers())
+        .put("cursors", d.cursors())
+        .put("staged-transactions", d.stagedTransactions())
+        .put("prepared-transactions", d.preparedTransactions())
+        .put("dropped-group", d.droppedGroup().orElse(null));
   }
 }

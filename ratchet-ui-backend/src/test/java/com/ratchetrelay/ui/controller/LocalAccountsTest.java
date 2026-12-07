@@ -98,14 +98,12 @@ public class LocalAccountsTest {
       assertEquals(400, ui.post("/api/setup/first-account", account("root", "too-short")).status());
       assertEquals(400, ui.post("/api/setup/first-account", account("ro", PASSWORD)).status());
       String before = ui.browser().cookie("JSESSIONID");
-      RunningUi.Reply made =
-          expect(
-              201,
-              ui.post(
-                  "/api/setup/first-account",
-                  "{\"userName\":\"Root\",\"password\":\""
-                      + PASSWORD
-                      + "\",\"name\":\"The Root\"}"));
+      String root =
+          """
+          {"userName": "Root", "password": "%s", "name": "The Root"}
+          """
+              .formatted(PASSWORD);
+      RunningUi.Reply made = expect(201, ui.post("/api/setup/first-account", root));
       assertEquals("done", made.step("first-account"));
       assertEquals("todo", made.step("unlock"), "the unlock step comes later");
       assertNotEquals(before, ui.browser().cookie("JSESSIONID"));

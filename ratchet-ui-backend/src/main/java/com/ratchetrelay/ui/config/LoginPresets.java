@@ -110,13 +110,7 @@ public final class LoginPresets {
       LoginMethodKind kind,
       RatchetUiConfiguration.Login.Method p) {
     try {
-      String slug =
-          p.slug() != null
-              ? LoginMethod.checkSlug(p.slug())
-              : kind == LoginMethodKind.GITHUB
-                  ? LoginMethod.GITHUB_SLUG
-                  : LoginMethod.slugFrom(p.name())
-                      .orElseThrow(() -> new IllegalArgumentException("slug or name is needed"));
+      String slug = slug(kind, p);
 
       if (slug.equals(LoginMethod.LOCAL_SLUG)) {
         throw new IllegalArgumentException("the slug \"local\" is for local accounts");
@@ -153,5 +147,21 @@ public final class LoginPresets {
 
   private static boolean blank(String s) {
     return s == null || s.isBlank();
+  }
+
+  /**
+   * @return the preset's slug: its own, else github's for GitHub, else one made from its name
+   */
+  private static String slug(LoginMethodKind kind, RatchetUiConfiguration.Login.Method p) {
+    if (p.slug() != null) {
+      return LoginMethod.checkSlug(p.slug());
+    }
+
+    if (kind == LoginMethodKind.GITHUB) {
+      return LoginMethod.GITHUB_SLUG;
+    }
+
+    Optional<String> fromName = LoginMethod.slugFrom(p.name());
+    return fromName.orElseThrow(() -> new IllegalArgumentException("slug or name is needed"));
   }
 }

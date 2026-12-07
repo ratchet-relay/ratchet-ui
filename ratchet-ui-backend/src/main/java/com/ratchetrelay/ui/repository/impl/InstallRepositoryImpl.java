@@ -4,6 +4,8 @@ import com.ratchetrelay.ui.config.Database;
 import com.ratchetrelay.ui.model.setup.Install;
 import com.ratchetrelay.ui.model.setup.InstallState;
 import com.ratchetrelay.ui.repository.InstallRepository;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.Instant;
 import java.util.Optional;
 
@@ -24,20 +26,12 @@ public final class InstallRepositoryImpl implements InstallRepository {
     return database
         .jdbc()
         .sql(
-            "SELECT state, step_done, created_at, public_url, master_key_id, key_check,"
-                + " first_user_id, setup_started_at FROM install WHERE id = 1")
-        .query((rs, row) ->
-            new Install(
-                InstallState.valueOf(rs.getString("state")),
-                rs.getString("step_done"),
-                Instant.ofEpochMilli(rs.getLong("created_at")),
-                rs.getString("public_url"),
-                rs.getString("master_key_id"),
-                rs.getString("key_check"),
-                rs.getObject("first_user_id", Long.class),
-                Optional.ofNullable(rs.getObject("setup_started_at", Long.class))
-                    .map(Instant::ofEpochMilli)
-                    .orElse(null)))
+            """
+            SELECT state, step_done, created_at, public_url, master_key_id, key_check,
+                first_user_id, setup_started_at
+            FROM install WHERE id = 1\
+            """)
+        .query((rs, row) -> read(rs))
         .optional();
   }
 
@@ -95,8 +89,10 @@ public final class InstallRepositoryImpl implements InstallRepository {
     database
         .jdbc()
         .sql(
-            "UPDATE install SET setup_started_at = :at "
-                + "WHERE id = 1 AND setup_started_at IS NULL")
+            """
+            UPDATE install SET setup_started_at = :at
+            WHERE id = 1 AND setup_started_at IS NULL\
+            """)
         .param("at", at.toEpochMilli())
         .update();
   }
@@ -106,8 +102,10 @@ public final class InstallRepositoryImpl implements InstallRepository {
     return database
             .jdbc()
             .sql(
-                "UPDATE install SET first_user_id = :user "
-                    + "WHERE id = 1 AND first_user_id IS NULL")
+                """
+                UPDATE install SET first_user_id = :user
+                WHERE id = 1 AND first_user_id IS NULL\
+                """)
             .param("user", userId)
             .update()
         > 0;
@@ -129,12 +127,27 @@ public final class InstallRepositoryImpl implements InstallRepository {
     return database
             .jdbc()
             .sql(
-                "UPDATE install SET state = :done, step_done = :step "
-                    + "WHERE id = 1 AND state = :cluster")
+                """
+                UPDATE install SET state = :done, step_done = :step
+                WHERE id = 1 AND state = :cluster\
+                """)
             .param("done", InstallState.DONE.name())
             .param("step", "CLUSTER")
             .param("cluster", InstallState.CLUSTER.name())
             .update()
         > 0;
+  }
+
+  private static Install read(ResultSet rs) throws SQLException {
+    Long setupStarted = rs.getObject("setup_started_at", Long.class);
+    return new Install(
+        InstallState.valueOf(rs.getString("state")),
+        rs.getString("step_done"),
+        Instant.ofEpochMilli(rs.getLong("created_at")),
+        rs.getString("public_url"),
+        rs.getString("master_key_id"),
+        rs.getString("key_check"),
+        rs.getObject("first_user_id", Long.class),
+        setupStarted == null ? null : Instant.ofEpochMilli(setupStarted));
   }
 }

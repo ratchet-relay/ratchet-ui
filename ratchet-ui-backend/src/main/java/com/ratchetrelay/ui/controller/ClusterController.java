@@ -85,19 +85,10 @@ public class ClusterController {
 
     for (Cluster c : clusters.list(userId(), admin())) {
       UserCertificate mine = own.get(c.id());
+      CertificateStateResponse certificate = mine == null ? null : certificateState(mine, now);
       out.add(
           new ClusterListItemResponse(
-              c.id(),
-              c.name(),
-              c.mode().id(),
-              c.state().id(),
-              issuer(c, now),
-              mine == null
-                  ? null
-                  : new CertificateStateResponse(
-                      mine.info().spiffeId(),
-                      mine.info().notAfter(),
-                      !mine.info().notAfter().isAfter(now))));
+              c.id(), c.name(), c.mode().id(), c.state().id(), issuer(c, now), certificate));
     }
 
     return out;
@@ -183,5 +174,10 @@ public class ClusterController {
         .orElseThrow(
             () -> new RefusedException(RefusedException.Reason.STATE, "a signed-in user is needed"))
         .id();
+  }
+
+  private static CertificateStateResponse certificateState(UserCertificate mine, Instant now) {
+    Instant notAfter = mine.info().notAfter();
+    return new CertificateStateResponse(mine.info().spiffeId(), notAfter, !notAfter.isAfter(now));
   }
 }

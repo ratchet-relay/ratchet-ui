@@ -68,19 +68,7 @@ public final class EnrollmentChallengesImpl implements EnrollmentChallenges {
             clusterId,
             text.getBytes(StandardCharsets.UTF_8),
             now.plus(LIFETIME));
-    bySession.compute(
-        sessionId,
-        (k, q) -> {
-          Deque<EnrollmentChallenge> queue = q == null ? new ArrayDeque<>() : q;
-          prune(queue, now);
-
-          while (queue.size() >= PER_SESSION) {
-            queue.removeFirst();
-          }
-
-          queue.addLast(made);
-          return queue;
-        });
+    bySession.compute(sessionId, (k, q) -> added(q, made, now));
     return made;
   }
 
@@ -88,23 +76,7 @@ public final class EnrollmentChallengesImpl implements EnrollmentChallenges {
   public Optional<EnrollmentChallenge> take(String sessionId, String challengeId) {
     Instant now = clock.instant();
     EnrollmentChallenge[] found = new EnrollmentChallenge[1];
-    bySession.computeIfPresent(
-        sessionId,
-        (k, q) -> {
-          Iterator<EnrollmentChallenge> it = q.iterator();
-
-          while (it.hasNext()) {
-            EnrollmentChallenge c = it.next();
-
-            if (c.id().equals(challengeId)) {
-              found[0] = c;
-              it.remove();
-            }
-          }
-
-          prune(q, now);
-          return q.isEmpty() ? null : q;
-        });
+    bySession.computeIfPresent(sessionId, (k, q) -> taken(q, challengeId, found, now));
     return Optional.ofNullable(found[0]).filter(c -> !c.isExpired(now));
   }
 
@@ -153,5 +125,43 @@ public final class EnrollmentChallengesImpl implements EnrollmentChallenges {
     byte[] b = new byte[n];
     random.nextBytes(b);
     return b;
+  }
+
+  /**
+   * @return the session's queue, or a new one, with the challenge last and at most {@link
+   *     #PER_SESSION} challenges
+   */
+  private static Deque<EnrollmentChallenge> added(
+      Deque<EnrollmentChallenge> q, EnrollmentChallenge made, Instant now) {
+    Deque<EnrollmentChallenge> queue = q == null ? new ArrayDeque<>() : q;
+    prune(queue, now);
+
+    while (queue.size() >= PER_SESSION) {
+      queue.removeFirst();
+    }
+
+    queue.addLast(made);
+    return queue;
+  }
+
+  /**
+   * @return the session's queue without the challenge (put in {@code found}), or null if it is
+   *     empty
+   */
+  private static Deque<EnrollmentChallenge> taken(
+      Deque<EnrollmentChallenge> q, String challengeId, EnrollmentChallenge[] found, Instant now) {
+    Iterator<EnrollmentChallenge> it = q.iterator();
+
+    while (it.hasNext()) {
+      EnrollmentChallenge c = it.next();
+
+      if (c.id().equals(challengeId)) {
+        found[0] = c;
+        it.remove();
+      }
+    }
+
+    prune(q, now);
+    return q.isEmpty() ? null : q;
   }
 }

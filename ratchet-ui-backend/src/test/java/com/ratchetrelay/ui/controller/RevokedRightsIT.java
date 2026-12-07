@@ -74,17 +74,14 @@ public class RevokedRightsIT {
       assertEquals(403, denied.get("status").asInt(), denied.toString());
       assertEquals("denied", denied.get("reason").asString());
       assertTrue(denied.get("rightsChanged").asBoolean());
+      AuditQuery deniedWrites =
+          AuditQuery.builder()
+              .clusterId(id)
+              .action("message.publish")
+              .outcome(AuditOutcome.DENIED)
+              .build();
       assertEquals(
-          1,
-          ui.bean(AuditService.class)
-              .find(
-                  AuditQuery.builder()
-                      .clusterId(id)
-                      .action("message.publish")
-                      .outcome(AuditOutcome.DENIED)
-                      .build())
-              .size(),
-          "the write is audited denied");
+          1, ui.bean(AuditService.class).find(deniedWrites).size(), "the write is audited denied");
 
       JsonNode pending = expect(200, peer.get("/api/pending")).json();
       JsonNode marks = pending.get("rightsChanged");

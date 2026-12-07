@@ -347,27 +347,28 @@ public class ClusterReadApiTest {
     String session = ui.browser().cookie("JSESSIONID");
     byte[] dataKey = ui.bean(UnlockedKeys.class).dataKey(session, root).orElseThrow();
     String sealed = ui.bean(PrivateKeySeal.class).seal(root, cluster.id(), CERT.key(), dataKey);
-    ui.bean(UserCertRepository.class)
-        .save(
-            UserCertificate.builder(root, cluster.id())
-                .info(
-                    CertificateInfo.builder()
-                        .spiffeId(ANN)
-                        .subject("CN=x")
-                        .issuer("CN=x")
-                        .serialNumber("1")
-                        .notBefore(now.minusSeconds(3600))
-                        .notAfter(notAfter)
-                        .fingerprintSha256("ab".repeat(32))
-                        .chainLength(2)
-                        .keyAlgorithm("EC P-256")
-                        .build())
-                .certificate(CERT.certificatePem())
-                .privateKey(sealed)
-                .adminAll(false)
-                .createdAt(now)
-                .updatedAt(now)
-                .build());
+    CertificateInfo info =
+        CertificateInfo.builder()
+            .spiffeId(ANN)
+            .subject("CN=x")
+            .issuer("CN=x")
+            .serialNumber("1")
+            .notBefore(now.minusSeconds(3600))
+            .notAfter(notAfter)
+            .fingerprintSha256("ab".repeat(32))
+            .chainLength(2)
+            .keyAlgorithm("EC P-256")
+            .build();
+    UserCertificate stored =
+        UserCertificate.builder(root, cluster.id())
+            .info(info)
+            .certificate(CERT.certificatePem())
+            .privateKey(sealed)
+            .adminAll(false)
+            .createdAt(now)
+            .updatedAt(now)
+            .build();
+    ui.bean(UserCertRepository.class).save(stored);
     return cluster.id();
   }
 

@@ -138,15 +138,16 @@ public final class PasswordResetServiceImpl implements PasswordResetService {
     long id = user.get().id();
     String token = LinkTokens.newToken(random);
     Instant now = clock.instant();
+    AuditEvent requested =
+        AuditEvent.builder(REQUESTED, AuditOutcome.OK)
+            .userId(id)
+            .target(Long.toString(id))
+            .client(client)
+            .build();
     database.inTransaction(() -> {
       tokens.replace(
           id, EmailTokenPurpose.RESET, LinkTokens.hash(token), address, now, now.plus(LIFETIME));
-      audit.record(
-          AuditEvent.builder(REQUESTED, AuditOutcome.OK)
-              .userId(id)
-              .target(Long.toString(id))
-              .client(client)
-              .build());
+      audit.record(requested);
       return null;
     });
     mailer.queue(MailTexts.passwordReset(publicUrl(), id, userName.get(), address, token));
@@ -192,6 +193,12 @@ public final class PasswordResetServiceImpl implements PasswordResetService {
 
     String hash = encoder.encode(newPassword);
     EmailToken t = found.get();
+    AuditEvent reset =
+        AuditEvent.builder(RESET, AuditOutcome.OK)
+            .userId(id)
+            .target(Long.toString(id))
+            .client(client)
+            .build();
     database.inTransaction(() -> {
       if (!tokens.delete(t.id())) {
         throw tokenInvalid();
@@ -199,12 +206,7 @@ public final class PasswordResetServiceImpl implements PasswordResetService {
 
       users.setPassword(id, hash, false, clock.instant());
       users.bumpSessionVersion(id);
-      audit.record(
-          AuditEvent.builder(RESET, AuditOutcome.OK)
-              .userId(id)
-              .target(Long.toString(id))
-              .client(client)
-              .build());
+      audit.record(reset);
       return null;
     });
     events.publishEvent(new UserSessionsEndedEvent(id, null));

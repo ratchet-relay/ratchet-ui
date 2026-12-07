@@ -335,17 +335,13 @@ public class AdminTest {
       assertFalse(listed.body().contains(SignInFixture.SECRET));
 
       idp.client("partner-ui", "partner-secret-0123456789");
-      JsonNode partner =
-          expect(
-                  201,
-                  ui.post(
-                      "/api/admin/providers",
-                      "{\"kind\":\"oidc\",\"name\":\"Partner\","
-                          + "\"issuer\":\""
-                          + idp.issuer()
-                          + "\",\"clientId\":\"partner-ui\","
-                          + "\"clientSecret\":\"partner-secret-0123456789\"}"))
-              .json();
+      String partnerBody =
+          """
+          {"kind": "oidc", "name": "Partner", "issuer": "%s", "clientId": "partner-ui",
+           "clientSecret": "partner-secret-0123456789"}
+          """
+              .formatted(idp.issuer());
+      JsonNode partner = expect(201, ui.post("/api/admin/providers", partnerBody)).json();
       assertEquals("partner", partner.get("slug").asString());
       assertEquals(
           "invalid", ui.post("/api/admin/providers", "{}").json().get("reason").asString());
@@ -406,14 +402,11 @@ public class AdminTest {
               .get("sources")
               .get("registrationMode")
               .asString());
-      JsonNode changed =
-          expect(
-                  200,
-                  ui.put(
-                      "/api/admin/settings",
-                      "{\"registrationMode\":\"open\","
-                          + "\"recoveryClearAdminsDefault\":true,\"auditRetentionDays\":30}"))
-              .json();
+      String changes =
+          """
+          {"registrationMode": "open", "recoveryClearAdminsDefault": true, "auditRetentionDays": 30}
+          """;
+      JsonNode changed = expect(200, ui.put("/api/admin/settings", changes)).json();
       assertTrue(changed.get("recoveryClearAdminsDefault").asBoolean());
       assertEquals(30, changed.get("auditRetentionDays").asInt());
       assertEquals(400, ui.put("/api/admin/settings", "{\"auditRetentionDays\":3651}").status());
