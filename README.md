@@ -30,7 +30,7 @@ short-lived certificates itself, as an intermediate CA of the cluster, is design
 | PostgreSQL | 14 or newer |
 | Ratchet Relay Server | the clusters to manage |
 
-Node.js is not needed: the build downloads its own.
+Node.js is not needed: the build downloads its own. Building with the browser tests needs Docker.
 
 ## Build
 
@@ -38,10 +38,19 @@ Node.js is not needed: the build downloads its own.
 ./mvnw verify
 ```
 
-This builds the frontend and the backend, checks the format and Checkstyle rules, and runs the
-tests on an embedded PostgreSQL (no Docker needed). The integration tests (`*IT`) run against a
-built server, found through `-Dratchet.server` (default: `../ratchet-server`); without one they are
-skipped with a message.
+This builds the frontend and the backend, checks the format and Checkstyle rules, runs the tests on
+an embedded PostgreSQL, and then the browser tests, which need Docker (see
+[Browser tests](#browser-tests); `-DskipE2e` leaves them out). The integration tests (`*IT`) run
+against a built server, found through `-Dratchet.server` (default: `../ratchet-server`); without
+one they are skipped with a message.
+
+`-DskipTests` skips only the unit tests: Failsafe (3.6 and later) ignores it, so the integration
+tests still run. `-DskipITs` skips the integration tests and the browser tests, `-DskipE2e` only the
+browser tests. A quick build with no tests at all:
+
+```sh
+./mvnw verify -DskipTests -DskipITs
+```
 
 The application is `ratchet-ui-backend/target/ratchet-ui-backend-<version>.jar`.
 
@@ -80,6 +89,32 @@ passkeys match. `npm` needs Node 26 (`.nvmrc`), or use the build's own after a M
 | `npm run lint` | ESLint and `prettier --check` |
 | `npm run format` | formats with Prettier, then applies ESLint's fixes |
 | `npm run generate` | the API types from `openapi.json` (`src/api/schema.gen.d.ts`, not committed) |
+
+### Browser tests
+
+`ratchet-ui-e2e` drives the packaged application in Chromium with Playwright. Each test class
+starts the jar as an operator would (`java -jar`, its own database and master key, free ports) and
+reads the setup token from its log. PostgreSQL 14 runs through Testcontainers, so these tests need
+Docker. On the first run Playwright downloads Chromium into its cache.
+
+With Colima, tell Testcontainers where Docker is, in the shell or in `~/.testcontainers.properties`
+(`docker.host=...`):
+
+```sh
+export DOCKER_HOST="unix://$HOME/.colima/default/docker.sock"
+export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock
+```
+
+Run only the browser tests (the rest of the build is still made, without its tests):
+
+```sh
+./mvnw verify -pl ratchet-ui-e2e -am -DskipTests -DskipITs -DskipE2e=false
+```
+
+Add `-De2e.headed=true` to watch the browser. A failed test leaves its trace and a screenshot in
+`ratchet-ui-e2e/target/e2e-traces/<class>/`; open the trace with
+`npx playwright show-trace <file>.zip` or at [trace.playwright.dev](https://trace.playwright.dev).
+The application's output is in `ratchet-ui-e2e/target/e2e-logs/<class>.log`.
 
 ## Run
 

@@ -9,7 +9,9 @@ A Maven multi-module build. The root `pom.xml` is `ratchet-ui-parent` (plugin ve
 - `ratchet-ui-build/`: the project's own Checkstyle checks and their configuration (`checks.xml`), used by the backend's build; never deployed. A build of one module needs `-am` (for example `-pl ratchet-ui-backend -am`), or the checks come from the local Maven repository: missing on a fresh machine, out of date after a check changes.
 - `ratchet-ui-frontend/`: the single-page app, built with Vite and npm through the Maven build; packaged as a jar holding the built files under `META-INF/resources/`.
 - `ratchet-ui-backend/`: the Spring Boot application (package `com.ratchetrelay.ui`). Depends on the frontend jar, so the one boot jar serves the app.
-- `ratchet-ui-e2e/`: browser tests against the packaged jar; never deployed.
+- `ratchet-ui-e2e/`: browser tests against the packaged jar; never deployed. Playwright (Chromium), PostgreSQL through Testcontainers (needs Docker; README "Browser tests"). Tests in `com.ratchetrelay.ui.e2e`, named `*IT`; page objects in `.page`, locators by role and label; the harness in `.support` (`RunningApp`, `Chromium`, `E2ePostgres`, `VirtualAuthenticator`, `AppApi`). Helpers shared with the backend's tests come from its test-jar, which includes only the classes listed in `ratchet-ui-backend/pom.xml`. `-DskipE2e` skips them.
+
+`-DskipTests` skips only unit tests (Surefire, Vitest): Failsafe 3.6 ignores it, so the `*IT` tests and the browser tests still run. `-DskipITs` skips both; a quick build with no tests is `-DskipTests -DskipITs`.
 
 The backend talks to Ratchet servers only through the Java SDK (`com.ratchetrelay:ratchet-sdk`), never through the CLI tools.
 

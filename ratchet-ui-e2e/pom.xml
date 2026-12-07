@@ -1,0 +1,196 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>com.ratchetrelay</groupId>
+    <artifactId>ratchet-ui-parent</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+  </parent>
+
+  <artifactId>ratchet-ui-e2e</artifactId>
+
+  <name>Ratchet UI End-to-End Tests</name>
+  <description>Browser tests against the packaged Ratchet UI: Playwright drives Chromium, PostgreSQL runs through Testcontainers; never deployed.</description>
+
+  <properties>
+    <!-- The server repository whose build has rrd and rr_certgen, for LocalRrd. -->
+    <ratchet.server>${maven.multiModuleProjectDirectory}/../ratchet-server</ratchet.server>
+    <!-- -DskipITs skips these tests with the backend's integration tests; -DskipE2e skips only these;
+         -DskipTests -DskipITs -DskipE2e=false runs only these. -->
+    <skipITs>false</skipITs>
+    <skipE2e>${skipITs}</skipE2e>
+    <!-- -De2e.headed=true shows the browser. -->
+    <e2e.headed>false</e2e.headed>
+  </properties>
+
+  <dependencies>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.microsoft.playwright</groupId>
+      <artifactId>playwright</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>testcontainers-postgresql</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.postgresql</groupId>
+      <artifactId>postgresql</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <!-- Testcontainers logs through SLF4J; logback-test.xml keeps it quiet. -->
+    <dependency>
+      <groupId>ch.qos.logback</groupId>
+      <artifactId>logback-classic</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <!-- The backend's shared test helpers, without the backend's own dependencies: those the helpers
+         need are named below. The backend comes in only as its packaged jar (target/app). -->
+    <dependency>
+      <groupId>com.ratchetrelay</groupId>
+      <artifactId>ratchet-ui-backend</artifactId>
+      <type>test-jar</type>
+      <scope>test</scope>
+      <exclusions>
+        <exclusion>
+          <groupId>*</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <!-- For Nimbus JOSE (FakeOidcProvider's tokens), at the version Spring Security uses. -->
+      <groupId>org.springframework.security</groupId>
+      <artifactId>spring-security-oauth2-jose</artifactId>
+      <scope>test</scope>
+      <exclusions>
+        <exclusion>
+          <groupId>org.springframework</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.springframework.security</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>tools.jackson.core</groupId>
+      <artifactId>jackson-databind</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.icegreen</groupId>
+      <artifactId>greenmail</artifactId>
+      <scope>test</scope>
+      <exclusions>
+        <!-- Only for GreenMail's own JUnit 4 rule, unused here. -->
+        <exclusion>
+          <groupId>junit</groupId>
+          <artifactId>junit</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <!-- LocalRrd and LocalCluster: real servers for the scenarios that reach a cluster. -->
+    <dependency>
+      <groupId>com.ratchetrelay</groupId>
+      <artifactId>ratchet-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-checkstyle-plugin</artifactId>
+      </plugin>
+      <plugin>
+        <!-- The application under test: the backend's boot jar, the frontend inside. -->
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-dependency-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>application-jar</id>
+            <phase>pre-integration-test</phase>
+            <goals>
+              <goal>copy</goal>
+            </goals>
+            <configuration>
+              <skip>${skipE2e}</skip>
+              <artifactItems>
+                <artifactItem>
+                  <groupId>com.ratchetrelay</groupId>
+                  <artifactId>ratchet-ui-backend</artifactId>
+                  <version>${project.version}</version>
+                  <type>jar</type>
+                  <outputDirectory>${project.build.directory}/app</outputDirectory>
+                  <destFileName>ratchet-ui.jar</destFileName>
+                </artifactItem>
+              </artifactItems>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <!-- No unit tests here; off, so a -Dtest pattern never runs these classes outside Failsafe. -->
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <configuration>
+          <skip>true</skip>
+        </configuration>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-failsafe-plugin</artifactId>
+        <configuration>
+          <skipITs>${skipE2e}</skipITs>
+          <systemPropertyVariables>
+            <ratchet.ui.e2e.jar>${project.build.directory}/app/ratchet-ui.jar</ratchet.ui.e2e.jar>
+            <ratchet.ui.e2e.output>${project.build.directory}</ratchet.ui.e2e.output>
+            <ratchet.server>${ratchet.server}</ratchet.server>
+            <e2e.headed>${e2e.headed}</e2e.headed>
+          </systemPropertyVariables>
+        </configuration>
+        <executions>
+          <execution>
+            <goals>
+              <goal>integration-test</goal>
+              <goal>verify</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <configuration>
+          <skipIfEmpty>true</skipIfEmpty>
+        </configuration>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-install-plugin</artifactId>
+        <configuration>
+          <skip>true</skip>
+        </configuration>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-deploy-plugin</artifactId>
+        <configuration>
+          <skip>true</skip>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+</project>
