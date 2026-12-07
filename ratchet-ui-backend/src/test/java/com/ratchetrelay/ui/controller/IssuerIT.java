@@ -186,6 +186,42 @@ public class IssuerIT {
     }
   }
 
+  /**
+   * The operator's side: signs the waiting CSR with {@code rr_certgen intermediate}, running the
+   * command the UI gives with {@link LocalRrd}'s client CA, then uploads the chain.
+   *
+   * @param ui the UI
+   * @param rrd the server, whose client CA signs
+   * @param certgen the {@code rr_certgen} tool
+   * @param operator an empty directory for the operator's files
+   * @param id the cluster
+   * @param waiting the waiting issuer, as the API gives it
+   * @return the intermediate taken
+   */
+  static X509Certificate signAndUpload(
+      RunningUi ui, LocalRrd rrd, String certgen, Path operator, long id, JsonNode waiting)
+      throws IOException, InterruptedException {
+    Files.createDirectories(operator);
+    Files.writeString(
+        operator.resolve(waiting.get("csrFile").asString()), waiting.get("csr").asString());
+    Path conf = operator.resolve("rr.conf");
+    Files.writeString(conf, "[server]\npeer_tls_ca = " + rrd.file("tls/nodes-ca.pem") + "\n");
+    List<String> command =
+        new ArrayList<>(Arrays.asList(waiting.get("command").asString().split(" ")));
+    command.set(0, certgen);
+    command.addAll(
+        List.of(
+            "--ca-cert=" + rrd.file("tls/clients-ca.pem"),
+            "--ca-key=" + rrd.file("ca/clients-ca.key"),
+            "--config=" + conf,
+            "--days=1",
+            "--out-dir=" + operator));
+    run(command, operator);
+    String pem = Files.readString(operator.resolve(waiting.get("chainFile").asString()));
+    expect(200, ui.put("/api/clusters/" + id + "/issuer", chain(pem)));
+    return Pem.certificates(pem, "chain").get(0);
+  }
+
   /** The {@code rr_certgen} that {@link LocalRrd} uses. */
   static String certgen() {
     String path = System.getProperty("ratchet.certgen", "");

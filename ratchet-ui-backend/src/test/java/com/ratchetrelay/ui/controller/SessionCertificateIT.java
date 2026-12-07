@@ -2,7 +2,6 @@ package com.ratchetrelay.ui.controller;
 
 import static com.ratchetrelay.ui.ClusterFixture.issuedBody;
 import static com.ratchetrelay.ui.RunningUi.expect;
-import static com.ratchetrelay.ui.controller.IssuerApiTest.chain;
 import static com.ratchetrelay.ui.controller.IssuerApiTest.find;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -29,8 +28,6 @@ import java.security.SecureRandom;
 import java.security.cert.X509Certificate;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.function.Function;
 import org.junit.jupiter.api.AfterEach;
@@ -55,8 +52,6 @@ public class SessionCertificateIT {
   @TempDir Path temp;
 
   private LocalRrd rrd;
-  private Path caPem;
-  private Path caKey;
   private String certgen;
 
   @BeforeEach
@@ -71,8 +66,6 @@ public class SessionCertificateIT {
         "rr_certgen has no intermediate command (older than server 8f60c54):"
             + " SessionCertificateIT skipped");
     rrd = LocalRrd.start();
-    caPem = rrd.file("tls/clients-ca.pem");
-    caKey = rrd.file("ca/clients-ca.key");
   }
 
   @AfterEach
@@ -145,33 +138,10 @@ public class SessionCertificateIT {
     }
   }
 
-  /**
-   * The operator's side: signs the waiting CSR with {@code rr_certgen intermediate}, running the
-   * command the UI gives, then uploads the chain.
-   *
-   * @return the intermediate taken
-   */
+  /** The operator signs the waiting CSR with the server's client CA; the chain is uploaded. */
   private X509Certificate upload(RunningUi ui, long id, JsonNode waiting, String dir)
       throws Exception {
-    Path operator = Files.createDirectories(temp.resolve("operator-" + dir));
-    Files.writeString(
-        operator.resolve(waiting.get("csrFile").asString()), waiting.get("csr").asString());
-    Path conf = operator.resolve("rr.conf");
-    Files.writeString(conf, "[server]\npeer_tls_ca = " + rrd.file("tls/nodes-ca.pem") + "\n");
-    List<String> command =
-        new ArrayList<>(Arrays.asList(waiting.get("command").asString().split(" ")));
-    command.set(0, certgen);
-    command.addAll(
-        List.of(
-            "--ca-cert=" + caPem,
-            "--ca-key=" + caKey,
-            "--config=" + conf,
-            "--days=1",
-            "--out-dir=" + operator));
-    IssuerIT.run(command, operator);
-    String pem = Files.readString(operator.resolve(waiting.get("chainFile").asString()));
-    expect(200, ui.put("/api/clusters/" + id + "/issuer", chain(pem)));
-    return Pem.certificates(pem, "chain").get(0);
+    return IssuerIT.signAndUpload(ui, rrd, certgen, temp.resolve("operator-" + dir), id, waiting);
   }
 
   /** A session certificate for the same ID from an issuer the server does not trust. */

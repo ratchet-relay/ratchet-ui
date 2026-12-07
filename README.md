@@ -120,6 +120,26 @@ docker run -d -p 8080:8080 \
 The same variables as [Run](#run), injected by your platform (a Kubernetes secret, a secret
 store's agent). It runs as user `ratchet` (uid 10001): secret files must be readable by it.
 
+### Issuer keys on an HSM (optional)
+
+For clusters where the UI issues short-lived certificates (mode `issued`), the UI holds an
+intermediate CA key that can sign any client identity in the cluster's trust domain. By default it
+is kept in the database, sealed with the master key. To keep it on an HSM, or a KMS that ships a
+PKCS#11 library, instead:
+
+```sh
+-e RATCHET_UI_ISSUER_PKCS11_LIBRARY=/opt/pkcs11/libvendor.so \
+-e RATCHET_UI_ISSUER_PKCS11_SLOT=<slot id> \
+-e RATCHET_UI_ISSUER_PKCS11_PIN=file:/run/secrets/hsm-pin \
+-v /path/to/vendor/lib:/opt/pkcs11:ro
+```
+
+The image does not ship any vendor's library: mount it, or build an image `FROM` this one that adds
+it. It must run on Ubuntu 24.04 (glibc). Then choose `"keyStore": "pkcs11"` when adding a cluster,
+or in a rekey to move an existing cluster's key onto the token. The key is made on the token and
+never leaves it. Keys the UI stops using stay on the token: the audit log names each one for you to
+delete.
+
 ### Build the images yourself
 
 ```sh

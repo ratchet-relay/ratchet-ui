@@ -1,8 +1,10 @@
 package com.ratchetrelay.ui.controller;
 
 import com.ratchetrelay.ui.dto.issuer.IssuerChainRequest;
+import com.ratchetrelay.ui.dto.issuer.IssuerRekeyRequest;
 import com.ratchetrelay.ui.dto.issuer.IssuerResponse;
 import com.ratchetrelay.ui.exception.RefusedException;
+import com.ratchetrelay.ui.model.issuer.IssuerKeyStore;
 import com.ratchetrelay.ui.security.Authorities;
 import com.ratchetrelay.ui.security.SessionUser;
 import com.ratchetrelay.ui.security.Sessions;
@@ -58,11 +60,16 @@ public class IssuerController {
         issuers.upload(userId(), request.getSession().getId(), admin(), id, body.chain()));
   }
 
+  /** A new waiting key; the optional body says where it is kept (else where the active one is). */
   @PostMapping("/rekey")
-  ResponseEntity<IssuerResponse> rekey(@PathVariable long id, HttpServletRequest request) {
+  ResponseEntity<IssuerResponse> rekey(
+      @PathVariable long id,
+      @RequestBody(required = false) IssuerRekeyRequest body,
+      HttpServletRequest request) {
+    String sessionId = request.getSession().getId();
+    IssuerKeyStore store = body == null ? null : body.issuerKeyStore();
     return ResponseEntity.status(HttpStatus.CREATED)
-        .body(
-            IssuerResponse.of(issuers.rekey(userId(), request.getSession().getId(), admin(), id)));
+        .body(IssuerResponse.of(issuers.rekey(userId(), sessionId, admin(), id, store)));
   }
 
   @DeleteMapping("/waiting")

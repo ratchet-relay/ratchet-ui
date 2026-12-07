@@ -6,6 +6,7 @@ import static com.ratchetrelay.ui.RunningUi.expect;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -319,6 +320,53 @@ public class IssuerApiTest {
         .get("cluster")
         .get("id")
         .asLong();
+  }
+
+  /**
+   * Without a PKCS#11 token: only {@code database} is offered, and asking for {@code pkcs11} is
+   * refused before anything is saved.
+   */
+  @Test
+  void keyStoresWithoutAToken() {
+    try (RunningUi ui = RunningUi.start(temp.resolve("data"))) {
+      long root = ClusterFixture.setUp(ui);
+      String stores = "/api/clusters/issuer-key-stores";
+      assertEquals(403, ui.get(stores).status(), "UI admins only");
+      ui.admins().grant(root);
+      assertEquals(
+          "[\"database\"]", expect(200, ui.get(stores)).json().get("keyStores").toString());
+
+      String body = issuedBody("prod", NODES, SERVER_CA_PEM, "example.org");
+      ClusterReadApiTest.reason(
+          400, "key-store-unavailable", ui.post("/api/clusters", withKeyStore(body, "pkcs11")));
+      ClusterReadApiTest.reason(
+          400, "invalid", ui.post("/api/clusters", withKeyStore(body, "vault")));
+      String uploaded = withKeyStore(body.replace("\"issued\"", "\"uploaded\""), "database");
+      JsonNode notIssued =
+          ClusterReadApiTest.reason(400, "invalid", ui.post("/api/clusters", uploaded));
+      assertTrue(notIssued.get("detail").asString().contains("mode issued only"));
+      assertEquals(0, count(ui, "SELECT COUNT(*) FROM cluster"), "nothing saved");
+
+      JsonNode created =
+          expect(201, ui.post("/api/clusters", withKeyStore(body, "database"))).json();
+      long id = created.get("cluster").get("id").asLong();
+      JsonNode waiting = created.get("issuer").get("waiting");
+      assertEquals("database", waiting.get("keyStore").asString());
+      assertTrue(waiting.get("keyRef").isNull());
+      assertNull(find(ui, "issuer.key-made").get(0).details().get("key-ref"));
+
+      String path = "/api/clusters/" + id + "/issuer";
+      expect(204, ui.delete(path + "/waiting"));
+      ClusterReadApiTest.reason(
+          400, "key-store-unavailable", ui.post(path + "/rekey", "{\"keyStore\":\"pkcs11\"}"));
+      ClusterReadApiTest.reason(400, "invalid", ui.post(path + "/rekey", "{\"keyStore\":\"x\"}"));
+      JsonNode rekeyed = expect(201, ui.post(path + "/rekey", "")).json();
+      assertEquals("database", rekeyed.get("waiting").get("keyStore").asString(), "the default");
+    }
+  }
+
+  static String withKeyStore(String body, String keyStore) {
+    return body.substring(0, body.lastIndexOf('}')) + ",\"keyStore\":" + json(keyStore) + "}";
   }
 
   /** The waiting key's public key, from its CSR. */

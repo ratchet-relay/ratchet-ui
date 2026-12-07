@@ -250,6 +250,9 @@ public class SecurityConfiguration {
     rules.requestMatchers("/api/session", "/api/session/**").authenticated();
     rules.requestMatchers("/api/admin", "/api/admin/**").hasAuthority(ADMIN);
     rules.requestMatchers(POST, "/api/clusters").hasAnyAuthority(ADMIN, CLUSTER_STEP);
+    rules
+        .requestMatchers(GET, "/api/clusters/issuer-key-stores")
+        .hasAnyAuthority(ADMIN, CLUSTER_STEP);
     rules.requestMatchers("/api", "/api/**").hasAuthority(USER);
     rules.anyRequest().permitAll();
   }

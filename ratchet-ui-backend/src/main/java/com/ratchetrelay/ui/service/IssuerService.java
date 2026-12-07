@@ -1,18 +1,23 @@
 package com.ratchetrelay.ui.service;
 
 import com.ratchetrelay.ui.crypto.IssuerSigner;
+import com.ratchetrelay.ui.exception.IssuerUnavailableException;
 import com.ratchetrelay.ui.exception.LockedException;
 import com.ratchetrelay.ui.exception.RefusedException;
 import com.ratchetrelay.ui.model.cluster.Cluster;
 import com.ratchetrelay.ui.model.issuer.Issuer;
+import com.ratchetrelay.ui.model.issuer.IssuerKeyStore;
 import com.ratchetrelay.ui.model.issuer.IssuerStatus;
+import java.util.List;
 import java.util.Optional;
 
 /**
  * The issuers of clusters in mode {@code issued}: the UI's intermediate CA per cluster (u5.md
- * section 2). The UI makes an EC P-256 key (sealed in the database) and a CSR; the operator signs
- * it; the signed chain is checked and taken. A rekey makes a second, waiting key next to the active
- * one; its chain replaces the active one.
+ * section 2). The UI makes an EC P-256 key and a CSR; the operator signs it; the signed chain is
+ * checked and taken. A rekey makes a second, waiting key next to the active one; its chain replaces
+ * the active one. A key is kept in the database (sealed with the master key) or, when one is
+ * configured, on a PKCS#11 token; a rekey may move it from one to the other. A key on a token that
+ * the UI stops using is left there for the operator, named in the audit log.
  *
  * <p>Who (section 2.4): on a pending cluster, its creator (any UI admin once the creator is gone);
  * on an active one, users with a certificate there read it, and users proven admin on {@code *}
@@ -22,15 +27,24 @@ import java.util.Optional;
 public interface IssuerService {
 
   /**
+   * @return the stores a new issuer key may be kept in: {@code database} always, {@code pkcs11}
+   *     when a token is configured
+   */
+  List<IssuerKeyStore> keyStores();
+
+  /**
    * Makes a waiting key and CSR for a cluster, in the caller's transaction, audited ({@code
    * issuer.key-made}). No check of who: the caller made them.
    *
    * @param userId who
    * @param cluster the cluster, stored, mode {@code issued}
    * @param rekey whether it is a rekey (an active issuer may exist)
+   * @param keyStore where the key is kept
    * @return the waiting issuer
+   * @throws RefusedException KEY_STORE_UNAVAILABLE (not configured)
+   * @throws IssuerUnavailableException the token failed
    */
-  Issuer makeKey(long userId, Cluster cluster, boolean rekey);
+  Issuer makeKey(long userId, Cluster cluster, boolean rekey, IssuerKeyStore keyStore);
 
   /**
    * @param userId the reader
@@ -66,11 +80,15 @@ public interface IssuerService {
    * @param sessionId the caller's session
    * @param admin whether the caller is a UI admin
    * @param clusterId the cluster
+   * @param keyStore where the new key is kept; null: where the active one is
    * @return its issuers now
-   * @throws RefusedException NOT_FOUND, EXISTS (a key waits already), CLUSTER_PENDING, NOT_ADMIN
+   * @throws RefusedException NOT_FOUND, EXISTS (a key waits already), CLUSTER_PENDING, NOT_ADMIN,
+   *     KEY_STORE_UNAVAILABLE
    * @throws LockedException when a proof must be read and the session is locked
+   * @throws IssuerUnavailableException the token failed
    */
-  IssuerStatus rekey(long userId, String sessionId, boolean admin, long clusterId);
+  IssuerStatus rekey(
+      long userId, String sessionId, boolean admin, long clusterId, IssuerKeyStore keyStore);
 
   /**
    * Drops the waiting key and CSR. Audited ({@code issuer.discard}).
@@ -94,12 +112,23 @@ public interface IssuerService {
   Optional<Issuer> active(long clusterId);
 
   /**
+   * The labels of a cluster's issuer keys on the PKCS#11 token, for the audit row of its removal:
+   * the keys stay on the token for the operator. No check of who.
+   *
+   * @param clusterId the cluster
+   * @return the labels, active first; empty when none is on a token
+   */
+  List<String> tokenKeyLabels(long clusterId);
+
+  /**
    * The active issuer of a cluster, ready to sign a session certificate: its key opened from the
-   * database for this issuance (never cached). No check of who: the call path checked the caller.
+   * database or the token for this issuance (never cached). No check of who: the call path checked
+   * the caller.
    *
    * @param clusterId the cluster
    * @return the signer
    * @throws RefusedException NO_ISSUER (no active issuer), ISSUER_EXPIRED (it has ended)
+   * @throws IssuerUnavailableException its key is on a token that cannot be used now
    */
   IssuerSigner signer(long clusterId);
 }

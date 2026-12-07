@@ -6,12 +6,13 @@ import com.ratchetrelay.ui.model.certificate.CertificateUpload;
 import com.ratchetrelay.ui.model.cluster.AddressMapping;
 import com.ratchetrelay.ui.model.cluster.ClusterDefinition;
 import com.ratchetrelay.ui.model.cluster.ClusterMode;
+import com.ratchetrelay.ui.model.issuer.IssuerKeyStore;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
  * A cluster to add or change. {@code mode} and {@code certificate} only when adding; no {@code
- * certificate} for mode {@code issued}.
+ * certificate} for mode {@code issued}, and {@code keyStore} for mode {@code issued} only.
  *
  * @param name the name
  * @param mode {@code uploaded} (default) or {@code issued}
@@ -23,6 +24,8 @@ import java.util.List;
  *     goes into the operator's command as {@code --domain})
  * @param addressMap advertised address to the one dialled
  * @param certificate the adder's certificate and key (mode {@code uploaded} only)
+ * @param keyStore where the issuer key is kept, {@code database} (default) or {@code pkcs11} (mode
+ *     {@code issued} only)
  */
 public record ClusterRequest(
     String name,
@@ -32,7 +35,8 @@ public record ClusterRequest(
     String serverIdentity,
     String trustDomain,
     List<AddressMappingRequest> addressMap,
-    CertificateRequest certificate) {
+    CertificateRequest certificate,
+    String keyStore) {
 
   /**
    * @return the mode; {@code uploaded} when left out
@@ -43,6 +47,18 @@ public record ClusterRequest(
       return ClusterMode.fromId(mode == null ? ClusterMode.UPLOADED.id() : mode);
     } catch (IllegalArgumentException e) {
       throw new RefusedException(RefusedException.Reason.INVALID, "mode: uploaded or issued");
+    }
+  }
+
+  /**
+   * @return where the issuer key is kept; {@code database} when left out
+   * @throws RefusedException INVALID
+   */
+  public IssuerKeyStore issuerKeyStore() {
+    try {
+      return keyStore == null ? IssuerKeyStore.DATABASE : IssuerKeyStore.fromId(keyStore);
+    } catch (IllegalArgumentException e) {
+      throw new RefusedException(RefusedException.Reason.INVALID, "keyStore: database or pkcs11");
     }
   }
 

@@ -145,8 +145,35 @@ public record RatchetUiConfiguration(
    *
    * @param sessionCertMinutes how long a session certificate lasts (default)
    * @param bannerDays how many days before an intermediate ends its banner shows (default)
+   * @param pkcs11 the PKCS#11 token issuer keys may be kept on (off unless {@code library} is set)
    */
-  public record Issuer(String sessionCertMinutes, String bannerDays) {}
+  public record Issuer(String sessionCertMinutes, String bannerDays, @DefaultValue Pkcs11 pkcs11) {
+
+    /**
+     * {@code ratchet.ui.issuer.pkcs11.*}: the PKCS#11 token for issuer keys, an optional add-on,
+     * from {@code RATCHET_UI_ISSUER_PKCS11_LIBRARY} and the others. The JDK's PKCS#11 provider
+     * picks a token by slot, not by label: give {@code slot} or {@code slotListIndex} (default:
+     * index 0).
+     *
+     * @param library the absolute path of the token's PKCS#11 library; not set: no token
+     * @param slot the slot id
+     * @param slotListIndex the index in the list of slots that hold a token
+     * @param pin the user PIN, or {@code file:} and an absolute path to a file holding it
+     */
+    public record Pkcs11(String library, String slot, String slotListIndex, String pin) {
+
+      @Override
+      public String toString() {
+        return "Pkcs11{library="
+            + library
+            + ", slot="
+            + slot
+            + ", slotListIndex="
+            + slotListIndex
+            + "}";
+      }
+    }
+  }
 
   /**
    * {@code ratchet.ui.github.*}: GitHub's endpoints, for GitHub Enterprise or a test double.

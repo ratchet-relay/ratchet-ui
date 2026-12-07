@@ -114,6 +114,8 @@ public final class RefusedException extends RuntimeException {
     NO_ISSUER,
     /** The cluster's intermediate CA has ended: no session certificate until a rekey (409). */
     ISSUER_EXPIRED,
+    /** The issuer key store asked for is not configured on this UI (400). */
+    KEY_STORE_UNAVAILABLE,
     /** Another UI user holds this SPIFFE ID on the cluster (409). */
     IDENTITY_IN_USE,
     /**
