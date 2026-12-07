@@ -22,6 +22,11 @@ import com.ratchetrelay.ui.service.ClusterService;
 import com.ratchetrelay.ui.service.IssuerService;
 import com.ratchetrelay.ui.service.SetupService;
 import com.ratchetrelay.ui.service.UserCertificateService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Clock;
 import java.time.Instant;
@@ -53,6 +58,9 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 @RequestMapping("/api/clusters")
+@Tag(
+    name = "Clusters",
+    description = "Cluster entries: list, add (mode `uploaded` or `issued`), read, change, remove.")
 public class ClusterController {
 
   private final ClusterService clusters;
@@ -75,6 +83,12 @@ public class ClusterController {
   }
 
   @GetMapping
+  @Operation(
+      summary = "The clusters",
+      description =
+          "Active ones, with the user's own certificate state; UI admins and the creator "
+              + "also see pending ones.")
+  @ApiResponse(responseCode = "200", description = "The clusters.")
   List<ClusterListItemResponse> list() {
     Map<Long, UserCertificate> own = new HashMap<>();
 
@@ -97,6 +111,32 @@ public class ClusterController {
   }
 
   @PostMapping
+  @Operation(
+      summary = "Add a cluster",
+      description =
+          "Mode `uploaded`: with the user's certificate, which must prove admin on `*` "
+              + "there. Mode `issued`: pending, answered with its issuer's CSR.")
+  @ApiResponse(
+      responseCode = "201",
+      description = "Added.",
+      content = @Content(schema = @Schema(implementation = ClusterCreatedResponse.class)))
+  @ApiResponse(
+      responseCode = "400",
+      description =
+          "`invalid`, and the certificate checks of an upload (`certificate-invalid`, "
+              + "`key-mismatch`, ...), `key-store-unavailable`.")
+  @ApiResponse(
+      responseCode = "403",
+      description = "`not-admin`: the certificate is not admin on `*`; or not a UI admin.")
+  @ApiResponse(responseCode = "409", description = "`exists`: a cluster by that name.")
+  @ApiResponse(
+      responseCode = "422",
+      description = "`tls-refused`: the cluster refused the certificate.")
+  @ApiResponse(
+      responseCode = "423",
+      description = "`locked`: unlock first (`unlockWith` names how).")
+  @ApiResponse(responseCode = "502", description = "`connection-failed`.")
+  @ApiResponse(responseCode = "504", description = "`timeout`: the cluster did not answer in time.")
   ResponseEntity<ClusterCreatedResponse> create(
       @RequestBody ClusterRequest body, HttpServletRequest request) {
     String sessionId = request.getSession().getId();
@@ -148,6 +188,8 @@ public class ClusterController {
    * admins, and the first account in the cluster step).
    */
   @GetMapping("/issuer-key-stores")
+  @Operation(summary = "Where a new issuer key may be kept")
+  @ApiResponse(responseCode = "200", description = "The key stores.")
   IssuerKeyStoresResponse keyStores() {
     List<String> stores = new ArrayList<>();
 
@@ -159,11 +201,27 @@ public class ClusterController {
   }
 
   @GetMapping("/{id}")
+  @Operation(summary = "One cluster")
+  @ApiResponse(responseCode = "200", description = "The cluster.")
+  @ApiResponse(responseCode = "404", description = "`not-found`: no such cluster.")
   ClusterResponse get(@PathVariable long id) {
     return view(clusters.get(userId(), admin(), id));
   }
 
   @PutMapping("/{id}")
+  @Operation(
+      summary = "Change a cluster",
+      description = "Needs a proof of admin on `*` there, or the pending cluster's creator.")
+  @ApiResponse(responseCode = "200", description = "Changed.")
+  @ApiResponse(responseCode = "400", description = "`invalid`.")
+  @ApiResponse(responseCode = "403", description = "`not-admin`.")
+  @ApiResponse(responseCode = "404", description = "`not-found`: no such cluster.")
+  @ApiResponse(
+      responseCode = "409",
+      description = "`exists`: a cluster by that name; `cluster-pending`.")
+  @ApiResponse(
+      responseCode = "423",
+      description = "`locked`: unlock first (`unlockWith` names how).")
   ClusterResponse update(
       @PathVariable long id, @RequestBody ClusterRequest body, HttpServletRequest request) {
     return view(
@@ -171,6 +229,16 @@ public class ClusterController {
   }
 
   @DeleteMapping("/{id}")
+  @Operation(
+      summary = "Remove a cluster",
+      description = "Needs a proof of admin on `*` there, or the pending cluster's creator.")
+  @ApiResponse(responseCode = "204", description = "Removed.")
+  @ApiResponse(responseCode = "403", description = "`not-admin`.")
+  @ApiResponse(responseCode = "404", description = "`not-found`: no such cluster.")
+  @ApiResponse(responseCode = "409", description = "`cluster-pending`.")
+  @ApiResponse(
+      responseCode = "423",
+      description = "`locked`: unlock first (`unlockWith` names how).")
   ResponseEntity<Void> delete(@PathVariable long id, HttpServletRequest request) {
     clusters.delete(userId(), request.getSession().getId(), admin(), id);
     return ResponseEntity.noContent().build();

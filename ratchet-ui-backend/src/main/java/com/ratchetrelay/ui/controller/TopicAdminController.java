@@ -18,6 +18,11 @@ import com.ratchetrelay.ui.model.topic.TopicSpec;
 import com.ratchetrelay.ui.security.SessionUser;
 import com.ratchetrelay.ui.service.RightsService;
 import com.ratchetrelay.ui.service.TopicService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Duration;
 import java.util.List;
@@ -39,6 +44,11 @@ import org.springframework.web.bind.annotation.RestController;
  * server's default (or, in a change, for no change), -1 for forever. Audited, dry runs aside.
  */
 @RestController
+@Tag(
+    name = "Topics",
+    description =
+        "The topics the user may see, each with what the user's rules allow on it (`can`); "
+            + "create, alter, drop and extensions.")
 public class TopicAdminController {
 
   private final TopicService topics;
@@ -50,6 +60,32 @@ public class TopicAdminController {
   }
 
   @PostMapping("/api/clusters/{id}/topics")
+  @Operation(
+      summary = "Create a topic",
+      description = "Retention in milliseconds: none for the server's default, -1 for forever.")
+  @ApiResponse(
+      responseCode = "201",
+      description = "Created: the topic, with `can`.",
+      content = @Content(schema = @Schema(implementation = TopicResponse.class)))
+  @ApiResponse(responseCode = "400", description = "`invalid`: the name or a setting.")
+  @ApiResponse(
+      responseCode = "403",
+      description = "`denied`: the certificate has no right to this (with `rightsChanged`).")
+  @ApiResponse(responseCode = "404", description = "`not-found`: no such cluster.")
+  @ApiResponse(
+      responseCode = "409",
+      description =
+          "`no-certificate`, `certificate-expired`, `conflict` (it exists), "
+              + "`gone-after-create`.")
+  @ApiResponse(responseCode = "422", description = "`tls-refused`, or `rejected` by the cluster.")
+  @ApiResponse(
+      responseCode = "423",
+      description = "`locked`: unlock first (`unlockWith` names how).")
+  @ApiResponse(responseCode = "502", description = "`connection-failed` or `server-error`.")
+  @ApiResponse(
+      responseCode = "503",
+      description = "`retry`: the cluster is busy or between leaders; retryable.")
+  @ApiResponse(responseCode = "504", description = "`timeout`: the cluster did not answer in time.")
   @ResponseStatus(HttpStatus.CREATED)
   TopicResponse create(
       @PathVariable long id, @RequestBody TopicCreateRequest body, HttpServletRequest request) {
@@ -79,6 +115,31 @@ public class TopicAdminController {
   }
 
   @PatchMapping("/api/clusters/{id}/topics/{name}")
+  @Operation(
+      summary = "Alter a topic",
+      description =
+          "`?dryRun=true` previews the impact. A change that removes data needs "
+              + "`confirmReductions`; without it, 409 `confirm-reduction` with the `impact`.")
+  @ApiResponse(responseCode = "200", description = "Altered, or the preview of a dry run.")
+  @ApiResponse(responseCode = "400", description = "`invalid`: no `settingsVersion`, or a setting.")
+  @ApiResponse(
+      responseCode = "403",
+      description = "`denied`: the certificate has no right to this (with `rightsChanged`).")
+  @ApiResponse(responseCode = "404", description = "`not-found`: no such cluster or topic.")
+  @ApiResponse(
+      responseCode = "409",
+      description =
+          "`no-certificate`, `certificate-expired`, `stale-version` (with `version`), "
+              + "`confirm-reduction` (with `impact`), `conflict`.")
+  @ApiResponse(responseCode = "422", description = "`tls-refused`, or `rejected` by the cluster.")
+  @ApiResponse(
+      responseCode = "423",
+      description = "`locked`: unlock first (`unlockWith` names how).")
+  @ApiResponse(responseCode = "502", description = "`connection-failed` or `server-error`.")
+  @ApiResponse(
+      responseCode = "503",
+      description = "`retry`: the cluster is busy or between leaders; retryable.")
+  @ApiResponse(responseCode = "504", description = "`timeout`: the cluster did not answer in time.")
   TopicAlterResponse alter(
       @PathVariable long id,
       @PathVariable String name,
@@ -109,6 +170,29 @@ public class TopicAdminController {
   }
 
   @DeleteMapping("/api/clusters/{id}/topics/{name}")
+  @Operation(
+      summary = "Drop a topic",
+      description =
+          "Deletes every message: `?confirm=` names the topic again. `?dryRun=true` "
+              + "previews the impact.")
+  @ApiResponse(responseCode = "200", description = "Dropped, or the preview of a dry run.")
+  @ApiResponse(responseCode = "400", description = "`invalid`: `confirm` does not name the topic.")
+  @ApiResponse(
+      responseCode = "403",
+      description = "`denied`: the certificate has no right to this (with `rightsChanged`).")
+  @ApiResponse(responseCode = "404", description = "`not-found`: no such cluster or topic.")
+  @ApiResponse(
+      responseCode = "409",
+      description = "`no-certificate`, `certificate-expired`, `conflict`.")
+  @ApiResponse(responseCode = "422", description = "`tls-refused`, or `rejected` by the cluster.")
+  @ApiResponse(
+      responseCode = "423",
+      description = "`locked`: unlock first (`unlockWith` names how).")
+  @ApiResponse(responseCode = "502", description = "`connection-failed` or `server-error`.")
+  @ApiResponse(
+      responseCode = "503",
+      description = "`retry`: the cluster is busy or between leaders; retryable.")
+  @ApiResponse(responseCode = "504", description = "`timeout`: the cluster did not answer in time.")
   TopicDropResponse drop(
       @PathVariable long id,
       @PathVariable String name,
@@ -132,6 +216,31 @@ public class TopicAdminController {
   }
 
   @PutMapping("/api/clusters/{id}/topics/{name}/extensions")
+  @Operation(
+      summary = "Enable or disable a topic's extensions",
+      description = "`?dryRun=true` previews the change.")
+  @ApiResponse(responseCode = "200", description = "Changed, or the preview of a dry run.")
+  @ApiResponse(
+      responseCode = "400",
+      description = "`invalid`: no `extensionVersion`, or an extension.")
+  @ApiResponse(
+      responseCode = "403",
+      description = "`denied`: the certificate has no right to this (with `rightsChanged`).")
+  @ApiResponse(responseCode = "404", description = "`not-found`: no such cluster or topic.")
+  @ApiResponse(
+      responseCode = "409",
+      description =
+          "`no-certificate`, `certificate-expired`, `stale-version` (with `version`), "
+              + "`conflict`.")
+  @ApiResponse(responseCode = "422", description = "`tls-refused`, or `rejected` by the cluster.")
+  @ApiResponse(
+      responseCode = "423",
+      description = "`locked`: unlock first (`unlockWith` names how).")
+  @ApiResponse(responseCode = "502", description = "`connection-failed` or `server-error`.")
+  @ApiResponse(
+      responseCode = "503",
+      description = "`retry`: the cluster is busy or between leaders; retryable.")
+  @ApiResponse(responseCode = "504", description = "`timeout`: the cluster did not answer in time.")
   TopicExtensionResponse extensions(
       @PathVariable long id,
       @PathVariable String name,

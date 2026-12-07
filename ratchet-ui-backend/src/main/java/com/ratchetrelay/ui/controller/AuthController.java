@@ -27,6 +27,9 @@ import com.ratchetrelay.ui.service.SignInService;
 import com.ratchetrelay.ui.service.UiAdminService;
 import com.ratchetrelay.ui.service.UnlockMethodService;
 import com.ratchetrelay.ui.service.UserService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.ArrayList;
@@ -49,6 +52,7 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 @RequestMapping("/api/auth")
+@Tag(name = "Sign-in", description = "Sign-in, registration, password reset and e-mail links.")
 public class AuthController {
 
   private final LoginMethodService loginMethods;
@@ -93,6 +97,12 @@ public class AuthController {
 
   /** The enabled methods, and whether local sign-in and registration are on. Open to anyone. */
   @GetMapping("/methods")
+  @Operation(
+      summary = "The sign-in methods",
+      description =
+          "The enabled methods (OIDC and GitHub with their start URL), and whether local"
+              + " sign-in, registration, password reset and passkeys are on.")
+  @ApiResponse(responseCode = "200", description = "The methods.")
   SignInMethodsResponse methods() {
     List<SignInMethodResponse> out = new ArrayList<>();
     boolean local = false;
@@ -128,6 +138,15 @@ public class AuthController {
 
   /** Local sign-in. 401 for a wrong user name or password (the same for both), 429 when limited. */
   @PostMapping("/login")
+  @Operation(summary = "Sign in with a local account")
+  @ApiResponse(responseCode = "200", description = "The new session.")
+  @ApiResponse(
+      responseCode = "401",
+      description = "`wrong-credentials`: the same for a wrong user name or password.")
+  @ApiResponse(responseCode = "403", description = "`disabled`, `method-off`, `setup`.")
+  @ApiResponse(responseCode = "409", description = "`state`: a second recovery account.")
+  @ApiResponse(responseCode = "429", description = "`limited`.")
+  @ApiResponse(responseCode = "503", description = "`recovery`: not a recovery session.")
   SessionResponse login(
       @RequestBody LoginRequest body,
       Authentication current,
@@ -151,6 +170,20 @@ public class AuthController {
    * recovery session (the run's recovery account, made active). Signs in.
    */
   @PostMapping("/register")
+  @Operation(
+      summary = "Register a local account",
+      description =
+          "Once setup is finished, or from a recovery session (the run's recovery"
+              + " account). Signs in; with approval on, the account waits for an admin.")
+  @ApiResponse(responseCode = "201", description = "Registered and signed in.")
+  @ApiResponse(responseCode = "400", description = "`invalid`: the user name, password or address.")
+  @ApiResponse(responseCode = "403", description = "`method-off`, `setup`.")
+  @ApiResponse(
+      responseCode = "409",
+      description =
+          "`exists`: the user name is taken; `email-taken`; `state`: a second recovery"
+              + " account.")
+  @ApiResponse(responseCode = "503", description = "`recovery`: not a recovery session.")
   ResponseEntity<SessionResponse> register(
       @RequestBody RegisterRequest body,
       Authentication current,
@@ -187,6 +220,13 @@ public class AuthController {
    * 400 {@code token-invalid}; 409 {@code email-taken}; 429 after five bad links a minute.
    */
   @PostMapping("/email/confirm")
+  @Operation(
+      summary = "Confirm an e-mail address through its link",
+      description = "Open: the link may be opened signed out.")
+  @ApiResponse(responseCode = "204", description = "Confirmed.")
+  @ApiResponse(responseCode = "400", description = "`token-invalid`: unknown, used or expired.")
+  @ApiResponse(responseCode = "409", description = "`email-taken`.")
+  @ApiResponse(responseCode = "429", description = "`limited`: five bad links a minute.")
   ResponseEntity<Void> confirmEmail(
       @RequestBody EmailTokenRequest body, HttpServletRequest request) {
     addresses.confirm(body.token(), request.getRemoteAddr());
@@ -198,6 +238,12 @@ public class AuthController {
    * {@code not-available} while mail is off; 429 when this client asked too often.
    */
   @PostMapping("/password-reset")
+  @Operation(
+      summary = "Ask for a password reset link",
+      description = "The same answer whether or not a mail goes out.")
+  @ApiResponse(responseCode = "202", description = "Asked.")
+  @ApiResponse(responseCode = "409", description = "`not-available`: mail is off.")
+  @ApiResponse(responseCode = "429", description = "`limited`: this client asked too often.")
   ResponseEntity<Void> passwordReset(
       @RequestBody PasswordResetRequest body, HttpServletRequest request) {
     resets.request(body.email(), request.getRemoteAddr());
@@ -210,6 +256,14 @@ public class AuthController {
    * minute.
    */
   @PostMapping("/password-reset/confirm")
+  @Operation(
+      summary = "Set a new password through the reset link",
+      description = "Every session of the user ends; no sign-in.")
+  @ApiResponse(responseCode = "204", description = "Set.")
+  @ApiResponse(
+      responseCode = "400",
+      description = "`token-invalid`; `invalid`: the password rules.")
+  @ApiResponse(responseCode = "429", description = "`limited`: five bad links a minute.")
   ResponseEntity<Void> passwordResetConfirm(
       @RequestBody PasswordResetConfirmRequest body, HttpServletRequest request) {
     resets.confirm(body.token(), body.newPassword(), request.getRemoteAddr());

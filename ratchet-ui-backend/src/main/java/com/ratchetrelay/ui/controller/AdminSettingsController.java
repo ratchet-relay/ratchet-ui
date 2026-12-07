@@ -16,6 +16,9 @@ import com.ratchetrelay.ui.service.AuditRetentionService;
 import com.ratchetrelay.ui.service.LockoutGuardService;
 import com.ratchetrelay.ui.service.RecoverySettingService;
 import com.ratchetrelay.ui.service.RegistrationSettingService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashSet;
@@ -47,6 +50,11 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 @RequestMapping("/api/admin")
+@Tag(
+    name = "Admin settings",
+    description =
+        "The allowed e-mail domains and the UI settings; a property gives a default, an admin's"
+            + " value wins, a reset deletes it.")
 public class AdminSettingsController {
 
   private static final String REGISTRATION_MODE = "registrationMode";
@@ -75,6 +83,8 @@ public class AdminSettingsController {
 
   /** The allowed e-mail domains (empty: any), their source and default. */
   @GetMapping("/domains")
+  @Operation(summary = "The allowed e-mail domains")
+  @ApiResponse(responseCode = "200", description = "The domains (empty: any), source and default.")
   AllowedDomainsResponse domains() {
     return AllowedDomainsResponse.of(registration.current().allowedDomainsSetting());
   }
@@ -84,6 +94,14 @@ public class AdminSettingsController {
    * sign-in.
    */
   @PutMapping("/domains")
+  @Operation(
+      summary = "Set the allowed e-mail domains",
+      description = "Narrowing the list shuts out those outside it at their next sign-in.")
+  @ApiResponse(responseCode = "200", description = "The domains as stored.")
+  @ApiResponse(responseCode = "400", description = "`invalid`.")
+  @ApiResponse(
+      responseCode = "409",
+      description = "`locks-you-out`: the caller could not sign in any more.")
   AllowedDomainsResponse setDomains(@RequestBody AllowedDomainsRequest body) {
     if (body.allowedDomains() == null) {
       throw new RefusedException(
@@ -111,6 +129,13 @@ public class AdminSettingsController {
   /** Resets the allowed e-mail domains: the property applies again, else any. */
   @DeleteMapping("/domains")
   @ResponseStatus(HttpStatus.NO_CONTENT)
+  @Operation(
+      summary = "Reset the allowed e-mail domains",
+      description = "The property applies again, else any domain.")
+  @ApiResponse(responseCode = "204", description = "Reset.")
+  @ApiResponse(
+      responseCode = "409",
+      description = "`locks-you-out`: the caller could not sign in any more.")
   void resetDomains() {
     SettingValue<AllowedDomains> now = registration.current().allowedDomainsSetting();
 
@@ -125,6 +150,10 @@ public class AdminSettingsController {
 
   /** The settings, the source of each and what each falls back to on a reset. */
   @GetMapping("/settings")
+  @Operation(summary = "The UI settings")
+  @ApiResponse(
+      responseCode = "200",
+      description = "Each setting, its source and what it falls back to on a reset.")
   AdminSettingsResponse settings() {
     Registration r = registration.current();
     SettingValue<Boolean> clear = recovery.clearAdminsByDefault();
@@ -167,6 +196,20 @@ public class AdminSettingsController {
    * nothing is stored, so a setting a property gives keeps following it.
    */
   @PutMapping("/settings")
+  @Operation(
+      summary = "Change the UI settings",
+      description =
+          "Stores those given and resets those named in `reset`; those left out stay. Every value"
+              + " is checked before any is saved.")
+  @ApiResponse(responseCode = "200", description = "The settings as they are now.")
+  @ApiResponse(
+      responseCode = "400",
+      description = "`invalid`: a value, or a reset of an unknown or also given field.")
+  @ApiResponse(
+      responseCode = "409",
+      description =
+          "`state` (a reset with no default to fall back to), `not-available` (verification needs"
+              + " mail), `locks-you-out`.")
   AdminSettingsResponse setSettings(@RequestBody AdminSettingsRequest body) {
     RegistrationMode mode;
 

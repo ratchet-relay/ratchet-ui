@@ -18,6 +18,9 @@ import com.ratchetrelay.ui.service.SignInService;
 import com.ratchetrelay.ui.service.UiAdminService;
 import com.ratchetrelay.ui.service.UnlockMethodService;
 import com.ratchetrelay.ui.service.UserService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.security.core.Authentication;
@@ -35,6 +38,7 @@ import tools.jackson.databind.json.JsonMapper;
  */
 @RestController
 @RequestMapping("/api/auth/passkey")
+@Tag(name = "Sign-in", description = "Sign-in, registration, password reset and e-mail links.")
 public class PasskeySignInController {
 
   private final LoginMethodService loginMethods;
@@ -72,6 +76,14 @@ public class PasskeySignInController {
    * Request options for any discoverable passkey, with the PRF extension. 403 {@code method-off}.
    */
   @PostMapping("/options")
+  @Operation(
+      summary = "Start a passkey sign-in",
+      description = "Request options for any discoverable passkey, with the PRF extension.")
+  @ApiResponse(responseCode = "200", description = "The WebAuthn request options.")
+  @ApiResponse(
+      responseCode = "403",
+      description = "`method-off`; `setup` (only the setup session signs in).")
+  @ApiResponse(responseCode = "503", description = "`recovery`: not a recovery session.")
   PasskeyOptionsResponse options(Authentication current, HttpServletRequest request) {
     gate.mode(current, LoginMethod.PASSKEY_SLUG);
     requireOn();
@@ -86,6 +98,21 @@ public class PasskeySignInController {
    * setup}.
    */
   @PostMapping
+  @Operation(
+      summary = "Sign in with a passkey",
+      description = "With the PRF output, the new session is unlocked too.")
+  @ApiResponse(responseCode = "200", description = "The new session.")
+  @ApiResponse(
+      responseCode = "400",
+      description = "`webauthn-failed`: the answer does not check out; `invalid`: the PRF output.")
+  @ApiResponse(responseCode = "401", description = "`wrong-credentials`.")
+  @ApiResponse(responseCode = "403", description = "`disabled`, `method-off`, `setup`.")
+  @ApiResponse(
+      responseCode = "409",
+      description =
+          "`state`: no ceremony waits (ask for options first), or a second recovery" + " account.")
+  @ApiResponse(responseCode = "429", description = "`limited`.")
+  @ApiResponse(responseCode = "503", description = "`recovery`: not a recovery session.")
   SessionResponse signIn(
       @RequestBody PasskeyCredentialRequest body,
       Authentication current,

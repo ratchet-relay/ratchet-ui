@@ -181,6 +181,46 @@ class ChecksTest {
         check(MaxIndentCheck.class, source));
   }
 
+  @Test
+  void controllersAreDocumented() throws Exception {
+    String source =
+        """
+        @RestController
+        @Tag(name = "Fine")
+        class A {
+            @Operation(summary = "Fine.")
+            @GetMapping("/a")
+            String a() { return "a"; }
+
+            @PostMapping("/b")
+            void b() {}
+
+            @org.springframework.web.bind.annotation.DeleteMapping("/c")
+            void c() {}
+
+            void notAnEndpoint() {}
+        }
+
+        @RestController
+        class B {
+            @io.swagger.v3.oas.annotations.Operation(summary = "Fine.")
+            @RequestMapping("/d")
+            void d() {}
+        }
+
+        class NotAController {
+            @GetMapping("/e")
+            void e() {}
+        }
+        """;
+    assertEquals(
+        List.of(
+            "8: an endpoint needs @Operation (its summary in the OpenAPI document)",
+            "11: an endpoint needs @Operation (its summary in the OpenAPI document)",
+            "17: a REST controller needs @Tag (the OpenAPI document groups its endpoints by it)"),
+        check(ApiDocumentedCheck.class, source));
+  }
+
   private List<String> check(Class<?> check, String source)
       throws IOException, CheckstyleException {
     Path file = temp.resolve("A.java");

@@ -44,6 +44,11 @@ import com.ratchetrelay.ui.service.RegistrationSettingService;
 import com.ratchetrelay.ui.service.SetupService;
 import com.ratchetrelay.ui.service.SignInService;
 import com.ratchetrelay.ui.support.SmtpForms;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.ArrayList;
@@ -76,6 +81,7 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 @RequestMapping("/api/setup")
+@Tag(name = "Setup", description = "The installation wizard (setup mode).")
 public class SetupController {
 
   private final SetupService setup;
@@ -112,6 +118,10 @@ public class SetupController {
 
   /** Where setup stands; open to anyone (no values, no secrets). */
   @GetMapping
+  @Operation(
+      summary = "Where setup stands",
+      description = "Open: the mode (`setup`, `cluster`, `done`), the steps in order and the next.")
+  @ApiResponse(responseCode = "200", description = "The setup state.")
   SetupResponse status() {
     return SetupResponse.of(
         setup.status(Sessions.hasSetup(SecurityContextHolder.getContext().getAuthentication())));
@@ -119,6 +129,11 @@ public class SetupController {
 
   /** Step 1: the token from the log opens a setup session. */
   @PostMapping("/session")
+  @Operation(summary = "Open a setup session with the token from the log")
+  @ApiResponse(responseCode = "204", description = "The setup session is open.")
+  @ApiResponse(responseCode = "401", description = "The token is wrong.")
+  @ApiResponse(responseCode = "409", description = "Setup is finished.")
+  @ApiResponse(responseCode = "429", description = "Too many wrong tokens; wait a minute.")
   ResponseEntity<?> openSession(
       @RequestBody SetupTokenRequest body,
       HttpServletRequest request,
@@ -152,6 +167,8 @@ public class SetupController {
 
   /** Step 2, read. */
   @GetMapping("/public-url")
+  @Operation(summary = "Step 2: the public URL")
+  @ApiResponse(responseCode = "200", description = "The URL, or nulls when not set.")
   PublicUrlResponse publicUrl() {
     return setup
         .publicUrl()
@@ -161,24 +178,44 @@ public class SetupController {
 
   /** Step 2. */
   @PutMapping("/public-url")
+  @Operation(
+      summary = "Step 2: set the public URL",
+      description = "OAuth redirect URIs and the passkeys' relying party come from it.")
+  @ApiResponse(responseCode = "200", description = "The URL set.")
+  @ApiResponse(responseCode = "400", description = "`invalid`: not a usable URL.")
+  @ApiResponse(
+      responseCode = "409",
+      description = "`already_done`: setup finished; `preset`: a property sets it.")
   PublicUrlResponse setPublicUrl(@RequestBody PublicUrlRequest body) {
     return PublicUrlResponse.of(setup.setPublicUrl(body.url()));
   }
 
   /** Step 3: the database the start opened (from RATCHET_UI_DB_*). */
   @GetMapping("/database")
+  @Operation(summary = "Step 3: the database the start opened")
+  @ApiResponse(responseCode = "200", description = "The database (from RATCHET_UI_DB_*).")
   DatabaseResponse database() {
     return DatabaseResponse.of(setup.database());
   }
 
   /** Step 4, read: the key id, its source and the warning about losing it. */
   @GetMapping("/master-key")
+  @Operation(summary = "Step 4: the master key's id, source and warning")
+  @ApiResponse(responseCode = "200", description = "The master key, never its value.")
   MasterKeyResponse masterKey() {
     return MasterKeyResponse.of(setup.masterKey());
   }
 
   /** Step 4: the installer confirms a copy of the master key is kept; the key is then bound. */
   @PutMapping("/master-key")
+  @Operation(
+      summary = "Step 4: confirm a copy of the master key is kept",
+      description = "The key is then bound to the install.")
+  @ApiResponse(responseCode = "200", description = "The setup state after the step.")
+  @ApiResponse(responseCode = "400", description = "`invalid`: `keyStored` must be true.")
+  @ApiResponse(
+      responseCode = "409",
+      description = "`out_of_order`: an earlier step is not done; `already_done`: setup finished.")
   SetupResponse confirmMasterKey(@RequestBody MasterKeyRequest body) {
     setup.confirmMasterKey(Boolean.TRUE.equals(body.keyStored()));
     return status();
@@ -186,6 +223,10 @@ public class SetupController {
 
   /** The authentication step: the login methods, presets included; never a client secret. */
   @GetMapping("/login-methods")
+  @Operation(
+      summary = "The login methods",
+      description = "Presets included; never a client secret.")
+  @ApiResponse(responseCode = "200", description = "The methods.")
   List<LoginMethodResponse> loginMethods() {
     List<LoginMethodResponse> out = new ArrayList<>();
 
@@ -200,6 +241,14 @@ public class SetupController {
    * The authentication step: adds a method. OIDC: the issuer's discovery document must be readable.
    */
   @PostMapping("/login-methods")
+  @Operation(
+      summary = "Add a login method",
+      description = "OIDC: the issuer's discovery document must be readable.")
+  @ApiResponse(responseCode = "201", description = "Added.")
+  @ApiResponse(responseCode = "400", description = "`invalid`: the kind, slug or fields.")
+  @ApiResponse(
+      responseCode = "409",
+      description = "`exists`: the slug is taken; `out_of_order`; `already_done`.")
   ResponseEntity<LoginMethodResponse> addLoginMethod(@RequestBody LoginMethodRequest body) {
     setup.requireStepOpen(SetupStep.AUTHENTICATION);
 
@@ -218,6 +267,17 @@ public class SetupController {
    * account may not disable the last method it signs in with.
    */
   @PutMapping("/login-methods/{slug}")
+  @Operation(
+      summary = "Change a stored login method",
+      description = "A client secret left out stays.")
+  @ApiResponse(responseCode = "200", description = "The method changed.")
+  @ApiResponse(responseCode = "400", description = "`invalid`.")
+  @ApiResponse(responseCode = "404", description = "`not-found`: no such method.")
+  @ApiResponse(
+      responseCode = "409",
+      description =
+          "`preset`: a property sets it; `locks-you-out`: the first account's last"
+              + " method; `last-method`; `out_of_order`; `already_done`.")
   LoginMethodResponse updateLoginMethod(
       @PathVariable String slug, @RequestBody LoginMethodRequest body) {
     setup.requireStepOpen(SetupStep.AUTHENTICATION);
@@ -239,6 +299,14 @@ public class SetupController {
    * method it signs in with.
    */
   @DeleteMapping("/login-methods/{slug}")
+  @Operation(summary = "Delete a stored login method")
+  @ApiResponse(responseCode = "204", description = "Deleted.")
+  @ApiResponse(responseCode = "404", description = "`not-found`: no such method.")
+  @ApiResponse(
+      responseCode = "409",
+      description =
+          "`preset`; `locks-you-out`: the first account's last method; `last-method`;"
+              + " `out_of_order`; `already_done`.")
   ResponseEntity<Void> deleteLoginMethod(@PathVariable String slug) {
     setup.requireStepOpen(SetupStep.AUTHENTICATION);
     caller().ifPresent(id -> guard.checkMethod(id, slug, false));
@@ -248,12 +316,19 @@ public class SetupController {
 
   /** The authentication step: tests a method now (OIDC: reads the discovery document). */
   @PostMapping("/login-methods/{slug}/test")
+  @Operation(
+      summary = "Test a login method now",
+      description = "OIDC: reads the issuer's discovery document.")
+  @ApiResponse(responseCode = "200", description = "Whether it works, and why not.")
+  @ApiResponse(responseCode = "404", description = "`not-found`: no such method.")
   LoginMethodTestResponse testLoginMethod(@PathVariable String slug) {
     return LoginMethodTestResponse.of(loginMethods.test(slug));
   }
 
   /** The authentication step, read: the allowed domains and the verification setting. */
   @GetMapping("/authentication")
+  @Operation(summary = "The allowed domains and local e-mail verification")
+  @ApiResponse(responseCode = "200", description = "The settings and where each comes from.")
   AuthenticationResponse authentication() {
     return AuthenticationResponse.of(registration.current(), localAccountsOn());
   }
@@ -264,6 +339,16 @@ public class SetupController {
    * change that would stop it signing in is refused.
    */
   @PutMapping("/authentication")
+  @Operation(
+      summary = "Set the allowed domains and local e-mail verification",
+      description = "A field left out stays; empty domains allow any.")
+  @ApiResponse(responseCode = "200", description = "The settings now.")
+  @ApiResponse(responseCode = "400", description = "`invalid`: a domain.")
+  @ApiResponse(
+      responseCode = "409",
+      description =
+          "`locks-you-out`: the first account could not sign in; `preset`;"
+              + " `state`: verification needs mail on; `out_of_order`; `already_done`.")
   AuthenticationResponse setAuthentication(@RequestBody AuthenticationRequest body) {
     setup.requireStepOpen(SetupStep.AUTHENTICATION);
     AllowedDomains domains;
@@ -299,12 +384,20 @@ public class SetupController {
 
   /** The registration step, read. */
   @GetMapping("/registration")
+  @Operation(summary = "The registration mode")
+  @ApiResponse(responseCode = "200", description = "Open or approval.")
   RegistrationResponse registration() {
     return RegistrationResponse.of(registration.current());
   }
 
   /** The registration step: open or approval. */
   @PutMapping("/registration")
+  @Operation(summary = "Set the registration mode (open or approval)")
+  @ApiResponse(responseCode = "200", description = "The mode set.")
+  @ApiResponse(responseCode = "400", description = "`invalid`: the mode.")
+  @ApiResponse(
+      responseCode = "409",
+      description = "`preset`; `out_of_order`: an earlier step is not done; `already_done`.")
   RegistrationResponse setRegistration(@RequestBody RegistrationRequest body) {
     setup.requireStepOpen(SetupStep.REGISTRATION);
 
@@ -326,12 +419,20 @@ public class SetupController {
 
   /** The recovery step, read. */
   @GetMapping("/recovery")
+  @Operation(summary = "Whether recovery offers to clear the admins by default")
+  @ApiResponse(responseCode = "200", description = "The recovery setting.")
   RecoveryResponse recovery() {
     return RecoveryResponse.of(recovery.clearAdminsByDefault());
   }
 
   /** The recovery step: whether recovery offers to clear the admins by default. */
   @PutMapping("/recovery")
+  @Operation(summary = "Set whether recovery offers to clear the admins by default")
+  @ApiResponse(responseCode = "200", description = "The setting now.")
+  @ApiResponse(responseCode = "400", description = "`invalid`: `clearAdminsByDefault` is needed.")
+  @ApiResponse(
+      responseCode = "409",
+      description = "`preset`; `out_of_order`: an earlier step is not done; `already_done`.")
   RecoveryResponse setRecovery(@RequestBody RecoveryRequest body) {
     setup.requireStepOpen(SetupStep.RECOVERY);
 
@@ -346,6 +447,8 @@ public class SetupController {
 
   /** The SMTP step, read; never the password. */
   @GetMapping("/smtp")
+  @Operation(summary = "The SMTP step's settings", description = "Never the password.")
+  @ApiResponse(responseCode = "200", description = "The settings, and any waiting for a code.")
   SmtpResponse smtp(HttpServletRequest request) {
     return smtp.view(request);
   }
@@ -356,6 +459,25 @@ public class SetupController {
    * comes back ({@code POST /api/setup/smtp/confirm}).
    */
   @PutMapping("/smtp")
+  @Operation(
+      summary = "Turn mail off, or try new SMTP settings",
+      description =
+          "On: a code goes to `testTo`; the settings count once it comes back through"
+              + " `POST /api/setup/smtp/confirm`.")
+  @ApiResponse(responseCode = "200", description = "Mail is off; the step is done.")
+  @ApiResponse(
+      responseCode = "202",
+      description = "A code went out with the new settings.",
+      content = @Content(schema = @Schema(implementation = SmtpResponse.class)))
+  @ApiResponse(responseCode = "400", description = "`invalid`.")
+  @ApiResponse(
+      responseCode = "409",
+      description =
+          "`preset`; `state`: local accounts need a confirmed address, so mail stays;"
+              + " `out_of_order`; `already_done`.")
+  @ApiResponse(
+      responseCode = "502",
+      description = "`smtp-failed`: the server could not be reached or refused (`smtpReply`).")
   ResponseEntity<SmtpResponse> setSmtp(@RequestBody SmtpRequest body, HttpServletRequest request) {
     setup.requireStepOpen(SetupStep.SMTP);
     return smtp.put(body, request);
@@ -363,6 +485,11 @@ public class SetupController {
 
   /** The SMTP step: the code from the check mail turns mail on. */
   @PostMapping("/smtp/confirm")
+  @Operation(summary = "Turn mail on with the code from the check mail")
+  @ApiResponse(responseCode = "200", description = "Mail is on.")
+  @ApiResponse(responseCode = "400", description = "`code-wrong`.")
+  @ApiResponse(responseCode = "409", description = "`state`: no settings wait for a code.")
+  @ApiResponse(responseCode = "429", description = "`limited`: too many wrong codes.")
   SmtpResponse confirmSmtp(
       @RequestBody SmtpForms.SmtpCodeRequest body, HttpServletRequest request) {
     setup.requireStepOpen(SetupStep.SMTP);
@@ -376,6 +503,19 @@ public class SetupController {
    * other way is to sign in through a method from this session.
    */
   @PostMapping("/first-account")
+  @Operation(
+      summary = "Make the first account (local)",
+      description =
+          "Active whatever the registration mode; this setup session signs in as it."
+              + " The other way is to sign in through a method from this session.")
+  @ApiResponse(responseCode = "201", description = "Made and signed in; the setup state.")
+  @ApiResponse(
+      responseCode = "400",
+      description = "`invalid`: the fields, or local accounts are off.")
+  @ApiResponse(
+      responseCode = "409",
+      description =
+          "`already_done`: the first account exists; `exists`: the user name;" + " `out_of_order`.")
   ResponseEntity<SetupResponse> firstAccount(
       @RequestBody FirstAccountRequest body,
       HttpServletRequest request,
@@ -408,6 +548,16 @@ public class SetupController {
    * the first cluster through {@code /api/clusters}; nobody else signs in until it has.
    */
   @PostMapping("/finish")
+  @Operation(
+      summary = "End setup mode",
+      description =
+          "Once every step before the cluster step is done; the first account then"
+              + " adds the first cluster through `/api/clusters`.")
+  @ApiResponse(responseCode = "200", description = "The setup state (mode `cluster`).")
+  @ApiResponse(
+      responseCode = "409",
+      description =
+          "`state`: sign in as the first account first; `out_of_order`;" + " `already_done`.")
   SetupResponse finish() {
     setup.requireStepOpen(SetupStep.CLUSTER);
     setup.endSetupMode(firstAccount());

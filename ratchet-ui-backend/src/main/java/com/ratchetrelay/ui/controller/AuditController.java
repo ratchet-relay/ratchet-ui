@@ -9,6 +9,9 @@ import com.ratchetrelay.ui.model.audit.AuditQuery;
 import com.ratchetrelay.ui.security.SessionUser;
 import com.ratchetrelay.ui.service.AuditService;
 import com.ratchetrelay.ui.service.UserService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -28,6 +31,7 @@ import org.springframework.web.bind.annotation.RestController;
  * exclusive), {@code cluster} (a cluster id), and for admins {@code user}. Views are not audited.
  */
 @RestController
+@Tag(name = "Audit", description = "The audit log: every event for UI admins, the own for users.")
 public class AuditController {
 
   private final AuditService audit;
@@ -40,6 +44,13 @@ public class AuditController {
 
   /** Every event, for UI admins. */
   @GetMapping("/api/admin/audit")
+  @Operation(
+      summary = "Search the audit log",
+      description =
+          "Newest first, filtered by user, action, outcome, time and cluster; `next` is the"
+              + " `before` of the next page.")
+  @ApiResponse(responseCode = "200", description = "One page of events.")
+  @ApiResponse(responseCode = "400", description = "`invalid`: a filter.")
   PageResponse<AuditEventResponse> all(
       @RequestParam(required = false) String user,
       @RequestParam(required = false) String action,
@@ -62,6 +73,11 @@ public class AuditController {
    * not among them (admins only).
    */
   @GetMapping("/api/session/audit")
+  @Operation(
+      summary = "My audit events",
+      description = "The signed-in user's own events, with the same filters as the admin search.")
+  @ApiResponse(responseCode = "200", description = "One page of events.")
+  @ApiResponse(responseCode = "400", description = "`invalid`: a filter.")
   PageResponse<AuditEventResponse> own(
       Authentication authentication,
       @RequestParam(required = false) String action,

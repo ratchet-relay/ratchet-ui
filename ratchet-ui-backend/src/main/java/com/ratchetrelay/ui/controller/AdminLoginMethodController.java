@@ -12,6 +12,9 @@ import com.ratchetrelay.ui.security.Sessions;
 import com.ratchetrelay.ui.service.LockoutGuardService;
 import com.ratchetrelay.ui.service.LoginMethodService;
 import com.ratchetrelay.ui.service.SetupService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -35,6 +38,9 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 @RequestMapping("/api/admin/providers")
+@Tag(
+    name = "Admin login methods",
+    description = "The login methods after setup: OIDC, GitHub, local accounts and passkeys.")
 public class AdminLoginMethodController {
 
   private final LoginMethodService loginMethods;
@@ -50,6 +56,8 @@ public class AdminLoginMethodController {
 
   /** Every method, presets included; never a client secret. */
   @GetMapping
+  @Operation(summary = "List the login methods", description = "Presets included; never a secret.")
+  @ApiResponse(responseCode = "200", description = "Every method.")
   List<LoginMethodResponse> list() {
     List<LoginMethodResponse> out = new ArrayList<>();
 
@@ -62,6 +70,12 @@ public class AdminLoginMethodController {
 
   /** Adds a method. OIDC: the issuer's discovery document must be readable. */
   @PostMapping
+  @Operation(
+      summary = "Add a login method",
+      description = "OIDC: the issuer's discovery document must be readable.")
+  @ApiResponse(responseCode = "201", description = "The method, with its redirect URI.")
+  @ApiResponse(responseCode = "400", description = "`invalid`.")
+  @ApiResponse(responseCode = "409", description = "`exists`: the slug is taken.")
   ResponseEntity<LoginMethodResponse> add(@RequestBody LoginMethodRequest body) {
     if (body.kind() == null) {
       throw new RefusedException(
@@ -75,6 +89,15 @@ public class AdminLoginMethodController {
 
   /** Changes a stored method; a client secret left out stays. */
   @PutMapping("/{slug}")
+  @Operation(summary = "Change a login method", description = "A client secret left out stays.")
+  @ApiResponse(responseCode = "200", description = "The method as changed.")
+  @ApiResponse(responseCode = "400", description = "`invalid`.")
+  @ApiResponse(responseCode = "404", description = "`not-found`.")
+  @ApiResponse(
+      responseCode = "409",
+      description =
+          "`preset` (set by properties), `last-method` (the last enabled one), `locks-you-out`"
+              + " (the caller could not sign in).")
   LoginMethodResponse update(@PathVariable String slug, @RequestBody LoginMethodRequest body) {
     LoginMethodChange.Builder change = body.change().slug(body.slug());
 
@@ -92,6 +115,12 @@ public class AdminLoginMethodController {
 
   /** Deletes a stored method; its users keep their other methods. */
   @DeleteMapping("/{slug}")
+  @Operation(summary = "Delete a login method", description = "Its users keep their other methods.")
+  @ApiResponse(responseCode = "204", description = "Deleted.")
+  @ApiResponse(responseCode = "404", description = "`not-found`.")
+  @ApiResponse(
+      responseCode = "409",
+      description = "`preset`, `last-method`, `locks-you-out` (the caller could not sign in).")
   ResponseEntity<Void> delete(@PathVariable String slug) {
     requireAnotherEnabled(slug);
     guardMethod(slug);
@@ -101,6 +130,11 @@ public class AdminLoginMethodController {
 
   /** Tests a method now (OIDC: reads the discovery document). */
   @PostMapping("/{slug}/test")
+  @Operation(
+      summary = "Test a login method now",
+      description = "OIDC: reads the discovery document.")
+  @ApiResponse(responseCode = "200", description = "Whether it works, and why not.")
+  @ApiResponse(responseCode = "404", description = "`not-found`.")
   LoginMethodTestResponse test(@PathVariable String slug) {
     return LoginMethodTestResponse.of(loginMethods.test(slug));
   }

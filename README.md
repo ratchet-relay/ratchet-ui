@@ -45,6 +45,14 @@ skipped with a message.
 
 The application is `ratchet-ui-backend/target/ratchet-ui-backend-<version>.jar`.
 
+The REST API is described by an OpenAPI document, committed as `ratchet-ui-frontend/openapi.json`
+(the frontend builds its API types from it). A change to the API fails the build until that copy is
+rewritten:
+
+```sh
+./mvnw -pl ratchet-ui-backend -am test -Dtest=OpenApiDocumentTest -Dsurefire.failIfNoSpecifiedTests=false -Dopenapi.write=true
+```
+
 ## Run
 
 The database and the master key come from the environment and are required: without them the UI
@@ -72,6 +80,9 @@ start the setup wizard.
 
 Other settings are Spring Boot properties under `ratchet.ui.*`, documented in
 `ratchet-ui-backend/src/main/resources/application.properties`.
+
+For development, `RATCHET_UI_API_DOCS_ENABLED=true` serves the OpenAPI document at `/v3/api-docs`
+and Swagger UI at `/swagger-ui.html`. Leave it off in production: the document maps every route.
 
 ### Recovery
 

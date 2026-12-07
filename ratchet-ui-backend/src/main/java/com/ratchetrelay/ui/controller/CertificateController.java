@@ -13,6 +13,11 @@ import com.ratchetrelay.ui.service.EnrollmentService;
 import com.ratchetrelay.ui.service.RightsService;
 import com.ratchetrelay.ui.service.SetupService;
 import com.ratchetrelay.ui.service.UserCertificateService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -33,6 +38,11 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 @RequestMapping("/api/clusters/{id}/certificate")
+@Tag(
+    name = "Certificates",
+    description =
+        "The signed-in user's own certificate for a cluster: upload (mode `uploaded`) or "
+            + "enroll (mode `issued`), read, delete.")
 public class CertificateController {
 
   private final UserCertificateService certificates;
@@ -52,6 +62,11 @@ public class CertificateController {
   }
 
   @GetMapping
+  @Operation(summary = "My certificate for a cluster")
+  @ApiResponse(responseCode = "200", description = "The certificate.")
+  @ApiResponse(
+      responseCode = "404",
+      description = "`not-found`: no such cluster, or no certificate for it.")
   CertificateResponse get(@PathVariable long id) {
     return CertificateResponse.of(
         certificates
@@ -64,6 +79,20 @@ public class CertificateController {
 
   /** A challenge to sign for an enrollment (mode {@code issued}). */
   @PostMapping("/challenge")
+  @Operation(
+      summary = "A challenge to sign for an enrollment",
+      description = "Mode `issued`: the browser signs it with the user's key.")
+  @ApiResponse(
+      responseCode = "201",
+      description = "The challenge.",
+      content = @Content(schema = @Schema(implementation = EnrollmentChallengeResponse.class)))
+  @ApiResponse(responseCode = "404", description = "`not-found`: no such cluster.")
+  @ApiResponse(
+      responseCode = "409",
+      description = "`state`: the cluster is not in mode `issued`, `cluster-pending`.")
+  @ApiResponse(
+      responseCode = "423",
+      description = "`locked`: unlock first (`unlockWith` names how).")
   ResponseEntity<EnrollmentChallengeResponse> challenge(
       @PathVariable long id, HttpServletRequest request) {
     return ResponseEntity.status(HttpStatus.CREATED)
@@ -74,6 +103,42 @@ public class CertificateController {
 
   /** 201 for a first upload or enrollment, 200 for a replace. */
   @PutMapping
+  @Operation(
+      summary = "Upload or enroll my certificate",
+      description =
+          "Mode `uploaded`: PEM and key, or PKCS#12. Mode `issued`: the signed "
+              + "challenge. Checked by connecting; answered with the rights.")
+  @ApiResponse(
+      responseCode = "200",
+      description = "Replaced.",
+      content = @Content(schema = @Schema(implementation = CertificateUploadResponse.class)))
+  @ApiResponse(
+      responseCode = "201",
+      description = "Uploaded or enrolled.",
+      content = @Content(schema = @Schema(implementation = CertificateUploadResponse.class)))
+  @ApiResponse(
+      responseCode = "400",
+      description =
+          "`invalid`, `certificate-invalid`, `key-mismatch`, `no-spiffe-id`, `expired`, "
+              + "`not-yet-valid`, `challenge-invalid`, `signature-invalid`, "
+              + "`untrusted-certificate`, `outside-trust-domain`.")
+  @ApiResponse(
+      responseCode = "403",
+      description = "`not-admin`: the enrollment that ends the cluster step needs admin on `*`.")
+  @ApiResponse(responseCode = "404", description = "`not-found`: no such cluster.")
+  @ApiResponse(
+      responseCode = "409",
+      description =
+          "`identity-in-use`: another user holds this SPIFFE ID, `cluster-pending`, "
+              + "`no-issuer`, `issuer-expired`, `state`.")
+  @ApiResponse(
+      responseCode = "422",
+      description = "`tls-refused`: the cluster refused the certificate.")
+  @ApiResponse(
+      responseCode = "423",
+      description = "`locked`: unlock first (`unlockWith` names how).")
+  @ApiResponse(responseCode = "502", description = "`connection-failed`.")
+  @ApiResponse(responseCode = "504", description = "`timeout`: the cluster did not answer in time.")
   ResponseEntity<CertificateUploadResponse> put(
       @PathVariable long id, @RequestBody CertificateRequest body, HttpServletRequest request) {
     long userId = userId();
@@ -92,6 +157,11 @@ public class CertificateController {
   }
 
   @DeleteMapping
+  @Operation(summary = "Delete my certificate for a cluster")
+  @ApiResponse(responseCode = "204", description = "Deleted.")
+  @ApiResponse(
+      responseCode = "404",
+      description = "`not-found`: no such cluster, or no certificate for it.")
   ResponseEntity<Void> delete(@PathVariable long id) {
     certificates.delete(userId(), id);
     return ResponseEntity.noContent().build();

@@ -6,6 +6,11 @@ import com.ratchetrelay.ui.exception.RefusedException;
 import com.ratchetrelay.ui.model.message.Published;
 import com.ratchetrelay.ui.security.SessionUser;
 import com.ratchetrelay.ui.service.MessageService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.io.InputStream;
@@ -25,6 +30,7 @@ import tools.jackson.databind.json.JsonMapper;
  * parse error says only that the body is not valid. Audited, never with the value.
  */
 @RestController
+@Tag(name = "Messages", description = "Publish one message to a topic.")
 public class MessageController {
 
   /** The base64 form of 1 MiB, and 64 KiB for the rest of the body. */
@@ -39,6 +45,34 @@ public class MessageController {
   }
 
   @PostMapping("/api/clusters/{id}/topics/{name}/messages")
+  @Operation(
+      summary = "Publish one message",
+      description =
+          "Body `{\"id\": \"uuid\" | null, \"value\": \"...\", \"encoding\": \"utf8\" | "
+              + "\"base64\"}`, at most a 1 MiB value; never echoed or audited.")
+  @ApiResponse(
+      responseCode = "201",
+      description = "Published: the message id and the result.",
+      content = @Content(schema = @Schema(implementation = PublishResponse.class)))
+  @ApiResponse(
+      responseCode = "400",
+      description = "`invalid`: the body, or a value too large (with `maxMessageBytes`).")
+  @ApiResponse(
+      responseCode = "403",
+      description = "`denied`: the certificate has no right to this (with `rightsChanged`).")
+  @ApiResponse(responseCode = "404", description = "`not-found`: no such cluster or topic.")
+  @ApiResponse(
+      responseCode = "409",
+      description = "`no-certificate`, `certificate-expired`, `conflict`.")
+  @ApiResponse(responseCode = "422", description = "`tls-refused`, or `rejected` by the cluster.")
+  @ApiResponse(
+      responseCode = "423",
+      description = "`locked`: unlock first (`unlockWith` names how).")
+  @ApiResponse(responseCode = "502", description = "`connection-failed` or `server-error`.")
+  @ApiResponse(
+      responseCode = "503",
+      description = "`retry`: the cluster is busy or between leaders; retryable.")
+  @ApiResponse(responseCode = "504", description = "`timeout`: the cluster did not answer in time.")
   @ResponseStatus(HttpStatus.CREATED)
   PublishResponse publish(
       @PathVariable long id, @PathVariable String name, HttpServletRequest request) {
