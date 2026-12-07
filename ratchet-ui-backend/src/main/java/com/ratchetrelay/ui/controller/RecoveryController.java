@@ -33,9 +33,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Recovery ({@code u6.md}): whether it runs (open to anyone), the recovery token opening a recovery
- * session, the summary and finishing (a recovery session). Errors: wrong token 401 {@code invalid};
- * too many 429 {@code limited}; recovery not running 409 {@code not-recovering}; clearing the
- * admins without a recovery account 409 {@code state}.
+ * session, the summary and finishing (a recovery session, or the recovery account's). Errors: wrong
+ * token 401 {@code invalid}; too many 429 {@code limited}; recovery not running 409 {@code
+ * not-recovering}; clearing the admins without a recovery account holding a current proof of admin
+ * on {@code *} 409 {@code state}.
  */
 @RestController
 @RequestMapping("/api/recovery")
@@ -103,12 +104,20 @@ public class RecoveryController {
 
   /**
    * Finishes recovery: the app serves normally at once, and every recovery session ends at its next
-   * request.
+   * request. The recovery account's session, when it is the caller, stays signed in as a normal
+   * session.
    */
   @PostMapping("/finish")
   ResponseEntity<Void> finish(
-      @RequestBody(required = false) RecoveryFinishRequest body, HttpServletRequest request) {
+      @RequestBody(required = false) RecoveryFinishRequest body,
+      HttpServletRequest request,
+      HttpServletResponse response) {
     recovery.finish(body == null ? null : body.clearAdmins(), request.getRemoteAddr());
+
+    if (Sessions.leaveRecovery(request, response, contexts)) {
+      return ResponseEntity.noContent().build();
+    }
+
     SecurityContextHolder.clearContext();
     HttpSession session = request.getSession(false);
 

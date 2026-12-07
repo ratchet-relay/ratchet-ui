@@ -63,6 +63,15 @@ public interface InstallRepository {
   boolean claimFirstUser(long userId);
 
   /**
+   * Makes a user the first account while the cluster step waits (recovery's claim): only the first
+   * account may add the cluster.
+   *
+   * @param userId the user
+   * @return false when the state is not {@code CLUSTER}, or the user is the first account already
+   */
+  boolean moveFirstUser(long userId);
+
+  /**
    * Ends setup mode: the state goes from {@code SETUP} to {@code CLUSTER}, so the cluster step runs
    * outside it.
    *

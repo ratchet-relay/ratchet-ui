@@ -60,9 +60,10 @@ import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
  * Who may call what. The setup API needs a setup session; {@code /api/auth/*} is open (sign-in);
  * {@code /api/session} needs a session ({@code /api/session/audit} an active user); {@code
  * /api/admin} a UI admin (the routes that fix sign-in also take a recovery session); {@code
- * /api/recovery/**} a recovery session, but for its status and the token; adding a cluster a UI
- * admin, or the first account while the cluster step waits; every other {@code /api} path an active
- * user (and, before setup is finished or while recovery runs, answers 503 outside what {@link
+ * /api/recovery/**} a recovery session (or the recovery account's), but for its status and the
+ * token; dismissing a recovery banner a UI admin; adding a cluster a UI admin, or the first account
+ * while the cluster step waits; every other {@code /api} path an active user (and, before setup is
+ * finished or while recovery runs, answers 503 outside what {@link
  * com.ratchetrelay.ui.security.SetupModeFilter} or {@link
  * com.ratchetrelay.ui.security.RecoveryModeFilter} lets through). A user whose password an admin
  * set holds neither until it sets a new one. OIDC and GitHub sign in through Spring Security's
@@ -176,7 +177,7 @@ public class SecurityConfiguration {
       errors.accessDeniedHandler(SecurityConfiguration::notAllowed);
     });
     http.addFilterBefore(
-        new SessionUserFilter(users, admins, contexts, setup), AuthorizationFilter.class);
+        new SessionUserFilter(users, admins, contexts, setup, recovery), AuthorizationFilter.class);
     http.addFilterBefore(new RecoveryModeFilter(recovery), AuthorizationFilter.class);
     http.addFilterBefore(new SetupModeFilter(setup, recovery), AuthorizationFilter.class);
     return http.build();
@@ -277,6 +278,7 @@ public class SecurityConfiguration {
     rules.requestMatchers("/api/recovery/**").hasAuthority(RECOVERY);
     rules.requestMatchers(RECOVERY_ADMIN_PATHS).hasAnyAuthority(ADMIN, RECOVERY);
     rules.requestMatchers("/api/admin", "/api/admin/**").hasAuthority(ADMIN);
+    rules.requestMatchers(POST, "/api/banners/recovery/*/dismiss").hasAuthority(ADMIN);
     rules.requestMatchers(POST, "/api/clusters").hasAnyAuthority(ADMIN, CLUSTER_STEP);
     rules
         .requestMatchers(GET, "/api/clusters/issuer-key-stores")

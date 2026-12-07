@@ -398,7 +398,7 @@ public class SetupController {
         signIns.registerLocal(
             body.userName(), body.password(), body.name(), SignInMode.FIRST_ACCOUNT);
     email.ifPresent(e -> addresses.sendConfirmation(user.id(), e));
-    Sessions.signIn(user, request, response, contexts);
+    Sessions.signIn(user, SignInMode.FIRST_ACCOUNT, request, response, contexts);
     return ResponseEntity.status(HttpStatus.CREATED).body(status());
   }
 

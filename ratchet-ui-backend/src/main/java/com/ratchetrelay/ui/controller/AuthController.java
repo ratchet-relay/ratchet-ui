@@ -133,10 +133,10 @@ public class AuthController {
       Authentication current,
       HttpServletRequest request,
       HttpServletResponse response) {
-    gate.mode(current, LoginMethod.LOCAL_SLUG);
+    SignInMode mode = gate.mode(current, LoginMethod.LOCAL_SLUG);
     requireLocal();
-    AppUser user = signIns.local(body.userName(), body.password(), request.getRemoteAddr());
-    Sessions.signIn(user, request, response, contexts);
+    AppUser user = signIns.local(body.userName(), body.password(), request.getRemoteAddr(), mode);
+    Sessions.signIn(user, mode, request, response, contexts);
     return SessionResponse.of(
         users.account(user),
         current,
@@ -147,7 +147,8 @@ public class AuthController {
   }
 
   /**
-   * Local registration, once setup is finished (the first account is made in the wizard). Signs in.
+   * Local registration, once setup is finished (the first account is made in the wizard), or from a
+   * recovery session (the run's recovery account, made active). Signs in.
    */
   @PostMapping("/register")
   ResponseEntity<SessionResponse> register(
@@ -155,7 +156,9 @@ public class AuthController {
       Authentication current,
       HttpServletRequest request,
       HttpServletResponse response) {
-    if (gate.mode(current, LoginMethod.LOCAL_SLUG) != SignInMode.NORMAL) {
+    SignInMode mode = gate.mode(current, LoginMethod.LOCAL_SLUG);
+
+    if (mode != SignInMode.NORMAL && mode != SignInMode.RECOVERY) {
       throw new SignInRefusedException(
           SignInRefusedException.Reason.SETUP,
           setup.state() == InstallState.CLUSTER
@@ -165,10 +168,9 @@ public class AuthController {
 
     requireLocal();
     Optional<String> email = addresses.forNewAccount(body.email());
-    AppUser user =
-        signIns.registerLocal(body.userName(), body.password(), body.name(), SignInMode.NORMAL);
+    AppUser user = signIns.registerLocal(body.userName(), body.password(), body.name(), mode);
     email.ifPresent(e -> addresses.sendConfirmation(user.id(), e));
-    Sessions.signIn(user, request, response, contexts);
+    Sessions.signIn(user, mode, request, response, contexts);
     return ResponseEntity.status(HttpStatus.CREATED)
         .body(
             SessionResponse.of(

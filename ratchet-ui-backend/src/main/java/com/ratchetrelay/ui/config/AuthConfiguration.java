@@ -9,6 +9,7 @@ import com.ratchetrelay.ui.security.SignInGate;
 import com.ratchetrelay.ui.security.impl.OidcDiscoveryImpl;
 import com.ratchetrelay.ui.service.AuditService;
 import com.ratchetrelay.ui.service.LoginMethodService;
+import com.ratchetrelay.ui.service.RecoveryService;
 import com.ratchetrelay.ui.service.SetupService;
 import com.ratchetrelay.ui.service.impl.LoginMethodServiceImpl;
 import java.time.Clock;
@@ -52,8 +53,8 @@ public class AuthConfiguration {
   }
 
   @Bean
-  SignInGate signInGate(SetupService setup, AuditService audit) {
-    return new SignInGate(setup, audit);
+  SignInGate signInGate(SetupService setup, RecoveryService recovery, AuditService audit) {
+    return new SignInGate(setup, recovery, audit);
   }
 
   @Bean

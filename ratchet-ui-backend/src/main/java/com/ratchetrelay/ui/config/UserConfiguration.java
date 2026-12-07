@@ -20,6 +20,7 @@ import com.ratchetrelay.ui.service.LockoutGuardService;
 import com.ratchetrelay.ui.service.LoginMethodService;
 import com.ratchetrelay.ui.service.MailSettingService;
 import com.ratchetrelay.ui.service.PasswordResetService;
+import com.ratchetrelay.ui.service.RecoveryService;
 import com.ratchetrelay.ui.service.RegistrationSettingService;
 import com.ratchetrelay.ui.service.SetupService;
 import com.ratchetrelay.ui.service.SignInService;
@@ -70,9 +71,11 @@ public class UserConfiguration {
       InstallRepository installs,
       RegistrationSettingService registration,
       PasswordEncoder encoder,
+      RecoveryService recovery,
       AuditService audit,
       Clock clock) {
-    return new SignInServiceImpl(database, users, installs, registration, encoder, audit, clock);
+    return new SignInServiceImpl(
+        database, users, installs, registration, encoder, recovery, audit, clock);
   }
 
   @Bean

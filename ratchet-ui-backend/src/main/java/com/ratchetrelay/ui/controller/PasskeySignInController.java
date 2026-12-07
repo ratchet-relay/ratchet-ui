@@ -5,6 +5,7 @@ import com.ratchetrelay.ui.dto.unlock.PasskeyCredentialRequest;
 import com.ratchetrelay.ui.dto.unlock.PasskeyOptionsResponse;
 import com.ratchetrelay.ui.exception.SignInRefusedException;
 import com.ratchetrelay.ui.model.auth.LoginMethod;
+import com.ratchetrelay.ui.model.auth.SignInMode;
 import com.ratchetrelay.ui.model.unlock.Passkey;
 import com.ratchetrelay.ui.model.user.AppUser;
 import com.ratchetrelay.ui.model.user.UserState;
@@ -90,14 +91,14 @@ public class PasskeySignInController {
       Authentication current,
       HttpServletRequest request,
       HttpServletResponse response) {
-    gate.mode(current, LoginMethod.PASSKEY_SLUG);
+    SignInMode mode = gate.mode(current, LoginMethod.PASSKEY_SLUG);
     requireOn();
     PasskeyCeremony c = UnlockController.take(PasskeyCeremony.Kind.SIGN_IN, request);
     byte[] prf = UnlockController.prf(body.prf());
     String client = request.getRemoteAddr();
     Passkey passkey = unlockMethods.signIn(c, UnlockController.credential(body), client);
-    AppUser user = signIns.passkey(passkey.userId(), passkey.id(), client);
-    Sessions.signIn(user, request, response, contexts);
+    AppUser user = signIns.passkey(passkey.userId(), passkey.id(), client, mode);
+    Sessions.signIn(user, mode, request, response, contexts);
     String session = request.getSession().getId();
 
     if (user.state() == UserState.ACTIVE) {

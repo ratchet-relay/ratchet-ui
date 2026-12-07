@@ -112,6 +112,21 @@ public final class InstallRepositoryImpl implements InstallRepository {
   }
 
   @Override
+  public boolean moveFirstUser(long userId) {
+    return database
+            .jdbc()
+            .sql(
+                """
+                UPDATE install SET first_user_id = :user
+                WHERE id = 1 AND state = :cluster AND first_user_id IS DISTINCT FROM :user\
+                """)
+            .param("user", userId)
+            .param("cluster", InstallState.CLUSTER.name())
+            .update()
+        > 0;
+  }
+
+  @Override
   public boolean endSetupMode() {
     return database
             .jdbc()

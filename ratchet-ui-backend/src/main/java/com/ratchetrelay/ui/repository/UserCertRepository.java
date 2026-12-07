@@ -40,6 +40,15 @@ public interface UserCertRepository {
   boolean delete(long userId, long clusterId);
 
   /**
+   * Deletes every certificate whose stored proof says admin on {@code *}, but one user's (recovery
+   * clearing the other UI admins): uploaded keys and D bindings alike.
+   *
+   * @param keepUserId the user whose certificates stay (the recovery account)
+   * @return the rows deleted, by user then cluster
+   */
+  List<UserCertificate> deleteAdminAll(long keepUserId);
+
+  /**
    * @param clusterId the cluster
    * @return how many users hold a certificate for it
    */

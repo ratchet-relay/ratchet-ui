@@ -10,6 +10,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Types;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -21,6 +22,10 @@ public final class UserCertRepositoryImpl implements UserCertRepository {
   private static final String COLUMNS =
       "user_id, cluster_id, spiffe_id, certificate, fingerprint, key_algorithm, "
           + "not_before, not_after, private_key, admin_all, rights_checked_at, created_at, updated_at";
+
+  private static final Comparator<UserCertificate> BY_USER_THEN_CLUSTER =
+      Comparator.comparingLong(UserCertificate::userId)
+          .thenComparingLong(UserCertificate::clusterId);
 
   private final Database database;
 
@@ -86,6 +91,19 @@ public final class UserCertRepositoryImpl implements UserCertRepository {
         .param("created", c.createdAt().toEpochMilli())
         .param("updated", c.updatedAt().toEpochMilli())
         .update();
+  }
+
+  @Override
+  public List<UserCertificate> deleteAdminAll(long keepUserId) {
+    return database
+        .jdbc()
+        .sql("DELETE FROM user_cert WHERE admin_all AND user_id <> :keep RETURNING " + COLUMNS)
+        .param("keep", keepUserId)
+        .query((rs, row) -> read(rs))
+        .list()
+        .stream()
+        .sorted(BY_USER_THEN_CLUSTER)
+        .toList();
   }
 
   @Override

@@ -1,5 +1,6 @@
 package com.ratchetrelay.ui.security;
 
+import com.ratchetrelay.ui.exception.RefusedException;
 import com.ratchetrelay.ui.exception.SignInRefusedException;
 import com.ratchetrelay.ui.model.audit.AuditEvent;
 import com.ratchetrelay.ui.model.audit.AuditOutcome;
@@ -18,9 +19,10 @@ import org.springframework.security.web.context.SecurityContextRepository;
 
 /**
  * How an OIDC or GitHub sign-in ends. Success: the session keeps a {@link SessionUser} (not the
- * provider's tokens or claims) and the browser goes to {@code /}. Refused by the rules: {@code
- * /?signin=refused&reason=...} (already audited). Any other failure (the provider refused, a bad ID
- * token, an unknown method): {@code /?signin=failed}, audited with the OAuth2 error code only.
+ * provider's tokens or claims) and the browser goes to {@code /}. Refused by the rules (or a
+ * recovery run's claim refused, reason {@code state}): {@code /?signin=refused&reason=...} (already
+ * audited). Any other failure (the provider refused, a bad ID token, an unknown method): {@code
+ * /?signin=failed}, audited with the OAuth2 error code only.
  */
 public final class OAuth2SignInResult
     implements AuthenticationSuccessHandler, AuthenticationFailureHandler {
@@ -53,11 +55,10 @@ public final class OAuth2SignInResult
   public void onAuthenticationFailure(
       HttpServletRequest request, HttpServletResponse response, AuthenticationException exception)
       throws IOException {
-    SignInRefusedException refused = refusal(exception);
+    String refused = refusal(exception);
 
     if (refused != null) {
-      response.sendRedirect(
-          request.getContextPath() + "/?signin=refused&reason=" + refused.reason().id());
+      response.sendRedirect(request.getContextPath() + "/?signin=refused&reason=" + refused);
       return;
     }
 
@@ -73,10 +74,15 @@ public final class OAuth2SignInResult
     response.sendRedirect(request.getContextPath() + "/?signin=failed");
   }
 
-  private static SignInRefusedException refusal(Throwable e) {
+  /** The reason of a refusal by the rules (already audited), or null for another failure. */
+  private static String refusal(Throwable e) {
     for (Throwable t = e; t != null; t = t.getCause()) {
       if (t instanceof SignInRefusedException r) {
-        return r;
+        return r.reason().id();
+      }
+
+      if (t instanceof RefusedException r) {
+        return r.reason().id();
       }
     }
 

@@ -87,12 +87,32 @@ certificate does not: becoming a UI admin still takes a certificate with `admin`
 3. Open the UI and give it the token. The recovery page shows the UI admins, the login methods,
    the registration settings and the users waiting or disabled, and lets you fix them: login
    methods, allowed domains, settings, approving registrations, enabling and disabling users.
-   Every change is in the audit log, under the recovery run. (Until the recovery page is built,
-   use the API: `POST /api/recovery/session` with `{"token": "..."}`, `GET /api/recovery`, the
-   `/api/admin/*` routes, and `POST /api/recovery/finish` with `{"clearAdmins": false}`.)
-4. Finish recovery: the UI serves normally at once, with no restart.
-5. Remove `RATCHET_UI_RECOVERY_ENABLED` before the next start, or that start begins another
+   Every change is in the audit log, under the recovery run.
+4. If you need an account, sign in from the same browser by any enabled method, or register a
+   local account there. That account becomes the recovery account: made if new (whatever the
+   registration mode; allowed domains still apply), made active if it was waiting or disabled. One
+   account per recovery; nobody else signs in while recovery runs. While the cluster step waits,
+   it also becomes the first account, the one that adds the first cluster.
+5. The recovery account may set its passphrase or passkey and upload (or enroll) a certificate
+   holding `admin` on `*` on a cluster, which proves it a UI admin. Nothing else is open to it
+   until recovery finishes.
+6. Finish recovery: the UI serves normally at once, with no restart; the recovery account stays
+   signed in. You may clear the other admins as you finish (the default comes from the setting
+   set in the wizard): every other user's stored certificate with `admin` on `*` (uploaded keys
+   and D enrollments) is deleted and their sessions end. Clearing needs the recovery account to
+   hold a current proof of admin, so the UI is never left without an admin. It does not touch the
+   clusters' rules: revoke a lost certificate's `admin` on `*` on the cluster too.
+7. Remove `RATCHET_UI_RECOVERY_ENABLED` before the next start, or that start begins another
    recovery (with a new token).
+
+Every other UI admin sees a banner about the recovery (when, which account, whether it cleared)
+until they dismiss it, also for a recovery that a restart ended before it finished.
+
+Until the recovery page is built, use the API: `POST /api/recovery/session` with
+`{"token": "..."}`, `GET /api/recovery`, the `/api/admin/*` routes, the sign-in routes under
+`/api/auth`, and `POST /api/recovery/finish` with `{"clearAdmins": true}` or `false`; the banner
+is in `GET /api/banners` (kind `recovery-run`), dismissed by `POST
+/api/banners/recovery/{runId}/dismiss`.
 
 The switch is ignored, with a warning, while setup is not finished: the setup token serves then.
 

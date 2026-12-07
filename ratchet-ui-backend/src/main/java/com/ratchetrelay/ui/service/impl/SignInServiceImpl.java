@@ -18,6 +18,7 @@ import com.ratchetrelay.ui.model.user.UserState;
 import com.ratchetrelay.ui.repository.InstallRepository;
 import com.ratchetrelay.ui.repository.UserRepository;
 import com.ratchetrelay.ui.service.AuditService;
+import com.ratchetrelay.ui.service.RecoveryService;
 import com.ratchetrelay.ui.service.RegistrationSettingService;
 import com.ratchetrelay.ui.service.SetupService;
 import com.ratchetrelay.ui.service.SignInService;
@@ -52,6 +53,7 @@ public final class SignInServiceImpl implements SignInService {
   private final InstallRepository installs;
   private final RegistrationSettingService registration;
   private final PasswordEncoder encoder;
+  private final RecoveryService recovery;
   private final AuditService audit;
   private final Clock clock;
   private final FailureLimiter byName;
@@ -65,6 +67,7 @@ public final class SignInServiceImpl implements SignInService {
    * @param installs the install row (the first account's claim)
    * @param registration open or approval, the allowed domains
    * @param encoder the password encoder
+   * @param recovery recovery (the recovery account's claim)
    * @param audit the audit log
    * @param clock the clock
    */
@@ -74,6 +77,7 @@ public final class SignInServiceImpl implements SignInService {
       InstallRepository installs,
       RegistrationSettingService registration,
       PasswordEncoder encoder,
+      RecoveryService recovery,
       AuditService audit,
       Clock clock) {
     this.database = database;
@@ -81,6 +85,7 @@ public final class SignInServiceImpl implements SignInService {
     this.installs = installs;
     this.registration = registration;
     this.encoder = encoder;
+    this.recovery = recovery;
     this.audit = audit;
     this.clock = clock;
     this.byName = new FailureLimiter(clock, FAILURES_PER_MINUTE, Duration.ofMinutes(1));
@@ -121,6 +126,8 @@ public final class SignInServiceImpl implements SignInService {
     } catch (SignInRefusedException e) {
       // Refused inside the transaction, which rolled back: the event is recorded after it.
       throw refuse(identity, e.userId().orElse(null), e.reason(), e.getMessage());
+    } catch (RefusedException e) {
+      throw mode == SignInMode.RECOVERY ? claimRefused(e, identity.method(), null) : e;
     }
   }
 
@@ -129,11 +136,11 @@ public final class SignInServiceImpl implements SignInService {
     Optional<AppUser> known = users.findByLogin(identity.provider(), identity.subject());
 
     if (known.isPresent()) {
-      AppUser user = requireNotDisabled(known.get(), identity);
-      requireFirstAccount(user);
+      AppUser user = admitted(known.get(), mode);
       users.loginUsed(identity.provider(), identity.subject(), now);
       Profile profile = updateProfile(user, identity);
-      return signedIn(profile.user, identity.method(), now, profile.emailTaken);
+      AppUser current = claimed(profile.user, mode, null);
+      return signedIn(current, identity.method(), now, profile.emailTaken);
     }
 
     // A confirmed address of a local account counts as verified but never links: local accounts
@@ -146,8 +153,7 @@ public final class SignInServiceImpl implements SignInService {
             : Optional.empty();
 
     if (holder.isPresent()) {
-      AppUser user = requireNotDisabled(holder.get(), identity);
-      requireFirstAccount(user);
+      AppUser user = admitted(holder.get(), mode);
       users.addLogin(user.id(), identity.method(), identity.provider(), identity.subject(), now);
       audit.record(
           AuditEvent.builder("user.login-linked", AuditOutcome.OK)
@@ -157,7 +163,8 @@ public final class SignInServiceImpl implements SignInService {
               .detail("by", "verified-email")
               .build());
       Profile profile = updateProfile(user, identity);
-      return signedIn(profile.user, identity.method(), now, profile.emailTaken);
+      AppUser current = claimed(profile.user, mode, null);
+      return signedIn(current, identity.method(), now, profile.emailTaken);
     }
 
     UserState state = newUserState(mode, rules);
@@ -169,7 +176,7 @@ public final class SignInServiceImpl implements SignInService {
     AppUser user = users.create(name, taken ? null : email, identity.emailVerified(), state, now);
     users.addLogin(user.id(), identity.method(), identity.provider(), identity.subject(), now);
     registered(user, identity.method(), mode);
-    return signedIn(user, identity.method(), now, taken);
+    return signedIn(claimed(user, mode, null), identity.method(), now, taken);
   }
 
   @Override
@@ -201,11 +208,13 @@ public final class SignInServiceImpl implements SignInService {
               .detail("reason", e.reason().id())
               .build());
       throw e;
+    } catch (RefusedException e) {
+      throw mode == SignInMode.RECOVERY ? claimRefused(e, LOCAL, null) : e;
     }
   }
 
   @Override
-  public AppUser local(String userName, String password, String client) {
+  public AppUser local(String userName, String password, String client, SignInMode mode) {
     String key = userName == null ? "" : userName.strip().toLowerCase(Locale.ROOT);
 
     if (key.length() > 64) {
@@ -248,7 +257,7 @@ public final class SignInServiceImpl implements SignInService {
     LocalCredential found = credential.get();
     AppUser user = users.find(found.userId()).orElseThrow();
 
-    if (user.state() == UserState.DISABLED) {
+    if (user.state() == UserState.DISABLED && mode != SignInMode.RECOVERY) {
       audit.record(
           AuditEvent.builder(SIGN_IN, AuditOutcome.DENIED)
               .userId(user.id())
@@ -260,19 +269,71 @@ public final class SignInServiceImpl implements SignInService {
           SignInRefusedException.Reason.DISABLED, "this account is disabled");
     }
 
-    refusedUnlessFirstAccount(user, LOCAL, client);
-    return database.inTransaction(() -> {
-      Instant now = clock.instant();
+    if (mode != SignInMode.RECOVERY) {
+      refusedUnlessFirstAccount(user, LOCAL, client);
+    }
 
-      if (encoder.upgradeEncoding(found.passwordHash())) {
-        users.setPasswordHash(user.id(), encoder.encode(password), now);
-      }
+    try {
+      return database.inTransaction(() -> {
+        Instant now = clock.instant();
 
-      return signedIn(user, LOCAL, now, false);
-    });
+        if (encoder.upgradeEncoding(found.passwordHash())) {
+          users.setPasswordHash(user.id(), encoder.encode(password), now);
+        }
+
+        return signedIn(claimed(user, mode, client), LOCAL, now, false);
+      });
+    } catch (RefusedException e) {
+      throw mode == SignInMode.RECOVERY ? claimRefused(e, LOCAL, client) : e;
+    }
+  }
+
+  /**
+   * Whether a known user may sign in through an outside method: not disabled, and before setup is
+   * finished only the first account. In {@link SignInMode#RECOVERY} anyone may (the claim decides).
+   */
+  private AppUser admitted(AppUser user, SignInMode mode) {
+    if (mode == SignInMode.RECOVERY) {
+      return user;
+    }
+
+    requireNotDisabled(user);
+    requireFirstAccount(user);
+    return user;
+  }
+
+  /**
+   * In {@link SignInMode#RECOVERY}, claims the run's recovery account for the user, in the
+   * sign-in's transaction (it is made active).
+   *
+   * @return the user as it is now
+   */
+  private AppUser claimed(AppUser user, SignInMode mode, String client) {
+    if (mode != SignInMode.RECOVERY) {
+      return user;
+    }
+
+    recovery.claim(user.id(), client);
+    return users.find(user.id()).orElseThrow();
+  }
+
+  /** A claim refused (the run has another recovery account): audited after the rollback. */
+  private RefusedException claimRefused(RefusedException e, String method, String client) {
+    audit.record(
+        AuditEvent.builder(SIGN_IN, AuditOutcome.DENIED)
+            .target(method)
+            .client(client)
+            .error(e.getMessage())
+            .detail("reason", e.reason().id())
+            .build());
+    return e;
   }
 
   private UserState newUserState(SignInMode mode, Registration rules) {
+    if (mode == SignInMode.RECOVERY) {
+      return UserState.ACTIVE;
+    }
+
     if (mode == SignInMode.FIRST_ACCOUNT) {
       Optional<Install> install = installs.find();
 
@@ -398,10 +459,10 @@ public final class SignInServiceImpl implements SignInService {
   }
 
   @Override
-  public AppUser passkey(long userId, long passkeyId, String client) {
+  public AppUser passkey(long userId, long passkeyId, String client, SignInMode mode) {
     AppUser user = users.find(userId).orElseThrow(() -> passkeyNotAccepted());
 
-    if (user.state() == UserState.DISABLED) {
+    if (user.state() == UserState.DISABLED && mode != SignInMode.RECOVERY) {
       audit.record(
           AuditEvent.builder(SIGN_IN, AuditOutcome.DENIED)
               .userId(user.id())
@@ -414,20 +475,30 @@ public final class SignInServiceImpl implements SignInService {
           SignInRefusedException.Reason.DISABLED, "this account is disabled");
     }
 
-    refusedUnlessFirstAccount(user, "passkey", client);
-    AuditEvent signedIn =
+    if (mode != SignInMode.RECOVERY) {
+      refusedUnlessFirstAccount(user, "passkey", client);
+    }
+
+    try {
+      return database.inTransaction(() -> passkeySignedIn(user, passkeyId, client, mode));
+    } catch (RefusedException e) {
+      throw mode == SignInMode.RECOVERY ? claimRefused(e, "passkey", client) : e;
+    }
+  }
+
+  /** A passkey sign-in's transaction: the claim in recovery, the sign-in and its audit row. */
+  private AppUser passkeySignedIn(AppUser user, long passkeyId, String client, SignInMode mode) {
+    AppUser current = claimed(user, mode, client);
+    users.signedIn(current.id(), clock.instant());
+    audit.record(
         AuditEvent.builder(SIGN_IN, AuditOutcome.OK)
-            .userId(user.id())
+            .userId(current.id())
             .target("passkey")
             .client(client)
             .detail("passkey", Long.toString(passkeyId))
-            .detail("state", user.state() == UserState.ACTIVE ? null : user.state().id())
-            .build();
-    return database.inTransaction(() -> {
-      users.signedIn(user.id(), clock.instant());
-      audit.record(signedIn);
-      return users.find(user.id()).orElseThrow();
-    });
+            .detail("state", current.state() == UserState.ACTIVE ? null : current.state().id())
+            .build());
+    return users.find(current.id()).orElseThrow();
   }
 
   /** Creates a local account and signs it in: in the registration's transaction. */
@@ -442,7 +513,7 @@ public final class SignInServiceImpl implements SignInService {
     AppUser user = users.create(shown, null, false, state, now);
     users.addCredential(user.id(), name, hash, now);
     registered(user, LOCAL, mode);
-    return signedIn(user, LOCAL, now, false);
+    return signedIn(claimed(user, mode, null), LOCAL, now, false);
   }
 
   private static SignInRefusedException passkeyNotAccepted() {
@@ -535,7 +606,7 @@ public final class SignInServiceImpl implements SignInService {
     return false;
   }
 
-  private AppUser requireNotDisabled(AppUser user, ExternalIdentity identity) {
+  private static AppUser requireNotDisabled(AppUser user) {
     if (user.state() == UserState.DISABLED) {
       throw new SignInRefusedException(
           SignInRefusedException.Reason.DISABLED, "this account is disabled", user.id());

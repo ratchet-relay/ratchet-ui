@@ -1,5 +1,6 @@
 package com.ratchetrelay.ui.security;
 
+import com.ratchetrelay.ui.model.auth.SignInMode;
 import com.ratchetrelay.ui.model.user.AppUser;
 import com.ratchetrelay.ui.model.user.UserState;
 import com.ratchetrelay.ui.service.UiAdminService;
@@ -92,6 +93,28 @@ public final class Sessions {
     throw new IllegalStateException("an admin route without a user");
   }
 
+  /**
+   * The recovery run a session acts in: a recovery session's run, or the run of the recovery
+   * account's session while it holds {@link Authorities#RECOVERY} ({@link SessionUserFilter} gives
+   * it only while that run is the running one).
+   *
+   * @param authentication the authentication, or null
+   * @return the run, empty for any other session
+   */
+  public static Optional<Long> recoveryRun(Authentication authentication) {
+    Optional<RecoverySession> recovery = RecoverySession.of(authentication);
+
+    if (recovery.isPresent()) {
+      return Optional.of(recovery.get().runId());
+    }
+
+    if (!has(authentication, Authorities.RECOVERY)) {
+      return Optional.empty();
+    }
+
+    return SessionUser.of(authentication).flatMap(SessionUser::recoveryRunId);
+  }
+
   private static long actor(Authentication authentication) {
     return SessionUser.of(authentication)
         .map(SessionUser::id)
@@ -104,10 +127,12 @@ public final class Sessions {
    *
    * @param state the user's state
    * @param setup whether the session keeps the setup authority
+   * @param recovery whether the session is a recovery run's recovery account
    * @return the authorities; none for a disabled user
    */
-  public static List<GrantedAuthority> authorities(UserState state, boolean setup) {
-    return authorities(state, false, false, false, false, setup);
+  public static List<GrantedAuthority> authorities(
+      UserState state, boolean setup, boolean recovery) {
+    return authorities(state, false, false, false, false, setup, recovery);
   }
 
   /**
@@ -123,6 +148,8 @@ public final class Sessions {
    * @param clusterStep whether the user is the first account while the cluster step waits: an
    *     active user then also holds {@link Authorities#CLUSTER_STEP}
    * @param setup whether the session keeps the setup authority
+   * @param recovery whether the session is the running recovery's recovery account: an active user
+   *     then also holds {@link Authorities#RECOVERY}
    * @return the authorities; none for a disabled user
    */
   public static List<GrantedAuthority> authorities(
@@ -131,7 +158,8 @@ public final class Sessions {
       boolean mustChange,
       boolean admin,
       boolean clusterStep,
-      boolean setup) {
+      boolean setup,
+      boolean recovery) {
     List<GrantedAuthority> out = new ArrayList<>();
 
     if (mustConfirm && (state == UserState.ACTIVE || state == UserState.PENDING)) {
@@ -156,39 +184,52 @@ public final class Sessions {
       out.add(new SimpleGrantedAuthority(Authorities.SETUP));
     }
 
+    if (recovery && state != UserState.DISABLED) {
+      out.add(new SimpleGrantedAuthority(Authorities.RECOVERY));
+    }
+
     return out;
   }
 
   /**
-   * The authentication of a signed-in user.
+   * The authentication of a signed-in user: the setup authority kept when the session had it; in
+   * {@link SignInMode#RECOVERY}, the session's recovery run kept, so it is the run's recovery
+   * account.
    *
    * @param user the user, not disabled
-   * @param setup whether the session keeps the setup authority
+   * @param before the session's authentication before the sign-in, or null
+   * @param mode the rules the sign-in ran under
    * @return the authentication
    */
-  public static Authentication authentication(AppUser user, boolean setup) {
+  public static Authentication authentication(
+      AppUser user, Authentication before, SignInMode mode) {
+    Long run = mode == SignInMode.RECOVERY ? recoveryRun(before).orElse(null) : null;
     return UsernamePasswordAuthenticationToken.authenticated(
-        new SessionUser(user.id(), user.sessionVersion()), null, authorities(user.state(), setup));
+        new SessionUser(user.id(), user.sessionVersion(), run),
+        null,
+        authorities(user.state(), hasSetup(before), run != null));
   }
 
   /**
-   * Signs the request's session in as a user: a new session id, the user's authorities, and the
-   * setup authority kept when the session had it.
+   * Signs the request's session in as a user: a new session id, the user's authorities, the setup
+   * authority kept when the session had it, and in {@link SignInMode#RECOVERY} the recovery run.
    *
    * @param user the user, not disabled
+   * @param mode the rules the sign-in ran under
    * @param request the request
    * @param response the response
    * @param contexts where security contexts are kept
    */
   public static void signIn(
       AppUser user,
+      SignInMode mode,
       HttpServletRequest request,
       HttpServletResponse response,
       SecurityContextRepository contexts) {
-    boolean setup = hasSetup(SecurityContextHolder.getContext().getAuthentication());
+    Authentication before = SecurityContextHolder.getContext().getAuthentication();
     request.getSession(true);
     request.changeSessionId();
-    save(authentication(user, setup), request, response, contexts);
+    save(authentication(user, before, mode), request, response, contexts);
   }
 
   /**
@@ -206,14 +247,52 @@ public final class Sessions {
       HttpServletResponse response,
       SecurityContextRepository contexts) {
     Authentication current = SecurityContextHolder.getContext().getAuthentication();
+    Long run = SessionUser.of(current).flatMap(SessionUser::recoveryRunId).orElse(null);
     save(
         UsernamePasswordAuthenticationToken.authenticated(
-            new SessionUser(user.id(), user.sessionVersion()),
+            new SessionUser(user.id(), user.sessionVersion(), run),
             null,
-            current == null ? authorities(user.state(), false) : current.getAuthorities()),
+            current == null ? authorities(user.state(), false, false) : current.getAuthorities()),
         request,
         response,
         contexts);
+  }
+
+  /**
+   * Keeps the recovery account's session signed in as a normal session once its run finished: the
+   * run and {@link Authorities#RECOVERY} go.
+   *
+   * @param request the request
+   * @param response the response
+   * @param contexts where security contexts are kept
+   * @return false when the session is not signed in as a user (then nothing changed)
+   */
+  public static boolean leaveRecovery(
+      HttpServletRequest request,
+      HttpServletResponse response,
+      SecurityContextRepository contexts) {
+    Authentication current = SecurityContextHolder.getContext().getAuthentication();
+    Optional<SessionUser> user = SessionUser.of(current);
+
+    if (user.isEmpty()) {
+      return false;
+    }
+
+    List<GrantedAuthority> kept = new ArrayList<>();
+
+    for (GrantedAuthority a : current.getAuthorities()) {
+      if (!Authorities.RECOVERY.equals(a.getAuthority())) {
+        kept.add(a);
+      }
+    }
+
+    SessionUser normal = new SessionUser(user.get().id(), user.get().version());
+    save(
+        UsernamePasswordAuthenticationToken.authenticated(normal, null, kept),
+        request,
+        response,
+        contexts);
+    return true;
   }
 
   /**

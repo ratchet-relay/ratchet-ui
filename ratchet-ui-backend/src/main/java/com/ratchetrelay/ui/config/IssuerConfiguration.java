@@ -6,11 +6,14 @@ import com.ratchetrelay.ui.crypto.Keyring;
 import com.ratchetrelay.ui.crypto.Pkcs11Token;
 import com.ratchetrelay.ui.repository.ClusterRepository;
 import com.ratchetrelay.ui.repository.IssuerRepository;
+import com.ratchetrelay.ui.repository.RecoveryRepository;
 import com.ratchetrelay.ui.repository.UserCertRepository;
+import com.ratchetrelay.ui.repository.UserRepository;
 import com.ratchetrelay.ui.service.AccessSettingService;
 import com.ratchetrelay.ui.service.AuditService;
 import com.ratchetrelay.ui.service.BannerService;
 import com.ratchetrelay.ui.service.IssuerService;
+import com.ratchetrelay.ui.service.RecoveryService;
 import com.ratchetrelay.ui.service.RightsService;
 import com.ratchetrelay.ui.service.impl.BannerServiceImpl;
 import com.ratchetrelay.ui.service.impl.IssuerServiceImpl;
@@ -157,7 +160,11 @@ public class IssuerConfiguration {
       ClusterRepository clusters,
       UserCertRepository certificates,
       AccessSettingService settings,
+      RecoveryRepository runs,
+      RecoveryService recovery,
+      UserRepository users,
       Clock clock) {
-    return new BannerServiceImpl(issuers, clusters, certificates, settings, clock);
+    return new BannerServiceImpl(
+        issuers, clusters, certificates, settings, runs, recovery, users, clock);
   }
 }
