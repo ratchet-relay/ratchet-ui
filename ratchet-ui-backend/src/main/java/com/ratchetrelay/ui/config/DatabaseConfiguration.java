@@ -25,6 +25,8 @@ import com.ratchetrelay.ui.repository.impl.UnlockMethodRepositoryImpl;
 import com.ratchetrelay.ui.repository.impl.UserCertRepositoryImpl;
 import com.ratchetrelay.ui.repository.impl.UserRepositoryImpl;
 import com.ratchetrelay.ui.support.SecretReference;
+import java.util.Optional;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -32,57 +34,40 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 public class DatabaseConfiguration {
 
-  /** The variables, as messages name them. */
-  static final String URL = "RATCHET_UI_DB_URL";
-
-  static final String USERNAME = "RATCHET_UI_DB_USERNAME";
-
-  static final String PASSWORD = "RATCHET_UI_DB_PASSWORD";
-
   /**
-   * Opens the database at start, from {@code RATCHET_UI_DB_URL}, {@code RATCHET_UI_DB_USERNAME} and
-   * {@code RATCHET_UI_DB_PASSWORD} (the password may be {@code file:/absolute/path}); the start
-   * stops when one is missing or the database cannot be used.
+   * The database, closed: the setup service opens it at start when its settings are in force, or
+   * the wizard's database step does.
    */
   @Bean(destroyMethod = "close")
-  DatabaseImpl database(RatchetUiConfiguration ui) {
-    return DatabaseImpl.open(config(ui.db()));
+  DatabaseImpl database(ApplicationEventPublisher events) {
+    return new DatabaseImpl(events);
   }
 
   /**
-   * The database from the properties.
+   * The database from values (resolved from the properties or the named variables).
    *
-   * @param db the properties
-   * @return the config
-   * @throws IllegalStateException when one is missing or not valid (never naming the password)
+   * @param url the JDBC URL, or null
+   * @param username the user, or null
+   * @param password the password, {@code file:/absolute/path}, or null
+   * @return the config, empty when the URL or the user is not set
+   * @throws IllegalArgumentException when one is not valid (never naming the password)
    */
-  static DatabaseConfig config(RatchetUiConfiguration.Db db) {
-    String url = given(db.url());
-    String username = given(db.username());
+  public static Optional<DatabaseConfig> config(String url, String username, String password) {
+    String u = given(url);
+    String user = given(username);
 
-    if (url == null || username == null) {
-      throw new IllegalStateException(
-          "Cannot start: "
-              + (url == null ? URL : USERNAME)
-              + " is not set. Ratchet UI needs a PostgreSQL database: "
-              + URL
-              + " (jdbc:postgresql://host:port/database), "
-              + USERNAME
-              + " and "
-              + PASSWORD
-              + " (the password, or file:/absolute/path to a file holding it)");
+    if (u == null || user == null) {
+      return Optional.empty();
     }
 
     // Kept as given: a password may start or end with a space.
-    String password = db.password() == null || db.password().isEmpty() ? null : db.password();
+    String p = password == null || password.isEmpty() ? "" : password;
 
     try {
-      return DatabaseConfig.of(
-          url, username, password == null ? "" : SecretReference.resolve(PASSWORD, password));
-    } catch (IllegalArgumentException e) {
-      throw new IllegalStateException("Cannot start: " + URL + ": " + e.getMessage(), e);
+      String resolved = p.isEmpty() ? "" : SecretReference.resolve("the database password", p);
+      return Optional.of(DatabaseConfig.of(u, user, resolved));
     } catch (IllegalStateException e) {
-      throw new IllegalStateException("Cannot start: " + e.getMessage(), e);
+      throw new IllegalArgumentException(e.getMessage(), e);
     }
   }
 

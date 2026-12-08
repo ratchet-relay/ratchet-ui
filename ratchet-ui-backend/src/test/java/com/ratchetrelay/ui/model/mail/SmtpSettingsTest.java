@@ -8,10 +8,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.ratchetrelay.ui.TestProperties;
 import com.ratchetrelay.ui.config.Database;
 import com.ratchetrelay.ui.dto.mail.SmtpRequest;
+import com.ratchetrelay.ui.exception.DatabaseOpenException;
 import com.ratchetrelay.ui.exception.SmtpFailedException;
+import com.ratchetrelay.ui.model.setup.DatabaseConfig;
 import com.ratchetrelay.ui.model.setup.DatabaseServer;
 import com.ratchetrelay.ui.repository.SettingRepository;
 import com.ratchetrelay.ui.service.impl.MailSettingServiceImpl;
+import java.time.Duration;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Supplier;
@@ -183,6 +186,26 @@ public class SmtpSettingsTest {
     @Override
     public DatabaseServer server() {
       throw new IllegalStateException("unused");
+    }
+
+    @Override
+    public boolean isOpen() {
+      return false;
+    }
+
+    @Override
+    public DatabaseServer open(DatabaseConfig config) {
+      throw new IllegalStateException("unused");
+    }
+
+    @Override
+    public Optional<DatabaseOpenException> openOrRetry(DatabaseConfig config, Duration every) {
+      throw new IllegalStateException("unused");
+    }
+
+    @Override
+    public Optional<DatabaseOpenException> retrying() {
+      return Optional.empty();
     }
   }
 

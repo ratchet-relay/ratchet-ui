@@ -6113,6 +6113,26 @@
         "tags" : [ "Setup" ]
       }
     },
+    "/api/setup/config-file" : {
+      "get" : {
+        "description" : "Variable names only. Not written (a read-only folder): deploy it there.",
+        "operationId" : "configFile",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConfigFileResponse"
+                }
+              }
+            },
+            "description" : "The config file."
+          }
+        },
+        "summary" : "The config file the wizard writes",
+        "tags" : [ "Setup" ]
+      }
+    },
     "/api/setup/database" : {
       "get" : {
         "operationId" : "database",
@@ -6121,14 +6141,72 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/DatabaseResponse"
+                  "$ref" : "#/components/schemas/DatabaseStepResponse"
                 }
               }
             },
-            "description" : "The database (from RATCHET_UI_DB_*)."
+            "description" : "The variables (never a value)."
           }
         },
-        "summary" : "Step 3: the database the start opened",
+        "summary" : "The database step: its variables, and the database once open",
+        "tags" : [ "Setup" ]
+      },
+      "post" : {
+        "description" : "Reads the named variables, connects, checks PostgreSQL 14 or later and the right to create tables, runs the migrations, and names the variables in the config file.",
+        "operationId" : "setDatabase",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DatabaseVariablesRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DatabaseStepResponse"
+                }
+              }
+            },
+            "description" : "The database is open."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "`invalidName`: not a variable name; `notSet`: a variable holds nothing (the detail names it); `invalid`: the URL or the password's file cannot be used."
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "`alreadyDone`: the database is open; `outOfOrder`: no setup session."
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "`databaseUnreachable`, `databaseAuthFailed`, `databaseNotFound`, `databaseTooOld`, `cannotCreateTables`, `migrationFailed`, `databaseError`: why it cannot be opened (never the password)."
+          }
+        },
+        "summary" : "The database step: name the variables and open the database",
         "tags" : [ "Setup" ]
       }
     },
@@ -6435,18 +6513,66 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/MasterKeyResponse"
+                  "$ref" : "#/components/schemas/MasterKeyStepResponse"
                 }
               }
             },
             "description" : "The master key, never its value."
           }
         },
-        "summary" : "Step 4: the master key's id, source and warning",
+        "summary" : "The master key step: its variable, the key's id and the warning",
+        "tags" : [ "Setup" ]
+      },
+      "post" : {
+        "description" : "The key is loaded and checked, not bound yet.",
+        "operationId" : "useMasterKey",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MasterKeyVariableRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MasterKeyStepResponse"
+                }
+              }
+            },
+            "description" : "The key's id."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "`invalidName`: not a variable name; `notSet`: it holds nothing; `invalidKey`: not base64 of 32 bytes, or its file cannot be used."
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "`outOfOrder`: the database is not open; `alreadyDone`: the key is bound, or setup finished."
+          }
+        },
+        "summary" : "The master key step: name the variable holding the key",
         "tags" : [ "Setup" ]
       },
       "put" : {
-        "description" : "The key is then bound to the install.",
+        "description" : "The key is then bound to the install, and the config file names its variable.",
         "operationId" : "confirmMasterKey",
         "requestBody" : {
           "content" : {
@@ -6487,10 +6613,10 @@
                 }
               }
             },
-            "description" : "`outOfOrder`: an earlier step is not done; `alreadyDone`: setup finished."
+            "description" : "`outOfOrder`: the database is not open or no key is loaded; `alreadyDone`: setup finished."
           }
         },
-        "summary" : "Step 4: confirm a copy of the master key is kept",
+        "summary" : "The master key step: confirm a copy of the key is kept",
         "tags" : [ "Setup" ]
       }
     },
@@ -6509,7 +6635,7 @@
             "description" : "The URL, or nulls when not set."
           }
         },
-        "summary" : "Step 2: the public URL",
+        "summary" : "The public URL step: the URL",
         "tags" : [ "Setup" ]
       },
       "put" : {
@@ -6554,10 +6680,10 @@
                 }
               }
             },
-            "description" : "`alreadyDone`: setup finished; `preset`: a property sets it."
+            "description" : "`outOfOrder`: the master key is not bound; `alreadyDone`: the first account exists, or setup finished; `preset`: a property sets it."
           }
         },
-        "summary" : "Step 2: set the public URL",
+        "summary" : "The public URL step: set the URL",
         "tags" : [ "Setup" ]
       }
     },
@@ -7702,7 +7828,25 @@
         },
         "required" : [ "restartRequired" ]
       },
-      "DatabaseResponse" : {
+      "ConfigFileResponse" : {
+        "type" : "object",
+        "properties" : {
+          "notWrittenBecause" : {
+            "type" : [ "string", "null" ]
+          },
+          "path" : {
+            "type" : "string"
+          },
+          "text" : {
+            "type" : "string"
+          },
+          "written" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "path", "text", "written" ]
+      },
+      "DatabaseServerResponse" : {
         "type" : "object",
         "properties" : {
           "database" : {
@@ -7719,6 +7863,43 @@
           }
         },
         "required" : [ "database", "product", "user", "version" ]
+      },
+      "DatabaseStepResponse" : {
+        "type" : "object",
+        "properties" : {
+          "password" : {
+            "$ref" : "#/components/schemas/VariableResponse"
+          },
+          "server" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/DatabaseServerResponse"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "url" : {
+            "$ref" : "#/components/schemas/VariableResponse"
+          },
+          "username" : {
+            "$ref" : "#/components/schemas/VariableResponse"
+          }
+        },
+        "required" : [ "password", "url", "username" ]
+      },
+      "DatabaseVariablesRequest" : {
+        "type" : "object",
+        "properties" : {
+          "password" : {
+            "type" : "string"
+          },
+          "url" : {
+            "type" : "string"
+          },
+          "username" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "password", "url", "username" ]
       },
       "EmailChangeRequest" : {
         "type" : "object",
@@ -8068,23 +8249,35 @@
         },
         "required" : [ "keyStored" ]
       },
-      "MasterKeyResponse" : {
+      "MasterKeyStepResponse" : {
         "type" : "object",
         "properties" : {
-          "keyId" : {
-            "type" : "string"
-          },
-          "keyStored" : {
+          "bound" : {
             "type" : "boolean"
           },
-          "source" : {
-            "type" : "string"
+          "file" : {
+            "type" : [ "string", "null" ]
+          },
+          "keyId" : {
+            "type" : [ "string", "null" ]
+          },
+          "variable" : {
+            "$ref" : "#/components/schemas/VariableResponse"
           },
           "warning" : {
             "type" : "string"
           }
         },
-        "required" : [ "keyId", "keyStored", "source", "warning" ]
+        "required" : [ "bound", "variable", "warning" ]
+      },
+      "MasterKeyVariableRequest" : {
+        "type" : "object",
+        "properties" : {
+          "variable" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "variable" ]
       },
       "MeResponse" : {
         "type" : "object",
@@ -8956,6 +9149,9 @@
       "SetupResponse" : {
         "type" : "object",
         "properties" : {
+          "blocked" : {
+            "type" : [ "string", "null" ]
+          },
           "mode" : {
             "type" : "string"
           },
@@ -9519,6 +9715,21 @@
           }
         },
         "required" : [ "createdAt", "emailVerified", "id", "methods", "mustChangePassword", "name", "state" ]
+      },
+      "VariableResponse" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : [ "string", "null" ]
+          },
+          "set" : {
+            "type" : "boolean"
+          },
+          "source" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "set", "source" ]
       },
       "WaitingIssuerResponse" : {
         "type" : "object",

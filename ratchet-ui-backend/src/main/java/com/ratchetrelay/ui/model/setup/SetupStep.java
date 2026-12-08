@@ -11,12 +11,18 @@ public enum SetupStep {
 
   /** The setup token from the log opens a setup session. */
   TOKEN,
+  /**
+   * The PostgreSQL database: the variables holding it, named here (or preset); done once it is
+   * open.
+   */
+  DATABASE,
+  /**
+   * The master key: the variable holding it, named here (or preset); bound once a kept copy is
+   * confirmed.
+   */
+  MASTER_KEY,
   /** The public URL of the UI. */
   PUBLIC_URL,
-  /** The PostgreSQL database, from the environment; shown, never set here. */
-  DATABASE,
-  /** The master key, from the environment; bound once a kept copy is confirmed. */
-  MASTER_KEY,
   /**
    * The login methods, the allowed e-mail domains, and whether local accounts need a confirmed
    * address.

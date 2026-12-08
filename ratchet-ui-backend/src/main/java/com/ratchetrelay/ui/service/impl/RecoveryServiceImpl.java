@@ -3,6 +3,7 @@ package com.ratchetrelay.ui.service.impl;
 import com.ratchetrelay.ui.config.Database;
 import com.ratchetrelay.ui.config.RatchetUiConfiguration;
 import com.ratchetrelay.ui.event.CertificateChangedEvent;
+import com.ratchetrelay.ui.event.DatabaseOpenedEvent;
 import com.ratchetrelay.ui.event.UserSessionsEndedEvent;
 import com.ratchetrelay.ui.exception.RefusedException;
 import com.ratchetrelay.ui.model.audit.AuditEvent;
@@ -39,14 +40,15 @@ import java.util.TreeSet;
 import java.util.concurrent.locks.ReentrantLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.ApplicationListener;
 
 /**
  * The {@link RecoveryService}: the running run and its token in memory, the runs in {@code
  * recovery_run}.
  */
-public final class RecoveryServiceImpl implements RecoveryService, SmartInitializingSingleton {
+public final class RecoveryServiceImpl
+    implements RecoveryService, ApplicationListener<DatabaseOpenedEvent> {
 
   private static final Logger LOG = LoggerFactory.getLogger(RecoveryServiceImpl.class);
 
@@ -118,9 +120,9 @@ public final class RecoveryServiceImpl implements RecoveryService, SmartInitiali
     this.limiter = new FailureLimiter(clock, 5, Duration.ofMinutes(1));
   }
 
-  /** Runs at start, before the web server opens: starts recovery when the switch is set. */
+  /** Runs when the database opens (at start, or later): starts recovery when the switch is set. */
   @Override
-  public void afterSingletonsInstantiated() {
+  public void onApplicationEvent(DatabaseOpenedEvent event) {
     if (!ui.recovery().enabled()) {
       return;
     }

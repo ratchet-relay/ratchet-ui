@@ -62,9 +62,9 @@ public class WizardOrderTest {
       assertEquals(
           List.of(
               "token",
-              "publicUrl",
               "database",
               "masterKey",
+              "publicUrl",
               "authentication",
               "firstAccount",
               "registration",
@@ -91,9 +91,9 @@ public class WizardOrderTest {
       assertEquals(
           List.of(
               "token",
-              "publicUrl",
               "database",
               "masterKey",
+              "publicUrl",
               "authentication",
               "smtp",
               "firstAccount",

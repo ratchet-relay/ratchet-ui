@@ -1,6 +1,7 @@
 package com.ratchetrelay.ui.security;
 
 import com.ratchetrelay.ui.exception.Problems;
+import com.ratchetrelay.ui.model.setup.Blocked;
 import com.ratchetrelay.ui.model.setup.InstallState;
 import com.ratchetrelay.ui.service.RecoveryService;
 import com.ratchetrelay.ui.service.SetupService;
@@ -19,6 +20,11 @@ import org.springframework.web.filter.OncePerRequestFilter;
 /**
  * What the app serves before setup is finished, in its two phases. The app's static files are
  * always served, so the browser can show the wizard and the cluster step.
+ *
+ * <p>First: while the UI is blocked (its database or master key in force cannot be used), only
+ * {@code GET /api/setup} answers, every other {@code /api} and sign-in path 503 with the reason;
+ * while the database is not open yet, only {@code /api/setup/**} answers, the others 503 {@code
+ * noDatabase}.
  *
  * <p>In setup mode, every {@code /api} path but {@code /api/setup}, {@code /api/auth} and {@code
  * /api/session} (signing in, for the first account) answers 503. Once the first account is claimed,
@@ -63,6 +69,13 @@ public final class SetupModeFilter extends OncePerRequestFilter {
       throws ServletException, IOException {
     String path = request.getRequestURI().substring(request.getContextPath().length());
     boolean api = path.equals("/api") || path.startsWith("/api/");
+
+    boolean guarded = api || under(path, "/oauth2") || under(path, "/login/oauth2");
+
+    if (guarded && !usable(path, request.getMethod(), response)) {
+      return;
+    }
+
     // Recovery's routes answer in every state: without recovery they only say it is not running.
     boolean decides = api && !recovery.isRunning() && !under(path, "/api/recovery");
     InstallState state = decides ? setup.state() : InstallState.DONE;
@@ -106,6 +119,39 @@ public final class SetupModeFilter extends OncePerRequestFilter {
     }
 
     chain.doFilter(request, response);
+  }
+
+  /**
+   * Before anything else: while blocked, only {@code GET /api/setup} answers (503 with the reason);
+   * while the database is not open yet, only {@code /api/setup/**} (503 {@code noDatabase}).
+   */
+  private boolean usable(String path, String method, HttpServletResponse response)
+      throws IOException {
+    Optional<Blocked> blocked = setup.blocked();
+
+    if (blocked.isPresent()) {
+      if (path.equals("/api/setup") && "GET".equals(method)) {
+        return true;
+      }
+
+      Problems.write(
+          response,
+          HttpStatus.SERVICE_UNAVAILABLE,
+          "the UI cannot use its database or master key: see its log",
+          Problems.reason(blocked.get()));
+      return false;
+    }
+
+    if (setup.isDatabaseOpen() || under(path, "/api/setup")) {
+      return true;
+    }
+
+    Problems.write(
+        response,
+        HttpStatus.SERVICE_UNAVAILABLE,
+        "the database is not open yet: setup's database step opens it",
+        "noDatabase");
+    return false;
   }
 
   /** While the cluster step waits: whether this request is served. */

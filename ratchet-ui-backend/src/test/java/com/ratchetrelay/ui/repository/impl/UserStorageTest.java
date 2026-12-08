@@ -21,7 +21,7 @@ public class UserStorageTest {
   @Test
   void theUserTablesKeepTheirRules() {
     try (RunningUi ui = RunningUi.start(temp.resolve("data"))) {
-      ui.setupThroughMasterKey();
+      ui.setupThroughPublicUrl();
       assertFalse(ui.bean(UserRepository.class).any());
       UserStorageChecks.run(ui.bean(UserRepository.class));
       EmailTokenChecks.run(ui.bean(UserRepository.class), ui.bean(EmailTokenRepository.class));

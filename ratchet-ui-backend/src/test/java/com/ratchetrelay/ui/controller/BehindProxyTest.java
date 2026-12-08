@@ -57,6 +57,7 @@ public class BehindProxyTest {
       assertNotNull(csrf);
       assertFalse(csrf.contains("Secure"), "no public URL yet: the plain http request decides");
       ui.openSetupSession();
+      expect(200, ui.put("/api/setup/master-key", "{\"keyStored\":true}"));
       expect(200, ui.put("/api/setup/public-url", "{\"url\":\"https://ui.example.com\"}"));
 
       RunningUi.Browser after = ui.freshClient();

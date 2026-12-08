@@ -84,7 +84,7 @@ public final class SignInFixture {
       RunningUi ui, FakeOidcProvider idp, FakeGitHub github, List<String> domains) {
     idp.client("ratchet-ui", SECRET);
     github.client("gh-ui", GITHUB_SECRET);
-    ui.setupThroughMasterKey(ui.baseUrl());
+    ui.setupThroughPublicUrl(ui.baseUrl());
     expect(
         201,
         ui.post(

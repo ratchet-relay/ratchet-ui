@@ -13,7 +13,7 @@ import java.nio.file.attribute.PosixFilePermissions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** {@link DatabaseConfiguration#config}: the database from the fixed variables. */
+/** {@link DatabaseConfiguration#config}: the database from the values given. */
 public class DatabaseConfigurationTest {
 
   private static final String URL = "jdbc:postgresql://db:5432/ui";
@@ -21,15 +21,12 @@ public class DatabaseConfigurationTest {
   @TempDir Path temp;
 
   @Test
-  void theThreeVariablesAndAPasswordKeptAsGiven() {
-    DatabaseConfig c =
-        DatabaseConfiguration.config(new RatchetUiConfiguration.Db(URL, " ui ", " pw "));
+  void theThreeValuesAndAPasswordKeptAsGiven() {
+    DatabaseConfig c = DatabaseConfiguration.config(URL, " ui ", " pw ").orElseThrow();
     assertEquals(URL, c.url());
     assertEquals("ui", c.username());
     assertEquals(" pw ", c.password(), "a password may start or end with a space");
-    assertEquals(
-        "",
-        DatabaseConfiguration.config(new RatchetUiConfiguration.Db(URL, "ui", null)).password());
+    assertEquals("", DatabaseConfiguration.config(URL, "ui", null).orElseThrow().password());
   }
 
   @Test
@@ -39,47 +36,25 @@ public class DatabaseConfigurationTest {
     Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("r--------"));
     assertEquals(
         "from-a-file",
-        DatabaseConfiguration.config(new RatchetUiConfiguration.Db(URL, "ui", "file:" + file))
-            .password());
+        DatabaseConfiguration.config(URL, "ui", "file:" + file).orElseThrow().password());
 
     Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("rw-r--r--"));
-    IllegalStateException e =
+    IllegalArgumentException e =
         assertThrows(
-            IllegalStateException.class,
-            () ->
-                DatabaseConfiguration.config(
-                    new RatchetUiConfiguration.Db(URL, "ui", "file:" + file)));
-    assertTrue(
-        e.getMessage().startsWith("Cannot start: RATCHET_UI_DB_PASSWORD: " + file), e.getMessage());
+            IllegalArgumentException.class,
+            () -> DatabaseConfiguration.config(URL, "ui", "file:" + file));
+    assertTrue(e.getMessage().startsWith("the database password: " + file), e.getMessage());
     assertFalse(e.getMessage().contains("from-a-file"));
   }
 
   @Test
-  void whatIsMissingIsNamedAndThePasswordNever() {
-    IllegalStateException noUrl =
+  void noUrlOrUserIsNothingSetAndThePasswordIsNeverNamed() {
+    assertTrue(DatabaseConfiguration.config(" ", "ui", "pw-123").isEmpty());
+    assertTrue(DatabaseConfiguration.config(URL, null, "pw-123").isEmpty());
+    IllegalArgumentException inUrl =
         assertThrows(
-            IllegalStateException.class,
-            () -> DatabaseConfiguration.config(new RatchetUiConfiguration.Db(" ", "ui", "pw-123")));
-    assertTrue(
-        noUrl.getMessage().startsWith("Cannot start: RATCHET_UI_DB_URL is not set"),
-        noUrl.getMessage());
-    IllegalStateException noUser =
-        assertThrows(
-            IllegalStateException.class,
-            () -> DatabaseConfiguration.config(new RatchetUiConfiguration.Db(URL, null, "pw-123")));
-    assertTrue(
-        noUser.getMessage().startsWith("Cannot start: RATCHET_UI_DB_USERNAME is not set"),
-        noUser.getMessage());
-    IllegalStateException inUrl =
-        assertThrows(
-            IllegalStateException.class,
-            () ->
-                DatabaseConfiguration.config(
-                    new RatchetUiConfiguration.Db(URL + "?password=pw-123", "ui", "")));
+            IllegalArgumentException.class,
+            () -> DatabaseConfiguration.config(URL + "?password=pw-123", "ui", ""));
     assertFalse(inUrl.getMessage().contains("pw-123"), inUrl.getMessage());
-
-    for (IllegalStateException e : new IllegalStateException[] {noUrl, noUser}) {
-      assertFalse(e.getMessage().contains("pw-123"));
-    }
   }
 }

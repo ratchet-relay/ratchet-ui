@@ -1,10 +1,14 @@
 package com.ratchetrelay.ui.service.impl;
 
+import com.ratchetrelay.ui.config.ConfigFile;
 import com.ratchetrelay.ui.config.Database;
+import com.ratchetrelay.ui.config.DatabaseConfiguration;
+import com.ratchetrelay.ui.config.EnvironmentVariables;
 import com.ratchetrelay.ui.config.RatchetUiConfiguration;
 import com.ratchetrelay.ui.crypto.Keyring;
 import com.ratchetrelay.ui.crypto.MasterKey;
 import com.ratchetrelay.ui.crypto.MasterKeySource;
+import com.ratchetrelay.ui.event.DatabaseOpenedEvent;
 import com.ratchetrelay.ui.exception.CryptoException;
 import com.ratchetrelay.ui.exception.RefusedException;
 import com.ratchetrelay.ui.exception.SetupException;
@@ -13,15 +17,21 @@ import com.ratchetrelay.ui.model.audit.AuditOutcome;
 import com.ratchetrelay.ui.model.auth.LoginMethod;
 import com.ratchetrelay.ui.model.auth.LoginMethodKind;
 import com.ratchetrelay.ui.model.cluster.Cluster;
-import com.ratchetrelay.ui.model.setup.DatabaseServer;
+import com.ratchetrelay.ui.model.setup.Blocked;
+import com.ratchetrelay.ui.model.setup.ConfigFileState;
+import com.ratchetrelay.ui.model.setup.DatabaseConfig;
+import com.ratchetrelay.ui.model.setup.DatabaseStep;
 import com.ratchetrelay.ui.model.setup.Install;
 import com.ratchetrelay.ui.model.setup.InstallState;
-import com.ratchetrelay.ui.model.setup.MasterKeyInfo;
+import com.ratchetrelay.ui.model.setup.MasterKeyStep;
 import com.ratchetrelay.ui.model.setup.PublicUrl;
 import com.ratchetrelay.ui.model.setup.SetupStatus;
 import com.ratchetrelay.ui.model.setup.SetupStep;
 import com.ratchetrelay.ui.model.setup.StepState;
 import com.ratchetrelay.ui.model.setup.TokenCheck;
+import com.ratchetrelay.ui.model.setup.VariableSetting;
+import com.ratchetrelay.ui.model.setup.VariableSource;
+import com.ratchetrelay.ui.model.setup.VariableState;
 import com.ratchetrelay.ui.model.user.AppUser;
 import com.ratchetrelay.ui.model.user.Registration;
 import com.ratchetrelay.ui.repository.InstallRepository;
@@ -35,27 +45,41 @@ import com.ratchetrelay.ui.service.RegistrationSettingService;
 import com.ratchetrelay.ui.service.SetupService;
 import com.ratchetrelay.ui.support.FailureLimiter;
 import com.ratchetrelay.ui.support.LogToken;
+import com.ratchetrelay.ui.support.SecretReference;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.EnumMap;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.locks.ReentrantLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.SmartInitializingSingleton;
+import org.springframework.context.ApplicationListener;
+import org.springframework.core.Ordered;
 
 /**
- * The {@link SetupService}. At start (before the web server opens) it makes the install row, loads
- * the master key (a missing or unusable key stops the start), checks it against the stored check
- * value once the master key step bound it (a different key stops the start), and prints a new setup
- * token while setup is not finished. The database is open by then: it is required at start.
+ * The {@link SetupService}. At start (before the web server opens) it loads the master key when one
+ * is given (a bad one is remembered, not fatal), then opens the database when its settings are in
+ * force (retried in the background while it cannot be opened: the UI is then blocked, and prints no
+ * token), or prints a setup token for the wizard when they are not. When the database opens (at
+ * start, or by the database step) it makes the install row, checks the key bound at the master key
+ * step (a missing or different key blocks the UI), and prints a token while setup is not finished.
+ * Before the database is open, setup state lives in memory.
  */
-public final class SetupServiceImpl implements SetupService, SmartInitializingSingleton {
+public final class SetupServiceImpl
+    implements SetupService,
+        SmartInitializingSingleton,
+        ApplicationListener<DatabaseOpenedEvent>,
+        Ordered {
 
   private static final Logger LOG = LoggerFactory.getLogger(SetupServiceImpl.class);
   private static final byte[] KEY_CHECK =
@@ -77,14 +101,21 @@ public final class SetupServiceImpl implements SetupService, SmartInitializingSi
   private final UserRepository users;
   private final UnlockMethodRepository unlockMethods;
   private final MailSettingService mail;
+  private final EnvironmentVariables variables;
+  private final ConfigFile configFile;
   private final ReentrantLock lock = new ReentrantLock();
 
   private volatile LogToken token;
-  private volatile MasterKey loadedKey;
+  private volatile Instant tokenAcceptedAt;
+  private volatile String tokenClient;
+  private volatile Blocked startBlocked;
+  private volatile Blocked keyBlocked;
+  private volatile LoadedKey loadedKey;
+  private volatile String keyProblem;
 
   /**
-   * @param ui the properties (the public URL preset)
-   * @param database the database (open)
+   * @param ui the properties (the presets)
+   * @param database the database (closed until opened)
    * @param installs the install row
    * @param keyring the keyring
    * @param masterKeySource where the master key comes from
@@ -97,6 +128,8 @@ public final class SetupServiceImpl implements SetupService, SmartInitializingSi
    * @param users the users (the first account)
    * @param mail the mail settings
    * @param unlockMethods the unlock methods (the unlock step)
+   * @param variables the environment variables the steps name
+   * @param configFile the config file the steps write
    */
   public SetupServiceImpl(
       RatchetUiConfiguration ui,
@@ -112,7 +145,9 @@ public final class SetupServiceImpl implements SetupService, SmartInitializingSi
       AuditService audit,
       UserRepository users,
       MailSettingService mail,
-      UnlockMethodRepository unlockMethods) {
+      UnlockMethodRepository unlockMethods,
+      EnvironmentVariables variables,
+      ConfigFile configFile) {
     this.ui = ui;
     this.database = database;
     this.installs = installs;
@@ -128,42 +163,124 @@ public final class SetupServiceImpl implements SetupService, SmartInitializingSi
     this.users = users;
     this.mail = mail;
     this.unlockMethods = unlockMethods;
+    this.variables = variables;
+    this.configFile = configFile;
   }
 
-  /** Runs at start, before the web server opens: a failure stops the start. */
+  /** First among the listeners of the opened database: the others read the install row. */
+  @Override
+  public int getOrder() {
+    return Ordered.HIGHEST_PRECEDENCE;
+  }
+
+  /** Runs at start, before the web server opens. Never stops the start. */
   @Override
   public void afterSingletonsInstantiated() {
     lock.lock();
 
     try {
-      LOG.info("Database: {}", database.server());
-      Install install = installs.createIfMissing(SetupStep.DATABASE.name(), clock.instant());
+      loadGivenKey();
+      Optional<DatabaseConfig> config;
 
       try {
-        loadedKey = masterKeySource.load();
-      } catch (CryptoException e) {
-        throw new IllegalStateException("Cannot start: " + e.getMessage(), e);
+        RatchetUiConfiguration.Db db = ui.db();
+        config = DatabaseConfiguration.config(db.url(), db.username(), db.password());
+      } catch (IllegalArgumentException e) {
+        startBlocked = Blocked.DATABASE_ERROR;
+        LOG.error(
+            "The database settings in force cannot be used: {}. Fix them and restart.",
+            e.getMessage());
+        return;
+      }
+
+      if (config.isEmpty()) {
+        List<String> missing = missingDatabaseVariables();
+
+        if (!missing.isEmpty()) {
+          startBlocked = Blocked.DATABASE_NOT_SET;
+          LOG.error(
+              "The database is not fully set: {} hold nothing. Set them and restart.",
+              String.join(", ", missing));
+          return;
+        }
+
+        LOG.info("No database is set yet: the setup wizard's database step names it");
+        newToken();
+        return;
+      }
+
+      database.openOrRetry(config.get(), ui.db().retry());
+    } finally {
+      lock.unlock();
+    }
+  }
+
+  /**
+   * The database settings that hold nothing, when the database is meant to be set: the config file
+   * names its variables, or some of the URL, user and password are given. Empty when nothing is
+   * given at all: a first install.
+   *
+   * @return each missing setting as its variable's name (or its property's), never a value
+   */
+  private List<String> missingDatabaseVariables() {
+    RatchetUiConfiguration.Db db = ui.db();
+    Map<VariableSetting, String> given = new EnumMap<>(VariableSetting.class);
+    given.put(VariableSetting.DB_URL, db.url());
+    given.put(VariableSetting.DB_USERNAME, db.username());
+    given.put(VariableSetting.DB_PASSWORD, db.password());
+    boolean named = given.keySet().stream().anyMatch(s -> configFile.variable(s).isPresent());
+    boolean someGiven = given.values().stream().anyMatch(SetupServiceImpl::isGiven);
+    List<String> missing = new ArrayList<>();
+
+    for (Map.Entry<VariableSetting, String> e : given.entrySet()) {
+      // A database without a password is allowed when the file does not name one.
+      boolean optional =
+          e.getKey() == VariableSetting.DB_PASSWORD && configFile.variable(e.getKey()).isEmpty();
+
+      if (!isGiven(e.getValue()) && !optional) {
+        missing.add(configFile.variable(e.getKey()).orElse(e.getKey().defaultVariable()));
+      }
+    }
+
+    return named || someGiven ? missing : List.of();
+  }
+
+  private static boolean isGiven(String value) {
+    return value != null && !value.isBlank();
+  }
+
+  /** The database opened, at start or by the database step. */
+  @Override
+  public void onApplicationEvent(DatabaseOpenedEvent event) {
+    lock.lock();
+
+    try {
+      Install install = installs.createIfMissing(SetupStep.DATABASE.name(), clock.instant());
+      Instant accepted = tokenAcceptedAt;
+
+      if (accepted != null && install.state() == InstallState.SETUP) {
+        installs.setupStarted(accepted);
+        audit.record(
+            AuditEvent.builder("setup.session", AuditOutcome.OK).client(tokenClient).build());
       }
 
       boolean bound = done(install, SetupStep.MASTER_KEY);
 
       if (bound) {
-        checkMasterKey(install, loadedKey);
+        checkBoundKey(install);
       }
 
-      if (install.state() == InstallState.SETUP) {
-        String text = LogToken.newText(random);
-        token = LogToken.of(text);
-        LOG.info(
-            "Setup is not finished. Setup token: {} (valid until setup finishes or the next restart)",
-            text);
+      if (install.state() == InstallState.SETUP && token == null) {
+        newToken();
       }
 
-      if (!bound) {
+      LoadedKey key = loadedKey;
+
+      if (!bound && key != null) {
         LOG.warn(
-            "The master key {} (from {}) is bound to this install at setup step 4. {}",
-            loadedKey.id(),
-            masterKeySource.describe(),
+            "The master key {} (from {}) is bound to this install at the master key step. {}",
+            key.key().id(),
+            key.source(),
             MASTER_KEY_WARNING);
       }
     } finally {
@@ -173,16 +290,28 @@ public final class SetupServiceImpl implements SetupService, SmartInitializingSi
 
   @Override
   public SetupStatus status(boolean setupSession) {
+    Map<SetupStep, StepState> steps = new EnumMap<>(SetupStep.class);
+
+    if (!database.isOpen()) {
+      for (SetupStep step : SetupStep.values()) {
+        steps.put(step, StepState.TODO);
+      }
+
+      boolean tokenDone = setupSession || tokenAcceptedAt != null;
+      steps.put(SetupStep.TOKEN, tokenDone ? StepState.DONE : StepState.TODO);
+      return new SetupStatus(
+          InstallState.SETUP, SetupStatus.order(false), steps, blocked().orElse(null));
+    }
+
     Install install = install();
     InstallState state = install.state();
-    Map<SetupStep, StepState> steps = new EnumMap<>(SetupStep.class);
 
     for (SetupStep step : SetupStep.values()) {
       steps.put(step, state == InstallState.SETUP ? StepState.TODO : StepState.DONE);
     }
 
     if (state == InstallState.DONE) {
-      return new SetupStatus(state, SetupStatus.order(false), steps);
+      return new SetupStatus(state, SetupStatus.order(false), steps, keyBlocked);
     }
 
     boolean verification = registration.localEmailVerificationRequired();
@@ -190,7 +319,7 @@ public final class SetupServiceImpl implements SetupService, SmartInitializingSi
     // Setup mode ended: every step before the cluster step is done.
     if (state == InstallState.CLUSTER) {
       steps.put(SetupStep.CLUSTER, StepState.TODO);
-      return new SetupStatus(state, SetupStatus.order(verification), steps);
+      return new SetupStatus(state, SetupStatus.order(verification), steps, keyBlocked);
     }
 
     // Done for every browser once the token opened a session anywhere: another browser then
@@ -199,14 +328,18 @@ public final class SetupServiceImpl implements SetupService, SmartInitializingSi
         SetupStep.TOKEN,
         setupSession || install.setupStartedAt().isPresent() ? StepState.DONE : StepState.TODO);
     steps.put(
+        SetupStep.DATABASE,
+        configFile.variable(VariableSetting.DB_URL).isPresent()
+            ? StepState.DONE
+            : StepState.PRESET);
+    steps.put(
+        SetupStep.MASTER_KEY,
+        done(install, SetupStep.MASTER_KEY) ? StepState.DONE : StepState.TODO);
+    steps.put(
         SetupStep.PUBLIC_URL,
         publicUrlPreset().isPresent()
             ? StepState.PRESET
             : install.publicUrl().isPresent() ? StepState.DONE : StepState.TODO);
-    steps.put(SetupStep.DATABASE, StepState.DONE);
-    steps.put(
-        SetupStep.MASTER_KEY,
-        done(install, SetupStep.MASTER_KEY) ? StepState.DONE : StepState.TODO);
     steps.put(SetupStep.AUTHENTICATION, loginMethodsState());
     steps.put(
         SetupStep.SMTP,
@@ -231,17 +364,17 @@ public final class SetupServiceImpl implements SetupService, SmartInitializingSi
         first.isPresent() && unlockMethods.hasUnlockMethod(first.get())
             ? StepState.DONE
             : StepState.TODO);
-    return new SetupStatus(state, SetupStatus.order(verification), steps);
+    return new SetupStatus(state, SetupStatus.order(verification), steps, keyBlocked);
   }
 
   @Override
   public Optional<Long> firstUserId() {
-    return install().firstUserId();
+    return database.isOpen() ? install().firstUserId() : Optional.empty();
   }
 
   @Override
   public InstallState state() {
-    return install().state();
+    return database.isOpen() ? install().state() : InstallState.SETUP;
   }
 
   @Override
@@ -258,7 +391,7 @@ public final class SetupServiceImpl implements SetupService, SmartInitializingSi
     }
 
     if (!limiter.allowed(client)) {
-      audit.record(
+      record(
           AuditEvent.builder("setup.session", AuditOutcome.DENIED)
               .client(client)
               .error("too many wrong setup tokens")
@@ -267,14 +400,13 @@ public final class SetupServiceImpl implements SetupService, SmartInitializingSi
     }
 
     if (current.matches(input)) {
-      installs.setupStarted(clock.instant());
-      audit.record(AuditEvent.builder("setup.session", AuditOutcome.OK).client(client).build());
+      tokenAccepted(client);
       return TokenCheck.ACCEPTED;
     }
 
     limiter.failed(client);
     LOG.warn("A wrong setup token came from {}", client);
-    audit.record(
+    record(
         AuditEvent.builder("setup.session", AuditOutcome.FAILED)
             .client(client)
             .error("wrong setup token")
@@ -284,8 +416,8 @@ public final class SetupServiceImpl implements SetupService, SmartInitializingSi
 
   @Override
   public Optional<PublicUrl> publicUrl() {
-    Optional<String> known = publicUrlPreset().or(() -> install().publicUrl());
-    return known.map(PublicUrl::parse);
+    Optional<String> stored = database.isOpen() ? install().publicUrl() : Optional.<String>empty();
+    return publicUrlPreset().or(() -> stored).map(PublicUrl::parse);
   }
 
   @Override
@@ -293,6 +425,7 @@ public final class SetupServiceImpl implements SetupService, SmartInitializingSi
     lock.lock();
 
     try {
+      requireDatabase();
       requireSetupMode();
 
       if (publicUrlPreset().isPresent()) {
@@ -301,10 +434,17 @@ public final class SetupServiceImpl implements SetupService, SmartInitializingSi
             "the public URL is set by ratchet.ui.public-url (RATCHET_UI_PUBLIC_URL)");
       }
 
-      if (done(install(), SetupStep.MASTER_KEY)) {
+      Install install = install();
+
+      if (!done(install, SetupStep.MASTER_KEY)) {
+        throw new SetupException(
+            SetupException.Reason.OUT_OF_ORDER, "bind the master key first (step masterKey)");
+      }
+
+      if (install.firstUserId().isPresent()) {
         throw new SetupException(
             SetupException.Reason.ALREADY_DONE,
-            "the public URL is fixed once the master key step is done");
+            "the public URL is fixed once the first account exists");
       }
 
       PublicUrl parsed = PublicUrl.parse(url);
@@ -320,14 +460,101 @@ public final class SetupServiceImpl implements SetupService, SmartInitializingSi
   }
 
   @Override
-  public DatabaseServer database() {
-    return database.server();
+  public Optional<Blocked> blocked() {
+    if (database.isOpen()) {
+      return Optional.ofNullable(keyBlocked);
+    }
+
+    return database
+        .retrying()
+        .map(e -> Blocked.of(e.reason()))
+        .or(() -> Optional.ofNullable(startBlocked));
   }
 
   @Override
-  public MasterKeyInfo masterKey() {
-    return new MasterKeyInfo(
-        loadedKey.id(), masterKeySource.describe(), done(install(), SetupStep.MASTER_KEY));
+  public boolean isDatabaseOpen() {
+    return database.isOpen();
+  }
+
+  @Override
+  public DatabaseStep database() {
+    RatchetUiConfiguration.Db db = ui.db();
+    return new DatabaseStep(
+        variable(VariableSetting.DB_URL, db.url()),
+        variable(VariableSetting.DB_USERNAME, db.username()),
+        variable(VariableSetting.DB_PASSWORD, db.password()),
+        database.isOpen() ? database.server() : null);
+  }
+
+  @Override
+  public DatabaseStep setDatabase(
+      String urlVariable, String usernameVariable, String passwordVariable) {
+    lock.lock();
+
+    try {
+      if (database.isOpen()) {
+        throw new SetupException(SetupException.Reason.ALREADY_DONE, "the database is open");
+      }
+
+      Map<VariableSetting, String> named = new LinkedHashMap<>();
+      named.put(VariableSetting.DB_URL, urlVariable);
+      named.put(VariableSetting.DB_USERNAME, usernameVariable);
+      named.put(VariableSetting.DB_PASSWORD, passwordVariable);
+      Map<VariableSetting, String> values = values(named);
+      DatabaseConfig config = databaseConfig(values);
+      database.open(config);
+      boolean written = configFile.name(named).isEmpty();
+      audit.record(
+          AuditEvent.builder("setup.database", AuditOutcome.OK)
+              .detail("server", database.server().toString())
+              .detail("variables", String.join(",", named.values()))
+              .detail("config-file", written ? "written" : "not written")
+              .build());
+      return database();
+    } finally {
+      lock.unlock();
+    }
+  }
+
+  @Override
+  public MasterKeyStep masterKey() {
+    LoadedKey key = loadedKey;
+    VariableState variable =
+        key != null && key.named()
+            ? new VariableState(key.variable(), true, VariableSource.FILE)
+            : variable(VariableSetting.MASTER_KEY, ui.masterKey());
+    boolean bound = database.isOpen() && done(install(), SetupStep.MASTER_KEY);
+    return new MasterKeyStep(
+        variable, key == null ? null : key.key().id(), key == null ? null : key.file(), bound);
+  }
+
+  @Override
+  public MasterKeyStep useMasterKey(String variable) {
+    lock.lock();
+
+    try {
+      requireDatabase();
+      requireSetupMode();
+
+      if (done(install(), SetupStep.MASTER_KEY)) {
+        throw new SetupException(SetupException.Reason.ALREADY_DONE, "the master key is bound");
+      }
+
+      String value =
+          values(Map.of(VariableSetting.MASTER_KEY, variable)).get(VariableSetting.MASTER_KEY);
+
+      try {
+        loadedKey = load(variable, value, true);
+        keyProblem = null;
+      } catch (CryptoException e) {
+        throw new SetupException(SetupException.Reason.INVALID_KEY, e.getMessage());
+      }
+
+      LOG.info("Master key {} loaded from {}", loadedKey.key().id(), loadedKey.source());
+      return masterKey();
+    } finally {
+      lock.unlock();
+    }
   }
 
   @Override
@@ -335,15 +562,21 @@ public final class SetupServiceImpl implements SetupService, SmartInitializingSi
     lock.lock();
 
     try {
+      requireDatabase();
       requireSetupMode();
 
       if (done(install(), SetupStep.MASTER_KEY)) {
         throw new SetupException(SetupException.Reason.ALREADY_DONE, "the master key step is done");
       }
 
-      if (publicUrl().isEmpty()) {
+      LoadedKey key = loadedKey;
+
+      if (key == null) {
         throw new SetupException(
-            SetupException.Reason.OUT_OF_ORDER, "set the public URL first (step 2)");
+            SetupException.Reason.OUT_OF_ORDER,
+            keyProblem == null
+                ? "name the variable holding the master key first"
+                : "the master key given cannot be used: " + keyProblem);
       }
 
       if (!keyStored) {
@@ -353,10 +586,20 @@ public final class SetupServiceImpl implements SetupService, SmartInitializingSi
                 + " (keyStored: true)");
       }
 
-      completeMasterKey(loadedKey);
+      completeMasterKey(key);
+
+      if (key.named()) {
+        configFile.name(Map.of(VariableSetting.MASTER_KEY, key.variable()));
+      }
     } finally {
       lock.unlock();
     }
+  }
+
+  @Override
+  public ConfigFileState configFile() {
+    return new ConfigFileState(
+        configFile.path().toString(), configFile.notWritten().orElse(null), configFile.text());
   }
 
   @Override
@@ -457,24 +700,38 @@ public final class SetupServiceImpl implements SetupService, SmartInitializingSi
     return preset ? StepState.PRESET : stored ? StepState.DONE : StepState.TODO;
   }
 
-  private void completeMasterKey(MasterKey key) {
+  private void completeMasterKey(LoadedKey loaded) {
+    MasterKey key = loaded.key();
     keyring.use(key);
     String check = Base64.getEncoder().encodeToString(keyring.seal(KEY_CHECK, KEY_CHECK_CONTEXT));
     installs.masterKey(SetupStep.MASTER_KEY.name(), key.id(), check);
-    String source = masterKeySource.describe();
-    LOG.info("Master key bound to this install: {} (from {})", key.id(), source);
+    LOG.info("Master key bound to this install: {} (from {})", key.id(), loaded.source());
     audit.record(
         AuditEvent.builder("setup.master-key", AuditOutcome.OK)
             .detail("key-id", key.id())
-            .detail("source", source)
+            .detail("source", loaded.source())
             .build());
   }
 
-  /** At start: the key loaded must open the stored check value, or the start stops. */
-  private void checkMasterKey(Install install, MasterKey key) {
+  /**
+   * Once the database is open on an install whose key is bound: the key given must open the stored
+   * check value, or the UI is blocked (it starts, and serves only {@code GET /api/setup}).
+   */
+  private void checkBoundKey(Install install) {
     String expected = install.masterKeyId().orElse("?");
+    LoadedKey loaded = loadedKey;
+
+    if (loaded == null) {
+      keyBlocked = keyProblem == null ? Blocked.MASTER_KEY_MISSING : Blocked.MASTER_KEY_INVALID;
+      LOG.error(
+          "Blocked: this install's master key ({}) is {}. Set it as before and restart.",
+          expected,
+          keyProblem == null ? "not given" : "not usable: " + keyProblem);
+      return;
+    }
+
     byte[] sealed = Base64.getDecoder().decode(install.keyCheck().orElse(""));
-    keyring.use(key);
+    keyring.use(loaded.key());
 
     try {
       byte[] opened = keyring.open(sealed, KEY_CHECK_CONTEXT);
@@ -484,19 +741,153 @@ public final class SetupServiceImpl implements SetupService, SmartInitializingSi
       }
     } catch (CryptoException e) {
       keyring.use(null);
-      throw new IllegalStateException(
-          "Cannot start: the master key ("
-              + key.id()
-              + ", from "
-              + masterKeySource.describe()
-              + ") is not the one this install was set up with ("
-              + expected
-              + "). "
-              + e.getMessage(),
-          e);
+      keyBlocked = Blocked.MASTER_KEY_WRONG;
+      LOG.error(
+          "Blocked: the master key {} (from {}) is not the one this install was set up with ({})."
+              + " {} Set the right key and restart.",
+          loaded.key().id(),
+          loaded.source(),
+          expected,
+          e.getMessage());
+      return;
     }
 
-    LOG.info("Master key checked: {} (from {})", key.id(), masterKeySource.describe());
+    keyBlocked = null;
+    LOG.info("Master key checked: {} (from {})", loaded.key().id(), loaded.source());
+  }
+
+  /** At start: the key given, if any; a bad one is kept as a problem, not fatal. */
+  private void loadGivenKey() {
+    Optional<String> given = masterKeySource.given();
+
+    if (given.isEmpty()) {
+      return;
+    }
+
+    String variable = variable(VariableSetting.MASTER_KEY, given.get()).name().orElse(null);
+
+    try {
+      loadedKey = load(variable, given.get(), false);
+    } catch (CryptoException e) {
+      keyProblem = e.getMessage();
+      LOG.warn("The master key given cannot be used: {}", e.getMessage());
+    }
+  }
+
+  private LoadedKey load(String variable, String value, boolean named) {
+    MasterKey key = masterKeySource.load(variable, value);
+    String file = null;
+
+    if (SecretReference.isFile(value)) {
+      file =
+          SecretReference.path(variable == null ? "ratchet.ui.master-key" : variable, value.strip())
+              .toString();
+    }
+
+    return new LoadedKey(key, variable, named, masterKeySource.describe(variable, value), file);
+  }
+
+  private void newToken() {
+    String text = LogToken.newText(random);
+    token = LogToken.of(text);
+    LOG.info(
+        "Setup is not finished. Setup token: {} (valid until setup finishes or the next restart)",
+        text);
+  }
+
+  /** Recorded at once when the database is open, else when it opens. */
+  private void tokenAccepted(String client) {
+    Instant now = clock.instant();
+    tokenAcceptedAt = now;
+    tokenClient = client;
+
+    if (database.isOpen()) {
+      installs.setupStarted(now);
+      audit.record(AuditEvent.builder("setup.session", AuditOutcome.OK).client(client).build());
+    }
+  }
+
+  /** Audits when the database is open; before, the log alone tells. */
+  private void record(AuditEvent event) {
+    if (database.isOpen()) {
+      audit.record(event);
+    }
+  }
+
+  /**
+   * A setting as the wizard shows it: the default variable first (it wins over the file), then the
+   * variable the file names, then a property.
+   */
+  private VariableState variable(VariableSetting setting, String bound) {
+    if (variables.value(setting.defaultVariable()).isPresent()) {
+      return new VariableState(setting.defaultVariable(), true, VariableSource.DEFAULT);
+    }
+
+    Optional<String> named = configFile.variable(setting);
+
+    if (named.isPresent()) {
+      return new VariableState(
+          named.get(), variables.value(named.get()).isPresent(), VariableSource.FILE);
+    }
+
+    if (bound != null && !bound.isBlank()) {
+      return new VariableState(null, true, VariableSource.PROPERTY);
+    }
+
+    return new VariableState(null, false, VariableSource.NONE);
+  }
+
+  /** The values of named variables: every name valid, every variable set. */
+  private Map<VariableSetting, String> values(Map<VariableSetting, String> named) {
+    for (String name : named.values()) {
+      if (!EnvironmentVariables.isValidName(name)) {
+        throw new SetupException(
+            SetupException.Reason.INVALID_NAME,
+            "not a variable name: letters, digits and _, not starting with a digit");
+      }
+    }
+
+    Map<VariableSetting, String> values = new EnumMap<>(VariableSetting.class);
+    List<String> missing = new ArrayList<>();
+
+    for (Map.Entry<VariableSetting, String> e : named.entrySet()) {
+      Optional<String> value = variables.value(e.getValue());
+
+      if (value.isEmpty()) {
+        missing.add(e.getValue());
+      } else {
+        values.put(e.getKey(), value.get());
+      }
+    }
+
+    if (!missing.isEmpty()) {
+      throw new SetupException(
+          SetupException.Reason.NOT_SET,
+          "not set in this process's environment: "
+              + String.join(", ", missing)
+              + " (set them where the UI runs, restart it, and check again)");
+    }
+
+    return values;
+  }
+
+  private static DatabaseConfig databaseConfig(Map<VariableSetting, String> values) {
+    try {
+      return DatabaseConfiguration.config(
+              values.get(VariableSetting.DB_URL),
+              values.get(VariableSetting.DB_USERNAME),
+              values.get(VariableSetting.DB_PASSWORD))
+          .orElseThrow();
+    } catch (IllegalArgumentException e) {
+      throw new SetupException(SetupException.Reason.INVALID, e.getMessage());
+    }
+  }
+
+  private void requireDatabase() {
+    if (!database.isOpen()) {
+      throw new SetupException(
+          SetupException.Reason.OUT_OF_ORDER, "open the database first (step database)");
+    }
   }
 
   private Optional<String> publicUrlPreset() {
@@ -524,5 +915,43 @@ public final class SetupServiceImpl implements SetupService, SmartInitializingSi
   private static boolean done(Install install, SetupStep step) {
     return install.state() == InstallState.DONE
         || step.atOrBefore(SetupStep.valueOf(install.stepDone()));
+  }
+
+  /** A master key loaded, where from, and whether the wizard named its variable. */
+  private static final class LoadedKey {
+
+    private final MasterKey key;
+    private final String variable;
+    private final boolean named;
+    private final String source;
+    private final String file;
+
+    LoadedKey(MasterKey key, String variable, boolean named, String source, String file) {
+      this.key = key;
+      this.variable = variable;
+      this.named = named;
+      this.source = source;
+      this.file = file;
+    }
+
+    MasterKey key() {
+      return key;
+    }
+
+    String variable() {
+      return variable;
+    }
+
+    boolean named() {
+      return named;
+    }
+
+    String source() {
+      return source;
+    }
+
+    String file() {
+      return file;
+    }
   }
 }

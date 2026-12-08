@@ -47,9 +47,12 @@ VOLUME /var/lib/ratchet-ui
 ENV RATCHET_UI_PUBLIC_URL=http://localhost:8080
 ENTRYPOINT ["/usr/bin/tini", "--", "/opt/ratchet-ui/entrypoint.sh"]
 
-# The UI alone, for production: RATCHET_UI_DB_URL, RATCHET_UI_DB_USERNAME, RATCHET_UI_DB_PASSWORD and
-# RATCHET_UI_MASTER_KEY are required (each secret as its value or file:/absolute/path), injected by
-# the platform. The last stage, so a plain `docker build .` makes this one.
+# The UI alone, for production: the database and the master key come from variables the platform
+# injects (each secret as its value or file:/absolute/path), under the default names
+# (RATCHET_UI_DB_URL, RATCHET_UI_DB_USERNAME, RATCHET_UI_DB_PASSWORD, RATCHET_UI_MASTER_KEY) or under
+# names given to the setup wizard, whose ratchet-ui.yml goes in a mounted folder named by
+# SPRING_CONFIG_ADDITIONAL_LOCATION (the image's own folder is read-only to the UI; README
+# "Configuration"). The last stage, so a plain `docker build .` makes this one.
 FROM runtime AS server
 USER ratchet
 ENTRYPOINT ["java", "-jar", "/opt/ratchet-ui/ratchet-ui.jar"]

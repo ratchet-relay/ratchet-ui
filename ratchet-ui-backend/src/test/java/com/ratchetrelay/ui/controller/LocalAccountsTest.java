@@ -56,7 +56,7 @@ public class LocalAccountsTest {
     Path data = temp.resolve("data");
 
     try (RunningUi ui = SignInFixture.start(data, github)) {
-      ui.setupThroughMasterKey(ui.baseUrl());
+      ui.setupThroughPublicUrl(ui.baseUrl());
       assertEquals(
           "outOfOrder",
           ui.post("/api/setup/first-account", account("root", PASSWORD))

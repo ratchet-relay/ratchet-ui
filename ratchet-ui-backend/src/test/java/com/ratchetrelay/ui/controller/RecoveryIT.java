@@ -32,7 +32,7 @@ import tools.jackson.databind.JsonNode;
  */
 public class RecoveryIT {
 
-  private static final Pattern TOKEN = Pattern.compile("Recovery token: ([0-9A-Z-]+)");
+  private static final Pattern TOKEN = Pattern.compile("Recovery token: (ratchet_[0-9A-Z]+)");
   private static final String UNLOCK =
       "{\"method\":\"passphrase\",\"passphrase\":\"" + RunningUi.PASSPHRASE + "\"}";
 

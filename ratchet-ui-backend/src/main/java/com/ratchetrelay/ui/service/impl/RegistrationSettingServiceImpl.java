@@ -2,6 +2,7 @@ package com.ratchetrelay.ui.service.impl;
 
 import com.ratchetrelay.ui.config.Database;
 import com.ratchetrelay.ui.config.RatchetUiConfiguration;
+import com.ratchetrelay.ui.event.DatabaseOpenedEvent;
 import com.ratchetrelay.ui.exception.RefusedException;
 import com.ratchetrelay.ui.model.auth.LoginMethod;
 import com.ratchetrelay.ui.model.setting.SettingValue;
@@ -17,16 +18,16 @@ import com.ratchetrelay.ui.support.SettingAudits;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
-import org.springframework.beans.factory.SmartInitializingSingleton;
+import org.springframework.context.ApplicationListener;
 
 /**
  * The {@link RegistrationSettingService}: the properties read at start (a bad one stops it), the
- * stored values in the {@code setting} table, read at each use. At start, once the database is
- * open, the verification in force (stored, else the property) with mail off (a preset, else stored)
- * stops the start: no address could be confirmed.
+ * stored values in the {@code setting} table, read at each use. When the database opens, the
+ * verification in force (stored, else the property) with mail off (a preset, else stored) fails the
+ * open: no address could be confirmed.
  */
 public final class RegistrationSettingServiceImpl
-    implements RegistrationSettingService, SmartInitializingSingleton {
+    implements RegistrationSettingService, ApplicationListener<DatabaseOpenedEvent> {
 
   /** The mode property. */
   public static final String MODE_PROPERTY = RatchetUiConfiguration.PREFIX + ".registration.mode";
@@ -92,12 +93,12 @@ public final class RegistrationSettingServiceImpl
 
   /** Runs at start, before the web server opens: a failure stops the start. */
   @Override
-  public void afterSingletonsInstantiated() {
+  public void onApplicationEvent(DatabaseOpenedEvent event) {
     SettingValue<Boolean> verification = verificationSetting();
 
     if (verification.value().orElse(false) && mail.enabled().equals(Optional.of(false))) {
       throw new IllegalStateException(
-          "Cannot start: local accounts must confirm their e-mail address ("
+          "local accounts must confirm their e-mail address ("
               + LOCAL_EMAIL_VERIFICATION
               + " is true, from "
               + (verification.isStored() ? "the database" : VERIFICATION_PROPERTY)

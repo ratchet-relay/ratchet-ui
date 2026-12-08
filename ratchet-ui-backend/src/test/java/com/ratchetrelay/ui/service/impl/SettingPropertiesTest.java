@@ -6,8 +6,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.ratchetrelay.ui.TestProperties;
 import com.ratchetrelay.ui.config.RatchetUiConfiguration;
+import com.ratchetrelay.ui.event.DatabaseOpenedEvent;
 import com.ratchetrelay.ui.model.setting.SettingSource;
 import com.ratchetrelay.ui.model.setting.SettingValue;
+import com.ratchetrelay.ui.model.setup.DatabaseServer;
 import com.ratchetrelay.ui.repository.SettingRepository;
 import java.lang.reflect.Proxy;
 import java.time.Clock;
@@ -47,23 +49,23 @@ public class SettingPropertiesTest {
 
   /** Confirming addresses needs mail: the verification on with mail preset off stops the start. */
   @Test
-  void verificationWithMailPresetOffStopsTheStart() {
+  void verificationWithMailPresetOffFailsTheDatabaseOpen() {
     RatchetUiConfiguration ui =
         TestProperties.of(
             new MockEnvironment()
                 .withProperty("ratchet.ui.registration.local-email-verification", "true")
                 .withProperty("ratchet.ui.smtp.enabled", "false"));
     MailSettingServiceImpl mail = new MailSettingServiceImpl(ui, null, nothingStored(), null, null);
+    RegistrationSettingServiceImpl registration =
+        new RegistrationSettingServiceImpl(ui, null, nothingStored(), null, null, mail);
+    DatabaseOpenedEvent opened =
+        new DatabaseOpenedEvent(new DatabaseServer("PostgreSQL", "14.0", "ui", "ui"));
     IllegalStateException e =
-        assertThrows(
-            IllegalStateException.class,
-            () ->
-                new RegistrationSettingServiceImpl(ui, null, nothingStored(), null, null, mail)
-                    .afterSingletonsInstantiated());
+        assertThrows(IllegalStateException.class, () -> registration.onApplicationEvent(opened));
     assertTrue(
         e.getMessage()
             .startsWith(
-                "Cannot start: local accounts must confirm their e-mail address"
+                "local accounts must confirm their e-mail address"
                     + " (registration.local-email-verification is true, from"
                     + " ratchet.ui.registration.local-email-verification), but"
                     + " mail is off (from ratchet.ui.smtp.enabled)"),

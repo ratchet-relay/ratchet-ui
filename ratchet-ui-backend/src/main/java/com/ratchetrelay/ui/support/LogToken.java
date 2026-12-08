@@ -8,12 +8,16 @@ import java.util.Locale;
 
 /**
  * A token printed in the log: the setup token (each start in setup mode) and the recovery token
- * (each start in recovery). 128 random bits, printed as 26 Crockford base32 characters ({@code
- * XXXXX-XXXXX-XXXXX-XXXXX-XXXXXX}). Only its SHA-256 is kept, in memory. Input is read leniently:
- * any case, dashes and spaces ignored, {@code O} as {@code 0}, {@code I} and {@code L} as {@code
- * 1}.
+ * (each start in recovery). 128 random bits, printed as {@code ratchet_} and 26 Crockford base32
+ * characters ({@code ratchet_7QK2MX9H4RPZ3TDWV81NC5JB6Y}): the prefix lets secret scanners and log
+ * filters find it. Only its SHA-256 is kept, in memory. Input is read leniently: with or without
+ * the prefix, any case, dashes and spaces ignored, {@code O} as {@code 0}, {@code I} and {@code L}
+ * as {@code 1}.
  */
 public final class LogToken {
+
+  /** What every token starts with. */
+  public static final String PREFIX = "ratchet_";
 
   private static final char[] ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ".toCharArray();
   private static final int BYTES = 16;
@@ -29,12 +33,12 @@ public final class LogToken {
    * Makes new token text.
    *
    * @param random the source of randomness
-   * @return the text, grouped for reading
+   * @return the text, with its prefix
    */
   public static String newText(SecureRandom random) {
     byte[] bytes = new byte[BYTES];
     random.nextBytes(bytes);
-    StringBuilder out = new StringBuilder(CHARS + 4);
+    StringBuilder out = new StringBuilder(PREFIX.length() + CHARS).append(PREFIX);
     int buffer = 0;
     int bits = 0;
     int index = 0;
@@ -48,10 +52,6 @@ public final class LogToken {
 
       out.append(ALPHABET[(buffer >> (bits - 5)) & 0x1F]);
       bits -= 5;
-
-      if (i == 4 || i == 9 || i == 14 || i == 19) {
-        out.append('-');
-      }
     }
 
     return out.toString();
@@ -87,9 +87,14 @@ public final class LogToken {
   }
 
   static String normalize(String text) {
-    StringBuilder out = new StringBuilder(text.length());
+    String upper = text.strip().toUpperCase(Locale.ROOT);
+    String bare =
+        upper.startsWith(PREFIX.toUpperCase(Locale.ROOT))
+            ? upper.substring(PREFIX.length())
+            : upper;
+    StringBuilder out = new StringBuilder(bare.length());
 
-    for (char c : text.toUpperCase(Locale.ROOT).toCharArray()) {
+    for (char c : bare.toCharArray()) {
       if (c == '-' || Character.isWhitespace(c)) {
         continue;
       }
