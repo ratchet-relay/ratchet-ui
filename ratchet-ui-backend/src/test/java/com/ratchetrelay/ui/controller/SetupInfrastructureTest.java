@@ -124,7 +124,7 @@ public class SetupInfrastructureTest {
   void plainHttpShowsNoCertificate() {
     Path data = temp.resolve("data");
 
-    try (RunningUi ui = RunningUi.start(data)) {
+    try (RunningUi ui = RunningUi.start(data, Map.of("ratchet.ui.plain-http", "true"))) {
       JsonNode status = ui.get("/api/setup").json();
       assertTrue(status.get("blocked").isNull());
       assertEquals("token", status.get("steps").get(0).get("id").asString());

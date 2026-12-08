@@ -73,13 +73,17 @@ public final class TestServerCertificates {
   private TestServerCertificates() {}
 
   /**
-   * @return a certificate for {@code localhost} and {@code 127.0.0.1} from a new test CA, valid
-   *     from a day ago for 90 days
+   * @return a certificate for {@code localhost}, {@code 127.0.0.1} and {@code ::1} from a new test
+   *     CA, valid from a day ago for 90 days
    */
   public static Issued localhost() {
     Instant now = Instant.now();
     return issued(
-        now.minus(Duration.ofDays(1)), now.plus(Duration.ofDays(90)), "localhost", "127.0.0.1");
+        now.minus(Duration.ofDays(1)),
+        now.plus(Duration.ofDays(90)),
+        "localhost",
+        "127.0.0.1",
+        "::1");
   }
 
   /**
