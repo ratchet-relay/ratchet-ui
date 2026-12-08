@@ -238,7 +238,7 @@ public final class SetupServiceImpl
 
       steps.put(SetupStep.TOKEN, setupSession ? StepState.DONE : StepState.TODO);
       return new SetupStatus(
-          InstallState.SETUP, SetupStatus.order(false), steps, blocked().orElse(null));
+          InstallState.SETUP, SetupStatus.order(), steps, blocked().orElse(null));
     }
 
     Install install = install();
@@ -249,7 +249,7 @@ public final class SetupServiceImpl
     }
 
     if (state == InstallState.DONE) {
-      return new SetupStatus(state, SetupStatus.order(false), steps, keyBlocked);
+      return new SetupStatus(state, SetupStatus.order(), steps, keyBlocked);
     }
 
     boolean verification = registration.localEmailVerificationRequired();
@@ -257,7 +257,7 @@ public final class SetupServiceImpl
     // Setup mode ended: every step before the cluster step is done.
     if (state == InstallState.CLUSTER) {
       steps.put(SetupStep.CLUSTER, StepState.TODO);
-      return new SetupStatus(state, SetupStatus.order(verification), steps, keyBlocked);
+      return new SetupStatus(state, SetupStatus.order(), steps, keyBlocked);
     }
 
     // Done for every browser once the token opened a session anywhere: another browser then
@@ -292,7 +292,7 @@ public final class SetupServiceImpl
         first.isPresent() && unlockMethods.hasUnlockMethod(first.get())
             ? StepState.DONE
             : StepState.TODO);
-    return new SetupStatus(state, SetupStatus.order(verification), steps, keyBlocked);
+    return new SetupStatus(state, SetupStatus.order(), steps, keyBlocked);
   }
 
   @Override

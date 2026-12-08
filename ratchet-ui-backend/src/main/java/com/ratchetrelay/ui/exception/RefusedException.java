@@ -34,6 +34,11 @@ public final class RefusedException extends RuntimeException {
     LAST_METHOD,
     /** This change would stop the caller signing in (409). */
     LOCKS_YOU_OUT,
+    /**
+     * Local accounts need mail (password resets, address confirmation): mail cannot be off while
+     * they are on (409).
+     */
+    MAIL_REQUIRED,
     /** The user has no local account (409). */
     NO_LOCAL_ACCOUNT,
     /** Another user holds this e-mail address (409). */

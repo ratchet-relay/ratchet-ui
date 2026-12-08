@@ -75,7 +75,10 @@ public class AdminLoginMethodController {
       description = "OIDC: the issuer's discovery document must be readable.")
   @ApiResponse(responseCode = "201", description = "The method, with its redirect URI.")
   @ApiResponse(responseCode = "400", description = "`invalid`.")
-  @ApiResponse(responseCode = "409", description = "`exists`: the slug is taken.")
+  @ApiResponse(
+      responseCode = "409",
+      description =
+          "`exists`: the slug is taken; `mailRequired`: local accounts while mail is off.")
   ResponseEntity<LoginMethodResponse> add(@RequestBody LoginMethodRequest body) {
     if (body.kind() == null) {
       throw new RefusedException(
@@ -97,7 +100,8 @@ public class AdminLoginMethodController {
       responseCode = "409",
       description =
           "`preset` (set by properties), `lastMethod` (the last enabled one), `locksYouOut`"
-              + " (the caller could not sign in).")
+              + " (the caller could not sign in), `mailRequired` (local accounts on while mail is"
+              + " off).")
   LoginMethodResponse update(@PathVariable String slug, @RequestBody LoginMethodRequest body) {
     LoginMethodChange.Builder change = body.change().slug(body.slug());
 

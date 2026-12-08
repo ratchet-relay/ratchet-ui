@@ -173,6 +173,13 @@ value instead of a placeholder, a variable it names is not set, the public URL i
 or the certificate cannot be served (not PEM, or the key does not match). On Kubernetes, put the
 file in a ConfigMap and the secrets in a Secret.
 
+**Local accounts need mail** (password resets and address confirmation go by mail). While they are
+on, mail cannot be turned off, in the wizard or by an admin, and local accounts cannot be turned on
+while mail is off. Each local account gives an e-mail address. With only OIDC or GitHub sign-in,
+mail is optional. Settings that break this rule, from properties or stored (for example
+`ratchet.ui.login.local=true` with `ratchet.ui.smtp.enabled=false`), stop the start, and the log
+says why; so does requiring local accounts to confirm their address with mail off.
+
 A database or master key that cannot be used once started does not stop the UI: it serves only
 `GET /api/setup`, which says why (`blocked`), its log says more, and its readiness probe is out of
 service, so a rolling deploy stops at the bad instance. A database that cannot be reached is tried
@@ -245,13 +252,13 @@ Two images are built from the one `Dockerfile`, and published with each release 
 
 | Image | Tag | For |
 |-------|-----|-----|
-| local | `X.Y.Z-local`, `local` | trying the UI on your own machine: PostgreSQL and the UI in one container, nothing else to install |
+| local | `X.Y.Z-local`, `local` | trying the UI on your own machine: PostgreSQL, a test mail server and the UI in one container, nothing else to install |
 | server | `X.Y.Z`, `latest` | production: the UI alone, the database and the master key from your platform |
 
 ### Local
 
 ```sh
-docker run -d --name ratchet-ui -p 8080:8080 -v ratchet-ui:/var/lib/ratchet-ui \
+docker run -d --name ratchet-ui -p 8080:8080 -p 8025:8025 -v ratchet-ui:/var/lib/ratchet-ui \
   ghcr.io/ratchet-relay/ratchet-ui:local
 docker logs ratchet-ui    # the setup token
 ```
@@ -261,6 +268,12 @@ database, its password and a master key in the volume `ratchet-ui`; later starts
 keep the volume: removing it removes the installation. `docker stop` stops the UI, then PostgreSQL.
 
 **For local use only:** the master key is kept in the same volume as the database it protects.
+
+Local accounts need mail (password resets, address confirmation), so the image includes a test
+mail server, [Mailpit](https://github.com/axllent/mailpit). In the setup's Email step, use host
+`127.0.0.1`, port `1025`, security none, and no user name or password; the test code, and every
+mail the UI sends later, arrive in its inbox at <http://localhost:8025>. It keeps mail in memory
+only, and sends nothing on.
 
 This image alone serves plain HTTP, on 8080, and writes its own config file. Its public URL is
 `http://localhost:8080`. To use another address or port, set it with `-e

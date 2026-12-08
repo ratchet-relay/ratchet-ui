@@ -117,7 +117,9 @@ public class ClusterStepIT {
           201,
           ann.post(
               "/api/auth/register",
-              "{\"userName\":\"ann\",\"password\":\"" + ClusterFixture.PASSWORD + "\"}"));
+              "{\"userName\":\"ann\",\"password\":\""
+                  + ClusterFixture.PASSWORD
+                  + "\",\"email\":\"ann@example.com\"}"));
       assertEquals(1, expect(200, ann.get("/api/clusters")).json().size());
     }
   }

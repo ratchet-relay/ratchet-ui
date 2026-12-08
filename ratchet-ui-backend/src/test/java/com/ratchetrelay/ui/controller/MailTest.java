@@ -3,6 +3,7 @@ package com.ratchetrelay.ui.controller;
 import static com.ratchetrelay.ui.RunningUi.expect;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.ratchetrelay.ui.FakeGitHub;
@@ -211,15 +212,11 @@ public class MailTest {
           ui.post(
               "/api/admin/smtp/confirm", code(TestMail.code(mail.last(4, "admin@example.com")))));
 
-      // Off at once; reset is then not available. Non-admins get 403.
-      assertFalse(
-          expect(200, ui.put("/api/admin/smtp", "{\"enabled\":false}"))
-              .json()
-              .get("enabled")
-              .asBoolean());
-      assertFalse(ui.get("/api/auth/methods").json().get("passwordReset").asBoolean());
+      // Mail stays on while local accounts are on (R7). Non-admins get 403.
+      assertEquals("mailRequired", reason(ui.put("/api/admin/smtp", "{\"enabled\":false}")));
+      assertTrue(ui.get("/api/auth/methods").json().get("passwordReset").asBoolean());
       RunningUi.Browser bob = ui.freshClient();
-      expect(201, bob.post("/api/auth/register", account("bob", null)));
+      expect(201, bob.post("/api/auth/register", account("bob", "bob@example.com")));
       assertEquals(403, bob.get("/api/admin/smtp").status());
       assertEquals(403, bob.put("/api/admin/smtp", "{\"enabled\":false}").status());
     }
@@ -433,30 +430,68 @@ public class MailTest {
   }
 
   @Test
-  void withoutMailNoAddressesAndNoResets() {
-    try (RunningUi ui = SignInFixture.start(temp.resolve("data"), github)) {
-      SignInFixture.setupThroughMail(ui, idp, github, "open", List.of());
-      assertFalse(expect(200, ui.get("/api/setup/smtp")).json().get("enabled").asBoolean());
+  void localAccountsNeedMail() {
+    Path data = temp.resolve("data");
+
+    try (RunningUi ui = SignInFixture.start(data, github)) {
+      SignInFixture.setupThroughAuthentication(ui, idp, github, List.of());
+      List<String> order = new ArrayList<>();
+
+      for (JsonNode step : ui.get("/api/setup").json().get("steps")) {
+        order.add(step.get("id").asString());
+      }
+
+      assertEquals(order.indexOf("authentication") + 1, order.indexOf("smtp"), order.toString());
+      assertEquals(
+          "mailRequired",
+          reason(ui.put("/api/setup/smtp", "{\"enabled\":false}")),
+          "no Skip while local accounts are on");
+      expect(200, ui.put("/api/setup/login-methods/local", "{\"enabled\":false}"));
+      expect(200, ui.put("/api/setup/smtp", "{\"enabled\":false}"));
       assertEquals("done", ui.get("/api/setup").step("smtp"));
       assertEquals(
-          "invalid",
-          reason(ui.post("/api/setup/first-account", account("root", "root@example.com"))));
-      expect(201, ui.post("/api/setup/first-account", account("root", null)));
-      SignInFixture.finishSetup(ui);
-      JsonNode methods = ui.get("/api/auth/methods").json();
-      assertFalse(methods.get("passwordReset").asBoolean());
-      assertFalse(methods.get("emailRequired").asBoolean());
+          "mailRequired",
+          reason(ui.put("/api/setup/login-methods/local", "{\"enabled\":true}")),
+          "local accounts back on only with mail");
+      expect(204, ui.delete("/api/setup/login-methods/local"));
       assertEquals(
-          "notAvailable",
-          reason(ui.freshClient().post("/api/auth/password-reset", email("root@example.com"))));
-      assertEquals(
-          "notAvailable",
-          reason(
-              ui.put(
-                  "/api/session/email",
-                  "{\"email\":\"root@example.com\",\"currentPassword\":\"" + PASSWORD + "\"}")));
-      assertTrue(mail.received().isEmpty());
+          "mailRequired", reason(ui.post("/api/setup/login-methods", "{\"kind\":\"local\"}")));
+      SignInFixture.mailOn(ui);
+      expect(201, ui.post("/api/setup/login-methods", "{\"kind\":\"local\"}"));
     }
+
+    // Stored mail off beside local accounts stops the next start, and so do the properties.
+    try (RunningUi ui = RunningUi.start(data, github.properties())) {
+      ui.bean(SettingRepository.class).put("smtp.enabled", "false");
+    }
+
+    assertTrue(
+        failedStart(data, github.properties())
+            .contains(
+                "local accounts are on (from the database), but mail is off (from the"
+                    + " database)"));
+    Map<String, String> presets = new HashMap<>(github.properties());
+    presets.put("ratchet.ui.login.local", "true");
+    presets.put("ratchet.ui.smtp.enabled", "false");
+    assertTrue(
+        failedStart(temp.resolve("other"), presets)
+            .contains(
+                "local accounts are on (from ratchet.ui.login.local), but mail is off (from"
+                    + " ratchet.ui.smtp.enabled)"));
+    assertTrue(mail.received().isEmpty());
+  }
+
+  /** A start that stops: the messages down its causes. */
+  private static String failedStart(Path data, Map<String, String> properties) {
+    Throwable thrown =
+        assertThrows(RuntimeException.class, () -> RunningUi.start(data, properties).close());
+    StringBuilder text = new StringBuilder();
+
+    for (Throwable t = thrown; t != null; t = t.getCause()) {
+      text.append(t.getMessage()).append(" | ");
+    }
+
+    return text.toString();
   }
 
   @Test

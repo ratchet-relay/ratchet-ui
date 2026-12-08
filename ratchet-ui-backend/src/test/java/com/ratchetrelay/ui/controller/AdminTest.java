@@ -461,8 +461,15 @@ public class AdminTest {
     }
   }
 
+  /** A local account; with mail on (R7) it needs an address. */
   private static String account(String userName, String password) {
-    return "{\"userName\":\"" + userName + "\",\"password\":\"" + password + "\"}";
+    return "{\"userName\":\""
+        + userName
+        + "\",\"password\":\""
+        + password
+        + "\",\"email\":\""
+        + userName
+        + "@example.com\"}";
   }
 
   private static String password(String value) {

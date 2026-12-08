@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.ratchetrelay.ui.FakeOidcProvider;
 import com.ratchetrelay.ui.RunningUi;
+import com.ratchetrelay.ui.SignInFixture;
 import com.ratchetrelay.ui.model.audit.AuditEvent;
 import com.ratchetrelay.ui.model.audit.AuditOutcome;
 import com.ratchetrelay.ui.model.audit.AuditQuery;
@@ -79,7 +80,8 @@ public class SetupStepsFiveToSevenTest {
       assertFalse(m.get("verifiesEmail").asBoolean());
       assertFalse(created.body().contains(SECRET));
       assertEquals("done", ui.get("/api/setup").step("authentication"));
-      assertEquals("firstAccount", ui.get("/api/setup").json().get("next").asString());
+      assertEquals(
+          "smtp", ui.get("/api/setup").json().get("next").asString(), "Email after Authentication");
 
       // The authentication step also holds the domains and the verification setting.
       assertEquals(
@@ -99,11 +101,14 @@ public class SetupStepsFiveToSevenTest {
       expect(201, ui.post("/api/setup/login-methods", "{\"kind\":\"local\"}"));
       assertTrue(
           expect(200, ui.get("/api/setup/authentication")).json().get("localAccounts").asBoolean());
+      SignInFixture.mailOn(ui);
       expect(
           201,
           ui.post(
               "/api/setup/first-account",
-              "{\"userName\":\"root\",\"password\":\"correct horse battery\"}"));
+              """
+              {"userName":"root","password":"correct horse battery","email":"root@example.com"}\
+              """));
       assertEquals("registration", ui.get("/api/setup").json().get("next").asString());
       assertEquals(
           409,
@@ -125,7 +130,7 @@ public class SetupStepsFiveToSevenTest {
       RunningUi.Reply status = ui.get("/api/setup");
       assertEquals("done", status.step("registration"));
       assertEquals("done", status.step("recovery"));
-      assertEquals("smtp", status.json().get("next").asString());
+      assertEquals("unlock", status.json().get("next").asString(), "Email came before");
 
       // The first account goes back: changes are kept, but not one that locks it out.
       expect(200, ui.put("/api/setup/registration", "{\"mode\":\"open\"}"));
@@ -139,7 +144,7 @@ public class SetupStepsFiveToSevenTest {
           reason(ui.put("/api/setup/login-methods/local", "{\"enabled\":false}")),
           "root signs in with its password");
       assertEquals("locksYouOut", reason(ui.delete("/api/setup/login-methods/local")));
-      assertEquals("smtp", ui.get("/api/setup").json().get("next").asString());
+      assertEquals("unlock", ui.get("/api/setup").json().get("next").asString());
     }
 
     try (RunningUi ui = RunningUi.start(temp.resolve("data"))) {
@@ -149,7 +154,8 @@ public class SetupStepsFiveToSevenTest {
       assertEquals("done", status.step("firstAccount"));
       assertEquals("done", status.step("registration"));
       assertEquals("done", status.step("recovery"));
-      assertEquals("smtp", status.json().get("next").asString());
+      assertEquals("done", status.step("smtp"));
+      assertEquals("unlock", status.json().get("next").asString());
     }
   }
 
@@ -298,7 +304,7 @@ public class SetupStepsFiveToSevenTest {
       assertEquals("done", status.step("recovery"));
       assertEquals("token", status.json().get("next").asString());
       ui.setupThroughMasterKey();
-      assertEquals("firstAccount", ui.get("/api/setup").json().get("next").asString());
+      assertEquals("smtp", ui.get("/api/setup").json().get("next").asString());
 
       JsonNode corp = expect(200, ui.get("/api/setup/login-methods")).json().get(0);
       assertTrue(corp.get("preset").asBoolean());
@@ -333,11 +339,14 @@ public class SetupStepsFiveToSevenTest {
 
       // The wizard may still change them once the first account exists: stored, over the
       // property.
+      SignInFixture.mailOn(ui);
       expect(
           201,
           ui.post(
               "/api/setup/first-account",
-              "{\"userName\":\"root\",\"password\":\"correct horse battery\"}"));
+              """
+              {"userName":"root","password":"correct horse battery","email":"root@example.com"}\
+              """));
       reg = expect(200, ui.put("/api/setup/registration", "{\"mode\":\"open\"}")).json();
       assertEquals("open", reg.get("mode").asString());
       assertEquals("admin", reg.get("source").asString());

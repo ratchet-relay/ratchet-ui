@@ -147,8 +147,15 @@ public class RecoveryIT {
     }
   }
 
+  /** A local account; with mail on (R7) it needs an address. */
   private static String account(String name) {
-    return "{\"userName\":\"" + name + "\",\"password\":\"" + ClusterFixture.PASSWORD + "\"}";
+    return "{\"userName\":\""
+        + name
+        + "\",\"password\":\""
+        + ClusterFixture.PASSWORD
+        + "\",\"email\":\""
+        + name
+        + "@example.com\"}";
   }
 
   private static int sessionVersion(RunningUi ui, long userId) {

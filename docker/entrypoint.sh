@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# The local image's start: PostgreSQL and the UI in one container, for trying the UI on your own
-# machine. Never for production: the master key is kept in the same volume as the database it
+# The local image's start: PostgreSQL, a test mail server and the UI in one container, for trying
+# the UI on your own machine. Never for production: the master key is kept in the same volume as the database it
 # protects.
 #
 # Everything lives in the volume /var/lib/ratchet-ui. At the first start it makes the master key,
@@ -106,9 +106,23 @@ ratchet:
 YAML
 export SPRING_CONFIG_ADDITIONAL_LOCATION="file:$config"
 
+# A test mail server (Mailpit): it keeps every mail the UI sends, in memory, and shows them at
+# http://localhost:8025 (published with -p 8025:8025). In the Email step: host 127.0.0.1, port
+# 1025, security none; any user name and password, or none.
+/usr/local/bin/mailpit --smtp 127.0.0.1:1025 --listen 0.0.0.0:8025 --smtp-auth-accept-any \
+  --smtp-auth-allow-insecure --disable-version-check > "$data/mailpit.log" 2>&1 &
+mailpit=$!
+
+stop_mailpit() {
+  kill -TERM "$mailpit" 2> /dev/null || true
+  wait "$mailpit" 2> /dev/null || true
+}
+
 say "FOR LOCAL USE ONLY: the master key is kept next to the database it protects. For"
 say "production, use the server image with the database and the master key from your platform."
 say "Open $RATCHET_UI_PUBLIC_URL and enter the setup token printed below."
+say "Mail: in the Email step use host 127.0.0.1, port 1025, security none; read it at"
+say "http://localhost:8025 (publish it with -p 8025:8025)."
 
 java -jar "$jar" "$@" &
 ui=$!
@@ -124,6 +138,7 @@ while kill -0 "$ui" 2> /dev/null; do
   wait "$ui" || status=$?
 done
 
+stop_mailpit
 stop_postgres
 
 if [ "$stopping" = "1" ]; then

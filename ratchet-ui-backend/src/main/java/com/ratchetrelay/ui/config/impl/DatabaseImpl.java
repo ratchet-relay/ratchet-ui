@@ -2,6 +2,7 @@ package com.ratchetrelay.ui.config.impl;
 
 import com.ratchetrelay.ui.config.Database;
 import com.ratchetrelay.ui.event.DatabaseOpenedEvent;
+import com.ratchetrelay.ui.exception.ConfigFileException;
 import com.ratchetrelay.ui.exception.DatabaseClosedException;
 import com.ratchetrelay.ui.exception.DatabaseOpenException;
 import com.ratchetrelay.ui.exception.DatabaseOpenException.Reason;
@@ -103,6 +104,12 @@ public final class DatabaseImpl implements Database, AutoCloseable {
 
       try {
         events.publishEvent(new DatabaseOpenedEvent(opened.server));
+      } catch (ConfigFileException e) {
+        // Settings that cannot work together (a listener's check): at start this stops the start,
+        // the reason in the log; met on a later retry, it is logged and the UI stays blocked.
+        pool = null;
+        opened.close();
+        throw e;
       } catch (RuntimeException e) {
         pool = null;
         opened.close();

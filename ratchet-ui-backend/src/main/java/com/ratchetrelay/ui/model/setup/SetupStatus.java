@@ -1,6 +1,5 @@
 package com.ratchetrelay.ui.model.setup;
 
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.List;
@@ -46,21 +45,13 @@ public final class SetupStatus {
   }
 
   /**
-   * The order of the steps: with e-mail verification required, SMTP comes before the first account;
-   * without it, after recovery.
+   * The order of the steps: always the same, Email right after Authentication (R7: local accounts
+   * need mail, so the first account, if local, always has it).
    *
-   * @param verificationRequired whether local accounts need a confirmed address
    * @return every step, in order
    */
-  public static List<SetupStep> order(boolean verificationRequired) {
-    List<SetupStep> out = new ArrayList<>(List.of(SetupStep.values()));
-
-    if (!verificationRequired) {
-      out.remove(SetupStep.SMTP);
-      out.add(out.indexOf(SetupStep.RECOVERY) + 1, SetupStep.SMTP);
-    }
-
-    return out;
+  public static List<SetupStep> order() {
+    return List.of(SetupStep.values());
   }
 
   /**

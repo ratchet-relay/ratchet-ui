@@ -96,6 +96,7 @@ export const REASONS = [
     "limited",
     "locked",
     "locksYouOut",
+    "mailRequired",
     "masterKeyInvalid",
     "masterKeyWrong",
     "methodOff",

@@ -235,7 +235,9 @@ public class SetupController {
   @ApiResponse(responseCode = "400", description = "`invalid`: the kind, slug or fields.")
   @ApiResponse(
       responseCode = "409",
-      description = "`exists`: the slug is taken; `outOfOrder`; `alreadyDone`.")
+      description =
+          "`exists`: the slug is taken; `mailRequired`: local accounts while mail is off;"
+              + " `outOfOrder`; `alreadyDone`.")
   ResponseEntity<LoginMethodResponse> addLoginMethod(@RequestBody LoginMethodRequest body) {
     setup.requireStepOpen(SetupStep.AUTHENTICATION);
 
@@ -264,7 +266,8 @@ public class SetupController {
       responseCode = "409",
       description =
           "`preset`: a property sets it; `locksYouOut`: the first account's last"
-              + " method; `lastMethod`; `outOfOrder`; `alreadyDone`.")
+              + " method; `lastMethod`; `mailRequired`: local accounts on while mail is off;"
+              + " `outOfOrder`; `alreadyDone`.")
   LoginMethodResponse updateLoginMethod(
       @PathVariable String slug, @RequestBody LoginMethodRequest body) {
     setup.requireStepOpen(SetupStep.AUTHENTICATION);
@@ -460,8 +463,8 @@ public class SetupController {
   @ApiResponse(
       responseCode = "409",
       description =
-          "`preset`; `state`: local accounts need a confirmed address, so mail stays;"
-              + " `outOfOrder`; `alreadyDone`.")
+          "`preset`; `mailRequired`: mail off while local accounts are on; `state`: local"
+              + " accounts need a confirmed address, so mail stays; `outOfOrder`; `alreadyDone`.")
   @ApiResponse(
       responseCode = "502",
       description = "`smtpFailed`: the server could not be reached or refused (`smtpReply`).")

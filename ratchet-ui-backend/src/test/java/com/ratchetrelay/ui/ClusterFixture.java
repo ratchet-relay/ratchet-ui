@@ -59,7 +59,7 @@ public final class ClusterFixture {
    * The wizard through the unlock step, in its order without e-mail verification, from the default
    * browser's setup session: the public URL is the UI's own address, the master key's copy
    * confirmed, local accounts and any domain, {@code root} (signed in), open registration, no
-   * recovery clearing, mail off, a passphrase (unlocked).
+   * recovery clearing, mail on (local accounts need it), a passphrase (unlocked).
    *
    * @param ui the UI
    * @return root's user id
@@ -68,10 +68,10 @@ public final class ClusterFixture {
     ui.setupThroughMasterKey();
     expect(201, ui.post("/api/setup/login-methods", "{\"kind\":\"local\"}"));
     expect(200, ui.put("/api/setup/authentication", "{\"allowedDomains\":[]}"));
+    SignInFixture.mailOn(ui);
     expect(201, ui.post("/api/setup/first-account", account("root")));
     expect(200, ui.put("/api/setup/registration", "{\"mode\":\"open\"}"));
     expect(200, ui.put("/api/setup/recovery", "{\"clearAdminsByDefault\":false}"));
-    expect(200, ui.put("/api/setup/smtp", "{\"enabled\":false}"));
     expect(204, ui.put("/api/session/passphrase", passphrase(RunningUi.PASSPHRASE)));
     return expect(200, ui.get("/api/session")).json().get("id").asLong();
   }
@@ -488,8 +488,12 @@ public final class ClusterFixture {
     return out.append(']').toString();
   }
 
+  /** A local account; with mail on (R7) it needs an address. */
   private static String account(String name) {
-    return "{\"userName\":\"" + name + "\",\"password\":\"" + PASSWORD + "\"}";
+    return """
+    {"userName":"%s","password":"%s","email":"%s@example.com"}\
+    """
+        .formatted(name, PASSWORD, name);
   }
 
   private static String passphrase(String value) {

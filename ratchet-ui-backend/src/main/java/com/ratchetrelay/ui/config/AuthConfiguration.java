@@ -9,6 +9,7 @@ import com.ratchetrelay.ui.security.SignInGate;
 import com.ratchetrelay.ui.security.impl.OidcDiscoveryImpl;
 import com.ratchetrelay.ui.service.AuditService;
 import com.ratchetrelay.ui.service.LoginMethodService;
+import com.ratchetrelay.ui.service.MailSettingService;
 import com.ratchetrelay.ui.service.RecoveryService;
 import com.ratchetrelay.ui.service.SetupService;
 import com.ratchetrelay.ui.service.impl.LoginMethodServiceImpl;
@@ -43,8 +44,10 @@ public class AuthConfiguration {
       Keyring keyring,
       OidcDiscovery discovery,
       AuditService audit,
-      Clock clock) {
-    return new LoginMethodServiceImpl(presets, database, methods, keyring, discovery, audit, clock);
+      Clock clock,
+      MailSettingService mail) {
+    return new LoginMethodServiceImpl(
+        presets, database, methods, keyring, discovery, audit, clock, mail);
   }
 
   @Bean

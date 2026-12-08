@@ -3,6 +3,7 @@ package com.ratchetrelay.ui.controller;
 import static com.ratchetrelay.ui.RunningUi.expect;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.ratchetrelay.ui.FakeGitHub;
@@ -96,10 +97,6 @@ public class AdminLockoutTest {
       assertFalse(s.get("localEmailVerification").asBoolean());
       assertEquals("builtIn", s.get("sources").get("localEmailVerification").asString());
       assertFalse(s.get("defaults").get("localEmailVerification").asBoolean());
-      assertEquals(
-          "notAvailable",
-          reason(ui.put("/api/admin/settings", "{\"localEmailVerification\":true}")),
-          "mail is off");
 
       expect(
           202,
@@ -115,9 +112,9 @@ public class AdminLockoutTest {
       assertTrue(s.get("localEmailVerification").asBoolean());
       assertEquals("admin", s.get("sources").get("localEmailVerification").asString());
       assertEquals(
-          "state",
+          "mailRequired",
           reason(ui.put("/api/admin/smtp", "{\"enabled\":false}")),
-          "mail stays on while addresses are confirmed");
+          "mail stays on while local accounts are on");
 
       // A local registration holds the limited authority until its link is used.
       RunningUi.Browser alice = ui.freshClient();
@@ -159,9 +156,8 @@ public class AdminLockoutTest {
   @Test
   void anUnconfirmedLocalAdminCannotTurnTheVerificationOn() {
     try (RunningUi ui = SignInFixture.start(temp.resolve("data"), github)) {
-      SignInFixture.setupThroughRecovery(ui, idp, github, "open", List.of());
-      expect(201, ui.post("/api/setup/first-account", account("root", null)));
-      expect(200, ui.put("/api/setup/smtp", "{\"enabled\":false}"));
+      SignInFixture.setupThroughMail(ui, idp, github, "open", List.of());
+      expect(201, ui.post("/api/setup/first-account", account("root", "root@example.com")));
       SignInFixture.finishSetup(ui);
       SignInFixture.makeAdmin(ui);
 
@@ -179,7 +175,7 @@ public class AdminLockoutTest {
    * verification in force (stored, or the property) with mail stored off stops the start.
    */
   @Test
-  void verificationWithMailOffInTheDatabaseBlocksTheStart() throws SQLException {
+  void verificationWithMailOffInTheDatabaseStopsTheStart() throws SQLException {
     Path data = temp.resolve("data");
 
     try (RunningUi ui = RunningUi.start(data)) {
@@ -189,7 +185,7 @@ public class AdminLockoutTest {
     }
 
     assertTrue(
-        blockedStart(data, Map.of())
+        failedStart(data, Map.of())
             .contains(
                 "local accounts must confirm their e-mail address"
                     + " (registration.local-email-verification is true, from"
@@ -202,7 +198,7 @@ public class AdminLockoutTest {
     }
 
     assertTrue(
-        blockedStart(data, Map.of("ratchet.ui.registration.local-email-verification", "true"))
+        failedStart(data, Map.of("ratchet.ui.registration.local-email-verification", "true"))
             .contains(
                 "(registration.local-email-verification is true, from"
                     + " ratchet.ui.registration.local-email-verification), but"
@@ -215,12 +211,17 @@ public class AdminLockoutTest {
     }
   }
 
-  /** Starts, finds the UI blocked (the database's open failed its checks), and returns the log. */
-  private static String blockedStart(Path data, Map<String, String> properties) {
-    try (RunningUi ui = RunningUi.start(data, properties)) {
-      assertEquals("databaseError", ui.get("/api/setup").json().get("blocked").asString());
-      return ui.logText();
+  /** Starts, finds the start stopped (the database's open failed its checks): the messages. */
+  private static String failedStart(Path data, Map<String, String> properties) {
+    Throwable thrown =
+        assertThrows(RuntimeException.class, () -> RunningUi.start(data, properties).close());
+    StringBuilder text = new StringBuilder();
+
+    for (Throwable t = thrown; t != null; t = t.getCause()) {
+      text.append(t.getMessage()).append(" | ");
     }
+
+    return text.toString();
   }
 
   private String token(int count, String to) {

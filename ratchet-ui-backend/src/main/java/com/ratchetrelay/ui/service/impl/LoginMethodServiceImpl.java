@@ -16,6 +16,7 @@ import com.ratchetrelay.ui.security.OidcDiscovery;
 import com.ratchetrelay.ui.security.impl.OidcDiscoveryImpl;
 import com.ratchetrelay.ui.service.AuditService;
 import com.ratchetrelay.ui.service.LoginMethodService;
+import com.ratchetrelay.ui.service.MailSettingService;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
@@ -40,6 +41,7 @@ public final class LoginMethodServiceImpl implements LoginMethodService {
   private final OidcDiscovery discovery;
   private final AuditService audit;
   private final Clock clock;
+  private final MailSettingService mail;
 
   /**
    * @param presets the methods set by properties
@@ -49,6 +51,7 @@ public final class LoginMethodServiceImpl implements LoginMethodService {
    * @param discovery reads OIDC discovery documents
    * @param audit the audit log
    * @param clock the clock
+   * @param mail the mail settings (local accounts need mail on)
    */
   public LoginMethodServiceImpl(
       LoginPresets presets,
@@ -57,7 +60,8 @@ public final class LoginMethodServiceImpl implements LoginMethodService {
       Keyring keyring,
       OidcDiscovery discovery,
       AuditService audit,
-      Clock clock) {
+      Clock clock,
+      MailSettingService mail) {
     this.presets = presets;
     this.database = database;
     this.methods = methods;
@@ -65,6 +69,7 @@ public final class LoginMethodServiceImpl implements LoginMethodService {
     this.discovery = discovery;
     this.audit = audit;
     this.clock = clock;
+    this.mail = mail;
   }
 
   @Override
@@ -132,6 +137,11 @@ public final class LoginMethodServiceImpl implements LoginMethodService {
 
     boolean verifies = kind == LoginMethodKind.OIDC && change.verifiesEmail().orElse(false);
     boolean enabled = change.enabled().orElse(true);
+
+    if (kind == LoginMethodKind.LOCAL && enabled) {
+      requireMailNotOff();
+    }
+
     long now = clock.millis();
     String sealed = secret == null ? null : seal(slug, secret);
     LoginMethod method =
@@ -223,6 +233,11 @@ public final class LoginMethodServiceImpl implements LoginMethodService {
 
     if (change.enabled().isPresent() && change.enabled().get() != enabled) {
       enabled = change.enabled().get();
+
+      if (kind == LoginMethodKind.LOCAL && enabled) {
+        requireMailNotOff();
+      }
+
       changed.add("enabled");
     }
 
@@ -287,6 +302,23 @@ public final class LoginMethodServiceImpl implements LoginMethodService {
     return sealed.map(v ->
         new String(
             keyring.open(Base64.getDecoder().decode(v), context(slug)), StandardCharsets.UTF_8));
+  }
+
+  @Override
+  public boolean localAccountsOn() {
+    return find(LoginMethod.LOCAL_SLUG).map(LoginMethod::enabled).orElse(false);
+  }
+
+  /**
+   * Local accounts need mail: refuses turning them on while mail is off. Mail not yet answered (the
+   * wizard's Email step comes after Authentication) does not refuse.
+   */
+  private void requireMailNotOff() {
+    if (mail.enabled().equals(Optional.of(false))) {
+      throw new RefusedException(
+          RefusedException.Reason.MAIL_REQUIRED,
+          "local accounts need mail (password resets, address confirmation): turn mail on first");
+    }
   }
 
   private Optional<LoginMethod> stored(String slug) {

@@ -3,8 +3,10 @@ package com.ratchetrelay.ui;
 import static com.ratchetrelay.ui.RunningUi.expect;
 
 import com.ratchetrelay.ui.config.Database;
+import com.ratchetrelay.ui.model.mail.SmtpSecurity;
+import com.ratchetrelay.ui.model.mail.SmtpSettings;
 import com.ratchetrelay.ui.model.user.RegistrationMode;
-import com.ratchetrelay.ui.service.MailSetupService;
+import com.ratchetrelay.ui.service.MailSettingService;
 import com.ratchetrelay.ui.service.RecoverySettingService;
 import com.ratchetrelay.ui.service.RegistrationSettingService;
 import java.nio.file.Path;
@@ -39,9 +41,8 @@ public final class SignInFixture {
    * The wizard up to the first account from the default browser's setup session: public URL = the
    * UI's own address, the master key's copy confirmed; the authentication step through its routes
    * (methods {@code corp} (OIDC), {@code github} and {@code local}, the allowed domains); then the
-   * registration mode, no recovery clearing and mail off, stored through their services (in the
-   * wizard they come after the first account since R5a), so a test signs in the first account next
-   * and finds the rest decided.
+   * registration mode, no recovery clearing and mail on ({@link #mailOn}), stored through their
+   * services, so a test signs in the first account next and finds the rest decided.
    *
    * @param ui the UI
    * @param idp the fake OIDC provider
@@ -52,7 +53,24 @@ public final class SignInFixture {
   public static void setupThroughMail(
       RunningUi ui, FakeOidcProvider idp, FakeGitHub github, String mode, List<String> domains) {
     setupThroughRecovery(ui, idp, github, mode, domains);
-    ui.bean(MailSetupService.class).turnOff();
+    mailOn(ui);
+  }
+
+  /**
+   * Turns mail on through its service, without the code by mail (local accounts need mail, R7). The
+   * server is a closed port of 127.0.0.1: a test that reads mail uses {@link TestMail} instead.
+   *
+   * @param ui the UI
+   */
+  public static void mailOn(RunningUi ui) {
+    ui.bean(MailSettingService.class)
+        .save(
+            SmtpSettings.builder()
+                .host("127.0.0.1")
+                .port(1)
+                .security(SmtpSecurity.STARTTLS)
+                .from("ui@example.com")
+                .build());
   }
 
   /**

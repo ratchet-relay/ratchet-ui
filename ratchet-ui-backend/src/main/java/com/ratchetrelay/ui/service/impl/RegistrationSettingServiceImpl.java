@@ -1,8 +1,10 @@
 package com.ratchetrelay.ui.service.impl;
 
 import com.ratchetrelay.ui.config.Database;
+import com.ratchetrelay.ui.config.LoginPresets;
 import com.ratchetrelay.ui.config.RatchetUiConfiguration;
 import com.ratchetrelay.ui.event.DatabaseOpenedEvent;
+import com.ratchetrelay.ui.exception.ConfigFileException;
 import com.ratchetrelay.ui.exception.RefusedException;
 import com.ratchetrelay.ui.model.auth.LoginMethod;
 import com.ratchetrelay.ui.model.setting.SettingValue;
@@ -24,7 +26,8 @@ import org.springframework.context.ApplicationListener;
  * The {@link RegistrationSettingService}: the properties read at start (a bad one stops it), the
  * stored values in the {@code setting} table, read at each use. When the database opens, the
  * verification in force (stored, else the property) with mail off (a preset, else stored) fails the
- * open: no address could be confirmed.
+ * open: no address could be confirmed; so do local accounts on with mail off (R7): no password
+ * could be reset.
  */
 public final class RegistrationSettingServiceImpl
     implements RegistrationSettingService, ApplicationListener<DatabaseOpenedEvent> {
@@ -91,13 +94,16 @@ public final class RegistrationSettingServiceImpl
     }
   }
 
-  /** Runs at start, before the web server opens: a failure stops the start. */
+  /**
+   * Runs when the database opens, at start before the web server opens: a failure stops the start,
+   * the reason in the log (settings that cannot work together, fixed by the operator).
+   */
   @Override
   public void onApplicationEvent(DatabaseOpenedEvent event) {
     SettingValue<Boolean> verification = verificationSetting();
 
     if (verification.value().orElse(false) && mail.enabled().equals(Optional.of(false))) {
-      throw new IllegalStateException(
+      throw new ConfigFileException(
           "local accounts must confirm their e-mail address ("
               + LOCAL_EMAIL_VERIFICATION
               + " is true, from "
@@ -106,6 +112,21 @@ public final class RegistrationSettingServiceImpl
               + (mail.isPreset() ? MailSettingServiceImpl.PREFIX + ".enabled" : "the database")
               + "): turn mail on, or the setting off");
     }
+
+    if (loginMethods.localAccountsOn() && mail.enabled().equals(Optional.of(false))) {
+      throw new ConfigFileException(localAccountsWithoutMail());
+    }
+  }
+
+  /** Local accounts on with mail off: the start check's reason, naming where each comes from. */
+  private String localAccountsWithoutMail() {
+    boolean preset =
+        loginMethods.find(LoginMethod.LOCAL_SLUG).map(LoginMethod::preset).orElse(false);
+    return "local accounts are on (from "
+        + (preset ? LoginPresets.PREFIX + ".local" : "the database")
+        + "), but mail is off (from "
+        + (mail.isPreset() ? MailSettingServiceImpl.PREFIX + ".enabled" : "the database")
+        + "): local accounts need mail; turn mail on, or local accounts off";
   }
 
   @Override
