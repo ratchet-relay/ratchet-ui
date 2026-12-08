@@ -82,7 +82,9 @@ build does all of it with a Node of its own: the API types generated from `opena
 the Vite build, the unit tests (Vitest; `-DskipTests` skips them) and, in `verify`, ESLint and
 Prettier, which fail the build as Checkstyle and Spotless do.
 
-To work on it with live reload, start the backend (see [Run](#run)) on port 8080, then Vite:
+To work on it with live reload, start the backend (see [Run](#run)) on plain HTTP: a config file
+with `port: 8080`, `public-url: http://localhost:5173` and no `tls` entries, and
+`RATCHET_UI_PLAIN_HTTP=true`. Then Vite:
 
 ```sh
 cd ratchet-ui-frontend
@@ -124,24 +126,30 @@ The application's output is in `ratchet-ui-e2e/target/e2e-logs/<class>.log`.
 ## Run
 
 ```sh
+cp ratchet-ui.example.yml /etc/ratchet-ui/ratchet-ui.yml    # then fill in the public URL
+export SPRING_CONFIG_ADDITIONAL_LOCATION=file:/etc/ratchet-ui/ratchet-ui.yml
 java -jar ratchet-ui-backend/target/ratchet-ui-backend-*.jar
 ```
 
-The UI starts with nothing configured. On the first start, the log prints a setup token
-(`ratchet_...`). Open the UI and give it the token to start the setup wizard. The wizard never
-takes a secret: it asks for the **names** of the environment variables that hold the database and
-the master key (any names your organization uses), checks what they hold, and writes the names to a
-config file. So set those variables where the UI runs **before** it starts: a process sees only the
-environment it started with, and a variable added later needs a restart.
+The UI needs its config file, `ratchet-ui.yml`, made from the template
+[`ratchet-ui.example.yml`](ratchet-ui.example.yml) and named by Spring's
+`SPRING_CONFIG_ADDITIONAL_LOCATION`. It gives the public URL, the port, and the **names** of the
+environment variables holding the secrets: each secret entry is a placeholder `${NAME}`, never a
+value. Set those variables where the UI runs before it starts (a process sees only the environment
+it started with).
 
 | What | Holds | Default name |
 | --- | --- | --- |
+| TLS certificate | the certificate in PEM, its chain after it, or `file:/absolute/path` | `RATCHET_UI_TLS_CERTIFICATE` |
+| TLS key | its unencrypted key in PEM, or `file:/absolute/path` | `RATCHET_UI_TLS_KEY` |
 | Database URL | `jdbc:postgresql://host:5432/ratchet_ui` (PostgreSQL 14 or later) | `RATCHET_UI_DB_URL` |
 | Database user | a user that can create tables (the UI migrates its schema) | `RATCHET_UI_DB_USERNAME` |
 | Database password | the password, or `file:/absolute/path` | `RATCHET_UI_DB_PASSWORD` |
 | Master key | base64 of 32 random bytes (`openssl rand -base64 32`), or `file:/absolute/path` | `RATCHET_UI_MASTER_KEY` |
 
-Variables set under the default names need no config file: the wizard shows those steps preset.
+To use other names, rename the placeholders in the file. On the first start, the log prints a setup
+token (`ratchet_...`). Open the UI and give it the token to start the setup wizard, which shows what
+the file and the environment give it and binds the master key.
 
 - **The master key encrypts every secret the UI stores. If it is lost, the installation is lost:
   nothing can recover it.** Keep a copy outside the server. Setup binds the key to the
@@ -155,41 +163,34 @@ Variables set under the default names need no config file: the wizard shows thos
 
 ### Configuration
 
-The jar takes settings the usual Spring Boot ways, with no rebuild: environment variables
-(`RATCHET_UI_PUBLIC_URL` for `ratchet.ui.public-url`), command-line flags
-(`--ratchet.ui.public-url=...`), and files. Other settings are documented in
-`ratchet-ui-backend/src/main/resources/application.properties`.
+The UI serves **HTTPS only**, on port 8443 by default (`server.port` in the file), with the
+certificate the file names. The public URL must start with `https://`; behind a proxy, it is the
+proxy's address. A self-signed certificate, or one from a private CA, is served with a warning in
+the log and in the wizard: browsers trust it only where told to, and passkeys need that trust.
 
-The wizard's config file is `ratchet-ui.yml`, in the jar's folder by default. It holds only
-variable names, as placeholders with empty defaults:
+The start stops, and the log says why, when the file is missing, an entry is missing or holds a
+value instead of a placeholder, a variable it names is not set, the public URL is not `https://`,
+or the certificate cannot be served (not PEM, or the key does not match). On Kubernetes, put the
+file in a ConfigMap and the secrets in a Secret.
 
-```yaml
-ratchet:
-  ui:
-    db:
-      url: "${ASBASDFASD:}"
-      username: "${QWERTYQWE:}"
-      password: "${ZXCVZXCVZ:}"
-    master-key: "${MK_7731:}"
-```
-
-To keep it elsewhere, set Spring's own `SPRING_CONFIG_ADDITIONAL_LOCATION` to a folder
-(`/etc/ratchet-ui/`): the UI reads and writes the file there. When the folder cannot be written (a
-read-only container), the wizard shows the file to copy or download. On Kubernetes, put it in a
-ConfigMap mounted at that folder; no persistent volume is needed. Until it is deployed, a restart
-forgets the names, and the wizard asks for them again.
-
-A database or master key in force that cannot be used does not stop the UI: it serves only `GET
-/api/setup`, which says why (`blocked`), its log says more, and its readiness probe is out of
+A database or master key that cannot be used once started does not stop the UI: it serves only
+`GET /api/setup`, which says why (`blocked`), its log says more, and its readiness probe is out of
 service, so a rolling deploy stops at the bad instance. A database that cannot be reached is tried
 again every 10 seconds (`ratchet.ui.db.retry`), so an instance that starts before PostgreSQL
-recovers by itself. Database variables that hold nothing block too (`databaseNotSet`) when the
-config file names them or when some of the URL, user and password are set: a secret that failed to
-load is not taken for a first install. With the default names and no config file, losing all three
-looks like a first install: the UI opens the wizard and reports ready.
+recovers by itself.
 
-The UI listens on port 8080 and the actuator (health, metrics) on 8081; keep 8081 on a private
-network. Kubernetes probes: `/actuator/health/liveness` and `/actuator/health/readiness` on 8081.
+Other settings take the usual Spring Boot ways, with no rebuild: the file, environment variables
+(`RATCHET_UI_SMTP_HOST` for `ratchet.ui.smtp.host`) and command-line flags. They are documented in
+`ratchet-ui-backend/src/main/resources/application.properties`.
+
+The actuator (health, metrics) is on 8081, plain HTTP: keep it on a private network. Kubernetes
+probes: `/actuator/health/liveness` and `/actuator/health/readiness` on 8081.
+
+`RATCHET_UI_PLAIN_HTTP=true` serves plain HTTP, allows an `http://` public URL and needs no `tls`
+entries. It is meant for the local image, development and tests. Anywhere else, use it only behind
+a proxy that ends HTTPS, with the proxy's `https://` address as the public URL: browsers allow
+passkeys only over HTTPS (or on localhost), and session cookies are marked `Secure` only with an
+`https://` public URL. Every start logs a warning while it is set.
 
 For development, `RATCHET_UI_API_DOCS_ENABLED=true` serves the OpenAPI document at `/v3/api-docs`
 and Swagger UI at `/swagger-ui.html`. Leave it off in production: the document maps every route.
@@ -261,8 +262,9 @@ keep the volume: removing it removes the installation. `docker stop` stops the U
 
 **For local use only:** the master key is kept in the same volume as the database it protects.
 
-The public URL is preset to `http://localhost:8080`. To use another address or port, set it at the
-first start with `-e RATCHET_UI_PUBLIC_URL=...`: passkeys are bound to it.
+This image alone serves plain HTTP, on 8080, and writes its own config file. Its public URL is
+`http://localhost:8080`. To use another address or port, set it with `-e
+RATCHET_UI_PUBLIC_URL=...`: passkeys are bound to it.
 
 A Ratchet Relay server running on your machine, outside Docker, is not at `127.0.0.1` from inside
 the container. When you add the cluster, map each node address the server reports (such as
@@ -272,7 +274,11 @@ Linux, start the container with `--add-host=host.docker.internal:host-gateway` t
 ### Server
 
 ```sh
-docker run -d -p 8080:8080 \
+docker run -d -p 8443:8443 \
+  -v /path/to/ratchet-ui.yml:/etc/ratchet-ui/ratchet-ui.yml:ro \
+  -e SPRING_CONFIG_ADDITIONAL_LOCATION=file:/etc/ratchet-ui/ratchet-ui.yml \
+  -e RATCHET_UI_TLS_CERTIFICATE=file:/run/secrets/tls.crt \
+  -e RATCHET_UI_TLS_KEY=file:/run/secrets/tls.key \
   -e RATCHET_UI_DB_URL=jdbc:postgresql://db.example.com:5432/ratchet_ui \
   -e RATCHET_UI_DB_USERNAME=ratchet_ui \
   -e RATCHET_UI_DB_PASSWORD=file:/run/secrets/db-password \
@@ -281,10 +287,10 @@ docker run -d -p 8080:8080 \
   ghcr.io/ratchet-relay/ratchet-ui:latest
 ```
 
-The same variables as [Run](#run), injected by your platform (a Kubernetes secret, a secret
-store's agent), under the default names as here, or under your own names given to the wizard
-([Configuration](#configuration)). It runs as user `ratchet` (uid 10001): secret files must be
-readable by it.
+The config file and the variables of [Run](#run), injected by your platform (a Kubernetes
+ConfigMap and Secret, a secret store's agent). The template is in the image too, at
+`/opt/ratchet-ui/ratchet-ui.example.yml`. It runs as user `ratchet` (uid 10001): secret files must
+be readable by it.
 
 ### Issuer keys on an HSM (optional)
 

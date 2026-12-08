@@ -7,9 +7,7 @@ export type InstallMode = "setup" | "cluster" | "done";
 /** A setup step's `id`: `SetupStep`. */
 export type SetupStepId =
     | "token"
-    | "database"
     | "masterKey"
-    | "publicUrl"
     | "authentication"
     | "smtp"
     | "firstAccount"
@@ -23,10 +21,9 @@ export type StepState = "todo" | "done" | "preset";
 
 /**
  * `GET /api/setup` `blocked`: `Blocked`. Why the UI serves nothing but the setup status: its
- * database or master key in force cannot be used (fixed in the environment, then a restart).
+ * database or master key cannot be used (fixed in the environment, then a restart).
  */
 export type Blocked =
-    | "databaseNotSet"
     | "databaseUnreachable"
     | "databaseAuthFailed"
     | "databaseNotFound"
@@ -34,15 +31,11 @@ export type Blocked =
     | "cannotCreateTables"
     | "migrationFailed"
     | "databaseError"
-    | "masterKeyMissing"
     | "masterKeyInvalid"
     | "masterKeyWrong";
 
-/** A setup variable's `source`: `VariableSource`. */
-export type VariableSource = "file" | "default" | "property" | "none";
-
-/** `GET /api/setup/config-file` `notWrittenBecause`: `NotWritten`. */
-export type NotWritten = "readOnly" | "noFolder";
+/** `GET /api/setup/environment` `certificate.warnings`: `TlsWarning`. */
+export type TlsWarning = "selfSigned" | "privateIssuer" | "expiresSoon" | "notInCertificate";
 
 /** `GET /api/session` `state`, and a user's state elsewhere: `UserState`. */
 export type UserState = "pending" | "active" | "disabled";
@@ -73,7 +66,6 @@ export const REASONS = [
     "databaseAuthFailed",
     "databaseError",
     "databaseNotFound",
-    "databaseNotSet",
     "databaseTooOld",
     "databaseUnreachable",
     "denied",
@@ -87,8 +79,6 @@ export const REASONS = [
     "goneAfterCreate",
     "identityInUse",
     "invalid",
-    "invalidKey",
-    "invalidName",
     "issuerExpired",
     "issuerInvalid",
     "issuerKeyMismatch",
@@ -101,12 +91,10 @@ export const REASONS = [
     "locked",
     "locksYouOut",
     "masterKeyInvalid",
-    "masterKeyMissing",
     "masterKeyWrong",
     "methodOff",
     "migrationFailed",
     "noCertificate",
-    "noDatabase",
     "noIssuer",
     "noLocalAccount",
     "noSpiffeId",
@@ -116,7 +104,6 @@ export const REASONS = [
     "notAvailable",
     "notFound",
     "notRecovering",
-    "notSet",
     "notSignedIn",
     "notYetValid",
     "outOfOrder",

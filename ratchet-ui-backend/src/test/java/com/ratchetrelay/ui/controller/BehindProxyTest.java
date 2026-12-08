@@ -51,15 +51,18 @@ public class BehindProxyTest {
 
   @Test
   void cookiesAreSecureWhenThePublicUrlIsHttps() {
-    try (RunningUi ui = RunningUi.start(temp.resolve("data"))) {
+    Path data = temp.resolve("data");
+
+    try (RunningUi ui = RunningUi.start(data)) {
       RunningUi.Browser before = ui.freshClient();
       String csrf = before.browse("/api/setup").reply().setCookie("XSRF-TOKEN");
       assertNotNull(csrf);
-      assertFalse(csrf.contains("Secure"), "no public URL yet: the plain http request decides");
-      ui.openSetupSession();
-      expect(200, ui.put("/api/setup/master-key", "{\"keyStored\":true}"));
-      expect(200, ui.put("/api/setup/public-url", "{\"url\":\"https://ui.example.com\"}"));
+      assertFalse(csrf.contains("Secure"), "an http public URL (plain HTTP)");
+    }
 
+    Map<String, String> https = Map.of("ratchet.ui.public-url", "https://ui.example.com");
+
+    try (RunningUi ui = RunningUi.start(data, https)) {
       RunningUi.Browser after = ui.freshClient();
       String csrfAfter = after.browse("/api/setup").reply().setCookie("XSRF-TOKEN");
       assertTrue(csrfAfter.contains("; Secure"), csrfAfter);
@@ -71,7 +74,7 @@ public class BehindProxyTest {
       assertTrue(session.contains("; Secure"), session);
       assertTrue(session.contains("; HttpOnly"), session);
       assertTrue(session.contains("SameSite=Lax"), "Boot's SameSite kept: " + session);
-      expect(200, after.get("/api/setup/public-url"));
+      expect(200, after.get("/api/setup/environment"));
     }
   }
 

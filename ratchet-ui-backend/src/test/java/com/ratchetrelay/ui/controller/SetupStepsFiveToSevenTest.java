@@ -51,14 +51,15 @@ public class SetupStepsFiveToSevenTest {
 
   @Test
   void authenticationThenTheFirstAccountThenTheRest() {
-    try (RunningUi ui = RunningUi.start(temp.resolve("data"))) {
+    Map<String, String> url = Map.of("ratchet.ui.public-url", "https://ui.example.com");
+
+    try (RunningUi ui = RunningUi.start(temp.resolve("data"), url)) {
       ui.openSetupSession();
       assertEquals(
           "outOfOrder",
           reason(ui.post("/api/setup/login-methods", oidc("corp", SECRET))),
           "master key first");
       expect(200, ui.put("/api/setup/master-key", "{\"keyStored\":true}"));
-      expect(200, ui.put("/api/setup/public-url", "{\"url\":\"https://ui.example.com\"}"));
       assertEquals(
           409,
           ui.put("/api/setup/registration", "{\"mode\":\"open\"}").status(),
@@ -157,7 +158,7 @@ public class SetupStepsFiveToSevenTest {
     Path data = temp.resolve("data");
 
     try (RunningUi ui = RunningUi.start(data)) {
-      ui.setupThroughPublicUrl();
+      ui.setupThroughMasterKey();
       expect(201, ui.post("/api/setup/login-methods", oidc("Corp", SECRET)));
       assertEquals("exists", reason(ui.post("/api/setup/login-methods", oidc("Corp", SECRET))));
       String github =
@@ -285,7 +286,8 @@ public class SetupStepsFiveToSevenTest {
             "ratchet.ui.login.oidc[0].client-secret", SECRET,
             "ratchet.ui.registration.mode", "approval",
             "ratchet.ui.allowed-domains", "example.com,example.org",
-            "ratchet.ui.recovery.clear-admins-default", "false");
+            "ratchet.ui.recovery.clear-admins-default", "false",
+            "ratchet.ui.public-url", "https://ui.example.com");
     Path data = temp.resolve("data");
 
     try (RunningUi ui = RunningUi.start(data, presets)) {
@@ -295,7 +297,7 @@ public class SetupStepsFiveToSevenTest {
       assertEquals("done", status.step("registration"));
       assertEquals("done", status.step("recovery"));
       assertEquals("token", status.json().get("next").asString());
-      ui.setupThroughPublicUrl();
+      ui.setupThroughMasterKey();
       assertEquals("firstAccount", ui.get("/api/setup").json().get("next").asString());
 
       JsonNode corp = expect(200, ui.get("/api/setup/login-methods")).json().get(0);
@@ -359,7 +361,7 @@ public class SetupStepsFiveToSevenTest {
   void theAuditLogHasEveryStepAndNoSecret() {
     try (RunningUi ui = RunningUi.start(temp.resolve("data"))) {
       assertEquals(401, ui.post("/api/setup/session", "{\"token\":\"WRONG\"}").status());
-      ui.setupThroughPublicUrl();
+      ui.setupThroughMasterKey();
       expect(201, ui.post("/api/setup/login-methods", oidc("Corp", SECRET)));
       expect(
           200, ui.put("/api/setup/login-methods/corp", "{\"clientSecret\":\"" + SECRET + "-2\"}"));
@@ -384,15 +386,13 @@ public class SetupStepsFiveToSevenTest {
               "setup.session:failed",
               "setup.session:ok",
               "setup.master-key:ok",
-              "setup.public-url:ok",
               "login-method.create:ok",
               "login-method.update:ok",
               "settings.registration:ok"),
           actions);
-      AuditEvent update = events.get(5);
+      AuditEvent update = events.get(4);
       assertEquals("corp", update.target().orElseThrow());
       assertEquals("client-secret", update.details().get("changed"));
-      assertEquals("https://ui.example.com", events.get(3).details().get("url"));
 
       AuditService log = ui.bean(AuditService.class);
       assertEquals(2, log.find(AuditQuery.builder().action("setup.session").build()).size());
@@ -403,7 +403,7 @@ public class SetupStepsFiveToSevenTest {
       assertEquals("settings.registration", page.get(0).action());
       List<AuditEvent> next =
           log.find(AuditQuery.builder().limit(3).beforeId(page.get(2).id().orElseThrow()).build());
-      assertEquals("setup.public-url", next.get(0).action());
+      assertEquals("setup.master-key", next.get(0).action());
     }
   }
 

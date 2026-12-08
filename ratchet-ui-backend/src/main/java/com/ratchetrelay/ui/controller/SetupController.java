@@ -7,15 +7,10 @@ import com.ratchetrelay.ui.dto.mail.SmtpRequest;
 import com.ratchetrelay.ui.dto.mail.SmtpResponse;
 import com.ratchetrelay.ui.dto.setup.AuthenticationRequest;
 import com.ratchetrelay.ui.dto.setup.AuthenticationResponse;
-import com.ratchetrelay.ui.dto.setup.ConfigFileResponse;
-import com.ratchetrelay.ui.dto.setup.DatabaseStepResponse;
-import com.ratchetrelay.ui.dto.setup.DatabaseVariablesRequest;
+import com.ratchetrelay.ui.dto.setup.EnvironmentResponse;
 import com.ratchetrelay.ui.dto.setup.FirstAccountRequest;
 import com.ratchetrelay.ui.dto.setup.MasterKeyRequest;
 import com.ratchetrelay.ui.dto.setup.MasterKeyStepResponse;
-import com.ratchetrelay.ui.dto.setup.MasterKeyVariableRequest;
-import com.ratchetrelay.ui.dto.setup.PublicUrlRequest;
-import com.ratchetrelay.ui.dto.setup.PublicUrlResponse;
 import com.ratchetrelay.ui.dto.setup.RecoveryRequest;
 import com.ratchetrelay.ui.dto.setup.RecoveryResponse;
 import com.ratchetrelay.ui.dto.setup.RegistrationRequest;
@@ -175,121 +170,42 @@ public class SetupController {
     }
   }
 
-  /** The public URL step, read. */
-  @GetMapping("/public-url")
-  @Operation(summary = "The public URL step: the URL")
-  @ApiResponse(responseCode = "200", description = "The URL, or nulls when not set.")
-  PublicUrlResponse publicUrl() {
-    return setup
-        .publicUrl()
-        .map(PublicUrlResponse::of)
-        .orElse(new PublicUrlResponse(null, null, null));
-  }
-
-  /** The public URL step: open once the master key is bound, until the first account exists. */
-  @PutMapping("/public-url")
+  /** What the operator's config file and environment give this app. */
+  @GetMapping("/environment")
   @Operation(
-      summary = "The public URL step: set the URL",
-      description = "OAuth redirect URIs and the passkeys' relying party come from it.")
-  @ApiResponse(responseCode = "200", description = "The URL set.")
-  @ApiResponse(responseCode = "400", description = "`invalid`: not a usable URL.")
-  @ApiResponse(
-      responseCode = "409",
+      summary = "What the config file and environment give this app",
       description =
-          "`outOfOrder`: the master key is not bound; `alreadyDone`: the first account exists, or"
-              + " setup finished; `preset`: a property sets it.")
-  PublicUrlResponse setPublicUrl(@RequestBody PublicUrlRequest body) {
-    return PublicUrlResponse.of(setup.setPublicUrl(body.url()));
+          "Read-only: the config file, the public URL, the port, the certificate served (its"
+              + " warnings), the database and the master key's id. Never a secret. Fixed in the"
+              + " config file or the environment, then a restart.")
+  @ApiResponse(responseCode = "200", description = "The environment.")
+  EnvironmentResponse environment() {
+    return EnvironmentResponse.of(setup.environment());
   }
 
-  /** The database step: the variables, and the database once open. */
-  @GetMapping("/database")
-  @Operation(summary = "The database step: its variables, and the database once open")
-  @ApiResponse(responseCode = "200", description = "The variables (never a value).")
-  DatabaseStepResponse database() {
-    return DatabaseStepResponse.of(setup.database());
-  }
-
-  /** The database step: names the variables, opens the database and writes the config file. */
-  @PostMapping("/database")
-  @Operation(
-      summary = "The database step: name the variables and open the database",
-      description =
-          "Reads the named variables, connects, checks PostgreSQL 14 or later and the right to"
-              + " create tables, runs the migrations, and names the variables in the config"
-              + " file.")
-  @ApiResponse(responseCode = "200", description = "The database is open.")
-  @ApiResponse(
-      responseCode = "400",
-      description =
-          "`invalidName`: not a variable name; `notSet`: a variable holds nothing (the detail"
-              + " names it); `invalid`: the URL or the password's file cannot be used.")
-  @ApiResponse(
-      responseCode = "409",
-      description = "`alreadyDone`: the database is open; `outOfOrder`: no setup session.")
-  @ApiResponse(
-      responseCode = "422",
-      description =
-          "`databaseUnreachable`, `databaseAuthFailed`, `databaseNotFound`, `databaseTooOld`,"
-              + " `cannotCreateTables`, `migrationFailed`, `databaseError`: why it cannot be"
-              + " opened (never the password).")
-  DatabaseStepResponse setDatabase(@RequestBody DatabaseVariablesRequest body) {
-    return DatabaseStepResponse.of(setup.setDatabase(body.url(), body.username(), body.password()));
-  }
-
-  /** The master key step: the variable, the key's id once loaded, the warning. */
+  /** The master key step: the key's id and the warning. */
   @GetMapping("/master-key")
-  @Operation(summary = "The master key step: its variable, the key's id and the warning")
+  @Operation(summary = "The master key step: the key's id and the warning")
   @ApiResponse(responseCode = "200", description = "The master key, never its value.")
   MasterKeyStepResponse masterKey() {
     return MasterKeyStepResponse.of(setup.masterKey());
-  }
-
-  /** The master key step: names the variable holding the key and loads it. */
-  @PostMapping("/master-key")
-  @Operation(
-      summary = "The master key step: name the variable holding the key",
-      description = "The key is loaded and checked, not bound yet.")
-  @ApiResponse(responseCode = "200", description = "The key's id.")
-  @ApiResponse(
-      responseCode = "400",
-      description =
-          "`invalidName`: not a variable name; `notSet`: it holds nothing; `invalidKey`: not"
-              + " base64 of 32 bytes, or its file cannot be used.")
-  @ApiResponse(
-      responseCode = "409",
-      description =
-          "`outOfOrder`: the database is not open; `alreadyDone`: the key is bound, or setup"
-              + " finished.")
-  MasterKeyStepResponse useMasterKey(@RequestBody MasterKeyVariableRequest body) {
-    return MasterKeyStepResponse.of(setup.useMasterKey(body.variable()));
   }
 
   /** The master key step: the installer confirms a copy is kept; the key is then bound. */
   @PutMapping("/master-key")
   @Operation(
       summary = "The master key step: confirm a copy of the key is kept",
-      description = "The key is then bound to the install, and the config file names its variable.")
+      description = "The key is then bound to the install: another key blocks later starts.")
   @ApiResponse(responseCode = "200", description = "The setup state after the step.")
   @ApiResponse(responseCode = "400", description = "`invalid`: `keyStored` must be true.")
   @ApiResponse(
       responseCode = "409",
       description =
-          "`outOfOrder`: the database is not open or no key is loaded; `alreadyDone`: setup"
-              + " finished.")
+          "`outOfOrder`: the key given cannot be used (fix it and restart); `alreadyDone`: the"
+              + " key is bound, or setup finished.")
   SetupResponse confirmMasterKey(@RequestBody MasterKeyRequest body) {
     setup.confirmMasterKey(Boolean.TRUE.equals(body.keyStored()));
     return status();
-  }
-
-  /** The config file: where it is, whether written, its text (to deploy by hand when not). */
-  @GetMapping("/config-file")
-  @Operation(
-      summary = "The config file the wizard writes",
-      description = "Variable names only. Not written (a read-only folder): deploy it there.")
-  @ApiResponse(responseCode = "200", description = "The config file.")
-  ConfigFileResponse configFile() {
-    return ConfigFileResponse.of(setup.configFile());
   }
 
   /** The authentication step: the login methods, presets included; never a client secret. */

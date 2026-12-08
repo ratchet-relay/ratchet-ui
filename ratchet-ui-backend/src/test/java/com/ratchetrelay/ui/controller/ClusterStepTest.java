@@ -54,7 +54,7 @@ public class ClusterStepTest {
   @Test
   void endingSetupMode() {
     try (RunningUi ui = RunningUi.start(temp.resolve("data"))) {
-      ui.setupThroughPublicUrl(ui.baseUrl());
+      ui.setupThroughMasterKey();
       reason(409, "outOfOrder", ui.post(FINISH, ""), "authentication");
       reason(503, null, ui.post("/api/clusters", BODY), null);
 

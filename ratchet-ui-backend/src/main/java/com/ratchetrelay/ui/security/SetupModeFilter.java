@@ -21,10 +21,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * What the app serves before setup is finished, in its two phases. The app's static files are
  * always served, so the browser can show the wizard and the cluster step.
  *
- * <p>First: while the UI is blocked (its database or master key in force cannot be used), only
- * {@code GET /api/setup} answers, every other {@code /api} and sign-in path 503 with the reason;
- * while the database is not open yet, only {@code /api/setup/**} answers, the others 503 {@code
- * noDatabase}.
+ * <p>First: while the UI is blocked (its database or master key cannot be used), only {@code GET
+ * /api/setup} answers, every other {@code /api} and sign-in path 503 with the reason.
  *
  * <p>In setup mode, every {@code /api} path but {@code /api/setup}, {@code /api/auth} and {@code
  * /api/session} (signing in, for the first account) answers 503. Once the first account is claimed,
@@ -122,8 +120,7 @@ public final class SetupModeFilter extends OncePerRequestFilter {
   }
 
   /**
-   * Before anything else: while blocked, only {@code GET /api/setup} answers (503 with the reason);
-   * while the database is not open yet, only {@code /api/setup/**} (503 {@code noDatabase}).
+   * Before anything else: while blocked, only {@code GET /api/setup} answers (503 with the reason).
    */
   private boolean usable(String path, String method, HttpServletResponse response)
       throws IOException {
@@ -142,16 +139,7 @@ public final class SetupModeFilter extends OncePerRequestFilter {
       return false;
     }
 
-    if (setup.isDatabaseOpen() || under(path, "/api/setup")) {
-      return true;
-    }
-
-    Problems.write(
-        response,
-        HttpStatus.SERVICE_UNAVAILABLE,
-        "the database is not open yet: setup's database step opens it",
-        "noDatabase");
-    return false;
+    return true;
   }
 
   /** While the cluster step waits: whether this request is served. */

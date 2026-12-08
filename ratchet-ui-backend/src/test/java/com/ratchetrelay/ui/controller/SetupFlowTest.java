@@ -30,7 +30,7 @@ import org.junit.jupiter.api.io.TempDir;
 import tools.jackson.databind.JsonNode;
 
 /**
- * The wizard, steps 1 to 4, and the start's checks of the database and the master key, against the
+ * The wizard, steps 1 and 2, and the start's checks of the database and the master key, against the
  * whole application: real HTTP, cookies, CSRF, restarts.
  */
 public class SetupFlowTest {
@@ -44,7 +44,7 @@ public class SetupFlowTest {
       assertEquals(200, status.status());
       assertEquals("setup", status.json().get("mode").asString());
       assertEquals("token", status.json().get("next").asString(), "no setup session");
-      assertEquals(11, status.json().get("steps").size());
+      assertEquals(9, status.json().get("steps").size());
       assertEquals("token", status.json().get("steps").get(0).get("id").asString());
       assertEquals(1, status.json().get("steps").get(0).get("position").asInt());
 
@@ -82,9 +82,7 @@ public class SetupFlowTest {
       assertEquals(200, ui.put("/api/setup/master-key", "{\"keyStored\":true}").status());
       assertEquals(
           401,
-          ui.freshClient()
-              .put("/api/setup/public-url", "{\"url\":\"https://ui.example.com\"}")
-              .status(),
+          ui.freshClient().get("/api/setup/environment").status(),
           "another browser has no session");
     }
   }
@@ -103,32 +101,20 @@ public class SetupFlowTest {
   }
 
   @Test
-  void theDatabaseTheKeyAndThePublicUrlInOrder() throws SQLException {
+  void theEnvironmentThenTheMasterKey() throws SQLException {
     Path data = temp.resolve("data");
 
     try (RunningUi ui = RunningUi.start(data)) {
-      RunningUi.Reply status = ui.get("/api/setup");
-      assertEquals("preset", status.step("database"), "open from the start, by properties");
-      assertEquals("todo", status.step("masterKey"));
+      assertEquals("todo", ui.get("/api/setup").step("masterKey"));
       ui.openSetupSession();
-      RunningUi.Reply early =
-          ui.put("/api/setup/public-url", "{\"url\":\"https://ui.example.com\"}");
-      assertEquals(409, early.status(), "the key first");
-      assertEquals("outOfOrder", early.json().get("reason").asString());
-
-      JsonNode db = expect(200, ui.get("/api/setup/database")).json();
-      assertEquals("PostgreSQL", db.get("server").get("product").asString());
-      assertEquals(TestPostgres.username(), db.get("server").get("user").asString());
-      assertTrue(
-          db.get("server").get("database").asString().startsWith("ratchet_ui_test_"),
-          db.toString());
-      assertEquals("property", db.get("url").get("source").asString());
+      JsonNode db = expect(200, ui.get("/api/setup/environment")).json().get("database");
+      assertEquals("PostgreSQL", db.get("product").asString());
+      assertEquals(TestPostgres.username(), db.get("user").asString());
+      assertTrue(db.get("database").asString().startsWith("ratchet_ui_test_"), db.toString());
 
       JsonNode key = expect(200, ui.get("/api/setup/master-key")).json();
       String keyId = key.get("keyId").asString();
       assertEquals(MasterKey.fromBase64(RunningUi.installation(data).masterKey()).id(), keyId);
-      assertEquals("property", key.get("variable").get("source").asString());
-      assertTrue(key.get("file").isNull());
       assertFalse(key.get("bound").asBoolean());
       assertTrue(key.get("warning").asString().contains("nothing can recover it"), key.toString());
       assertEquals(400, ui.put("/api/setup/master-key", "{}").status(), "the copy not confirmed");
@@ -137,20 +123,9 @@ public class SetupFlowTest {
 
       RunningUi.Reply done = ui.put("/api/setup/master-key", "{\"keyStored\":true}");
       assertEquals("done", done.step("masterKey"));
-      assertEquals("publicUrl", done.json().get("next").asString());
+      assertEquals("authentication", done.json().get("next").asString());
       assertTrue(ui.get("/api/setup/master-key").json().get("bound").asBoolean());
       assertEquals(409, ui.put("/api/setup/master-key", "{\"keyStored\":true}").status());
-
-      RunningUi.Reply bad =
-          ui.put("/api/setup/public-url", "{\"url\":\"https://ui.example.com/ratchet\"}");
-      assertEquals(400, bad.status());
-      assertEquals("invalid", bad.json().get("reason").asString());
-      RunningUi.Reply url =
-          ui.put("/api/setup/public-url", "{\"url\":\"https://UI.example.com:443/\"}");
-      assertEquals("https://ui.example.com", url.json().get("url").asString());
-      assertEquals("ui.example.com", url.json().get("relyingPartyId").asString());
-      expect(200, ui.put("/api/setup/public-url", "{\"url\":\"https://other.example.com\"}"));
-      assertEquals("authentication", ui.get("/api/setup").json().get("next").asString());
 
       List<AuditEvent> bound =
           ui.bean(AuditService.class).find(AuditQuery.builder().action("setup.master-key").build());
@@ -191,7 +166,7 @@ public class SetupFlowTest {
 
     try (RunningUi ui = RunningUi.start(data)) {
       first = ui.token();
-      ui.setupThroughPublicUrl();
+      ui.setupThroughMasterKey();
     }
 
     try (RunningUi ui = RunningUi.start(data)) {
@@ -201,8 +176,6 @@ public class SetupFlowTest {
           ui.post("/api/setup/session", "{\"token\":\"" + first + "\"}").status(),
           "old token void");
       RunningUi.Reply status = ui.get("/api/setup");
-      assertEquals("done", status.step("publicUrl"));
-      assertEquals("preset", status.step("database"));
       assertEquals("done", status.step("masterKey"));
       assertFalse(ui.logText().contains("is bound to this install at the master key step"));
     }
@@ -218,7 +191,7 @@ public class SetupFlowTest {
 
     String other = MasterKey.generate(new SecureRandom()).toBase64();
 
-    try (RunningUi ui = RunningUi.start(data, Map.of("ratchet.ui.master-key", other))) {
+    try (RunningUi ui = RunningUi.start(data, Map.of("TEST_MASTER_KEY", other))) {
       assertTrue(ui.get("/api/setup").json().get("blocked").isNull());
       assertEquals("todo", ui.get("/api/setup").step("masterKey"));
       ui.openSetupSession();
@@ -229,29 +202,25 @@ public class SetupFlowTest {
   }
 
   @Test
-  void aWrongMissingOrInvalidBoundKeyBlocksAndTheLogSaysWhy() {
+  void aWrongOrInvalidBoundKeyBlocksAndTheLogSaysWhy() {
     Path data = temp.resolve("data");
 
     try (RunningUi ui = RunningUi.start(data)) {
-      ui.setupThroughPublicUrl();
+      ui.setupThroughMasterKey();
     }
 
     String other = MasterKey.generate(new SecureRandom()).toBase64();
 
-    try (RunningUi ui = RunningUi.start(data, Map.of("ratchet.ui.master-key", other))) {
+    try (RunningUi ui = RunningUi.start(data, Map.of("TEST_MASTER_KEY", other))) {
       assertEquals("masterKeyWrong", ui.get("/api/setup").json().get("blocked").asString());
       assertTrue(ui.logText().contains("is not the one this install was set up with"));
       assertFalse(ui.logText().contains(other), "never the key");
     }
 
-    try (RunningUi ui = RunningUi.start(data, Map.of("ratchet.ui.master-key", ""))) {
-      assertEquals("masterKeyMissing", ui.get("/api/setup").json().get("blocked").asString());
-    }
-
-    try (RunningUi ui = RunningUi.start(data, Map.of("ratchet.ui.master-key", "not-a-key"))) {
+    try (RunningUi ui = RunningUi.start(data, Map.of("TEST_MASTER_KEY", "not-a-key"))) {
       assertEquals("masterKeyInvalid", ui.get("/api/setup").json().get("blocked").asString());
       assertTrue(
-          ui.logText().contains("ratchet.ui.master-key: the master key is not valid base64"),
+          ui.logText().contains("TEST_MASTER_KEY: the master key is not valid base64"),
           "the log says why");
     }
   }
@@ -264,7 +233,7 @@ public class SetupFlowTest {
     Files.createDirectories(file.getParent());
     Files.writeString(file, key + "\n");
     Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("rw-r--r--"));
-    Map<String, String> byFile = Map.of("ratchet.ui.master-key", "file:" + file);
+    Map<String, String> byFile = Map.of("TEST_MASTER_KEY", "file:" + file);
 
     try (RunningUi ui = RunningUi.start(data, byFile)) {
       ui.openSetupSession();
@@ -279,8 +248,7 @@ public class SetupFlowTest {
     Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("r--r-----"));
 
     try (RunningUi ui = RunningUi.start(data, byFile)) {
-      ui.setupThroughPublicUrl();
-      assertEquals(file.toString(), ui.get("/api/setup/master-key").json().get("file").asString());
+      ui.setupThroughMasterKey();
     }
 
     // The same key given directly opens the install: the form does not matter.
@@ -288,24 +256,17 @@ public class SetupFlowTest {
       assertEquals("done", ui.get("/api/setup").step("masterKey"));
     }
 
-    try (RunningUi ui =
-        RunningUi.start(data, Map.of("ratchet.ui.master-key", "file:secrets/key"))) {
+    try (RunningUi ui = RunningUi.start(data, Map.of("TEST_MASTER_KEY", "file:secrets/key"))) {
       assertEquals("masterKeyInvalid", ui.get("/api/setup").json().get("blocked").asString());
       assertTrue(ui.logText().contains("the file path must be absolute"));
     }
   }
 
   @Test
-  void aPartOrABadDatabaseBlocks() {
+  void aBadDatabaseBlocks() {
     Path data = temp.resolve("data");
 
-    // The user and password without the URL: a broken deploy, not a first install.
-    try (RunningUi ui = RunningUi.start(data, Map.of("ratchet.ui.db.url", ""))) {
-      assertEquals("databaseNotSet", ui.get("/api/setup").json().get("blocked").asString());
-      assertTrue(ui.logText().contains("RATCHET_UI_DB_URL hold nothing"));
-    }
-
-    Map<String, String> mysql = Map.of("ratchet.ui.db.url", "jdbc:mysql://localhost/x");
+    Map<String, String> mysql = Map.of("TEST_DB_URL", "jdbc:mysql://localhost/x");
 
     try (RunningUi ui = RunningUi.start(data, mysql)) {
       assertEquals("databaseError", ui.get("/api/setup").json().get("blocked").asString());
@@ -315,32 +276,9 @@ public class SetupFlowTest {
     String missing =
         RunningUi.installation(data).databaseUrl().replaceAll("/[^/]*$", "/no_such_database");
 
-    try (RunningUi ui = RunningUi.start(data, Map.of("ratchet.ui.db.url", missing))) {
+    try (RunningUi ui = RunningUi.start(data, Map.of("TEST_DB_URL", missing))) {
       assertEquals("databaseNotFound", ui.get("/api/setup").json().get("blocked").asString());
       assertTrue(ui.logText().contains("cannot connect to DatabaseConfig{url=" + missing));
-    }
-  }
-
-  @Test
-  void aPresetPublicUrlCannotBeChanged() {
-    Map<String, String> presets = Map.of("ratchet.ui.public-url", "https://ui.example.com");
-
-    try (RunningUi ui = RunningUi.start(temp.resolve("data"), presets)) {
-      RunningUi.Reply status = ui.get("/api/setup");
-      assertEquals("preset", status.step("publicUrl"));
-      assertEquals("preset", status.step("database"));
-      assertEquals("todo", status.step("masterKey"));
-      assertEquals("token", status.json().get("next").asString());
-      ui.openSetupSession();
-      assertEquals("masterKey", ui.get("/api/setup").json().get("next").asString());
-      assertEquals(
-          "preset",
-          ui.put("/api/setup/public-url", "{\"url\":\"https://x.example.com\"}")
-              .json()
-              .get("reason")
-              .asString());
-      assertEquals(
-          "done", ui.put("/api/setup/master-key", "{\"keyStored\":true}").step("masterKey"));
     }
   }
 

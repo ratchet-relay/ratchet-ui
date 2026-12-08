@@ -3,8 +3,8 @@ package com.ratchetrelay.ui.exception;
 import java.io.Serial;
 
 /**
- * The database is not open yet: the wizard's database step opens it. Answered 503 {@code
- * noDatabase}.
+ * The database is not open (yet, or no longer: it is retried, and the UI is blocked meanwhile).
+ * Answered 503 with no reason.
  */
 public final class DatabaseClosedException extends RuntimeException {
 
@@ -12,6 +12,6 @@ public final class DatabaseClosedException extends RuntimeException {
 
   /** A closed database. */
   public DatabaseClosedException() {
-    super("the database is not open yet: setup's database step opens it");
+    super("the database is not open: see the log");
   }
 }

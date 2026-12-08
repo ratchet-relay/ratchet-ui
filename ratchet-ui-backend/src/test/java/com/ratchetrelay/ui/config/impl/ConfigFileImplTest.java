@@ -1,95 +1,89 @@
 package com.ratchetrelay.ui.config.impl;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.ratchetrelay.ui.model.setup.NotWritten;
+import com.ratchetrelay.ui.exception.ConfigFileException;
 import com.ratchetrelay.ui.model.setup.VariableSetting;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** {@link ConfigFileImpl}: where it is, what it holds, and when it cannot be written. */
+/** {@link ConfigFileImpl}: where the operator's file is, what it holds as written. */
 public class ConfigFileImplTest {
 
   @TempDir Path temp;
 
   @Test
-  void theFirstFolderOfTheAdditionalLocationElseTheJarsFolder() throws IOException {
-    Path jar = temp.resolve("jar");
-    Path etc = Files.createDirectories(temp.resolve("etc"));
-    assertEquals(jar.resolve("ratchet-ui.yml"), ConfigFileImpl.locate(null, jar));
-    assertEquals(
-        etc.resolve("ratchet-ui.yml"),
-        ConfigFileImpl.locate("classpath:/x/, optional:file:" + etc + "/", jar));
-    assertEquals(
-        etc.resolve("ratchet-ui.yml"),
-        ConfigFileImpl.locate(etc.resolve("app.yml").toString(), jar));
-    assertEquals(jar.resolve("ratchet-ui.yml"), ConfigFileImpl.locate("classpath:/only/", jar));
+  void theFileTheAdditionalLocationNames() {
+    Path file = temp.resolve("ratchet-ui.yml");
+    assertEquals(file, ConfigFileImpl.locate(file.toString()));
+    assertEquals(file, ConfigFileImpl.locate("file:" + file));
+    assertEquals(file, ConfigFileImpl.locate(" optional:file:" + file + " "));
   }
 
   @Test
-  void writtenAsNestedPlaceholdersAndReadBack() throws IOException {
-    Path path = temp.resolve("ratchet-ui.yml");
-    ConfigFileImpl file = new ConfigFileImpl(path);
-    assertEquals(
-        Optional.empty(),
-        file.name(Map.of(VariableSetting.DB_PASSWORD, "ZXCV", VariableSetting.DB_URL, "ASDF")));
-    assertEquals(Optional.empty(), file.name(Map.of(VariableSetting.MASTER_KEY, "MK_7731")));
-    String text = Files.readString(path);
-    assertTrue(
-        text.endsWith(
-            """
-            ratchet:
-              ui:
-                db:
-                  url: "${ASDF:}"
-                  password: "${ZXCV:}"
-                master-key: "${MK_7731:}"
-            """),
-        text);
-    assertTrue(text.startsWith("# Written by Ratchet UI's setup wizard"), text);
-    ConfigFileImpl again = new ConfigFileImpl(path);
-    assertEquals(Optional.of("ASDF"), again.variable(VariableSetting.DB_URL));
-    assertEquals(Optional.of("MK_7731"), again.variable(VariableSetting.MASTER_KEY));
-    assertEquals(Optional.empty(), again.variable(VariableSetting.DB_USERNAME));
-    assertEquals(text, again.text());
+  void noneSeveralOrAFolderIsRefused() {
+    assertTrue(refused(() -> ConfigFileImpl.locate(null)).contains("is not set"));
+    assertTrue(refused(() -> ConfigFileImpl.locate(" ")).contains("is not set"));
+    assertTrue(refused(() -> ConfigFileImpl.locate("file:/a.yml,file:/b.yml")).contains("several"));
+    String folder = refused(() -> ConfigFileImpl.locate("file:" + temp + "/"));
+    assertTrue(folder.contains("names a folder"), folder);
+    assertTrue(folder.contains(temp + "/ratchet-ui.yml"), folder);
   }
 
   @Test
-  void aMissingFolderIsSaidAndTheNamesKept() {
-    ConfigFileImpl file = new ConfigFileImpl(temp.resolve("nowhere/ratchet-ui.yml"));
-    assertEquals(
-        Optional.of(NotWritten.NO_FOLDER), file.name(Map.of(VariableSetting.DB_URL, "ASDF")));
-    assertEquals(Optional.of(NotWritten.NO_FOLDER), file.notWritten());
-    assertEquals(Optional.of("ASDF"), file.variable(VariableSetting.DB_URL));
-    assertTrue(file.text().contains("url: \"${ASDF:}\""));
+  void aMissingFileIsRefused() {
+    Path file = temp.resolve("ratchet-ui.yml");
+    String message = refused(() -> ConfigFileImpl.read(file));
+    assertTrue(message.contains(file + " (SPRING_CONFIG_ADDITIONAL_LOCATION) is not there"));
   }
 
-  /**
-   * A write that fails is said and the names kept. A directory where the file goes fails the move
-   * even for root, which a read-only folder does not stop (the CI container runs as root).
-   */
   @Test
-  void aFailedWriteIsSaidAndTheNamesKept() throws IOException {
-    Path path = temp.resolve("ratchet-ui.yml");
-    Files.createDirectories(path.resolve("taken"));
-    ConfigFileImpl file = new ConfigFileImpl(path);
-    assertEquals(
-        Optional.of(NotWritten.READ_ONLY), file.name(Map.of(VariableSetting.DB_URL, "ASDF")));
-    assertEquals(Optional.of(NotWritten.READ_ONLY), file.notWritten());
-    assertEquals(Optional.of("ASDF"), file.variable(VariableSetting.DB_URL));
-    assertTrue(file.text().contains("url: \"${ASDF:}\""));
-    assertTrue(Files.isDirectory(path));
+  void readsTheTextAsWrittenAndTheVariablesItNames() throws IOException {
+    Path file = temp.resolve("ratchet-ui.yml");
+    Files.writeString(
+        file,
+        """
+        server:
+          port: 9443
+        ratchet:
+          ui:
+            public-url: https://ratchet.example.com
+            db:
+              url: ${CORP_DB_URL}
+              username: "${CORP_DB_USER}"
+              password: jdbc-not-a-placeholder
+            master-key: ${CORP_MK:fallback}
+        """);
+    Map<String, String> read = ConfigFileImpl.read(file);
+    assertEquals("${CORP_DB_URL}", read.get("ratchet.ui.db.url"));
+    assertEquals("9443", read.get("server.port"));
 
-    try (Stream<Path> left = Files.list(temp)) {
-      assertEquals(List.of(path), left.toList(), "no temporary file left behind");
-    }
+    ConfigFileImpl config = new ConfigFileImpl(file);
+    assertEquals(file, config.path());
+    assertEquals(Optional.of("CORP_DB_URL"), config.variable(VariableSetting.DB_URL));
+    assertEquals(Optional.of("CORP_DB_USER"), config.variable(VariableSetting.DB_USERNAME));
+    assertEquals(Optional.empty(), config.variable(VariableSetting.DB_PASSWORD), "a value");
+    assertEquals(Optional.empty(), config.variable(VariableSetting.MASTER_KEY), "a default");
+    assertEquals(Optional.empty(), config.variable(VariableSetting.TLS_CERTIFICATE), "missing");
+  }
+
+  @Test
+  void onlyAWholePlaceholderNamesAVariable() {
+    assertEquals(Optional.of("A_1"), ConfigFileImpl.variable(" ${A_1} "));
+    assertEquals(Optional.empty(), ConfigFileImpl.variable("${1A}"));
+    assertEquals(Optional.empty(), ConfigFileImpl.variable("x${A}"));
+    assertEquals(Optional.empty(), ConfigFileImpl.variable("${A:b}"));
+    assertEquals(Optional.empty(), ConfigFileImpl.variable((String) null));
+  }
+
+  private static String refused(Runnable call) {
+    return assertThrows(ConfigFileException.class, call::run).getMessage();
   }
 }

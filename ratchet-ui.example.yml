@@ -1,0 +1,32 @@
+# The Ratchet UI's config file. Copy it to ratchet-ui.yml, fill in the public URL (and the port, if
+# not 8443), and point SPRING_CONFIG_ADDITIONAL_LOCATION at it:
+#
+#   SPRING_CONFIG_ADDITIONAL_LOCATION=file:/etc/ratchet-ui/ratchet-ui.yml
+#
+# The UI does not start without it, and the log says why. The secrets below are environment
+# variables only: each entry is a placeholder ${NAME}, never a value, and the variable it names
+# must be set. Rename a variable here to use another name. A variable holds the value itself or
+# file:/absolute/path to a file holding it (others no permission, the group no write: chmod 0400,
+# or 0440 for a group; a Kubernetes secret volume: defaultMode 0440 with the pod's fsGroup).
+server:
+  # The port the UI serves HTTPS on.
+  port: 8443
+ratchet:
+  ui:
+    # Where users reach the UI: https:// only. OAuth redirect URIs and passkeys come from it, so
+    # behind a proxy it is the proxy's address.
+    public-url: https://ratchet.example.com
+    tls:
+      # The certificate (PEM, its chain after it) and its unencrypted key (PEM). A self-signed or
+      # private CA's certificate is served with a warning: passkeys then work only on devices that
+      # trust it.
+      certificate: ${RATCHET_UI_TLS_CERTIFICATE}
+      key: ${RATCHET_UI_TLS_KEY}
+    db:
+      # PostgreSQL 14 or later; the user may create tables (the migrations).
+      url: ${RATCHET_UI_DB_URL}
+      username: ${RATCHET_UI_DB_USERNAME}
+      password: ${RATCHET_UI_DB_PASSWORD}
+    # Base64 of 32 random bytes (openssl rand -base64 32). It encrypts every secret the UI stores
+    # and cannot be recovered: keep a copy outside the server. Setup binds it to the install.
+    master-key: ${RATCHET_UI_MASTER_KEY}

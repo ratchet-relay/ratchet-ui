@@ -5,8 +5,9 @@
 #   docker build --target local  -t ratchet-ui:local  .   everything in one container, PostgreSQL
 #                                                         included: for trying the UI on your own
 #                                                         machine, never for production
-#   docker build --target server -t ratchet-ui:server .   the UI alone: the database and the master
-#                                                         key come from the environment
+#   docker build --target server -t ratchet-ui:server .   the UI alone, on HTTPS: the operator's
+#                                                         config file names the certificate, the
+#                                                         database and the master key
 #
 # Releases build both from a version tag (.github/workflows/release.yml).
 
@@ -20,12 +21,11 @@ RUN groupadd --system --gid 10001 ratchet \
   && mkdir -m 0755 /opt/ratchet-ui
 # Into a folder made above: COPY --chmod would give a folder it makes the file's mode.
 COPY --chmod=0444 ratchet-ui-backend/target/ratchet-ui-backend-*.jar /opt/ratchet-ui/ratchet-ui.jar
+COPY --chmod=0444 ratchet-ui.example.yml /opt/ratchet-ui/ratchet-ui.example.yml
 LABEL org.opencontainers.image.title="Ratchet UI" \
   org.opencontainers.image.source="https://github.com/ratchet-relay/ratchet-ui" \
   org.opencontainers.image.licenses="AGPL-3.0-only"
 ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75"
-# 8080: the UI. 8081: the actuator (health), for a private network only.
-EXPOSE 8080 8081
 
 # Everything in one container: PostgreSQL, a master key made at the first start, the UI. Data in
 # the volume /var/lib/ratchet-ui (docker/entrypoint.sh).
@@ -44,15 +44,19 @@ RUN mkdir -p /etc/postgresql-common \
 COPY --chmod=0555 docker/entrypoint.sh /opt/ratchet-ui/entrypoint.sh
 USER ratchet
 VOLUME /var/lib/ratchet-ui
-ENV RATCHET_UI_PUBLIC_URL=http://localhost:8080
+# Plain HTTP on 8080, in this image only: it writes its own config file (docker/entrypoint.sh).
+ENV RATCHET_UI_PUBLIC_URL=http://localhost:8080 RATCHET_UI_PLAIN_HTTP=true
+# 8080: the UI. 8081: the actuator (health), for a private network only.
+EXPOSE 8080 8081
 ENTRYPOINT ["/usr/bin/tini", "--", "/opt/ratchet-ui/entrypoint.sh"]
 
-# The UI alone, for production: the database and the master key come from variables the platform
-# injects (each secret as its value or file:/absolute/path), under the default names
-# (RATCHET_UI_DB_URL, RATCHET_UI_DB_USERNAME, RATCHET_UI_DB_PASSWORD, RATCHET_UI_MASTER_KEY) or under
-# names given to the setup wizard, whose ratchet-ui.yml goes in a mounted folder named by
-# SPRING_CONFIG_ADDITIONAL_LOCATION (the image's own folder is read-only to the UI; README
-# "Configuration"). The last stage, so a plain `docker build .` makes this one.
+# The UI alone, for production, on HTTPS: mount the operator's ratchet-ui.yml (from
+# /opt/ratchet-ui/ratchet-ui.example.yml) and name it in SPRING_CONFIG_ADDITIONAL_LOCATION; it
+# names the variables the platform injects (each secret as its value or file:/absolute/path) for
+# the TLS certificate and key, the database and the master key (README "Configuration"). The last
+# stage, so a plain `docker build .` makes this one.
 FROM runtime AS server
 USER ratchet
+# 8443: the UI, on HTTPS. 8081: the actuator (health), plain HTTP, for a private network only.
+EXPOSE 8443 8081
 ENTRYPOINT ["java", "-jar", "/opt/ratchet-ui/ratchet-ui.jar"]

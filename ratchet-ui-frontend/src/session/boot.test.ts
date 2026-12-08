@@ -75,7 +75,7 @@ describe("target", () => {
     const signedIn: Boot = { kind: "signedIn", session: session(), recoveryAccount: false };
 
     it.each<[string, Boot, string, string | null]>([
-        ["setup stays in the wizard", { kind: "setup" }, "/setup/publicUrl", null],
+        ["setup stays in the wizard", { kind: "setup" }, "/setup/masterKey", null],
         ["setup sends elsewhere to the wizard", { kind: "setup" }, "/clusters", "/setup"],
         ["setup has no cluster step yet", { kind: "setup" }, "/setup/cluster", "/setup"],
         [
