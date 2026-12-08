@@ -29,6 +29,11 @@ public interface LoginMethodService {
   Optional<LoginMethod> find(String slug);
 
   /**
+   * @return whether local accounts are on (the method {@code local}, preset or stored, enabled)
+   */
+  boolean localAccountsOn();
+
+  /**
    * Stores a new method. OIDC: the issuer's discovery document is read first; a failure refuses it.
    *
    * @param change the method

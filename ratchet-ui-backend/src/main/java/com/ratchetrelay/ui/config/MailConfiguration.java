@@ -8,6 +8,7 @@ import com.ratchetrelay.ui.mail.SmtpClient;
 import com.ratchetrelay.ui.mail.SmtpTls;
 import com.ratchetrelay.ui.repository.SettingRepository;
 import com.ratchetrelay.ui.service.AuditService;
+import com.ratchetrelay.ui.service.LoginMethodService;
 import com.ratchetrelay.ui.service.MailSettingService;
 import com.ratchetrelay.ui.service.MailSetupService;
 import com.ratchetrelay.ui.service.RegistrationSettingService;
@@ -56,7 +57,9 @@ public class MailConfiguration {
       AuditService audit,
       Clock clock,
       SecureRandom random,
-      RegistrationSettingService registration) {
-    return new MailSetupServiceImpl(settings, smtp, setup, audit, clock, random, registration);
+      RegistrationSettingService registration,
+      LoginMethodService loginMethods) {
+    return new MailSetupServiceImpl(
+        settings, smtp, setup, audit, clock, random, registration, loginMethods);
   }
 }

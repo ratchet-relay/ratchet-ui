@@ -314,7 +314,7 @@
                 }
               }
             },
-            "description" : "`exists`: the slug is taken."
+            "description" : "`exists`: the slug is taken; `mailRequired`: local accounts while mail is off."
           }
         },
         "summary" : "Add a login method",
@@ -421,7 +421,7 @@
                 }
               }
             },
-            "description" : "`preset` (set by properties), `lastMethod` (the last enabled one), `locksYouOut` (the caller could not sign in)."
+            "description" : "`preset` (set by properties), `lastMethod` (the last enabled one), `locksYouOut` (the caller could not sign in), `mailRequired` (local accounts on while mail is off)."
           }
         },
         "summary" : "Change a login method",
@@ -715,7 +715,7 @@
                 }
               }
             },
-            "description" : "`preset` (set by properties), `state` (local accounts need mail)."
+            "description" : "`preset` (set by properties), `mailRequired` (mail off while local accounts are on), `state` (local accounts must confirm their address)."
           },
           "429" : {
             "content" : {
@@ -6277,7 +6277,7 @@
                 }
               }
             },
-            "description" : "`exists`: the slug is taken; `outOfOrder`; `alreadyDone`."
+            "description" : "`exists`: the slug is taken; `mailRequired`: local accounts while mail is off; `outOfOrder`; `alreadyDone`."
           }
         },
         "summary" : "Add a login method",
@@ -6383,7 +6383,7 @@
                 }
               }
             },
-            "description" : "`preset`: a property sets it; `locksYouOut`: the first account's last method; `lastMethod`; `outOfOrder`; `alreadyDone`."
+            "description" : "`preset`: a property sets it; `locksYouOut`: the first account's last method; `lastMethod`; `mailRequired`: local accounts on while mail is off; `outOfOrder`; `alreadyDone`."
           }
         },
         "summary" : "Change a stored login method",
@@ -6750,7 +6750,7 @@
                 }
               }
             },
-            "description" : "`preset`; `state`: local accounts need a confirmed address, so mail stays; `outOfOrder`; `alreadyDone`."
+            "description" : "`preset`; `mailRequired`: mail off while local accounts are on; `state`: local accounts need a confirmed address, so mail stays; `outOfOrder`; `alreadyDone`."
           },
           "502" : {
             "content" : {

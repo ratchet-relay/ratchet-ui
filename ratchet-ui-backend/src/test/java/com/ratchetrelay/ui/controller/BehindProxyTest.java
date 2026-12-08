@@ -160,8 +160,13 @@ public class BehindProxyTest {
   /** The wizard's steps with the UI's own (https) address as the public URL, then finished. */
   private void setUp(RunningUi ui) {
     SignInFixture.setupThroughMail(ui, idp, github, "open", List.of());
-    expect(201, ui.post("/api/setup/first-account", login("root", PASSWORD)));
+    expect(201, ui.post("/api/setup/first-account", account("root")));
     SignInFixture.finishSetup(ui);
+  }
+
+  /** A local account; with mail on (R7) it needs an address. */
+  private static String account(String userName) {
+    return login(userName, PASSWORD).replace("}", ",\"email\":\"" + userName + "@example.com\"}");
   }
 
   private static String login(String userName, String password) {

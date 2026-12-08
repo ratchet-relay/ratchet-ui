@@ -75,7 +75,7 @@ public class UnlockTest {
       assertEquals(1, unlock.get("passkeys").asInt());
       assertEquals("done", ui.get("/api/setup").step("unlock"));
       // The first account may go back to the earlier steps until setup finishes.
-      expect(200, ui.put("/api/setup/smtp", "{\"enabled\":false}"));
+      expect(200, ui.put("/api/setup/recovery", "{\"clearAdminsByDefault\":false}"));
 
       // Locked: no new method without unlocking first.
       expect(204, b.post("/api/session/lock", ""));
@@ -220,7 +220,14 @@ public class UnlockTest {
     return "{\"method\":\"passphrase\",\"passphrase\":\"" + passphrase + "\"}";
   }
 
+  /** A local account; with mail on (R7) it needs an address. */
   private static String account(String userName, String password) {
-    return "{\"userName\":\"" + userName + "\",\"password\":\"" + password + "\"}";
+    return "{\"userName\":\""
+        + userName
+        + "\",\"password\":\""
+        + password
+        + "\",\"email\":\""
+        + userName
+        + "@example.com\"}";
   }
 }

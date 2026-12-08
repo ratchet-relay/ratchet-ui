@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.ratchetrelay.ui.TestProperties;
 import com.ratchetrelay.ui.config.RatchetUiConfiguration;
 import com.ratchetrelay.ui.event.DatabaseOpenedEvent;
+import com.ratchetrelay.ui.exception.ConfigFileException;
 import com.ratchetrelay.ui.model.setting.SettingSource;
 import com.ratchetrelay.ui.model.setting.SettingValue;
 import com.ratchetrelay.ui.model.setup.DatabaseServer;
@@ -60,8 +61,8 @@ public class SettingPropertiesTest {
         new RegistrationSettingServiceImpl(ui, null, nothingStored(), null, null, mail);
     DatabaseOpenedEvent opened =
         new DatabaseOpenedEvent(new DatabaseServer("PostgreSQL", "14.0", "ui", "ui"));
-    IllegalStateException e =
-        assertThrows(IllegalStateException.class, () -> registration.onApplicationEvent(opened));
+    ConfigFileException e =
+        assertThrows(ConfigFileException.class, () -> registration.onApplicationEvent(opened));
     assertTrue(
         e.getMessage()
             .startsWith(

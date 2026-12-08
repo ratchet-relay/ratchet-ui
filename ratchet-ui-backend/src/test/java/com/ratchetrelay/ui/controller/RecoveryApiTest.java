@@ -293,8 +293,15 @@ public class RecoveryApiTest {
     return "{\"token\":\"" + token + "\"}";
   }
 
+  /** A local account; with mail on (R7) it needs an address. */
   private static String account(String userName) {
-    return "{\"userName\":\"" + userName + "\",\"password\":\"" + PASSWORD + "\"}";
+    return "{\"userName\":\""
+        + userName
+        + "\",\"password\":\""
+        + PASSWORD
+        + "\",\"email\":\""
+        + userName
+        + "@example.com\"}";
   }
 
   private static String login() {

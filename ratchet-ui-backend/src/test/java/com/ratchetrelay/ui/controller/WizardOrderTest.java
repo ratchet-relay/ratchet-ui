@@ -55,22 +55,23 @@ public class WizardOrderTest {
     mail.close();
   }
 
-  /** Without verification SMTP comes after recovery; with it, before the first account. */
+  /** One order (R7): Email right after Authentication, whatever the verification setting. */
   @Test
-  void theOrderFollowsTheVerificationSetting() {
+  void theOrderIsFixed() {
+    List<String> order =
+        List.of(
+            "token",
+            "masterKey",
+            "authentication",
+            "smtp",
+            "firstAccount",
+            "registration",
+            "recovery",
+            "unlock",
+            "cluster");
+
     try (RunningUi ui = SignInFixture.start(temp.resolve("data"), github)) {
-      assertEquals(
-          List.of(
-              "token",
-              "masterKey",
-              "authentication",
-              "firstAccount",
-              "registration",
-              "recovery",
-              "smtp",
-              "unlock",
-              "cluster"),
-          ids(ui.get("/api/setup")));
+      assertEquals(order, ids(ui.get("/api/setup")));
       assertEquals("token", ui.get("/api/setup").json().get("next").asString());
       SignInFixture.setupThroughAuthentication(ui, idp, github, List.of());
       assertEquals("done", ui.get("/api/setup").step("token"), "this session holds it");
@@ -78,26 +79,14 @@ public class WizardOrderTest {
       // 403 at the steps.
       RunningUi.Browser other = ui.freshClient();
       assertEquals("done", other.get("/api/setup").step("token"));
-      assertEquals("firstAccount", other.get("/api/setup").json().get("next").asString());
+      assertEquals("smtp", other.get("/api/setup").json().get("next").asString());
       assertEquals(401, other.get("/api/setup/authentication").status(), "no session");
       other.openSetupSession();
       expect(200, other.get("/api/setup/authentication"));
-      assertEquals("firstAccount", ui.get("/api/setup").json().get("next").asString());
 
       expect(200, ui.put("/api/setup/authentication", "{\"localEmailVerification\":true}"));
       RunningUi.Reply status = ui.get("/api/setup");
-      assertEquals(
-          List.of(
-              "token",
-              "masterKey",
-              "authentication",
-              "smtp",
-              "firstAccount",
-              "registration",
-              "recovery",
-              "unlock",
-              "cluster"),
-          ids(status));
+      assertEquals(order, ids(status));
       assertEquals(4, position(status, "smtp"));
       assertEquals("smtp", status.json().get("next").asString());
       assertEquals(
@@ -105,17 +94,17 @@ public class WizardOrderTest {
           reason(ui.post("/api/setup/first-account", account("root", null))),
           "SMTP first");
       assertEquals(
-          "state",
+          "mailRequired",
           reason(ui.put("/api/setup/smtp", "{\"enabled\":false}")),
-          "confirming addresses needs mail");
+          "local accounts need mail");
 
-      // Local accounts off: the question has no effect, and SMTP moves back.
+      // Local accounts off: the question has no effect, and the order stays.
       expect(200, ui.put("/api/setup/login-methods/local", "{\"enabled\":false}"));
       JsonNode auth = expect(200, ui.get("/api/setup/authentication")).json();
       assertTrue(auth.get("localEmailVerification").asBoolean());
       assertFalse(auth.get("localAccounts").asBoolean());
-      assertEquals("firstAccount", ui.get("/api/setup").json().get("next").asString());
-      assertEquals(7, position(ui.get("/api/setup"), "smtp"));
+      assertEquals("smtp", ui.get("/api/setup").json().get("next").asString());
+      assertEquals(4, position(ui.get("/api/setup"), "smtp"));
     }
   }
 
@@ -185,10 +174,10 @@ public class WizardOrderTest {
       assertEquals("done", status.step("unlock"));
       assertEquals("cluster", status.json().get("next").asString());
 
-      // Turning mail off is refused while the setting is on; turning the setting off is not.
-      assertEquals("state", reason(b.put("/api/setup/smtp", "{\"enabled\":false}")));
+      // Mail stays on while local accounts are on (R7); turning the setting off is allowed.
+      assertEquals("mailRequired", reason(b.put("/api/setup/smtp", "{\"enabled\":false}")));
       expect(200, b.put("/api/setup/authentication", "{\"localEmailVerification\":false}"));
-      expect(200, b.put("/api/setup/smtp", "{\"enabled\":false}"));
+      assertEquals("mailRequired", reason(b.put("/api/setup/smtp", "{\"enabled\":false}")));
 
       List<String> verification = new ArrayList<>();
 
@@ -210,6 +199,7 @@ public class WizardOrderTest {
   void twoSetupSessionsAtOnce() {
     try (RunningUi ui = SignInFixture.start(temp.resolve("data"), github)) {
       SignInFixture.setupThroughAuthentication(ui, idp, github, List.of());
+      SignInFixture.mailOn(ui);
       RunningUi.Browser other = ui.freshClient();
       other.openSetupSession();
       // Nobody claimed the first account yet.
@@ -251,6 +241,7 @@ public class WizardOrderTest {
   void goingBackWithTheGuards() {
     try (RunningUi ui = SignInFixture.start(temp.resolve("data"), github)) {
       SignInFixture.setupThroughAuthentication(ui, idp, github, List.of());
+      SignInFixture.mailOn(ui);
       idp.nextUser(FakeOidcProvider.User.of("root", "root@example.com", true));
       assertEquals("/", ui.browser().signIn("corp"));
 
@@ -279,7 +270,8 @@ public class WizardOrderTest {
   void verificationLocksOutAnUnconfirmedLocalFirstAccount() {
     try (RunningUi ui = SignInFixture.start(temp.resolve("data"), github)) {
       SignInFixture.setupThroughAuthentication(ui, idp, github, List.of());
-      expect(201, ui.post("/api/setup/first-account", account("root", null)));
+      SignInFixture.mailOn(ui);
+      expect(201, ui.post("/api/setup/first-account", account("root", "root@example.com")));
       assertEquals(
           "locksYouOut",
           reason(ui.put("/api/setup/authentication", "{\"localEmailVerification\":true}")));

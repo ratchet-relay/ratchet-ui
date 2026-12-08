@@ -74,6 +74,7 @@ public class LocalAccountsTest {
                   + "\",\"clientId\":\"ratchet-ui\",\"clientSecret\":\""
                   + SignInFixture.SECRET
                   + "\"}"));
+      SignInFixture.mailOn(ui);
       assertEquals(
           "invalid",
           ui.post("/api/setup/first-account", account("root", PASSWORD))
@@ -100,7 +101,7 @@ public class LocalAccountsTest {
       String before = ui.browser().cookie("JSESSIONID");
       String root =
           """
-          {"userName": "Root", "password": "%s", "name": "The Root"}
+          {"userName": "Root", "password": "%s", "name": "The Root", "email": "root@example.com"}
           """
               .formatted(PASSWORD);
       RunningUi.Reply made = expect(201, ui.post("/api/setup/first-account", root));
@@ -109,7 +110,6 @@ public class LocalAccountsTest {
       assertNotEquals(before, ui.browser().cookie("JSESSIONID"));
       expect(200, ui.put("/api/setup/registration", "{\"mode\":\"approval\"}"));
       expect(200, ui.put("/api/setup/recovery", "{\"clearAdminsByDefault\":false}"));
-      expect(200, ui.put("/api/setup/smtp", "{\"enabled\":false}"));
       expect(
           204,
           ui.put("/api/session/passphrase", "{\"passphrase\":\"" + RunningUi.PASSPHRASE + "\"}"));
@@ -252,8 +252,11 @@ public class LocalAccountsTest {
               List.of(
                   "user.register:ok:1",
                   "auth.sign-in:ok:1",
+                  // Mail is on beside local accounts (R7): an address gets its confirmation link.
+                  "user.email-confirm-sent:ok:1",
                   "user.register:ok:" + frankId,
                   "auth.sign-in:ok:" + frankId,
+                  "user.email-confirm-sent:ok:" + frankId,
                   "auth.sign-in:failed:-",
                   "auth.sign-in:failed:" + frankId,
                   "auth.sign-in:ok:" + frankId,
@@ -269,16 +272,23 @@ public class LocalAccountsTest {
                   "auth.sign-in:denied:-",
                   "user.disable:ok:1"));
       assertEquals(expected, actions);
-      AuditEvent unknownEvent = events.get(4);
+      AuditEvent unknownEvent = events.get(6);
       assertNull(
           unknownEvent.userId().orElse(null), "an unknown user name: a failure with no user");
       assertEquals("local", unknownEvent.target().orElseThrow());
-      assertEquals("0:0:0:0:0:0:0:1", events.get(11).client().orElseThrow());
+      assertEquals("0:0:0:0:0:0:0:1", events.get(13).client().orElseThrow());
     }
   }
 
+  /** A local account; with mail on (R7) it needs an address. */
   private static String account(String userName, String password) {
-    return "{\"userName\":\"" + userName + "\",\"password\":\"" + password + "\"}";
+    return "{\"userName\":\""
+        + userName
+        + "\",\"password\":\""
+        + password
+        + "\",\"email\":\""
+        + userName
+        + "@example.com\"}";
   }
 
   private static String login(String userName, String password) {

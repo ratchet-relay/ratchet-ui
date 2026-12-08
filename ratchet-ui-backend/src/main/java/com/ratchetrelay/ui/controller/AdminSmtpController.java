@@ -59,7 +59,9 @@ public class AdminSmtpController {
   @ApiResponse(responseCode = "400", description = "`invalid`.")
   @ApiResponse(
       responseCode = "409",
-      description = "`preset` (set by properties), `state` (local accounts need mail).")
+      description =
+          "`preset` (set by properties), `mailRequired` (mail off while local accounts are on),"
+              + " `state` (local accounts must confirm their address).")
   @ApiResponse(responseCode = "429", description = "`limited`: too many check mails.")
   @ApiResponse(responseCode = "502", description = "`smtpFailed`: the mail server refused.")
   ResponseEntity<SmtpResponse> setSmtp(@RequestBody SmtpRequest body, HttpServletRequest request) {

@@ -62,8 +62,8 @@ public class PasskeySignInTest {
               .get("reason")
               .asString(),
           "one passkey method at most");
+      SignInFixture.mailOn(ui);
       expect(201, ui.post("/api/setup/first-account", account("root", PASSWORD)));
-      expect(200, ui.put("/api/setup/smtp", "{\"enabled\":false}"));
       TestAuthenticator key = new TestAuthenticator(ui.baseUrl());
       expect(201, PasskeyFlows.enroll(ui.browser(), key, "laptop"));
       assertEquals(
@@ -119,8 +119,8 @@ public class PasskeySignInTest {
     try (RunningUi ui = SignInFixture.start(temp.resolve("data"), github)) {
       SignInFixture.setupThroughRecovery(ui, idp, github, "open", List.of());
       expect(201, ui.post("/api/setup/login-methods", "{\"kind\":\"passkey\"}"));
+      SignInFixture.mailOn(ui);
       expect(201, ui.post("/api/setup/first-account", account("root", PASSWORD)));
-      expect(200, ui.put("/api/setup/smtp", "{\"enabled\":false}"));
       expect(204, ui.put("/api/session/passphrase", PasskeyFlows.passphrase(RunningUi.PASSPHRASE)));
       SignInFixture.finishSetup(ui);
       SignInFixture.makeAdmin(ui);
@@ -165,7 +165,14 @@ public class PasskeySignInTest {
     }
   }
 
+  /** A local account; with mail on (R7) it needs an address. */
   private static String account(String userName, String password) {
-    return "{\"userName\":\"" + userName + "\",\"password\":\"" + password + "\"}";
+    return "{\"userName\":\""
+        + userName
+        + "\",\"password\":\""
+        + password
+        + "\",\"email\":\""
+        + userName
+        + "@example.com\"}";
   }
 }
