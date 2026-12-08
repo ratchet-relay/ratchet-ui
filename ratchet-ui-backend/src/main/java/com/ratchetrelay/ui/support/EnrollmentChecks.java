@@ -250,8 +250,12 @@ public final class EnrollmentChecks {
   /**
    * Whether a trust domain is inside a name constraint: as OpenSSL matches a URI's host, an entry
    * is the host itself, or with a leading dot any host below it.
+   *
+   * @param domain the trust domain
+   * @param nameConstraint the intermediate's permitted URI hosts, comma separated
+   * @return whether certificates in that domain are inside it
    */
-  private static boolean permitted(String domain, String nameConstraint) {
+  public static boolean permitted(String domain, String nameConstraint) {
     for (String entry : nameConstraint.split(",")) {
       String e = entry.trim();
 
