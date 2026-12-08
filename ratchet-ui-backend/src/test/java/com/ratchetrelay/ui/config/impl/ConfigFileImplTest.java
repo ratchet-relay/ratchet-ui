@@ -8,8 +8,10 @@ import com.ratchetrelay.ui.model.setup.VariableSetting;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -68,5 +70,26 @@ public class ConfigFileImplTest {
     assertEquals(Optional.of(NotWritten.NO_FOLDER), file.notWritten());
     assertEquals(Optional.of("ASDF"), file.variable(VariableSetting.DB_URL));
     assertTrue(file.text().contains("url: \"${ASDF:}\""));
+  }
+
+  /**
+   * A write that fails is said and the names kept. A directory where the file goes fails the move
+   * even for root, which a read-only folder does not stop (the CI container runs as root).
+   */
+  @Test
+  void aFailedWriteIsSaidAndTheNamesKept() throws IOException {
+    Path path = temp.resolve("ratchet-ui.yml");
+    Files.createDirectories(path.resolve("taken"));
+    ConfigFileImpl file = new ConfigFileImpl(path);
+    assertEquals(
+        Optional.of(NotWritten.READ_ONLY), file.name(Map.of(VariableSetting.DB_URL, "ASDF")));
+    assertEquals(Optional.of(NotWritten.READ_ONLY), file.notWritten());
+    assertEquals(Optional.of("ASDF"), file.variable(VariableSetting.DB_URL));
+    assertTrue(file.text().contains("url: \"${ASDF:}\""));
+    assertTrue(Files.isDirectory(path));
+
+    try (Stream<Path> left = Files.list(temp)) {
+      assertEquals(List.of(path), left.toList(), "no temporary file left behind");
+    }
   }
 }

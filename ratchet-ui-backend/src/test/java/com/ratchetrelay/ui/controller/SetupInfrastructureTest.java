@@ -18,6 +18,7 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import tools.jackson.databind.JsonNode;
@@ -242,6 +243,8 @@ public class SetupInfrastructureTest {
   void aReadOnlyFolderShowsTheFileToDeploy() throws IOException {
     Path data = RunningUi.folder(temp.resolve("data"));
     Files.setPosixFilePermissions(data, PosixFilePermissions.fromString("r-xr-xr-x"));
+    // Root writes a read-only folder anyway (the CI container): ConfigFileImplTest covers it there.
+    Assumptions.assumeFalse(Files.isWritable(data), "the folder is still writable (root)");
 
     try (RunningUi ui =
         RunningUi.startWithNothingSet(data, variables(TestPostgres.newDatabase(), "-"))) {
