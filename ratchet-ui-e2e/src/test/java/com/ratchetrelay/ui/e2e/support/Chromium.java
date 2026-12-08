@@ -34,6 +34,7 @@ public final class Chromium
   private Browser browser;
   private BrowserContext context;
   private Page page;
+  private BrowserContext other;
 
   /**
    * @param app the application the pages open
@@ -47,6 +48,24 @@ public final class Chromium
    */
   public Page page() {
     return page;
+  }
+
+  /**
+   * A page in a second context (its own cookies) on another address, taking any certificate: the
+   * app after the TLS step's switch to HTTPS, with a test certificate. Closed after the test.
+   *
+   * @param baseUrl the address, such as {@code https://localhost:8443}
+   * @return the page
+   */
+  public Page pageAt(String baseUrl) {
+    if (other != null) {
+      other.close();
+    }
+
+    other =
+        browser.newContext(
+            new Browser.NewContextOptions().setBaseURL(baseUrl).setIgnoreHTTPSErrors(true));
+    return other.newPage();
   }
 
   @Override
@@ -81,6 +100,11 @@ public final class Chromium
   @Override
   public void afterEach(ExtensionContext extension) {
     context.close();
+
+    if (other != null) {
+      other.close();
+      other = null;
+    }
   }
 
   @Override

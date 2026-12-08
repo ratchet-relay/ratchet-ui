@@ -1,7 +1,7 @@
 {
   "openapi" : "3.1.0",
   "info" : {
-    "description" : "The REST API of the Ratchet UI. JSON; errors are RFC 9457 problem details, with a `reason` in lower camel case. Sessions use a cookie; every call but GET sends the CSRF token from the XSRF-TOKEN cookie in the X-XSRF-TOKEN header. Any endpoint may also answer 401 `notSignedIn`, 403 (not allowed), 503 with no reason (setup is not finished), 503 `recovery` (recovery mode) and 503 `clusterStep` (setup waits for the first cluster); only answers particular to an endpoint are listed with it.",
+    "description" : "The REST API of the Ratchet UI. JSON; errors are RFC 9457 problem details, with a `reason` in lower camel case. Sessions use a cookie; every call but GET sends the CSRF token from the XSRF-TOKEN cookie in the X-XSRF-TOKEN header. Any endpoint may also answer 401 `notSignedIn`, 403 (not allowed), 503 with no reason (setup is not finished), 503 `tls` (setup waits for the TLS step), 503 `noDatabase` (setup waits for the database step), 503 `recovery` (recovery mode) and 503 `clusterStep` (setup waits for the first cluster); only answers particular to an endpoint are listed with it.",
     "license" : {
       "name" : "AGPL-3.0-only"
     },
@@ -6115,7 +6115,7 @@
     },
     "/api/setup/config-file" : {
       "get" : {
-        "description" : "Variable names only. Not written (a read-only folder): deploy it there.",
+        "description" : "Variable names, the port and the TLS choice; never a secret. Not written (a read-only folder): deploy it there. `deployed` reads the file again each time.",
         "operationId" : "configFile",
         "responses" : {
           "200" : {
@@ -6233,7 +6233,7 @@
                 }
               }
             },
-            "description" : "`state`: sign in as the first account first; `outOfOrder`; `alreadyDone`."
+            "description" : "`state`: sign in as the first account first; `outOfOrder`; `alreadyDone`; `configFileNotDeployed`: the config file on disk does not hold what the wizard took (deploy it, or the next start forgets it)."
           }
         },
         "summary" : "End setup mode",
@@ -6660,7 +6660,7 @@
                 }
               }
             },
-            "description" : "The URL set."
+            "description" : "The URL set; `warnings`: `notInCertificate` (taken anyway)."
           },
           "400" : {
             "content" : {
@@ -7015,6 +7015,114 @@
           }
         },
         "summary" : "Turn mail on with the code from the check mail",
+        "tags" : [ "Setup" ]
+      }
+    },
+    "/api/setup/tls" : {
+      "get" : {
+        "description" : "Answers over plain HTTP before HTTPS is on. While `switchState` is `switching`, plain HTTP stops answering once HTTPS is on: then open `httpsUrl`.",
+        "operationId" : "tls",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TlsStepResponse"
+                }
+              }
+            },
+            "description" : "The step (never a value)."
+          }
+        },
+        "summary" : "The TLS step: the choice, its variables, the port and the certificate",
+        "tags" : [ "Setup" ]
+      },
+      "post" : {
+        "description" : "Checks the certificate and key, names them (and the port) in the config file, then switches the running app to HTTPS on that port within seconds: every session ends and the log prints a new setup token. No restart. A new port is reachable only where it is published (a container publishes only the ports it maps).",
+        "operationId" : "useHttps",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TlsVariablesRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TlsStepResponse"
+                }
+              }
+            },
+            "description" : "Checked; the switch follows (`switching`)."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "`invalidName`: not a variable name; `notSet`: a variable holds nothing (the detail names which); `invalidKey`: no usable private key; `invalidPort`: not 1 to 65535, or the management port."
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "`alreadyDone`: on HTTPS or switching, or setup mode ended; `preset`: TLS, or another port, is set above the config file."
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "`certificateInvalid`: no certificate; `keyMismatch`: the key is not the certificate's; `certificateExpired`; `notYetValid`."
+          }
+        },
+        "summary" : "The TLS step: serve HTTPS from the named variables",
+        "tags" : [ "Setup" ]
+      }
+    },
+    "/api/setup/tls/http" : {
+      "post" : {
+        "description" : "HTTPS ends before this app (a proxy or load balancer), or nowhere. Written to the config file; the public URL still needs https (http only for localhost).",
+        "operationId" : "useHttp",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TlsStepResponse"
+                }
+              }
+            },
+            "description" : "Chosen."
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "`alreadyDone`: on HTTPS or switching, or setup mode ended; `preset`: TLS is set above the config file."
+          }
+        },
+        "summary" : "The TLS step: stay on plain HTTP",
         "tags" : [ "Setup" ]
       }
     }
@@ -7831,6 +7939,9 @@
       "ConfigFileResponse" : {
         "type" : "object",
         "properties" : {
+          "deployed" : {
+            "type" : "boolean"
+          },
           "notWrittenBecause" : {
             "type" : [ "string", "null" ]
           },
@@ -7844,7 +7955,7 @@
             "type" : "boolean"
           }
         },
-        "required" : [ "path", "text", "written" ]
+        "required" : [ "deployed", "path", "text", "written" ]
       },
       "DatabaseServerResponse" : {
         "type" : "object",
@@ -8802,8 +8913,15 @@
           },
           "url" : {
             "type" : [ "string", "null" ]
+          },
+          "warnings" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
           }
-        }
+        },
+        "required" : [ "warnings" ]
       },
       "PublishResponse" : {
         "type" : "object",
@@ -9313,6 +9431,95 @@
           }
         },
         "required" : [ "passwordSet", "preset" ]
+      },
+      "TlsCertificateResponse" : {
+        "type" : "object",
+        "properties" : {
+          "issuer" : {
+            "type" : "string"
+          },
+          "names" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "notAfter" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "notBefore" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "selfSigned" : {
+            "type" : "boolean"
+          },
+          "subject" : {
+            "type" : "string"
+          },
+          "warnings" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        },
+        "required" : [ "issuer", "names", "notAfter", "notBefore", "selfSigned", "subject", "warnings" ]
+      },
+      "TlsStepResponse" : {
+        "type" : "object",
+        "properties" : {
+          "certificate" : {
+            "$ref" : "#/components/schemas/VariableResponse"
+          },
+          "checked" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/TlsCertificateResponse"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "choice" : {
+            "type" : [ "string", "null" ]
+          },
+          "httpsUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "key" : {
+            "$ref" : "#/components/schemas/VariableResponse"
+          },
+          "port" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "portPreset" : {
+            "type" : "boolean"
+          },
+          "serving" : {
+            "type" : "boolean"
+          },
+          "switchState" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "certificate", "key", "port", "portPreset", "serving", "switchState" ]
+      },
+      "TlsVariablesRequest" : {
+        "type" : "object",
+        "properties" : {
+          "certificateVariable" : {
+            "type" : "string"
+          },
+          "keyVariable" : {
+            "type" : "string"
+          },
+          "port" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          }
+        },
+        "required" : [ "certificateVariable", "keyVariable" ]
       },
       "TopicAlterRequest" : {
         "type" : "object",

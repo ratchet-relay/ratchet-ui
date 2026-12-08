@@ -29,6 +29,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import javax.net.ssl.SSLContext;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
 import tools.jackson.databind.JsonNode;
@@ -50,6 +51,12 @@ public final class RunningUi implements AutoCloseable {
   /** A passphrase the tests unlock with. */
   public static final String PASSPHRASE = "a long test passphrase";
 
+  /**
+   * A property value that leaves the property out: {@code ratchet.ui.tls.enabled} is false unless a
+   * test gives this, or another value.
+   */
+  public static final String UNSET = "<unset>";
+
   private static final AtomicInteger RUNS = new AtomicInteger();
   private static final Pattern TOKEN = Pattern.compile("Setup token: (ratchet_[0-9A-Z]+)");
   private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -58,9 +65,11 @@ public final class RunningUi implements AutoCloseable {
 
   private final ConfigurableApplicationContext context;
   private final Path log;
-  private final int port;
   private final int managementPort;
-  private final Browser main;
+  private volatile String scheme = "http";
+  private volatile int port;
+  private volatile SSLContext trust;
+  private volatile Browser main;
 
   private RunningUi(ConfigurableApplicationContext context, Path log) {
     this.context = context;
@@ -130,7 +139,10 @@ public final class RunningUi implements AutoCloseable {
     // Argon2id at its lowest, so passphrases do not slow the tests (the KDF's own tests use the
     // real ones).
     all.put("ratchet.ui.passphrase.kdf", "m=1024,t=1,p=1");
+    // Plain HTTP, as behind a proxy that ends TLS: the TLS step's own tests turn it back on.
+    all.put("ratchet.ui.tls.enabled", "false");
     all.putAll(properties);
+    all.values().removeIf(UNSET::equals);
     // As command line arguments: they win over application.properties, as an operator's flags
     // do.
     List<String> args = new ArrayList<>();
@@ -234,7 +246,28 @@ public final class RunningUi implements AutoCloseable {
    * @return {@code http://localhost:<port>}: a public URL the redirects of a sign-in come back to
    */
   public String baseUrl() {
-    return "http://localhost:" + port;
+    return scheme + "://localhost:" + port;
+  }
+
+  /**
+   * @return the port the app's browsers reach
+   */
+  public int port() {
+    return port;
+  }
+
+  /**
+   * The app now serves HTTPS on a port: the default browser, and every new one, go there, trusting
+   * only what {@code trust} trusts. Browsers made before keep plain HTTP.
+   *
+   * @param httpsPort the port
+   * @param trusted what the browsers trust
+   */
+  public void servesHttps(int httpsPort, SSLContext trusted) {
+    scheme = "https";
+    port = httpsPort;
+    trust = trusted;
+    main = new Browser("localhost");
   }
 
   /**
@@ -362,21 +395,29 @@ public final class RunningUi implements AutoCloseable {
   public final class Browser {
 
     private final String host;
+    private final String scheme = RunningUi.this.scheme;
+    private final int port = RunningUi.this.port;
     private final CookieManager cookies = new BehindTls();
     private final Map<String, String> headers = new LinkedHashMap<>();
-    private final HttpClient http =
-        HttpClient.newBuilder()
-            .cookieHandler(cookies)
-            .version(HttpClient.Version.HTTP_1_1)
-            .connectTimeout(Duration.ofSeconds(10))
-            .build();
+    private final HttpClient http;
 
     private Browser(String host) {
       this.host = host;
+      HttpClient.Builder b =
+          HttpClient.newBuilder()
+              .cookieHandler(cookies)
+              .version(HttpClient.Version.HTTP_1_1)
+              .connectTimeout(Duration.ofSeconds(10));
+
+      if (trust != null) {
+        b.sslContext(trust);
+      }
+
+      this.http = b.build();
     }
 
     private URI here(String path) {
-      return URI.create("http://" + host + ":" + port + path);
+      return URI.create(scheme + "://" + host + ":" + port + path);
     }
 
     /**

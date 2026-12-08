@@ -29,6 +29,13 @@ public enum Blocked {
   MIGRATION_FAILED,
   /** Anything else about the database. */
   DATABASE_ERROR,
+  /**
+   * TLS is named (the config file names its variables, or a certificate or key is given) and not
+   * fully given: a variable holds nothing.
+   */
+  TLS_NOT_SET,
+  /** The TLS certificate or key given cannot be used: not PEM, or they do not match. */
+  TLS_INVALID,
   /** The master key is bound to this install, and none is given. */
   MASTER_KEY_MISSING,
   /** The master key given is not a key (or its file cannot be used). */

@@ -5,6 +5,7 @@ import com.ratchetrelay.ui.config.Database;
 import com.ratchetrelay.ui.config.DatabaseConfiguration;
 import com.ratchetrelay.ui.config.EnvironmentVariables;
 import com.ratchetrelay.ui.config.RatchetUiConfiguration;
+import com.ratchetrelay.ui.config.Tls;
 import com.ratchetrelay.ui.crypto.Keyring;
 import com.ratchetrelay.ui.crypto.MasterKey;
 import com.ratchetrelay.ui.crypto.MasterKeySource;
@@ -12,6 +13,7 @@ import com.ratchetrelay.ui.event.DatabaseOpenedEvent;
 import com.ratchetrelay.ui.exception.CryptoException;
 import com.ratchetrelay.ui.exception.RefusedException;
 import com.ratchetrelay.ui.exception.SetupException;
+import com.ratchetrelay.ui.exception.TlsException;
 import com.ratchetrelay.ui.model.audit.AuditEvent;
 import com.ratchetrelay.ui.model.audit.AuditOutcome;
 import com.ratchetrelay.ui.model.auth.LoginMethod;
@@ -24,10 +26,15 @@ import com.ratchetrelay.ui.model.setup.DatabaseStep;
 import com.ratchetrelay.ui.model.setup.Install;
 import com.ratchetrelay.ui.model.setup.InstallState;
 import com.ratchetrelay.ui.model.setup.MasterKeyStep;
+import com.ratchetrelay.ui.model.setup.PlainSetting;
 import com.ratchetrelay.ui.model.setup.PublicUrl;
+import com.ratchetrelay.ui.model.setup.PublicUrlWarning;
 import com.ratchetrelay.ui.model.setup.SetupStatus;
 import com.ratchetrelay.ui.model.setup.SetupStep;
 import com.ratchetrelay.ui.model.setup.StepState;
+import com.ratchetrelay.ui.model.setup.TlsCertificate;
+import com.ratchetrelay.ui.model.setup.TlsStep;
+import com.ratchetrelay.ui.model.setup.TlsSwitch;
 import com.ratchetrelay.ui.model.setup.TokenCheck;
 import com.ratchetrelay.ui.model.setup.VariableSetting;
 import com.ratchetrelay.ui.model.setup.VariableSource;
@@ -46,6 +53,7 @@ import com.ratchetrelay.ui.service.SetupService;
 import com.ratchetrelay.ui.support.FailureLimiter;
 import com.ratchetrelay.ui.support.LogToken;
 import com.ratchetrelay.ui.support.SecretReference;
+import com.ratchetrelay.ui.support.TlsMaterial;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
@@ -73,7 +81,9 @@ import org.springframework.core.Ordered;
  * token), or prints a setup token for the wizard when they are not. When the database opens (at
  * start, or by the database step) it makes the install row, checks the key bound at the master key
  * step (a missing or different key blocks the UI), and prints a token while setup is not finished.
- * Before the database is open, setup state lives in memory.
+ * Before the database is open, setup state lives in memory. A TLS certificate in force at start
+ * that cannot be served ({@link Tls}) blocks the UI too, and no token is printed then. The TLS
+ * step's switch to HTTPS prints a new token; the token step is then to do again.
  */
 public final class SetupServiceImpl
     implements SetupService,
@@ -103,6 +113,7 @@ public final class SetupServiceImpl
   private final MailSettingService mail;
   private final EnvironmentVariables variables;
   private final ConfigFile configFile;
+  private final Tls tls;
   private final ReentrantLock lock = new ReentrantLock();
 
   private volatile LogToken token;
@@ -112,6 +123,8 @@ public final class SetupServiceImpl
   private volatile Blocked keyBlocked;
   private volatile LoadedKey loadedKey;
   private volatile String keyProblem;
+  private volatile Instant httpsSince;
+  private volatile Integer switchPort;
 
   /**
    * @param ui the properties (the presets)
@@ -130,6 +143,7 @@ public final class SetupServiceImpl
    * @param unlockMethods the unlock methods (the unlock step)
    * @param variables the environment variables the steps name
    * @param configFile the config file the steps write
+   * @param tls how the app serves (the TLS step)
    */
   public SetupServiceImpl(
       RatchetUiConfiguration ui,
@@ -147,7 +161,8 @@ public final class SetupServiceImpl
       MailSettingService mail,
       UnlockMethodRepository unlockMethods,
       EnvironmentVariables variables,
-      ConfigFile configFile) {
+      ConfigFile configFile,
+      Tls tls) {
     this.ui = ui;
     this.database = database;
     this.installs = installs;
@@ -165,6 +180,7 @@ public final class SetupServiceImpl
     this.unlockMethods = unlockMethods;
     this.variables = variables;
     this.configFile = configFile;
+    this.tls = tls;
   }
 
   /** First among the listeners of the opened database: the others read the install row. */
@@ -299,6 +315,7 @@ public final class SetupServiceImpl
 
       boolean tokenDone = setupSession || tokenAcceptedAt != null;
       steps.put(SetupStep.TOKEN, tokenDone ? StepState.DONE : StepState.TODO);
+      steps.put(SetupStep.TLS, tlsState());
       return new SetupStatus(
           InstallState.SETUP, SetupStatus.order(false), steps, blocked().orElse(null));
     }
@@ -311,7 +328,7 @@ public final class SetupServiceImpl
     }
 
     if (state == InstallState.DONE) {
-      return new SetupStatus(state, SetupStatus.order(false), steps, keyBlocked);
+      return new SetupStatus(state, SetupStatus.order(false), steps, blocked().orElse(null));
     }
 
     boolean verification = registration.localEmailVerificationRequired();
@@ -319,14 +336,16 @@ public final class SetupServiceImpl
     // Setup mode ended: every step before the cluster step is done.
     if (state == InstallState.CLUSTER) {
       steps.put(SetupStep.CLUSTER, StepState.TODO);
-      return new SetupStatus(state, SetupStatus.order(verification), steps, keyBlocked);
+      return new SetupStatus(state, SetupStatus.order(verification), steps, blocked().orElse(null));
     }
 
     // Done for every browser once the token opened a session anywhere: another browser then
-    // meets 403 at the steps until it opens its own.
-    steps.put(
-        SetupStep.TOKEN,
-        setupSession || install.setupStartedAt().isPresent() ? StepState.DONE : StepState.TODO);
+    // meets 403 at the steps until it opens its own. After the switch to HTTPS, only a session
+    // opened since counts.
+    boolean opened =
+        httpsSince == null ? install.setupStartedAt().isPresent() : tokenAcceptedAt != null;
+    steps.put(SetupStep.TOKEN, setupSession || opened ? StepState.DONE : StepState.TODO);
+    steps.put(SetupStep.TLS, tlsState());
     steps.put(
         SetupStep.DATABASE,
         configFile.variable(VariableSetting.DB_URL).isPresent()
@@ -364,7 +383,7 @@ public final class SetupServiceImpl
         first.isPresent() && unlockMethods.hasUnlockMethod(first.get())
             ? StepState.DONE
             : StepState.TODO);
-    return new SetupStatus(state, SetupStatus.order(verification), steps, keyBlocked);
+    return new SetupStatus(state, SetupStatus.order(verification), steps, blocked().orElse(null));
   }
 
   @Override
@@ -461,6 +480,12 @@ public final class SetupServiceImpl
 
   @Override
   public Optional<Blocked> blocked() {
+    Optional<Blocked> tlsBlocked = tls.blocked();
+
+    if (tlsBlocked.isPresent()) {
+      return tlsBlocked;
+    }
+
     if (database.isOpen()) {
       return Optional.ofNullable(keyBlocked);
     }
@@ -474,6 +499,204 @@ public final class SetupServiceImpl
   @Override
   public boolean isDatabaseOpen() {
     return database.isOpen();
+  }
+
+  @Override
+  public List<PublicUrlWarning> publicUrlWarnings(PublicUrl url) {
+    Optional<TlsMaterial> served = tls.serving() ? tls.material() : Optional.empty();
+
+    if (served.isPresent()
+        && !served.get().describe(clock.instant()).covers(url.relyingPartyId())) {
+      return List.of(PublicUrlWarning.NOT_IN_CERTIFICATE);
+    }
+
+    return List.of();
+  }
+
+  @Override
+  public boolean tlsPending() {
+    return tls.choice().isEmpty() && state() == InstallState.SETUP;
+  }
+
+  @Override
+  public TlsStep tls() {
+    RatchetUiConfiguration.Tls given = ui.tls();
+    TlsCertificate checked = tls.material().map(m -> m.describe(clock.instant())).orElse(null);
+    return TlsStep.builder()
+        .choice(tls.choice().orElse(null))
+        .variables(
+            variable(VariableSetting.TLS_CERTIFICATE, given.certificate()),
+            variable(VariableSetting.TLS_KEY, given.key()))
+        .port(switchPort != null ? switchPort : tls.port(), ui.portPreset())
+        .serving(tls.serving())
+        .switchState(tls.switchState())
+        .checked(checked)
+        .build();
+  }
+
+  @Override
+  public TlsStep useHttps(String certificateVariable, String keyVariable, Integer port) {
+    lock.lock();
+
+    try {
+      requireTlsOpen();
+      Map<VariableSetting, String> named = new LinkedHashMap<>();
+      named.put(VariableSetting.TLS_CERTIFICATE, certificateVariable);
+      named.put(VariableSetting.TLS_KEY, keyVariable);
+      Map<VariableSetting, String> values = values(named);
+      int target = port(port);
+      TlsMaterial material = material(named, values);
+      Map<PlainSetting, String> plain = new EnumMap<>(PlainSetting.class);
+      plain.put(PlainSetting.TLS_ENABLED, "true");
+
+      if (port != null) {
+        plain.put(PlainSetting.SERVER_PORT, Integer.toString(target));
+      }
+
+      boolean written = configFile.update(named, plain).isEmpty();
+      record(
+          AuditEvent.builder("setup.tls", AuditOutcome.OK)
+              .detail("choice", "https")
+              .detail("variables", String.join(",", named.values()))
+              .detail("port", Integer.toString(target))
+              .detail("config-file", written ? "written" : "not written")
+              .build());
+      LOG.info("The TLS step checked {}: switching to HTTPS on port {}", material, target);
+      switchPort = target;
+      tls.switchToHttps(material, target, this::httpsStarted);
+      return tls();
+    } finally {
+      lock.unlock();
+    }
+  }
+
+  @Override
+  public TlsStep useHttp() {
+    lock.lock();
+
+    try {
+      requireTlsOpen();
+      boolean written =
+          configFile.update(Map.of(), Map.of(PlainSetting.TLS_ENABLED, "false")).isEmpty();
+      tls.chooseHttp();
+      record(
+          AuditEvent.builder("setup.tls", AuditOutcome.OK)
+              .detail("choice", "http")
+              .detail("config-file", written ? "written" : "not written")
+              .build());
+      LOG.info("The TLS step chose plain HTTP: HTTPS ends before this app, or nowhere");
+      return tls();
+    } finally {
+      lock.unlock();
+    }
+  }
+
+  /**
+   * The TLS step takes a choice: setup mode, not on HTTPS nor switching, not set above the file.
+   */
+  private void requireTlsOpen() {
+    requireSetupMode();
+
+    if (tls.serving() || tls.switchState() == TlsSwitch.SWITCHING) {
+      throw new SetupException(
+          SetupException.Reason.ALREADY_DONE, "this app serves HTTPS, or is switching to it");
+    }
+
+    if (tlsPreset()) {
+      throw new SetupException(
+          SetupException.Reason.PRESET,
+          "TLS is set above the config file (RATCHET_UI_TLS_ENABLED, RATCHET_UI_TLS_CERTIFICATE"
+              + " and RATCHET_UI_TLS_KEY, or properties)");
+    }
+  }
+
+  /** The port to switch to: the one served now, or a valid other one not set above the file. */
+  private int port(Integer port) {
+    int current = tls.port();
+
+    if (port == null) {
+      return current;
+    }
+
+    if (port < 1 || port > 65535 || port == tls.managementPort()) {
+      throw new SetupException(
+          SetupException.Reason.INVALID_PORT,
+          "the port must be 1 to 65535, and not the management port " + tls.managementPort());
+    }
+
+    if (ui.portPreset() && port != current) {
+      throw new SetupException(
+          SetupException.Reason.PRESET,
+          "the port is set above the config file (SERVER_PORT, or a flag): it stays " + current);
+    }
+
+    return port;
+  }
+
+  private TlsMaterial material(
+      Map<VariableSetting, String> named, Map<VariableSetting, String> values) {
+    try {
+      TlsMaterial material =
+          TlsMaterial.load(
+              named.get(VariableSetting.TLS_CERTIFICATE),
+              values.get(VariableSetting.TLS_CERTIFICATE),
+              named.get(VariableSetting.TLS_KEY),
+              values.get(VariableSetting.TLS_KEY));
+      material.checkDates(clock.instant());
+      return material;
+    } catch (TlsException e) {
+      throw new SetupException(SetupException.Reason.valueOf(e.reason().name()), e.getMessage());
+    }
+  }
+
+  /**
+   * Run by the switch to HTTPS once every session ended, before HTTPS answers: the token step is to
+   * do again, with a new token (the first crossed plain HTTP).
+   */
+  private void httpsStarted() {
+    lock.lock();
+
+    try {
+      httpsSince = clock.instant();
+      tokenAcceptedAt = null;
+      tokenClient = null;
+      switchPort = null;
+
+      if (state() == InstallState.SETUP) {
+        newToken();
+      }
+    } finally {
+      lock.unlock();
+    }
+  }
+
+  /**
+   * The TLS step's state: preset when TLS is set above the config file, done once a choice is in
+   * force (HTTPS served, or HTTP), to do before.
+   */
+  private StepState tlsState() {
+    if (tlsPreset()) {
+      return StepState.PRESET;
+    }
+
+    return tls.choice().isPresent() ? StepState.DONE : StepState.TODO;
+  }
+
+  /**
+   * Whether TLS is set above the config file: off by a variable or a property (not the file), or
+   * the certificate from the default variable or a property.
+   */
+  private boolean tlsPreset() {
+    RatchetUiConfiguration.Tls given = ui.tls();
+    boolean offInFile =
+        configFile.value(PlainSetting.TLS_ENABLED).filter("false"::equals).isPresent();
+
+    if (Boolean.FALSE.equals(given.enabled()) && !offInFile) {
+      return true;
+    }
+
+    VariableSource source = variable(VariableSetting.TLS_CERTIFICATE, given.certificate()).source();
+    return source == VariableSource.DEFAULT || source == VariableSource.PROPERTY;
   }
 
   @Override
@@ -599,7 +822,10 @@ public final class SetupServiceImpl
   @Override
   public ConfigFileState configFile() {
     return new ConfigFileState(
-        configFile.path().toString(), configFile.notWritten().orElse(null), configFile.text());
+        configFile.path().toString(),
+        configFile.notWritten().orElse(null),
+        configFile.deployed(),
+        configFile.text());
   }
 
   @Override
@@ -625,6 +851,15 @@ public final class SetupServiceImpl
 
     try {
       requireStepOpen(SetupStep.CLUSTER);
+
+      if (!configFile.deployed()) {
+        throw new SetupException(
+            SetupException.Reason.CONFIG_FILE_NOT_DEPLOYED,
+            "the config file "
+                + configFile.path()
+                + " does not hold what the wizard took yet: deploy it (GET /api/setup/config-file),"
+                + " or the next start forgets it");
+      }
 
       if (!firstUserId().map(id -> id == userId).orElse(false)) {
         throw new RefusedException(
@@ -787,12 +1022,20 @@ public final class SetupServiceImpl
     return new LoadedKey(key, variable, named, masterKeySource.describe(variable, value), file);
   }
 
+  /** A new setup token, printed; none while blocked (only {@code GET /api/setup} answers). */
   private void newToken() {
+    if (tls.blocked().isPresent()) {
+      return;
+    }
+
     String text = LogToken.newText(random);
     token = LogToken.of(text);
+    String plain = tls.choice().isEmpty() ? " This app serves plain HTTP until the TLS step." : "";
     LOG.info(
-        "Setup is not finished. Setup token: {} (valid until setup finishes or the next restart)",
-        text);
+        "Setup is not finished. Setup token: {} (valid until setup finishes, the switch to HTTPS"
+            + " or the next restart).{}",
+        text,
+        plain);
   }
 
   /** Recorded at once when the database is open, else when it opens. */

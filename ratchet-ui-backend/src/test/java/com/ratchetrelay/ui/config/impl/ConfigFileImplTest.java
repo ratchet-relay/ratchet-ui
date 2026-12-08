@@ -1,9 +1,11 @@
 package com.ratchetrelay.ui.config.impl;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.ratchetrelay.ui.model.setup.NotWritten;
+import com.ratchetrelay.ui.model.setup.PlainSetting;
 import com.ratchetrelay.ui.model.setup.VariableSetting;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -60,6 +62,54 @@ public class ConfigFileImplTest {
     assertEquals(Optional.of("MK_7731"), again.variable(VariableSetting.MASTER_KEY));
     assertEquals(Optional.empty(), again.variable(VariableSetting.DB_USERNAME));
     assertEquals(text, again.text());
+  }
+
+  /** Plain values beside the names: unquoted, read back, and the port at the top level. */
+  @Test
+  void plainValuesAreWrittenBesideTheNames() throws IOException {
+    Path path = temp.resolve("ratchet-ui.yml");
+    ConfigFileImpl file = new ConfigFileImpl(path);
+    assertTrue(file.deployed(), "nothing taken, nothing on disk");
+    assertEquals(
+        Optional.empty(),
+        file.update(
+            Map.of(
+                VariableSetting.TLS_CERTIFICATE, "CORP_CERT", VariableSetting.TLS_KEY, "CORP_KEY"),
+            Map.of(PlainSetting.TLS_ENABLED, "true", PlainSetting.SERVER_PORT, "8443")));
+    String text = Files.readString(path);
+    assertTrue(
+        text.endsWith(
+            """
+            ratchet:
+              ui:
+                tls:
+                  certificate: "${CORP_CERT:}"
+                  key: "${CORP_KEY:}"
+                  enabled: true
+            server:
+              port: 8443
+            """),
+        text);
+    assertTrue(file.deployed());
+    ConfigFileImpl again = new ConfigFileImpl(path);
+    assertEquals(Optional.of("8443"), again.value(PlainSetting.SERVER_PORT));
+    assertEquals(Optional.of("true"), again.value(PlainSetting.TLS_ENABLED));
+    assertEquals(Optional.of("CORP_KEY"), again.variable(VariableSetting.TLS_KEY));
+    assertEquals(text, again.text());
+  }
+
+  /** Deployed: the file on disk holds what the wizard took, read again each time. */
+  @Test
+  void deployedReadsTheFileAgain() throws IOException {
+    Path path = temp.resolve("nowhere/ratchet-ui.yml");
+    ConfigFileImpl file = new ConfigFileImpl(path);
+    file.name(Map.of(VariableSetting.DB_URL, "ASDF"));
+    assertFalse(file.deployed(), "not written: no folder");
+    Files.createDirectories(path.getParent());
+    Files.writeString(path, "ratchet:\n  ui:\n    db:\n      url: \"${OTHER:}\"\n");
+    assertFalse(file.deployed(), "another name");
+    Files.writeString(path, file.text());
+    assertTrue(file.deployed(), "deployed by hand");
   }
 
   @Test

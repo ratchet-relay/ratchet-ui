@@ -27,8 +27,8 @@ ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75"
 # 8080: the UI. 8081: the actuator (health), for a private network only.
 EXPOSE 8080 8081
 
-# Everything in one container: PostgreSQL, a master key made at the first start, the UI. Data in
-# the volume /var/lib/ratchet-ui (docker/entrypoint.sh).
+# Everything in one container: PostgreSQL, a master key made at the first start, the UI on plain
+# HTTP. Data in the volume /var/lib/ratchet-ui (docker/entrypoint.sh).
 FROM runtime AS local
 # The package would make a database cluster of its own at install: the entrypoint makes one in the
 # volume instead.
@@ -44,12 +44,15 @@ RUN mkdir -p /etc/postgresql-common \
 COPY --chmod=0555 docker/entrypoint.sh /opt/ratchet-ui/entrypoint.sh
 USER ratchet
 VOLUME /var/lib/ratchet-ui
-ENV RATCHET_UI_PUBLIC_URL=http://localhost:8080
+# Plain HTTP on localhost: the wizard's TLS step is preset.
+ENV RATCHET_UI_PUBLIC_URL=http://localhost:8080 RATCHET_UI_TLS_ENABLED=false
 ENTRYPOINT ["/usr/bin/tini", "--", "/opt/ratchet-ui/entrypoint.sh"]
 
-# The UI alone, for production: the database and the master key come from variables the platform
-# injects (each secret as its value or file:/absolute/path), under the default names
-# (RATCHET_UI_DB_URL, RATCHET_UI_DB_USERNAME, RATCHET_UI_DB_PASSWORD, RATCHET_UI_MASTER_KEY) or under
+# The UI alone, for production: the TLS certificate, the database and the master key come from
+# variables the platform injects (each secret as its value or file:/absolute/path), under the
+# default names (RATCHET_UI_TLS_CERTIFICATE, RATCHET_UI_TLS_KEY, RATCHET_UI_DB_URL,
+# RATCHET_UI_DB_USERNAME, RATCHET_UI_DB_PASSWORD, RATCHET_UI_MASTER_KEY; or
+# RATCHET_UI_TLS_ENABLED=false behind a proxy that ends TLS) or under
 # names given to the setup wizard, whose ratchet-ui.yml goes in a mounted folder named by
 # SPRING_CONFIG_ADDITIONAL_LOCATION (the image's own folder is read-only to the UI; README
 # "Configuration"). The last stage, so a plain `docker build .` makes this one.

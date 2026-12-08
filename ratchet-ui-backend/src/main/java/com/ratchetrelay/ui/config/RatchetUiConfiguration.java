@@ -19,6 +19,10 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  *     {@code file:} and an absolute path to a file holding that
  * @param configFile where the config file is: set at start by {@link ConfigFileLoader}, above every
  *     other source (not an operator's property)
+ * @param portPreset whether {@code server.port} is set above the config file (an environment
+ *     variable, a flag or a system property), so the TLS step cannot change it: set at start by
+ *     {@link ConfigFileLoader} (not an operator's property)
+ * @param tls TLS (the wizard's TLS step, or preset)
  * @param allowedDomains the e-mail domains that may sign in through OIDC and GitHub (default)
  * @param passphrase the unlock passphrases
  * @param cluster calls to clusters
@@ -39,6 +43,8 @@ public record RatchetUiConfiguration(
     @DefaultValue Db db,
     String masterKey,
     String configFile,
+    @DefaultValue("false") boolean portPreset,
+    @DefaultValue Tls tls,
     List<String> allowedDomains,
     @DefaultValue Passphrase passphrase,
     @DefaultValue Cluster cluster,
@@ -75,6 +81,23 @@ public record RatchetUiConfiguration(
   @Override
   public String toString() {
     return "RatchetUiConfiguration{publicUrl=" + publicUrl + "}";
+  }
+
+  /**
+   * {@code ratchet.ui.tls.*}: HTTPS served by this app, from the variables the config file names,
+   * or the default ones ({@code RATCHET_UI_TLS_CERTIFICATE}, {@code RATCHET_UI_TLS_KEY}).
+   *
+   * @param enabled false when HTTPS ends before this app (a proxy) or nowhere: it serves HTTP; null
+   *     until chosen
+   * @param certificate the certificate, then its chain, PEM, or {@code file:/path}
+   * @param key its private key, PEM (unencrypted), or {@code file:/path}
+   */
+  public record Tls(Boolean enabled, String certificate, String key) {
+
+    @Override
+    public String toString() {
+      return "Tls{enabled=" + enabled + "}";
+    }
   }
 
   /**

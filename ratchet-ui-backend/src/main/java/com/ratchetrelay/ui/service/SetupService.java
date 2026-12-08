@@ -9,9 +9,12 @@ import com.ratchetrelay.ui.model.setup.DatabaseStep;
 import com.ratchetrelay.ui.model.setup.InstallState;
 import com.ratchetrelay.ui.model.setup.MasterKeyStep;
 import com.ratchetrelay.ui.model.setup.PublicUrl;
+import com.ratchetrelay.ui.model.setup.PublicUrlWarning;
 import com.ratchetrelay.ui.model.setup.SetupStatus;
 import com.ratchetrelay.ui.model.setup.SetupStep;
+import com.ratchetrelay.ui.model.setup.TlsStep;
 import com.ratchetrelay.ui.model.setup.TokenCheck;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -27,6 +30,10 @@ import java.util.Optional;
  * cluster step then runs outside it, through the cluster routes, until the first account's first
  * proof of admin on {@code *} finishes setup ({@link #clusterAdded}). State lives in the {@code
  * install} table.
+ *
+ * <p>TLS comes before everything but the token: until this app serves HTTPS, or HTTPS is said to
+ * end before it, only the token and the TLS step answer ({@link #tlsPending()}). The TLS step
+ * switches the running app to HTTPS; the switch ends every session and prints a new token.
  */
 public interface SetupService {
 
@@ -36,6 +43,10 @@ public interface SetupService {
 
   /** Why a request is refused while the cluster step waits (503, reason {@code clusterStep}). */
   String CLUSTER_STEP_REFUSED = "setup is not finished: the first account adds the first cluster";
+
+  /** Why a request is refused while the TLS step waits (503, reason {@code tls}). */
+  String TLS_REFUSED =
+      "setup is on plain HTTP: the TLS step comes first (HTTPS, or HTTPS ends before this app)";
 
   /** What step 4 and the log say about losing the master key. */
   String MASTER_KEY_WARNING =
@@ -104,8 +115,58 @@ public interface SetupService {
   PublicUrl setPublicUrl(String url);
 
   /**
-   * Why the UI serves nothing but {@code GET /api/setup}: the database in force at start cannot be
-   * opened (retried meanwhile), or the bound master key is missing, invalid or another.
+   * What the public URL step warns about a URL: {@link PublicUrlWarning#NOT_IN_CERTIFICATE} when
+   * this app serves HTTPS and the URL's host is not among the certificate's names.
+   *
+   * @param url the URL
+   * @return the warnings, none for a URL the certificate covers (or on plain HTTP)
+   */
+  List<PublicUrlWarning> publicUrlWarnings(PublicUrl url);
+
+  /**
+   * Whether the TLS step still holds back the rest of setup: setup mode, and neither HTTPS served
+   * nor HTTP chosen.
+   *
+   * @return true while only the token and the TLS step answer
+   */
+  boolean tlsPending();
+
+  /**
+   * The TLS step: the choice, the variables, the port, the certificate served or to be served.
+   *
+   * @return the step
+   */
+  TlsStep tls();
+
+  /**
+   * The TLS step's HTTPS choice: reads the named variables, checks the certificate and key (valid
+   * now, the key the certificate's), names them in the config file with the port, and switches the
+   * running app to HTTPS within seconds ({@link com.ratchetrelay.ui.config.Tls#switchToHttps}).
+   *
+   * @param certificateVariable the variable holding the certificate (PEM or {@code file:/path})
+   * @param keyVariable the variable holding its key (PEM or {@code file:/path})
+   * @param port the port, null for the one served now
+   * @return the step, switching
+   * @throws SetupException INVALID_NAME, NOT_SET, INVALID_PORT, CERTIFICATE_INVALID, INVALID_KEY,
+   *     KEY_MISMATCH, CERTIFICATE_EXPIRED, NOT_YET_VALID; PRESET (TLS, or another port, set above
+   *     the file); ALREADY_DONE once on HTTPS or switching, or after setup mode
+   */
+  TlsStep useHttps(String certificateVariable, String keyVariable, Integer port);
+
+  /**
+   * The TLS step's other choice: HTTPS ends before this app (a proxy), or nowhere; it stays on
+   * plain HTTP, written to the config file ({@code ratchet.ui.tls.enabled: false}).
+   *
+   * @return the step
+   * @throws SetupException PRESET when TLS is set above the file; ALREADY_DONE once on HTTPS or
+   *     switching, or after setup mode
+   */
+  TlsStep useHttp();
+
+  /**
+   * Why the UI serves nothing but {@code GET /api/setup}: the TLS certificate in force at start
+   * cannot be served, the database in force at start cannot be opened (retried meanwhile), or the
+   * bound master key is missing, invalid or another.
    *
    * @return why, empty when it serves
    */
@@ -192,7 +253,8 @@ public interface SetupService {
    *
    * @param userId the caller, the first account
    * @throws SetupException OUT_OF_ORDER naming the first step not done, ALREADY_DONE once setup
-   *     mode ended
+   *     mode ended, CONFIG_FILE_NOT_DEPLOYED while the config file on disk does not hold what the
+   *     wizard took (the next start would forget it)
    * @throws RefusedException STATE when the caller is not the first account
    */
   void endSetupMode(long userId);

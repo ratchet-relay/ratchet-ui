@@ -206,6 +206,9 @@
                 <include>com/ratchetrelay/ui/FakeGitHub*.class</include>
                 <include>com/ratchetrelay/ui/TestMail*.class</include>
                 <include>com/ratchetrelay/ui/TestPostgres*.class</include>
+                <include>com/ratchetrelay/ui/TestServerCertificates*.class</include>
+                <include>com/ratchetrelay/ui/TestIssuerChains*.class</include>
+                <include>com/ratchetrelay/ui/TestCertificates*.class</include>
               </includes>
             </configuration>
           </execution>

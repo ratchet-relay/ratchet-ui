@@ -9,8 +9,17 @@ import com.ratchetrelay.ui.support.ApiNames;
  */
 public enum SetupStep {
 
-  /** The setup token from the log opens a setup session. */
+  /**
+   * The setup token from the log opens a setup session. Over plain HTTP before the TLS step, then
+   * again over HTTPS: the switch ends every setup session and prints a new token.
+   */
   TOKEN,
+  /**
+   * TLS: this app serves HTTPS from the certificate and key the variables named here hold (or
+   * preset), switched on in the running app; or HTTPS ends before it (a proxy), or nowhere, and it
+   * stays on HTTP.
+   */
+  TLS,
   /**
    * The PostgreSQL database: the variables holding it, named here (or preset); done once it is
    * open.

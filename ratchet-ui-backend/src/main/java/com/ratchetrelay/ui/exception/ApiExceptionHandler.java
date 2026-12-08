@@ -16,8 +16,10 @@ public class ApiExceptionHandler {
   ProblemDetail setup(SetupException e) {
     HttpStatus status =
         switch (e.reason()) {
-          case INVALID, INVALID_NAME, NOT_SET, INVALID_KEY -> HttpStatus.BAD_REQUEST;
-          case OUT_OF_ORDER, ALREADY_DONE, PRESET -> HttpStatus.CONFLICT;
+          case INVALID, INVALID_NAME, NOT_SET, INVALID_KEY, INVALID_PORT -> HttpStatus.BAD_REQUEST;
+          case OUT_OF_ORDER, ALREADY_DONE, PRESET, CONFIG_FILE_NOT_DEPLOYED -> HttpStatus.CONFLICT;
+          case CERTIFICATE_INVALID, KEY_MISMATCH, CERTIFICATE_EXPIRED, NOT_YET_VALID ->
+              HttpStatus.UNPROCESSABLE_CONTENT;
         };
     ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, e.getMessage());
     problem.setProperty("reason", Problems.reason(e.reason()));

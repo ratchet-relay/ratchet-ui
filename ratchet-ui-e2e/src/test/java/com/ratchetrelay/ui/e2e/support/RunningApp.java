@@ -51,6 +51,7 @@ public final class RunningApp implements BeforeAllCallback, AfterAllCallback {
   private static final SecureRandom RANDOM = new SecureRandom();
 
   private final CompletableFuture<String> setupToken = new CompletableFuture<>();
+  private volatile String latestToken;
   private final Deque<String> lastLines = new ArrayDeque<>();
   private final HttpClient http = HttpClient.newHttpClient();
 
@@ -134,6 +135,13 @@ public final class RunningApp implements BeforeAllCallback, AfterAllCallback {
   }
 
   /**
+   * @return the setup token printed last (a new one after the TLS step's switch to HTTPS), or null
+   */
+  public String latestSetupToken() {
+    return latestToken;
+  }
+
+  /**
    * @return the setup token the application printed at its start (only a fresh install prints one)
    */
   public String setupToken() {
@@ -161,6 +169,8 @@ public final class RunningApp implements BeforeAllCallback, AfterAllCallback {
   /** Only what the tests set: nothing of the caller's own installation leaks in. */
   private void environment(Map<String, String> env, int port) {
     env.keySet().removeIf(k -> k.startsWith("RATCHET_UI_") || k.startsWith("SPRING_"));
+    // Plain HTTP, as behind a proxy that ends TLS; the TLS step's own test turns it back on.
+    env.put("RATCHET_UI_TLS_ENABLED", "false");
 
     if (named == null) {
       env.put("RATCHET_UI_DB_URL", TestPostgres.newDatabase());
@@ -218,6 +228,7 @@ public final class RunningApp implements BeforeAllCallback, AfterAllCallback {
 
     if (token.find()) {
       setupToken.complete(token.group(1));
+      latestToken = token.group(1);
     }
 
     synchronized (lastLines) {

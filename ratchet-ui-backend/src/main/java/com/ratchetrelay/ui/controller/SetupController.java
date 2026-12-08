@@ -22,6 +22,8 @@ import com.ratchetrelay.ui.dto.setup.RegistrationRequest;
 import com.ratchetrelay.ui.dto.setup.RegistrationResponse;
 import com.ratchetrelay.ui.dto.setup.SetupResponse;
 import com.ratchetrelay.ui.dto.setup.SetupTokenRequest;
+import com.ratchetrelay.ui.dto.setup.TlsStepResponse;
+import com.ratchetrelay.ui.dto.setup.TlsVariablesRequest;
 import com.ratchetrelay.ui.exception.RefusedException;
 import com.ratchetrelay.ui.exception.SetupException;
 import com.ratchetrelay.ui.model.auth.LoginMethod;
@@ -30,6 +32,7 @@ import com.ratchetrelay.ui.model.auth.LoginMethodKind;
 import com.ratchetrelay.ui.model.auth.SignInMode;
 import com.ratchetrelay.ui.model.setup.PublicUrl;
 import com.ratchetrelay.ui.model.setup.SetupStep;
+import com.ratchetrelay.ui.model.setup.TlsStep;
 import com.ratchetrelay.ui.model.setup.TokenCheck;
 import com.ratchetrelay.ui.model.user.AllowedDomains;
 import com.ratchetrelay.ui.model.user.AppUser;
@@ -182,8 +185,8 @@ public class SetupController {
   PublicUrlResponse publicUrl() {
     return setup
         .publicUrl()
-        .map(PublicUrlResponse::of)
-        .orElse(new PublicUrlResponse(null, null, null));
+        .map(url -> PublicUrlResponse.of(url, setup.publicUrlWarnings(url)))
+        .orElse(PublicUrlResponse.NONE);
   }
 
   /** The public URL step: open once the master key is bound, until the first account exists. */
@@ -191,7 +194,9 @@ public class SetupController {
   @Operation(
       summary = "The public URL step: set the URL",
       description = "OAuth redirect URIs and the passkeys' relying party come from it.")
-  @ApiResponse(responseCode = "200", description = "The URL set.")
+  @ApiResponse(
+      responseCode = "200",
+      description = "The URL set; `warnings`: `notInCertificate` (taken anyway).")
   @ApiResponse(responseCode = "400", description = "`invalid`: not a usable URL.")
   @ApiResponse(
       responseCode = "409",
@@ -199,7 +204,71 @@ public class SetupController {
           "`outOfOrder`: the master key is not bound; `alreadyDone`: the first account exists, or"
               + " setup finished; `preset`: a property sets it.")
   PublicUrlResponse setPublicUrl(@RequestBody PublicUrlRequest body) {
-    return PublicUrlResponse.of(setup.setPublicUrl(body.url()));
+    PublicUrl url = setup.setPublicUrl(body.url());
+    return PublicUrlResponse.of(url, setup.publicUrlWarnings(url));
+  }
+
+  /** The TLS step: the choice, the variables, the port, the certificate. */
+  @GetMapping("/tls")
+  @Operation(
+      summary = "The TLS step: the choice, its variables, the port and the certificate",
+      description =
+          "Answers over plain HTTP before HTTPS is on. While `switchState` is `switching`, plain"
+              + " HTTP stops answering once HTTPS is on: then open `httpsUrl`.")
+  @ApiResponse(responseCode = "200", description = "The step (never a value).")
+  TlsStepResponse tls(HttpServletRequest request) {
+    return TlsStepResponse.of(setup.tls(), request);
+  }
+
+  /**
+   * The TLS step's HTTPS choice: checks the certificate and key the named variables hold, writes
+   * the config file, and switches the running app to HTTPS within seconds.
+   */
+  @PostMapping("/tls")
+  @Operation(
+      summary = "The TLS step: serve HTTPS from the named variables",
+      description =
+          "Checks the certificate and key, names them (and the port) in the config file, then"
+              + " switches the running app to HTTPS on that port within seconds: every session"
+              + " ends and the log prints a new setup token. No restart. A new port is reachable"
+              + " only where it is published (a container publishes only the ports it maps).")
+  @ApiResponse(responseCode = "200", description = "Checked; the switch follows (`switching`).")
+  @ApiResponse(
+      responseCode = "400",
+      description =
+          "`invalidName`: not a variable name; `notSet`: a variable holds nothing (the detail"
+              + " names which); `invalidKey`: no usable private key; `invalidPort`: not 1 to"
+              + " 65535, or the management port.")
+  @ApiResponse(
+      responseCode = "409",
+      description =
+          "`alreadyDone`: on HTTPS or switching, or setup mode ended; `preset`: TLS, or another"
+              + " port, is set above the config file.")
+  @ApiResponse(
+      responseCode = "422",
+      description =
+          "`certificateInvalid`: no certificate; `keyMismatch`: the key is not the"
+              + " certificate's; `certificateExpired`; `notYetValid`.")
+  TlsStepResponse useHttps(@RequestBody TlsVariablesRequest body, HttpServletRequest request) {
+    TlsStep step = setup.useHttps(body.certificateVariable(), body.keyVariable(), body.port());
+    return TlsStepResponse.of(step, request);
+  }
+
+  /** The TLS step's other choice: HTTPS ends before this app, or nowhere; it stays on HTTP. */
+  @PostMapping("/tls/http")
+  @Operation(
+      summary = "The TLS step: stay on plain HTTP",
+      description =
+          "HTTPS ends before this app (a proxy or load balancer), or nowhere. Written to the"
+              + " config file; the public URL still needs https (http only for localhost).")
+  @ApiResponse(responseCode = "200", description = "Chosen.")
+  @ApiResponse(
+      responseCode = "409",
+      description =
+          "`alreadyDone`: on HTTPS or switching, or setup mode ended; `preset`: TLS is set above"
+              + " the config file.")
+  TlsStepResponse useHttp(HttpServletRequest request) {
+    return TlsStepResponse.of(setup.useHttp(), request);
   }
 
   /** The database step: the variables, and the database once open. */
@@ -286,7 +355,9 @@ public class SetupController {
   @GetMapping("/config-file")
   @Operation(
       summary = "The config file the wizard writes",
-      description = "Variable names only. Not written (a read-only folder): deploy it there.")
+      description =
+          "Variable names, the port and the TLS choice; never a secret. Not written (a read-only"
+              + " folder): deploy it there. `deployed` reads the file again each time.")
   @ApiResponse(responseCode = "200", description = "The config file.")
   ConfigFileResponse configFile() {
     return ConfigFileResponse.of(setup.configFile());
@@ -628,7 +699,9 @@ public class SetupController {
   @ApiResponse(
       responseCode = "409",
       description =
-          "`state`: sign in as the first account first; `outOfOrder`;" + " `alreadyDone`.")
+          "`state`: sign in as the first account first; `outOfOrder`; `alreadyDone`;"
+              + " `configFileNotDeployed`: the config file on disk does not hold what the wizard"
+              + " took (deploy it, or the next start forgets it).")
   SetupResponse finish() {
     setup.requireStepOpen(SetupStep.CLUSTER);
     setup.endSetupMode(firstAccount());

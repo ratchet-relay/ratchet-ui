@@ -129,19 +129,31 @@ java -jar ratchet-ui-backend/target/ratchet-ui-backend-*.jar
 
 The UI starts with nothing configured. On the first start, the log prints a setup token
 (`ratchet_...`). Open the UI and give it the token to start the setup wizard. The wizard never
-takes a secret: it asks for the **names** of the environment variables that hold the database and
-the master key (any names your organization uses), checks what they hold, and writes the names to a
-config file. So set those variables where the UI runs **before** it starts: a process sees only the
+takes a secret: it asks for the **names** of the environment variables that hold the TLS
+certificate, the database and the master key (any names your organization uses), checks what they
+hold, and writes the names to a config file. So set those variables where the UI runs **before** it starts: a process sees only the
 environment it started with, and a variable added later needs a restart.
 
 | What | Holds | Default name |
 | --- | --- | --- |
+| TLS certificate | the server certificate then its chain, PEM, or `file:/absolute/path` | `RATCHET_UI_TLS_CERTIFICATE` |
+| TLS key | its private key, PEM (unencrypted), or `file:/absolute/path` | `RATCHET_UI_TLS_KEY` |
 | Database URL | `jdbc:postgresql://host:5432/ratchet_ui` (PostgreSQL 14 or later) | `RATCHET_UI_DB_URL` |
 | Database user | a user that can create tables (the UI migrates its schema) | `RATCHET_UI_DB_USERNAME` |
 | Database password | the password, or `file:/absolute/path` | `RATCHET_UI_DB_PASSWORD` |
 | Master key | base64 of 32 random bytes (`openssl rand -base64 32`), or `file:/absolute/path` | `RATCHET_UI_MASTER_KEY` |
 
 Variables set under the default names need no config file: the wizard shows those steps preset.
+
+Until HTTPS is settled, the UI serves plain HTTP and answers only the token and the TLS step (the
+setup token crosses plain HTTP once). The TLS step either serves HTTPS from the certificate and key
+it is given, switching the running UI to HTTPS on the same port (or another) without a restart, or
+records that HTTPS ends before the UI (a proxy or load balancer). The switch ends every session
+and prints a new setup token: give it again over HTTPS. The wizard then goes to the same address
+over `https`, so a port mapped by Docker or a Kubernetes Service keeps working; a new port works
+only where it is published (a container publishes only the ports it maps). `RATCHET_UI_TLS_ENABLED=false` settles it
+in advance (behind a proxy that ends TLS); the certificate under the default names settles it the
+other way. The actuator's port always serves plain HTTP.
 
 - **The master key encrypts every secret the UI stores. If it is lost, the installation is lost:
   nothing can recover it.** Keep a copy outside the server. Setup binds the key to the
@@ -166,27 +178,40 @@ variable names, as placeholders with empty defaults:
 ```yaml
 ratchet:
   ui:
+    tls:
+      certificate: "${CORP_TLS_CERT:}"
+      key: "${CORP_TLS_KEY:}"
+      enabled: true
     db:
       url: "${ASBASDFASD:}"
       username: "${QWERTYQWE:}"
       password: "${ZXCVZXCVZ:}"
     master-key: "${MK_7731:}"
+server:
+  port: 8443
 ```
+
+Beside the names, two plain settings: whether the UI serves HTTPS itself (`enabled`), and the port
+when the TLS step changed it. A port set by `SERVER_PORT` or a flag wins, and the TLS step keeps it.
 
 To keep it elsewhere, set Spring's own `SPRING_CONFIG_ADDITIONAL_LOCATION` to a folder
 (`/etc/ratchet-ui/`): the UI reads and writes the file there. When the folder cannot be written (a
 read-only container), the wizard shows the file to copy or download. On Kubernetes, put it in a
-ConfigMap mounted at that folder; no persistent volume is needed. Until it is deployed, a restart
-forgets the names, and the wizard asks for them again.
+ConfigMap mounted at that folder; no persistent volume is needed. Setup cannot finish until the
+file there holds what the wizard took (it reads the file again to check), since the next start
+would forget it.
 
-A database or master key in force that cannot be used does not stop the UI: it serves only `GET
-/api/setup`, which says why (`blocked`), its log says more, and its readiness probe is out of
+A TLS certificate, database or master key in force that cannot be used does not stop the UI: it
+serves only `GET /api/setup` (over plain HTTP when the certificate is the problem), which says why
+(`blocked`), its log says more, and its readiness probe is out of
 service, so a rolling deploy stops at the bad instance. A database that cannot be reached is tried
 again every 10 seconds (`ratchet.ui.db.retry`), so an instance that starts before PostgreSQL
 recovers by itself. Database variables that hold nothing block too (`databaseNotSet`) when the
 config file names them or when some of the URL, user and password are set: a secret that failed to
 load is not taken for a first install. With the default names and no config file, losing all three
-looks like a first install: the UI opens the wizard and reports ready.
+looks like a first install: the UI opens the wizard and reports ready. The TLS variables work the
+same way (`tlsNotSet`, `tlsInvalid`). An expired certificate is still served, with a warning in the
+log: renew it.
 
 The UI listens on port 8080 and the actuator (health, metrics) on 8081; keep 8081 on a private
 network. Kubernetes probes: `/actuator/health/liveness` and `/actuator/health/readiness` on 8081.
@@ -261,8 +286,9 @@ keep the volume: removing it removes the installation. `docker stop` stops the U
 
 **For local use only:** the master key is kept in the same volume as the database it protects.
 
-The public URL is preset to `http://localhost:8080`. To use another address or port, set it at the
-first start with `-e RATCHET_UI_PUBLIC_URL=...`: passkeys are bound to it.
+The public URL is preset to `http://localhost:8080`, and the image serves plain HTTP
+(`RATCHET_UI_TLS_ENABLED=false`): the TLS step is preset. To use another address or port, set it at
+the first start with `-e RATCHET_UI_PUBLIC_URL=...`: passkeys are bound to it.
 
 A Ratchet Relay server running on your machine, outside Docker, is not at `127.0.0.1` from inside
 the container. When you add the cluster, map each node address the server reports (such as
@@ -273,6 +299,8 @@ Linux, start the container with `--add-host=host.docker.internal:host-gateway` t
 
 ```sh
 docker run -d -p 8080:8080 \
+  -e RATCHET_UI_TLS_CERTIFICATE=file:/run/secrets/tls.crt \
+  -e RATCHET_UI_TLS_KEY=file:/run/secrets/tls.key \
   -e RATCHET_UI_DB_URL=jdbc:postgresql://db.example.com:5432/ratchet_ui \
   -e RATCHET_UI_DB_USERNAME=ratchet_ui \
   -e RATCHET_UI_DB_PASSWORD=file:/run/secrets/db-password \
@@ -284,7 +312,8 @@ docker run -d -p 8080:8080 \
 The same variables as [Run](#run), injected by your platform (a Kubernetes secret, a secret
 store's agent), under the default names as here, or under your own names given to the wizard
 ([Configuration](#configuration)). It runs as user `ratchet` (uid 10001): secret files must be
-readable by it.
+readable by it. Behind a proxy that ends TLS, give `-e RATCHET_UI_TLS_ENABLED=false` instead of
+the certificate and key.
 
 ### Issuer keys on an HSM (optional)
 

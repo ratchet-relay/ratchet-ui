@@ -7,6 +7,10 @@ package com.ratchetrelay.ui.model.setup;
  */
 public enum VariableSetting {
 
+  /** The TLS certificate: PEM (the server's, then its chain), or {@code file:/path}. */
+  TLS_CERTIFICATE("ratchet.ui.tls.certificate", "RATCHET_UI_TLS_CERTIFICATE"),
+  /** The TLS certificate's private key: PEM, unencrypted, or {@code file:/path}. */
+  TLS_KEY("ratchet.ui.tls.key", "RATCHET_UI_TLS_KEY"),
   /** The database's JDBC URL. */
   DB_URL("ratchet.ui.db.url", "RATCHET_UI_DB_URL"),
   /** The database user. */

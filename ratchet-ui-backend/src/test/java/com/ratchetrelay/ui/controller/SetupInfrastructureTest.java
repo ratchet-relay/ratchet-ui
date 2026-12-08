@@ -45,12 +45,9 @@ public class SetupInfrastructureTest {
       assertEquals("setup", status.get("mode").asString());
       assertTrue(status.get("blocked").isNull());
       assertEquals(
-          List.of("token", "database", "masterKey", "publicUrl"),
-          List.of(
-              status.get("steps").get(0).get("id").asString(),
-              status.get("steps").get(1).get("id").asString(),
-              status.get("steps").get(2).get("id").asString(),
-              status.get("steps").get(3).get("id").asString()));
+          List.of("token", "tls", "database", "masterKey", "publicUrl"),
+          status.get("steps").valueStream().limit(5).map(s -> s.get("id").asString()).toList());
+      assertEquals("preset", status.get("steps").get(1).get("state").asString(), "TLS off");
       assertTrue(ui.token().startsWith("ratchet_"), ui.token());
       assertEquals(
           200, ui.management("/actuator/health/readiness").status(), "the wizard is ready");

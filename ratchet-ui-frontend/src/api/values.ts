@@ -7,6 +7,7 @@ export type InstallMode = "setup" | "cluster" | "done";
 /** A setup step's `id`: `SetupStep`. */
 export type SetupStepId =
     | "token"
+    | "tls"
     | "database"
     | "masterKey"
     | "publicUrl"
@@ -22,10 +23,13 @@ export type SetupStepId =
 export type StepState = "todo" | "done" | "preset";
 
 /**
- * `GET /api/setup` `blocked`: `Blocked`. Why the UI serves nothing but the setup status: its
- * database or master key in force cannot be used (fixed in the environment, then a restart).
+ * `GET /api/setup` `blocked`: `Blocked`. Why the UI serves nothing but the setup status: its TLS
+ * certificate, database or master key in force cannot be used (fixed in the environment, then a
+ * restart).
  */
 export type Blocked =
+    | "tlsNotSet"
+    | "tlsInvalid"
     | "databaseNotSet"
     | "databaseUnreachable"
     | "databaseAuthFailed"
@@ -43,6 +47,18 @@ export type VariableSource = "file" | "default" | "property" | "none";
 
 /** `GET /api/setup/config-file` `notWrittenBecause`: `NotWritten`. */
 export type NotWritten = "readOnly" | "noFolder";
+
+/** `GET /api/setup/tls` `choice`: `TlsChoice`. */
+export type TlsChoice = "https" | "http";
+
+/** `GET /api/setup/tls` `switchState`: `TlsSwitch`. */
+export type TlsSwitch = "none" | "switching" | "failed";
+
+/** A TLS certificate's `warnings`: `TlsWarning`. */
+export type TlsWarning = "selfSigned" | "privateIssuer" | "expiresSoon";
+
+/** The public URL step's `warnings`: `PublicUrlWarning`. */
+export type PublicUrlWarning = "notInCertificate";
 
 /** `GET /api/session` `state`, and a user's state elsewhere: `UserState`. */
 export type UserState = "pending" | "active" | "disabled";
@@ -67,6 +83,7 @@ export const REASONS = [
     "clusterPending",
     "clusterStep",
     "codeWrong",
+    "configFileNotDeployed",
     "confirmReduction",
     "conflict",
     "connectionFailed",
@@ -89,6 +106,7 @@ export const REASONS = [
     "invalid",
     "invalidKey",
     "invalidName",
+    "invalidPort",
     "issuerExpired",
     "issuerInvalid",
     "issuerKeyMismatch",
@@ -133,6 +151,9 @@ export const REASONS = [
     "staleVersion",
     "state",
     "timeout",
+    "tls",
+    "tlsInvalid",
+    "tlsNotSet",
     "tlsRefused",
     "tokenInvalid",
     "unlockFailed",

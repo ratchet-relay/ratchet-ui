@@ -46,7 +46,8 @@ public class SetupConfiguration {
       MailSettingService mail,
       UnlockMethodRepository unlockMethods,
       EnvironmentVariables variables,
-      ConfigFile configFile) {
+      ConfigFile configFile,
+      Tls tls) {
     return new SetupServiceImpl(
         ui,
         database,
@@ -63,7 +64,8 @@ public class SetupConfiguration {
         mail,
         unlockMethods,
         variables,
-        configFile);
+        configFile,
+        tls);
   }
 
   /**
