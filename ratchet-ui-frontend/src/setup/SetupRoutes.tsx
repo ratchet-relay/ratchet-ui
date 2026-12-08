@@ -1,7 +1,10 @@
 import type { ReactNode } from "react";
 import { Navigate, useParams } from "react-router";
 import { startPath } from "./screens";
+import { Authentication } from "./steps/Authentication";
+import { Email } from "./steps/Email";
 import { Environment } from "./steps/Environment";
+import { FirstAccount } from "./steps/FirstAccount";
 import { Later } from "./steps/Later";
 import { MasterKey } from "./steps/MasterKey";
 import { Requirements } from "./steps/Requirements";
@@ -14,9 +17,9 @@ const PAGES: Record<string, ReactNode> = {
     token: <Token />,
     environment: <Environment />,
     "master-key": <MasterKey />,
-    authentication: <Later title="Authentication" slice="F2-2" />,
-    email: <Later title="Email" slice="F2-2" />,
-    "first-account": <Later title="First account" slice="F2-2" />,
+    authentication: <Authentication />,
+    email: <Email />,
+    "first-account": <FirstAccount />,
     registration: <Later title="Registration" slice="F2-3" />,
     recovery: <Later title="Recovery" slice="F2-3" />,
     unlock: <Later title="Unlock" slice="F2-3" />,

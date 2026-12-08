@@ -1,0 +1,20 @@
+.link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.1875rem;
+}
+
+.icon {
+    width: 0.75rem;
+    height: 0.75rem;
+    flex: none;
+}
+
+.hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}

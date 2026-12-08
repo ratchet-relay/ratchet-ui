@@ -43,6 +43,12 @@ export type TlsWarning = "selfSigned" | "privateIssuer" | "expiresSoon" | "notIn
  */
 export type ProviderLogo = "github" | "google" | "oidc";
 
+/** A login method's `kind`: `LoginMethodKind`. */
+export type LoginMethodKind = "oidc" | "github" | "local" | "passkey";
+
+/** The mail settings' `security`: `SmtpSecurity`. */
+export type SmtpSecurity = "starttls" | "tls" | "none";
+
 /** `GET /api/session` `state`, and a user's state elsewhere: `UserState`. */
 export type UserState = "pending" | "active" | "disabled";
 

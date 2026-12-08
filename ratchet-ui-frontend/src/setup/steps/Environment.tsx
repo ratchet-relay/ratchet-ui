@@ -1,6 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
 import { Navigate, useNavigate } from "react-router";
-import { api, read } from "../../api/client";
 import type { components } from "../../api/schema.gen";
 import type { TlsWarning } from "../../api/values";
 import { Badge } from "../../components/Badge/Badge";
@@ -9,6 +7,7 @@ import { KeyValue } from "../../components/KeyValue/KeyValue";
 import { Notice } from "../../components/Notice/Notice";
 import { Spinner } from "../../components/Spinner/Spinner";
 import { needsToken, TOKEN_AGAIN } from "../setupSession";
+import { useEnvironment } from "../useEnvironment";
 import { WizardStep } from "../WizardStep";
 import styles from "./steps.module.css";
 
@@ -37,10 +36,7 @@ const DAY = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", y
 /** Step 3: what the app was started with, from the config file and the environment. Read only. */
 export function Environment() {
     const navigate = useNavigate();
-    const environment = useQuery({
-        queryKey: ["setup", "environment"],
-        queryFn: () => read(api.GET("/api/setup/environment")),
-    });
+    const environment = useEnvironment();
 
     if (needsToken(environment.error)) {
         return <Navigate to={TOKEN_AGAIN} replace />;
