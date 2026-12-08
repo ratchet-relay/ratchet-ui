@@ -1,7 +1,7 @@
 {
   "openapi" : "3.1.0",
   "info" : {
-    "description" : "The REST API of the Ratchet UI. JSON; errors are RFC 9457 problem details, with a `reason` in lower camel case. Sessions use a cookie; every call but GET sends the CSRF token from the XSRF-TOKEN cookie in the X-XSRF-TOKEN header. Any endpoint may also answer 401 `notSignedIn`, 403 (not allowed), 503 with no reason (setup is not finished), 503 `recovery` (recovery mode) and 503 `clusterStep` (setup waits for the first cluster); only answers particular to an endpoint are listed with it.",
+    "description" : "The REST API of the Ratchet UI. JSON; errors are RFC 9457 problem details, with a `reason` in lower camel case. Sessions use a cookie; every call but GET sends the CSRF token from the XSRF-TOKEN cookie in the X-XSRF-TOKEN header. Any endpoint may also answer 401 `notSignedIn`, 403 (not allowed), 503 with no reason (setup mode) and 503 `recovery` (recovery mode); only answers particular to an endpoint are listed with it.",
     "license" : {
       "name" : "AGPL-3.0-only"
     },
@@ -1365,7 +1365,7 @@
     },
     "/api/auth/register" : {
       "post" : {
-        "description" : "Once setup is finished, or from a recovery session (the run's recovery account). Signs in; with approval on, the account waits for an admin.",
+        "description" : "Once setup mode ended, or from a recovery session (the run's recovery account). Signs in; with approval on, the account waits for an admin.",
         "operationId" : "register_1",
         "requestBody" : {
           "content" : {
@@ -6135,7 +6135,7 @@
     },
     "/api/setup/finish" : {
       "post" : {
-        "description" : "Once every step before the cluster step is done; the first account then adds the first cluster through `/api/clusters`.",
+        "description" : "Once every step is done. Every user may then sign in; the first account alone adds the first cluster through `/api/clusters`.",
         "operationId" : "finish",
         "responses" : {
           "200" : {
@@ -8826,6 +8826,9 @@
           "admin" : {
             "type" : "boolean"
           },
+          "canAddCluster" : {
+            "type" : "boolean"
+          },
           "email" : {
             "type" : [ "string", "null" ]
           },
@@ -8864,7 +8867,7 @@
             "type" : [ "string", "null" ]
           }
         },
-        "required" : [ "admin", "emailVerified", "id", "methods", "mustChangePassword", "name", "setup", "state", "unlock" ]
+        "required" : [ "admin", "canAddCluster", "emailVerified", "id", "methods", "mustChangePassword", "name", "setup", "state", "unlock" ]
       },
       "SessionUnlockResponse" : {
         "type" : "object",

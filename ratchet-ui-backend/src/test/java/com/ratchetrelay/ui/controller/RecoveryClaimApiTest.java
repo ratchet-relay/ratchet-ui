@@ -301,11 +301,16 @@ public class RecoveryClaimApiTest {
       assertTrue(runRows(ui, runId).contains("recovery.first-account"));
       expect(204, b.post("/api/recovery/finish", "{}"));
 
-      // After recovery the cluster step's gate: bob, the first account, may add the cluster.
+      // After recovery bob is the first account and alone may add the first cluster; others
+      // sign in as usual (R8).
       expect(200, b.get("/api/clusters"));
+      assertTrue(expect(200, b.get("/api/session")).json().get("canAddCluster").asBoolean());
       idp.nextUser(root());
-      assertEquals("/?signin=refused&reason=setup", ui.freshClient().signIn("corp"));
-      assertEquals(root, count(ui, "SELECT id FROM app_user WHERE email = 'root@example.com'"));
+      RunningUi.Browser r = ui.freshClient();
+      assertEquals("/", r.signIn("corp"));
+      JsonNode session = expect(200, r.get("/api/session")).json();
+      assertEquals(root, session.get("id").asLong());
+      assertFalse(session.get("canAddCluster").asBoolean(), session.toString());
     }
   }
 

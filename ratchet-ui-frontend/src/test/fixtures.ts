@@ -13,6 +13,7 @@ export function session(change: Partial<Session> = {}): Session {
         setup: false,
         mustChangePassword: false,
         admin: false,
+        canAddCluster: false,
         pendingEmail: null,
         unlock: { passkeys: 1, passphrase: false, unlocked: true },
         ...change,

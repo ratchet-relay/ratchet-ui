@@ -14,7 +14,6 @@ import com.ratchetrelay.ui.model.auth.LoginMethod;
 import com.ratchetrelay.ui.model.auth.LoginMethodKind;
 import com.ratchetrelay.ui.model.auth.ProviderLogo;
 import com.ratchetrelay.ui.model.auth.SignInMode;
-import com.ratchetrelay.ui.model.setup.InstallState;
 import com.ratchetrelay.ui.model.user.AppUser;
 import com.ratchetrelay.ui.model.user.RegistrationMode;
 import com.ratchetrelay.ui.security.Sessions;
@@ -132,9 +131,9 @@ public class AuthController {
     return new SignInMethodsResponse(
         out,
         local,
-        local && setup.isDone(),
+        local && setup.setupModeEnded(),
         registration.current().mode().map(RegistrationMode::id).orElse(null),
-        local && mail && setup.isDone(),
+        local && mail && setup.setupModeEnded(),
         local && mail,
         passkey);
   }
@@ -164,19 +163,20 @@ public class AuthController {
         current,
         loginMethods,
         admins,
+        setup,
         addresses.pending(user.id()).orElse(null),
         unlockMethods.state(user.id(), request.getSession().getId()));
   }
 
   /**
-   * Local registration, once setup is finished (the first account is made in the wizard), or from a
+   * Local registration, once setup mode ended (the first account is made in the wizard), or from a
    * recovery session (the run's recovery account, made active). Signs in.
    */
   @PostMapping("/register")
   @Operation(
       summary = "Register a local account",
       description =
-          "Once setup is finished, or from a recovery session (the run's recovery"
+          "Once setup mode ended, or from a recovery session (the run's recovery"
               + " account). Signs in; with approval on, the account waits for an admin.")
   @ApiResponse(responseCode = "201", description = "Registered and signed in.")
   @ApiResponse(responseCode = "400", description = "`invalid`: the user name, password or address.")
@@ -197,9 +197,7 @@ public class AuthController {
     if (mode != SignInMode.NORMAL && mode != SignInMode.RECOVERY) {
       throw new SignInRefusedException(
           SignInRefusedException.Reason.SETUP,
-          setup.state() == InstallState.CLUSTER
-              ? SetupService.CLUSTER_STEP_SIGN_IN
-              : "setup is not finished: make the first account in the setup wizard");
+          "setup is not finished: make the first account in the setup wizard");
     }
 
     requireLocal();
@@ -214,6 +212,7 @@ public class AuthController {
                 current,
                 loginMethods,
                 admins,
+                setup,
                 addresses.pending(user.id()).orElse(null),
                 unlockMethods.state(user.id(), request.getSession().getId())));
   }

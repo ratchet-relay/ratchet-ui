@@ -9,7 +9,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 
 /**
  * Runs {@link AuditRetentionService#deleteExpired()} a minute after start, then once a day, once
- * setup is finished.
+ * setup mode ended.
  */
 public final class AuditRetentionJob {
 
@@ -25,7 +25,7 @@ public final class AuditRetentionJob {
 
   @Scheduled(initialDelay = 1, fixedDelay = 24 * 60, timeUnit = TimeUnit.MINUTES)
   void run() {
-    if (!setup.isDone()) {
+    if (!setup.setupModeEnded()) {
       return;
     }
 

@@ -533,15 +533,15 @@ public class SetupController {
   }
 
   /**
-   * Ends setup mode, once every step before the cluster step is done: the setup token is void and
-   * the wizard's steps close. This session stays signed in as the first account, which then adds
-   * the first cluster through {@code /api/clusters}; nobody else signs in until it has.
+   * Ends setup mode, once every step is done: the setup token is void and the wizard's steps close.
+   * Every user may then sign in; this session stays signed in as the first account, which alone
+   * adds the first cluster through {@code /api/clusters}.
    */
   @PostMapping("/finish")
   @Operation(
       summary = "End setup mode",
       description =
-          "Once every step before the cluster step is done; the first account then"
+          "Once every step is done. Every user may then sign in; the first account alone"
               + " adds the first cluster through `/api/clusters`.")
   @ApiResponse(responseCode = "200", description = "The setup state (mode `cluster`).")
   @ApiResponse(
@@ -549,7 +549,7 @@ public class SetupController {
       description =
           "`state`: sign in as the first account first; `outOfOrder`;" + " `alreadyDone`.")
   SetupResponse finish() {
-    setup.requireStepOpen(SetupStep.CLUSTER);
+    setup.requireStepsDone();
     setup.endSetupMode(firstAccount());
     return status();
   }

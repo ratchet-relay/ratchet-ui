@@ -28,11 +28,11 @@ import org.junit.jupiter.api.io.TempDir;
 import tools.jackson.databind.JsonNode;
 
 /**
- * The cluster step after setup mode, through the whole app without a server (r5.md, R5b): ending
- * setup mode ({@code POST /api/setup/finish}), the gate while the cluster step waits (who signs in,
- * which routes answer, 503 {@code cluster-step}), a restart during it, and its end on B at the
- * first proof of admin on {@code *}. Mode {@code issued} is in {@code ClusterStepIssuedTest}; the
- * same against a server in {@code ClusterStepIT}.
+ * The first cluster after setup mode, through the whole app without a server (r5.md R5b, r8.md):
+ * ending setup mode ({@code POST /api/setup/finish}), the state while the first cluster waits
+ * (every user signs in, only the first account adds a cluster, {@code canAddCluster}), a restart
+ * during it, and its end on B at the first proof of admin on {@code *}. Mode {@code issued} is in
+ * {@code ClusterStepIssuedTest}; the same against a server in {@code ClusterStepIT}.
  */
 public class ClusterStepTest {
 
@@ -69,7 +69,7 @@ public class ClusterStepTest {
       expect(200, ui.put("/api/setup/recovery", "{\"clearAdminsByDefault\":false}"));
       reason(409, "outOfOrder", ui.post(FINISH, ""), "unlock");
       expect(204, ui.put("/api/session/passphrase", passphrase()));
-      assertEquals("cluster", ui.get("/api/setup").json().get("next").asString());
+      noNext(ui.get("/api/setup").json());
 
       // Going back stays possible until setup mode ends.
       expect(200, ui.put("/api/setup/registration", "{\"mode\":\"approval\"}"));
@@ -83,12 +83,11 @@ public class ClusterStepTest {
 
       JsonNode ended = expect(200, ui.post(FINISH, "")).json();
       assertEquals("cluster", ended.get("mode").asString());
-      assertEquals("cluster", ended.get("next").asString());
+      noNext(ended);
 
       for (JsonNode step : ended.get("steps")) {
-        String id = step.get("id").asString();
-        assertEquals(
-            id.equals("cluster") ? "todo" : "done", step.get("state").asString(), ended.toString());
+        assertFalse(step.get("id").asString().equals("cluster"), ended.toString());
+        assertEquals("done", step.get("state").asString(), ended.toString());
       }
 
       long root = expect(200, ui.get("/api/session")).json().get("id").asLong();
@@ -101,35 +100,35 @@ public class ClusterStepTest {
       assertEquals(
           TokenCheck.SETUP_DONE, ui.bean(SetupService.class).checkToken(token, "127.0.0.1"));
       reason(
-          503,
-          "clusterStep",
+          409,
+          "state",
           ui.freshClient().post("/api/setup/session", "{\"token\":\"" + token + "\"}"),
           null);
-      reason(503, "clusterStep", ui.post(FINISH, ""), null);
-      reason(
-          503, "clusterStep", ui.put("/api/setup/registration", "{\"mode\":\"approval\"}"), null);
-      reason(503, "clusterStep", tokenOnly.get("/api/setup/registration"), null);
+      reason(403, null, ui.post(FINISH, ""), null);
+      reason(403, null, ui.put("/api/setup/registration", "{\"mode\":\"approval\"}"), null);
+      // A setup session that never signed in ends with setup mode.
+      reason(401, "notSignedIn", tokenOnly.get("/api/setup/registration"), null);
 
-      // The session carries on, signed in and unlocked, without the setup authority.
+      // The session carries on, signed in and unlocked, without the setup authority; it alone
+      // may add a cluster.
       JsonNode session = expect(200, ui.get("/api/session")).json();
       assertFalse(session.get("setup").asBoolean(), session.toString());
       assertFalse(session.get("admin").asBoolean(), session.toString());
+      assertTrue(session.get("canAddCluster").asBoolean(), session.toString());
       assertEquals(0, expect(200, ui.get("/api/clusters")).json().size());
       assertEquals("cluster", ui.get("/api/setup").json().get("mode").asString());
     }
   }
 
   @Test
-  void theGate() {
+  void everyoneSignsInWhileTheFirstClusterWaits() {
     try (RunningUi ui = RunningUi.start(temp.resolve("data"))) {
       ClusterFixture.setUpThroughFirstAccount(ui);
       ClusterFixture.endSetupMode(ui);
-      // A user made around the gate, to show that only the first account signs in.
       ui.bean(SignInService.class)
           .registerLocal("ann", ClusterFixture.PASSWORD, null, SignInMode.NORMAL);
 
-      // The first account's session reaches its session, banners, pending and the cluster
-      // routes; nothing else.
+      // The first account: the normal routes, the cluster routes, no admin routes.
       expect(200, ui.get("/api/session"));
       expect(200, ui.get("/api/session/audit"));
       expect(200, ui.get("/api/banners"));
@@ -137,52 +136,42 @@ public class ClusterStepTest {
       expect(200, ui.get("/api/clusters"));
       reason(404, "notFound", ui.get("/api/clusters/42"), null);
       reason(404, "notFound", ui.get("/api/clusters/42/issuer"), null);
-      reason(404, null, ui.get("/api/clusters/42/certificate"), null);
-      reason(503, "clusterStep", ui.get("/api/clusters/42/topics"), null);
-      reason(503, "clusterStep", ui.get("/api/clusters/42/nodes"), null);
-      reason(503, "clusterStep", ui.delete("/api/clusters/42/certificate"), null);
-      reason(503, "clusterStep", ui.get("/api/admin/settings"), null);
-      reason(503, "clusterStep", ui.get("/api/admin/users"), null);
-      reason(503, "clusterStep", ui.get("/api/admin/audit"), null);
-      JsonNode refused = ui.get("/api/admin/settings").json();
-      assertEquals(SetupService.CLUSTER_STEP_REFUSED, refused.get("detail").asString());
+      reason(403, null, ui.get("/api/admin/settings"), null);
+      reason(403, null, ui.get("/api/admin/users"), null);
 
-      // Anyone else: the step's status, the sign-in methods and signing in; registration
-      // refused; everything else 503.
+      // Anyone else signs in and registers as after setup, sees no cluster and cannot add one.
       RunningUi.Browser stranger = ui.freshClient();
       assertEquals(
           "cluster", expect(200, stranger.get("/api/setup")).json().get("mode").asString());
-      expect(200, stranger.get("/api/auth/methods"));
-      reason(503, "clusterStep", stranger.get("/api/session"), null);
-      reason(503, "clusterStep", stranger.get("/api/clusters"), null);
-      reason(503, "clusterStep", stranger.get("/api/banners"), null);
-      reason(
-          503,
-          "clusterStep",
-          stranger.post("/api/auth/password-reset", "{\"email\":\"a@example.org\"}"),
-          null);
-      JsonNode registration =
-          reason(403, "setup", stranger.post("/api/auth/register", account("bob")), null);
-      assertEquals(SetupService.CLUSTER_STEP_SIGN_IN, registration.get("detail").asString());
-      JsonNode ann = reason(403, "setup", stranger.post("/api/auth/login", account("ann")), null);
-      assertEquals(SetupService.CLUSTER_STEP_SIGN_IN, ann.get("detail").asString());
+      JsonNode methods = expect(200, stranger.get("/api/auth/methods")).json();
+      assertTrue(methods.get("localRegistration").asBoolean(), methods.toString());
+      reason(401, "notSignedIn", stranger.get("/api/clusters"), null);
+      JsonNode bob = expect(201, stranger.post("/api/auth/register", account("bob"))).json();
+      assertFalse(bob.get("canAddCluster").asBoolean(), bob.toString());
+      assertEquals(0, expect(200, stranger.get("/api/clusters")).json().size());
+      reason(403, null, stranger.post("/api/clusters", BODY), null);
+      reason(403, null, stranger.get("/api/clusters/issuer-key-stores"), null);
+      reason(403, null, stranger.get("/api/admin/users"), null);
+
+      RunningUi.Browser annBrowser = ui.freshClient();
+      JsonNode ann = expect(200, annBrowser.post("/api/auth/login", account("ann"))).json();
+      assertFalse(ann.get("admin").asBoolean(), ann.toString());
+      assertFalse(ann.get("canAddCluster").asBoolean(), ann.toString());
       assertTrue(
-          find(ui, "auth.sign-in").stream()
-              .anyMatch(e ->
-                  e.outcome() == AuditOutcome.DENIED && "setup".equals(e.details().get("reason"))));
-      reason(503, "clusterStep", stranger.get("/api/session"), null);
+          find(ui, "auth.sign-in").stream().noneMatch(e -> e.outcome() == AuditOutcome.DENIED));
 
       // The first account signs in from any browser, with no setup token, and may add a
       // cluster: the session starts locked.
       RunningUi.Browser again = ui.freshClient();
-      expect(200, again.post("/api/auth/login", account("root")));
+      JsonNode root = expect(200, again.post("/api/auth/login", account("root"))).json();
+      assertTrue(root.get("canAddCluster").asBoolean(), root.toString());
       expect(200, again.get("/api/clusters"));
       assertEquals(423, again.post("/api/clusters", BODY).status());
       expect(200, again.post("/api/session/unlock", UNLOCK));
       reason(502, "connectionFailed", again.post("/api/clusters", BODY), null);
       assertEquals(0, count(ui, "SELECT COUNT(*) FROM cluster"), "nothing saved");
       expect(204, again.post("/api/session/logout", ""));
-      reason(503, "clusterStep", again.get("/api/clusters"), null);
+      reason(401, "notSignedIn", again.get("/api/clusters"), null);
     }
   }
 
@@ -199,14 +188,15 @@ public class ClusterStepTest {
       assertFalse(ui.logText().contains("Setup token:"), "no setup token");
       JsonNode status = expect(200, ui.get("/api/setup")).json();
       assertEquals("cluster", status.get("mode").asString());
-      assertEquals("cluster", status.get("next").asString());
+      noNext(status);
       assertEquals("done", ui.get("/api/setup").step("token"));
-      reason(503, "clusterStep", ui.post("/api/setup/session", "{\"token\":\"AAAA-BBBB\"}"), null);
+      reason(409, "state", ui.post("/api/setup/session", "{\"token\":\"AAAA-BBBB\"}"), null);
 
-      expect(200, ui.post("/api/auth/login", account("root")));
+      JsonNode root = expect(200, ui.post("/api/auth/login", account("root"))).json();
+      assertTrue(root.get("canAddCluster").asBoolean(), root.toString());
       expect(200, ui.post("/api/session/unlock", UNLOCK));
       expect(200, ui.get("/api/clusters"));
-      reason(503, "clusterStep", ui.get("/api/admin/settings"), null);
+      reason(403, null, ui.get("/api/admin/settings"), null);
     }
   }
 
@@ -218,7 +208,7 @@ public class ClusterStepTest {
       FakeCluster fake = ui.bean(FakeCluster.class);
       fake.groups(List.of());
 
-      // Not admin on *: refused, nothing saved, the gate stays.
+      // Not admin on *: refused, nothing saved, the first cluster still waits.
       fake.acls(1, List.of(rule(ROOT, "*", "monitor")));
       reason(403, "notAdmin", ui.post("/api/clusters", BODY), null);
       assertEquals(0, count(ui, "SELECT COUNT(*) FROM cluster"));
@@ -232,7 +222,6 @@ public class ClusterStepTest {
 
       JsonNode status = expect(200, ui.get("/api/setup")).json();
       assertEquals("done", status.get("mode").asString());
-      assertEquals("done", ui.get("/api/setup").step("cluster"));
       AuditEvent first = only(ui, "setup.first-cluster");
       assertEquals(root, first.userId().orElseThrow());
       assertEquals(id, first.clusterId().orElseThrow());
@@ -244,8 +233,10 @@ public class ClusterStepTest {
       expect(200, ui.get("/api/clusters/" + id + "/groups"));
       JsonNode session = expect(200, ui.get("/api/session")).json();
       assertTrue(session.get("admin").asBoolean(), session.toString());
+      assertTrue(session.get("canAddCluster").asBoolean(), session.toString());
       RunningUi.Browser ann = ui.freshClient();
-      expect(201, ann.post("/api/auth/register", account("ann")));
+      JsonNode annSession = expect(201, ann.post("/api/auth/register", account("ann"))).json();
+      assertFalse(annSession.get("canAddCluster").asBoolean(), annSession.toString());
       expect(200, ann.get("/api/clusters"));
       reason(409, "state", ann.post("/api/setup/session", "{\"token\":\"AAAA-BBBB\"}"), null);
       reason(401, "notSignedIn", ui.freshClient().get("/api/session"), null);
@@ -271,6 +262,12 @@ public class ClusterStepTest {
     }
 
     return json;
+  }
+
+  /** Every step done: no next step. */
+  private static void noNext(JsonNode status) {
+    JsonNode next = status.path("next");
+    assertTrue(next.isNull() || next.isMissingNode(), status.toString());
   }
 
   private static AuditEvent only(RunningUi ui, String action) {

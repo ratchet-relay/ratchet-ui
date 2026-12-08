@@ -27,7 +27,7 @@ public final class EmailTokenCleanupJob {
 
   @Scheduled(initialDelay = 2, fixedDelay = 24 * 60, timeUnit = TimeUnit.MINUTES)
   void run() {
-    if (!setup.isDone()) {
+    if (!setup.setupModeEnded()) {
       return;
     }
 

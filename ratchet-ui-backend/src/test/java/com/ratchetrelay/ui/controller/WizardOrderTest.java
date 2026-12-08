@@ -67,8 +67,7 @@ public class WizardOrderTest {
             "firstAccount",
             "registration",
             "recovery",
-            "unlock",
-            "cluster");
+            "unlock");
 
     try (RunningUi ui = SignInFixture.start(temp.resolve("data"), github)) {
       assertEquals(order, ids(ui.get("/api/setup")));
@@ -172,7 +171,7 @@ public class WizardOrderTest {
       expect(204, b.put("/api/session/passphrase", "{\"passphrase\":\"a long passphrase\"}"));
       RunningUi.Reply status = b.get("/api/setup");
       assertEquals("done", status.step("unlock"));
-      assertEquals("cluster", status.json().get("next").asString());
+      assertTrue(status.json().path("next").isNull(), status.body());
 
       // Mail stays on while local accounts are on (R7); turning the setting off is allowed.
       assertEquals("mailRequired", reason(b.put("/api/setup/smtp", "{\"enabled\":false}")));

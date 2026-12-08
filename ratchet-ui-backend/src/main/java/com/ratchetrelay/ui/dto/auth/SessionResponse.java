@@ -9,6 +9,7 @@ import com.ratchetrelay.ui.model.user.UserLogin;
 import com.ratchetrelay.ui.model.user.UserState;
 import com.ratchetrelay.ui.security.Sessions;
 import com.ratchetrelay.ui.service.LoginMethodService;
+import com.ratchetrelay.ui.service.SetupService;
 import com.ratchetrelay.ui.service.UiAdminService;
 import java.util.ArrayList;
 import java.util.List;
@@ -22,8 +23,9 @@ import org.springframework.security.core.Authentication;
  * {@code mustChangePassword}: an admin set the password; only {@code PUT /api/session/password}
  * (and this, and sign-out) until it is changed. {@code admin}: a UI admin ({@code /api/admin}).
  * {@code pendingEmail}: a local account's address waiting for its confirmation link ({@code email}
- * is the confirmed one). {@code unlock}: whether this session holds the user's data key, and what
- * the user can unlock with (U3a).
+ * is the confirmed one). {@code canAddCluster}: the user may add a cluster: a UI admin, or the
+ * first account while the first cluster waits (R8). {@code unlock}: whether this session holds the
+ * user's data key, and what the user can unlock with (U3a).
  */
 public record SessionResponse(
     long id,
@@ -36,6 +38,7 @@ public record SessionResponse(
     boolean setup,
     boolean mustChangePassword,
     boolean admin,
+    boolean canAddCluster,
     @Nullable String pendingEmail,
     SessionUnlockResponse unlock) {
 
@@ -44,11 +47,14 @@ public record SessionResponse(
       Authentication authentication,
       LoginMethodService loginMethods,
       UiAdminService admins,
+      SetupService setup,
       String pendingEmail,
       UnlockState unlock) {
     AppUser user = account.user();
     boolean mustChange = account.mustChangePassword();
-    boolean admin = user.state() == UserState.ACTIVE && !mustChange && admins.isAdmin(user.id());
+    boolean active = user.state() == UserState.ACTIVE && !mustChange;
+    boolean admin = active && admins.isAdmin(user.id());
+    boolean canAddCluster = admin || (active && setup.addsFirstCluster(user.id()));
     return new SessionResponse(
         user.id(),
         user.displayName(),
@@ -60,6 +66,7 @@ public record SessionResponse(
         Sessions.hasSetup(authentication),
         mustChange,
         admin,
+        canAddCluster,
         pendingEmail,
         SessionUnlockResponse.of(unlock));
   }

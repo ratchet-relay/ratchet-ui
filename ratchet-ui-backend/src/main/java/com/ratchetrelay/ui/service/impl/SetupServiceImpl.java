@@ -248,17 +248,12 @@ public final class SetupServiceImpl
       steps.put(step, state == InstallState.SETUP ? StepState.TODO : StepState.DONE);
     }
 
-    if (state == InstallState.DONE) {
+    // Setup mode ended: every step is done, the first cluster added or not.
+    if (state != InstallState.SETUP) {
       return new SetupStatus(state, SetupStatus.order(), steps, keyBlocked);
     }
 
     boolean verification = registration.localEmailVerificationRequired();
-
-    // Setup mode ended: every step before the cluster step is done.
-    if (state == InstallState.CLUSTER) {
-      steps.put(SetupStep.CLUSTER, StepState.TODO);
-      return new SetupStatus(state, SetupStatus.order(), steps, keyBlocked);
-    }
 
     // Done for every browser once the token opened a session anywhere: another browser then
     // meets 403 at the steps until it opens its own.
@@ -296,6 +291,11 @@ public final class SetupServiceImpl
   }
 
   @Override
+  public boolean addsFirstCluster(long userId) {
+    return state() == InstallState.CLUSTER && firstUserId().map(id -> id == userId).orElse(false);
+  }
+
+  @Override
   public Optional<Long> firstUserId() {
     return database.isOpen() ? install().firstUserId() : Optional.empty();
   }
@@ -306,8 +306,8 @@ public final class SetupServiceImpl
   }
 
   @Override
-  public boolean isDone() {
-    return state() == InstallState.DONE;
+  public boolean setupModeEnded() {
+    return state() != InstallState.SETUP;
   }
 
   @Override
@@ -440,11 +440,22 @@ public final class SetupServiceImpl
   }
 
   @Override
+  public void requireStepsDone() {
+    requireSetupMode();
+    Optional<SetupStep> next = status(true).next();
+
+    if (next.isPresent()) {
+      throw new SetupException(
+          SetupException.Reason.OUT_OF_ORDER, "do the step " + next.get().id() + " first");
+    }
+  }
+
+  @Override
   public void endSetupMode(long userId) {
     lock.lock();
 
     try {
-      requireStepOpen(SetupStep.CLUSTER);
+      requireStepsDone();
 
       if (!firstUserId().map(id -> id == userId).orElse(false)) {
         throw new RefusedException(
@@ -453,7 +464,7 @@ public final class SetupServiceImpl
 
       // Another instance may have ended it since the check.
       if (!installs.endSetupMode()) {
-        throw setupModeEnded();
+        throw modeEnded();
       }
 
       token = null;
@@ -636,14 +647,14 @@ public final class SetupServiceImpl
         .orElseThrow(() -> new IllegalStateException("the install row is missing"));
   }
 
-  /** Every step but the cluster step is taken in setup mode only. */
+  /** Every step is taken in setup mode only. */
   private void requireSetupMode() {
     if (state() != InstallState.SETUP) {
-      throw setupModeEnded();
+      throw modeEnded();
     }
   }
 
-  private static SetupException setupModeEnded() {
+  private static SetupException modeEnded() {
     return new SetupException(SetupException.Reason.ALREADY_DONE, "setup mode ended");
   }
 
@@ -653,12 +664,14 @@ public final class SetupServiceImpl
 
   /**
    * The last step done. An earlier build's steps since removed read as the step before them: its
-   * public URL step came after the master key, its database step after the token.
+   * public URL step came after the master key, its database step after the token, its cluster step
+   * after unlock.
    */
   private static SetupStep stepDone(Install install) {
     return switch (install.stepDone()) {
       case "PUBLIC_URL" -> SetupStep.MASTER_KEY;
       case "DATABASE" -> SetupStep.TOKEN;
+      case "CLUSTER" -> SetupStep.UNLOCK;
       default -> SetupStep.valueOf(install.stepDone());
     };
   }

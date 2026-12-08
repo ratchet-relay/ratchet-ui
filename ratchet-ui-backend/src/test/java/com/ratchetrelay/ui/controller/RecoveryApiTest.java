@@ -178,7 +178,7 @@ public class RecoveryApiTest {
 
     try (RunningUi ui = RunningUi.start(data, Map.of("ratchet.ui.recovery.enabled", "true"))) {
       String token = recoveryToken(ui);
-      // The cluster step's gate stands aside: recovery decides.
+      // While the first cluster waits too, recovery decides.
       assertEquals("recovery", reason(expectStatus(503, ui.get("/api/setup"))));
 
       for (int i = 0; i < 5; i++) {

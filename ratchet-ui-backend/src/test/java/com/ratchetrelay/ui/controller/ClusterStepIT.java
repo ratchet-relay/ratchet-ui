@@ -29,8 +29,8 @@ import tools.jackson.databind.JsonNode;
  * The cluster step on B and the real UI admins against a server ({@link LocalRrd}, one per test):
  * the whole flow from the setup token through the end of setup mode to the first cluster added
  * through {@code POST /api/clusters}, which finishes setup ({@code setup.first-cluster}); refusals
- * save nothing and leave the gate up; a revoked admin rule takes {@code ADMIN} away at the next
- * unlock. Skipped, with a message, when {@code rrd} is not built.
+ * save nothing and leave the first cluster waiting; a revoked admin rule takes {@code ADMIN} away
+ * at the next unlock. Skipped, with a message, when {@code rrd} is not built.
  */
 public class ClusterStepIT {
 
@@ -86,13 +86,12 @@ public class ClusterStepIT {
       assertEquals(0, ui.bean(ClusterRepository.class).list().size(), "refusals save nothing");
       assertEquals("cluster", ui.get("/api/setup").json().get("mode").asString());
       assertFalse(expect(200, ui.get("/api/session")).json().get("admin").asBoolean());
-      assertEquals(503, ui.get("/api/admin/settings").status(), "the gate is up");
+      assertEquals(403, ui.get("/api/admin/settings").status(), "not an admin yet");
 
       JsonNode created = expect(201, ui.post("/api/clusters", body("prod", "client"))).json();
       long id = created.get("cluster").get("id").asLong();
       JsonNode status = expect(200, ui.get("/api/setup")).json();
       assertEquals("done", status.get("mode").asString());
-      assertEquals("done", ui.get("/api/setup").step("cluster"));
       List<AuditEvent> first =
           ui.bean(AuditService.class)
               .find(AuditQuery.builder().action("setup.first-cluster").build());
@@ -100,8 +99,7 @@ public class ClusterStepIT {
       assertEquals(root, first.get(0).userId().orElseThrow());
       assertEquals(id, first.get(0).clusterId().orElseThrow());
 
-      // The gate is gone: root is an admin, the setup routes and token are closed, and
-      // others register.
+      // Root is an admin, the setup routes and token are closed, and others register.
       JsonNode session = expect(200, ui.get("/api/session")).json();
       assertTrue(session.get("admin").asBoolean(), session.toString());
       expect(200, ui.get("/api/admin/settings"));

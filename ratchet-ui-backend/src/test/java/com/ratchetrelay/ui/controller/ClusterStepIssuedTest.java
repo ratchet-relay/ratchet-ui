@@ -34,9 +34,9 @@ import tools.jackson.databind.JsonNode;
  * first account adds a pending cluster through {@code POST /api/clusters}, uploads the signed chain
  * and enrolls through the cluster routes, across restarts with no setup token; the enrollment that
  * activates the cluster finishes setup in its transaction ({@code setup.first-cluster}), {@code
- * not-admin} leaves the gate up, a pending cluster can be removed for mode {@code uploaded}, and a
- * pending one left when B closes the gate stays. The same against a server is in {@code
- * ClusterStepIssuedIT}.
+ * not-admin} leaves the first cluster waiting, a pending cluster can be removed for mode {@code
+ * uploaded}, and a pending one left when B ends the wait stays. The same against a server is in
+ * {@code ClusterStepIssuedIT}.
  */
 public class ClusterStepIssuedTest {
 
@@ -133,7 +133,7 @@ public class ClusterStepIssuedTest {
       assertEquals(423, b.post(path + "/certificate/challenge", "").status());
       expect(200, b.post("/api/session/unlock", UNLOCK));
 
-      // Root's rule is not admin on *: refused, nothing saved, the gate stays.
+      // Root's rule is not admin on *: refused, nothing saved, the first cluster still waits.
       fake.acls(1, List.of(rule(ROOT, "*", "monitor")));
       TestEnrollments.Leaf leaf = TestEnrollments.leaf(CLIENT_CA, ROOT).make();
       JsonNode refused = reason(403, "notAdmin", enroll(b, path, leaf));

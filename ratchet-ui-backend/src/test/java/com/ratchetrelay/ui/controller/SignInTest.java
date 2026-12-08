@@ -90,7 +90,7 @@ public class SignInTest {
           ui.put("/api/session/passphrase", "{\"passphrase\":\"" + RunningUi.PASSPHRASE + "\"}"));
       RunningUi.Reply status = ui.get("/api/setup");
       assertEquals("done", status.step("unlock"));
-      assertEquals("cluster", status.json().get("next").asString());
+      assertTrue(status.json().path("next").isNull(), status.body());
       expect(200, ui.get("/api/setup/registration"));
       // The first account may go back until setup finishes.
       expect(200, ui.put("/api/setup/registration", "{\"mode\":\"open\"}"));

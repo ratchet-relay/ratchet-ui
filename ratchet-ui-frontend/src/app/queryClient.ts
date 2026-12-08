@@ -6,7 +6,7 @@ import { setLocked } from "../session/locked";
 const RETRIES = 3;
 
 /** The problems that mean the app's mode changed under it: boot runs again. */
-const MODE_REASONS = ["clusterStep", "recovery"] as const;
+const MODE_REASONS = ["recovery"] as const;
 
 /**
  * What every failed call does, in one place (`f1.md` section 3): a lost session or a changed mode

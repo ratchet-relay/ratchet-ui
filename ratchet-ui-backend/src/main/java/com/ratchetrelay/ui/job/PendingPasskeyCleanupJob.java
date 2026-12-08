@@ -29,7 +29,7 @@ public final class PendingPasskeyCleanupJob {
 
   @Scheduled(initialDelay = 3, fixedDelay = 24 * 60, timeUnit = TimeUnit.MINUTES)
   void run() {
-    if (!setup.isDone()) {
+    if (!setup.setupModeEnded()) {
       return;
     }
 

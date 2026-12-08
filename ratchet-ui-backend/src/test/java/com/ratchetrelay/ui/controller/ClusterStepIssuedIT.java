@@ -99,14 +99,14 @@ public class ClusterStepIssuedIT {
       id = added.get("cluster").get("id").asLong();
     }
 
-    // The operator signs while the UI restarts; the cluster step waits, with no setup token.
+    // The operator signs while the UI restarts; the first cluster waits, with no setup token.
     String pem = sign(waiting);
 
     try (RunningUi ui = RunningUi.start(data)) {
       assertEquals("cluster", ui.get("/api/setup").json().get("mode").asString());
       RunningUi.Browser b = ui.browser();
       String path = "/api/clusters/" + id;
-      assertEquals(503, b.get(path + "/issuer").status(), "only the first account's session");
+      assertEquals(401, b.get(path + "/issuer").status(), "signed in first");
       expect(200, b.post("/api/auth/login", LOGIN));
       expect(200, b.post("/api/session/unlock", UNLOCK));
       expect(200, b.put(path + "/issuer", chain(pem)));

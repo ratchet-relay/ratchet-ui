@@ -18,7 +18,6 @@ function later(path: string, title: string, slice: string): RouteObject {
 /** The pages outside the app: setup, recovery, sign-in and a limited session's page. */
 const BARE_ROUTES: RouteObject[] = [
     later("setup", "Setup", "F2"),
-    later("setup/cluster", "First cluster", "F2"),
     later("setup/:step", "Setup", "F2"),
     later("recovery", "Recovery", "F8"),
     later("sign-in", "Sign in", "F3"),

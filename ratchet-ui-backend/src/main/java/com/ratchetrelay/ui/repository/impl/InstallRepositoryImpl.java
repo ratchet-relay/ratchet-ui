@@ -147,7 +147,7 @@ public final class InstallRepositoryImpl implements InstallRepository {
                 WHERE id = 1 AND state = :cluster\
                 """)
             .param("done", InstallState.DONE.name())
-            .param("step", "CLUSTER")
+            .param("step", "UNLOCK")
             .param("cluster", InstallState.CLUSTER.name())
             .update()
         > 0;
