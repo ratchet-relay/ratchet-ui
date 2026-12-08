@@ -12,8 +12,6 @@ export type Session = components["schemas"]["SessionResponse"];
 export type Boot =
     /** Setup is not finished: the wizard. */
     | { kind: "setup" }
-    /** Setup waits for the first cluster: only the first account signs in, then adds it. */
-    | { kind: "clusterStep"; session: Session | null }
     /** Recovery is running and this session is not its claimed account. */
     | { kind: "recovery" }
     /** No session. */
@@ -32,10 +30,8 @@ export async function fetchBoot(): Promise<Boot> {
         return { kind: "setup" };
     }
 
-    if ((setup.mode as InstallMode) === "cluster") {
-        return { kind: "clusterStep", session: await fetchSession() };
-    }
-
+    // Mode `cluster` (the first cluster not added yet) runs as `done`: everyone signs in, and the
+    // session's `canAddCluster` says who may add it.
     const recovery = await read(api.GET("/api/recovery"));
     const session = await fetchSession();
 
@@ -91,13 +87,7 @@ export const LIMITED_PATH = "/limited";
 export function target(boot: Boot, path: string, search = ""): string | null {
     switch (boot.kind) {
         case "setup":
-            return under(path, "/setup") && path !== "/setup/cluster" ? null : "/setup";
-        case "clusterStep":
-            if (boot.session === null) {
-                return SIGNED_OUT_PATHS.includes(path) ? null : "/sign-in";
-            }
-
-            return path === "/setup/cluster" ? null : "/setup/cluster";
+            return under(path, "/setup") ? null : "/setup";
         case "recovery":
             return under(path, "/recovery") ? null : "/recovery";
         case "signedOut":

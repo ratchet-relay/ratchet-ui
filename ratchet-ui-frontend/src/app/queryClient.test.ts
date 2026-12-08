@@ -12,7 +12,6 @@ describe("onProblem", () => {
     it.each([
         ["a lost session", problem(401, "notSignedIn")],
         ["setup not finished", problem(503)],
-        ["the cluster step", problem(503, "clusterStep")],
         ["recovery", problem(503, "recovery")],
     ])("runs boot again on %s", (_name, error) => {
         const reboot = vi.fn();

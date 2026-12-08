@@ -1,6 +1,7 @@
 /**
  * `GET /api/setup` `mode`: `InstallState`. The values in this file come as plain strings (the
  * OpenAPI document types them `string`); each type is kept by hand after the Java type it names.
+ * `cluster`: setup mode ended, the first cluster not added yet; the app runs as when `done`.
  */
 export type InstallMode = "setup" | "cluster" | "done";
 
@@ -13,8 +14,7 @@ export type SetupStepId =
     | "firstAccount"
     | "registration"
     | "recovery"
-    | "unlock"
-    | "cluster";
+    | "unlock";
 
 /** A setup step's `state`: `StepState`. */
 export type StepState = "todo" | "done" | "preset";
@@ -64,7 +64,6 @@ export const REASONS = [
     "certificateInvalid",
     "challengeInvalid",
     "clusterPending",
-    "clusterStep",
     "codeWrong",
     "confirmReduction",
     "conflict",

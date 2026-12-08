@@ -66,10 +66,9 @@ public class OpenApiConfiguration {
                 with a `reason` in lower camel case. \
                 Sessions use a cookie; every call but GET sends the CSRF token from the \
                 XSRF-TOKEN cookie in the X-XSRF-TOKEN header. Any endpoint may also answer 401 \
-                `notSignedIn`, 403 (not allowed), 503 with no reason (setup is not \
-                finished), 503 `recovery` (recovery mode) and 503 `clusterStep` (setup waits \
-                for the first cluster); only answers particular to an endpoint are listed with \
-                it.\
+                `notSignedIn`, 403 (not allowed), 503 with no reason (setup mode) and 503 \
+                `recovery` (recovery mode); only answers particular to an endpoint are listed \
+                with it.\
                 """)
             .license(new License().name("AGPL-3.0-only"));
     return new OpenAPI().info(info).servers(List.of(new Server().url("/")));

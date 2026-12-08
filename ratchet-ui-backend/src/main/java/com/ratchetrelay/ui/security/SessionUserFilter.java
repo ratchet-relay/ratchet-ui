@@ -30,11 +30,12 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * request goes on signed out); otherwise the session gets the authorities of the user as it is now:
  * its state, whether it must confirm its e-mail address (local accounts need one), whether it must
  * change its password (an admin set it), whether {@link UiAdminService} names it, and whether it is
- * the first account while the cluster step waits ({@link Authorities#CLUSTER_STEP}); a setup
- * session keeps its setup authority only in setup mode. A session that signed in from a recovery
- * session holds {@link Authorities#RECOVERY} while that run is the running one and its user is the
- * run's recovery account; it then skips the e-mail confirmation (mail may be what is broken; the
- * token is the proof). Part of the security filter chain, not a bean.
+ * the first account while the first cluster waits ({@link Authorities#CLUSTER_STEP}); a setup
+ * session keeps its setup authority only in setup mode, and one that never signed in ends with it.
+ * A session that signed in from a recovery session holds {@link Authorities#RECOVERY} while that
+ * run is the running one and its user is the run's recovery account; it then skips the e-mail
+ * confirmation (mail may be what is broken; the token is the proof). Part of the security filter
+ * chain, not a bean.
  */
 public final class SessionUserFilter extends OncePerRequestFilter {
 
@@ -70,12 +71,7 @@ public final class SessionUserFilter extends OncePerRequestFilter {
       if (user.isEmpty()
           || user.get().state() == UserState.DISABLED
           || user.get().sessionVersion() != signedIn.get().version()) {
-        SecurityContextHolder.clearContext();
-        HttpSession session = request.getSession(false);
-
-        if (session != null) {
-          session.invalidate();
-        }
+        end(request);
       } else {
         InstallState state = setup.state();
         boolean inSetup = Sessions.hasSetup(current) && state == InstallState.SETUP;
@@ -85,9 +81,7 @@ public final class SessionUserFilter extends OncePerRequestFilter {
         boolean mustConfirm = !recovering && users.mustConfirmEmail(id);
         boolean mustChange = active && !mustConfirm && users.mustChangePassword(id);
         boolean admin = active && !mustConfirm && !mustChange && admins.isAdmin(id);
-        boolean clusterStep =
-            state == InstallState.CLUSTER
-                && setup.firstUserId().map(first -> first == id).orElse(false);
+        boolean clusterStep = setup.addsFirstCluster(id);
         List<GrantedAuthority> expected =
             Sessions.authorities(
                 user.get().state(),
@@ -106,9 +100,22 @@ public final class SessionUserFilter extends OncePerRequestFilter {
               contexts);
         }
       }
+    } else if (Sessions.hasSetup(current) && setup.state() != InstallState.SETUP) {
+      // A setup session that never signed in ends with setup mode: its token is void.
+      end(request);
     }
 
     chain.doFilter(request, response);
+  }
+
+  /** Ends the session: the request goes on signed out. */
+  private static void end(HttpServletRequest request) {
+    SecurityContextHolder.clearContext();
+    HttpSession session = request.getSession(false);
+
+    if (session != null) {
+      session.invalidate();
+    }
   }
 
   /** Whether the session is the running recovery's recovery account. */

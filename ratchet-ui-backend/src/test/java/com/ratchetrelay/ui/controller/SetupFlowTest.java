@@ -44,7 +44,7 @@ public class SetupFlowTest {
       assertEquals(200, status.status());
       assertEquals("setup", status.json().get("mode").asString());
       assertEquals("token", status.json().get("next").asString(), "no setup session");
-      assertEquals(9, status.json().get("steps").size());
+      assertEquals(8, status.json().get("steps").size());
       assertEquals("token", status.json().get("steps").get(0).get("id").asString());
       assertEquals(1, status.json().get("steps").get(0).get("position").asInt());
 

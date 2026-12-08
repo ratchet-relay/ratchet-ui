@@ -3,9 +3,8 @@ package com.ratchetrelay.ui.model.setup;
 import com.ratchetrelay.ui.support.ApiNames;
 
 /**
- * The wizard's steps. The order of the constants is the order with e-mail verification required;
- * without it, {@link #SMTP} comes after {@link #RECOVERY} ({@link SetupStatus} holds the order for
- * this install). Ids, not numbers, name the steps.
+ * The wizard's steps, in order ({@link SetupStatus#order()}). Ids, not numbers, name the steps. The
+ * first cluster is not one: it is added after setup mode ends, through the cluster routes.
  */
 public enum SetupStep {
 
@@ -29,10 +28,8 @@ public enum SetupStep {
   REGISTRATION,
   /** Whether recovery offers to clear the admins. */
   RECOVERY,
-  /** The first account's passkey or passphrase. */
-  UNLOCK,
-  /** The first cluster, with a proven admin certificate. */
-  CLUSTER;
+  /** The first account's passkey or passphrase; setup mode ends after it. */
+  UNLOCK;
 
   /**
    * @return the id in the REST API, such as {@code publicUrl}

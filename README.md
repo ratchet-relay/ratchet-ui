@@ -220,7 +220,7 @@ certificate does not: becoming a UI admin still takes a certificate with `admin`
 4. If you need an account, sign in from the same browser by any enabled method, or register a
    local account there. That account becomes the recovery account: made if new (whatever the
    registration mode; allowed domains still apply), made active if it was waiting or disabled. One
-   account per recovery; nobody else signs in while recovery runs. While the cluster step waits,
+   account per recovery; nobody else signs in while recovery runs. While the first cluster waits,
    it also becomes the first account, the one that adds the first cluster.
 5. The recovery account may set its passphrase or passkey and upload (or enroll) a certificate
    holding `admin` on `*` on a cluster, which proves it a UI admin. Nothing else is open to it

@@ -11,15 +11,14 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.Optional;
-import java.util.regex.Pattern;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * What the app serves before setup is finished, in its two phases. The app's static files are
- * always served, so the browser can show the wizard and the cluster step.
+ * What the app serves before setup mode ends. The app's static files are always served, so the
+ * browser can show the wizard.
  *
  * <p>First: while the UI is blocked (its database or master key cannot be used), only {@code GET
  * /api/setup} answers, every other {@code /api} and sign-in path 503 with the reason.
@@ -29,25 +28,18 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * {@code /api/setup/**} (all but {@code GET /api/setup} and {@code POST /api/setup/session}) needs
  * a setup session signed in as it: anyone else gets 403 with reason {@code firstAccount}.
  *
- * <p>While the cluster step waits (setup mode ended), the gate: open to everyone are {@code GET
- * /api/setup}, {@code GET /api/auth/methods}, the sign-in routes ({@link SignInGate} lets only the
- * first account in), registration (refused there) and sign-out; open to the first account's session
- * only are its session ({@code /api/session/**}), {@code GET /api/banners}, {@code GET
- * /api/pending} and what adding a cluster needs under {@code /api/clusters}. Everything else, and
- * those for anyone else, answers 503 with reason {@code clusterStep}.
+ * <p>Once setup mode ends, nothing here: while the first cluster waits (state {@code CLUSTER}),
+ * every user signs in and uses the app under the normal rules, and only the first account adds a
+ * cluster ({@link Authorities#CLUSTER_STEP}).
  *
- * <p>While recovery runs (which may be during the cluster step), {@link RecoveryModeFilter} decides
- * alone: this filter lets every request through. {@code /api/recovery/**} always goes through (it
- * then says recovery is not running).
+ * <p>While recovery runs (which may be while the first cluster waits), {@link RecoveryModeFilter}
+ * decides alone: this filter lets every request through. {@code /api/recovery/**} always goes
+ * through (it then says recovery is not running).
  *
  * <p>Part of the security filter chain, after {@link SessionUserFilter} and {@link
  * RecoveryModeFilter}, not a bean (a bean would also be registered as a plain servlet filter).
  */
 public final class SetupModeFilter extends OncePerRequestFilter {
-
-  private static final Pattern CLUSTER = Pattern.compile("/api/clusters/[^/]+");
-  private static final Pattern CLUSTER_PART =
-      Pattern.compile("/api/clusters/[^/]+/(issuer|certificate|me)(/.*)?");
 
   private final SetupService setup;
   private final RecoveryService recovery;
@@ -78,20 +70,6 @@ public final class SetupModeFilter extends OncePerRequestFilter {
     boolean decides = api && !recovery.isRunning() && !under(path, "/api/recovery");
     InstallState state = decides ? setup.state() : InstallState.DONE;
 
-    if (state == InstallState.CLUSTER) {
-      if (!clusterStepServes(path, request.getMethod())) {
-        Problems.write(
-            response,
-            HttpStatus.SERVICE_UNAVAILABLE,
-            SetupService.CLUSTER_STEP_REFUSED,
-            "clusterStep");
-        return;
-      }
-
-      chain.doFilter(request, response);
-      return;
-    }
-
     if (state == InstallState.SETUP) {
       boolean open =
           under(path, "/api/setup") || under(path, "/api/auth") || under(path, "/api/session");
@@ -106,7 +84,7 @@ public final class SetupModeFilter extends OncePerRequestFilter {
               ? setup.firstUserId()
               : Optional.empty();
 
-      if (first.isPresent() && !firstAccountSession(first.get(), true)) {
+      if (first.isPresent() && !firstAccountSession(first.get())) {
         Problems.write(
             response,
             HttpStatus.FORBIDDEN,
@@ -142,82 +120,16 @@ public final class SetupModeFilter extends OncePerRequestFilter {
     return true;
   }
 
-  /** While the cluster step waits: whether this request is served. */
-  private boolean clusterStepServes(String path, String method) {
-    if (toEveryone(path, method)) {
-      return true;
-    }
-
-    if (!toFirstAccount(path, method)) {
-      return false;
-    }
-
-    Optional<Long> first = setup.firstUserId();
-    return first.isPresent() && firstAccountSession(first.get(), false);
-  }
-
-  /** Open to everyone while the cluster step waits. */
-  private static boolean toEveryone(String path, String method) {
-    if ("GET".equals(method)) {
-      return path.equals("/api/setup") || path.equals("/api/auth/methods");
-    }
-
-    return "POST".equals(method)
-        && (path.equals("/api/auth/login")
-            || path.equals("/api/auth/register")
-            || path.equals("/api/auth/passkey")
-            || path.equals("/api/auth/passkey/options")
-            || path.equals("/api/session/logout"));
-  }
-
-  /** Open to the first account's session while the cluster step waits. */
-  private static boolean toFirstAccount(String path, String method) {
-    if (under(path, "/api/session")) {
-      return true;
-    }
-
-    if (path.equals("/api/banners") || path.equals("/api/pending")) {
-      return "GET".equals(method);
-    }
-
-    if (path.equals("/api/clusters")) {
-      return "GET".equals(method) || "POST".equals(method);
-    }
-
-    if (CLUSTER.matcher(path).matches()) {
-      return "GET".equals(method) || "PUT".equals(method) || "DELETE".equals(method);
-    }
-
-    if (!CLUSTER_PART.matcher(path).matches()) {
-      return false;
-    }
-
-    String part = path.substring(path.indexOf('/', "/api/clusters/".length()));
-
-    return switch (part) {
-      case "/issuer" -> "GET".equals(method) || "PUT".equals(method);
-      case "/issuer/rekey", "/certificate/challenge" -> "POST".equals(method);
-      case "/issuer/waiting" -> "DELETE".equals(method);
-      case "/certificate" -> "GET".equals(method) || "PUT".equals(method);
-      case "/me" -> "GET".equals(method);
-      default -> false;
-    };
-  }
-
   /** {@code GET /api/setup} and {@code POST /api/setup/session}: open to anyone in setup mode. */
   private static boolean alwaysOpen(String path, String method) {
     return (path.equals("/api/setup") && "GET".equals(method))
         || (path.equals("/api/setup/session") && "POST".equals(method));
   }
 
-  /**
-   * Whether the request's session is signed in as the first account.
-   *
-   * @param setupSession whether it must also be a setup session
-   */
-  private static boolean firstAccountSession(long firstUserId, boolean setupSession) {
+  /** Whether the request's session is a setup session signed in as the first account. */
+  private static boolean firstAccountSession(long firstUserId) {
     Authentication current = SecurityContextHolder.getContext().getAuthentication();
-    return (!setupSession || Sessions.hasSetup(current))
+    return Sessions.hasSetup(current)
         && SessionUser.of(current).map(u -> u.id() == firstUserId).orElse(false);
   }
 

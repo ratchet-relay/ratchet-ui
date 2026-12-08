@@ -16,12 +16,10 @@ import org.springframework.security.core.Authentication;
 /**
  * Whether a sign-in may start, and under which rules. While recovery runs: only a session of the
  * running recovery (the token's session, or the recovery account's own) signs in, as the run's
- * recovery account ({@link SignInMode#RECOVERY}); anyone else is refused. Once setup is finished:
- * normal rules. In setup mode: only a setup session signs in, once the steps before the first
- * account are done; then only as the first account (a second user is refused). While the cluster
- * step waits (setup mode ended, the token void): any session may sign in, but only as the first
- * account; the sign-in service refuses anyone else ({@link SetupService#CLUSTER_STEP_SIGN_IN}), and
- * makes no new user.
+ * recovery account ({@link SignInMode#RECOVERY}); anyone else is refused. In setup mode: only a
+ * setup session signs in, once the steps before the first account are done; then only as the first
+ * account (a second user is refused). Once setup mode ends: normal rules, while the first cluster
+ * waits too.
  */
 public final class SignInGate {
 
@@ -61,13 +59,8 @@ public final class SignInGate {
 
     InstallState state = setup.state();
 
-    if (state == InstallState.DONE) {
+    if (state != InstallState.SETUP) {
       return SignInMode.NORMAL;
-    }
-
-    // The first account exists: the sign-in service lets it alone in.
-    if (state == InstallState.CLUSTER) {
-      return SignInMode.FIRST_ACCOUNT;
     }
 
     if (!Sessions.hasSetup(current)) {

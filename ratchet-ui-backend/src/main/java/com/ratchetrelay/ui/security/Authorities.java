@@ -11,7 +11,7 @@ public final class Authorities {
    */
   public static final String SETUP = "SETUP";
 
-  /** A signed-in, active user: every {@code /api} path once setup is finished. */
+  /** A signed-in, active user: every {@code /api} path once setup mode ended. */
   public static final String USER = "USER";
 
   /** A signed-in user waiting for approval: only its own session. */

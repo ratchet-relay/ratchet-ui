@@ -24,10 +24,20 @@ describe("fetchBoot", () => {
         expect(await fetchBoot()).toEqual({ kind: "setup" });
     });
 
-    it("gives the cluster step with the session, if any", async () => {
-        backend("cluster", null, session());
+    it("runs as done while the first cluster waits", async () => {
+        backend("cluster", null, session({ canAddCluster: true }));
 
-        expect(await fetchBoot()).toEqual({ kind: "clusterStep", session: session() });
+        expect(await fetchBoot()).toEqual({
+            kind: "signedIn",
+            session: session({ canAddCluster: true }),
+            recoveryAccount: false,
+        });
+    });
+
+    it("signs out as done while the first cluster waits", async () => {
+        backend("cluster", null, null);
+
+        expect(await fetchBoot()).toEqual({ kind: "signedOut" });
     });
 
     it("sees no session as signed out", async () => {
@@ -77,25 +87,6 @@ describe("target", () => {
     it.each<[string, Boot, string, string | null]>([
         ["setup stays in the wizard", { kind: "setup" }, "/setup/masterKey", null],
         ["setup sends elsewhere to the wizard", { kind: "setup" }, "/clusters", "/setup"],
-        ["setup has no cluster step yet", { kind: "setup" }, "/setup/cluster", "/setup"],
-        [
-            "the cluster step signs in first",
-            { kind: "clusterStep", session: null },
-            "/setup/cluster",
-            "/sign-in",
-        ],
-        [
-            "the cluster step's sign-in stays",
-            { kind: "clusterStep", session: null },
-            "/sign-in",
-            null,
-        ],
-        [
-            "the first account goes to the cluster step",
-            { kind: "clusterStep", session: session() },
-            "/",
-            "/setup/cluster",
-        ],
         ["recovery sends everything to recovery", { kind: "recovery" }, "/", "/recovery"],
         ["signed out goes to sign-in", { kind: "signedOut" }, "/", "/sign-in"],
         [

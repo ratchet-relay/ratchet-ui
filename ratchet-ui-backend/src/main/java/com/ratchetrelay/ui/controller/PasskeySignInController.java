@@ -14,6 +14,7 @@ import com.ratchetrelay.ui.security.Sessions;
 import com.ratchetrelay.ui.security.SignInGate;
 import com.ratchetrelay.ui.service.EmailAddressService;
 import com.ratchetrelay.ui.service.LoginMethodService;
+import com.ratchetrelay.ui.service.SetupService;
 import com.ratchetrelay.ui.service.SignInService;
 import com.ratchetrelay.ui.service.UiAdminService;
 import com.ratchetrelay.ui.service.UnlockMethodService;
@@ -47,6 +48,7 @@ public class PasskeySignInController {
   private final SignInService signIns;
   private final UserService users;
   private final UiAdminService admins;
+  private final SetupService setup;
   private final EmailAddressService addresses;
   private final SecurityContextRepository contexts;
   private final JsonMapper json;
@@ -58,6 +60,7 @@ public class PasskeySignInController {
       SignInService signIns,
       UserService users,
       UiAdminService admins,
+      SetupService setup,
       EmailAddressService addresses,
       SecurityContextRepository contexts,
       JsonMapper json) {
@@ -67,6 +70,7 @@ public class PasskeySignInController {
     this.signIns = signIns;
     this.users = users;
     this.admins = admins;
+    this.setup = setup;
     this.addresses = addresses;
     this.contexts = contexts;
     this.json = json;
@@ -136,6 +140,7 @@ public class PasskeySignInController {
         current,
         loginMethods,
         admins,
+        setup,
         addresses.pending(user.id()).orElse(null),
         unlockMethods.state(user.id(), session));
   }

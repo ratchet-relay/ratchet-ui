@@ -23,18 +23,11 @@ import java.util.Optional;
  * wizard shows them ({@link #environment}), and the master key step binds the key once the
  * installer confirmed a copy is kept. The first account is claimed once ({@code
  * install.first_user_id}); from then on only its session reaches the wizard. Setup mode ends after
- * the unlock step ({@link #endSetupMode}); the cluster step then runs outside it, through the
- * cluster routes, until the first account's first proof of admin on {@code *} finishes setup
- * ({@link #clusterAdded}). State lives in the {@code install} table.
+ * the unlock step ({@link #endSetupMode}); every user then signs in, and the first account alone
+ * adds clusters, through the cluster routes, until its first proof of admin on {@code *} finishes
+ * setup ({@link #clusterAdded}). State lives in the {@code install} table.
  */
 public interface SetupService {
-
-  /** Why a sign-in or registration is refused while the cluster step waits. */
-  String CLUSTER_STEP_SIGN_IN =
-      "setup is not finished: only the first account signs in until it adds the first" + " cluster";
-
-  /** Why a request is refused while the cluster step waits (503, reason {@code clusterStep}). */
-  String CLUSTER_STEP_REFUSED = "setup is not finished: the first account adds the first cluster";
 
   /** What step 4 and the log say about losing the master key. */
   String MASTER_KEY_WARNING =
@@ -62,6 +55,16 @@ public interface SetupService {
   Optional<Long> firstUserId();
 
   /**
+   * Whether a user is the first account while the first cluster waits (setup mode ended, no proof
+   * of admin on {@code *} yet): it alone may add a cluster then ({@link
+   * com.ratchetrelay.ui.security.Authorities#CLUSTER_STEP}).
+   *
+   * @param userId the user
+   * @return true for the first account in state {@link InstallState#CLUSTER}
+   */
+  boolean addsFirstCluster(long userId);
+
+  /**
    * Where the install stands: setup mode, the cluster step after it, or finished.
    *
    * @return the state
@@ -69,11 +72,12 @@ public interface SetupService {
   InstallState state();
 
   /**
-   * Whether setup finished (the app then serves everything).
+   * Whether setup mode ended: every user then signs in and uses the app, while the first cluster
+   * waits too.
    *
-   * @return true when the state is {@link InstallState#DONE}
+   * @return true when the state is not {@link InstallState#SETUP}
    */
-  boolean isDone();
+  boolean setupModeEnded();
 
   /**
    * Checks a setup token; failures are counted per client.
@@ -131,16 +135,23 @@ public interface SetupService {
    * after it is done, so the first account can go back to it until setup finishes.
    *
    * @param step {@link SetupStep#AUTHENTICATION}, {@link SetupStep#SMTP}, {@link
-   *     SetupStep#FIRST_ACCOUNT}, {@link SetupStep#REGISTRATION}, {@link SetupStep#RECOVERY} or
-   *     {@link SetupStep#CLUSTER}
+   *     SetupStep#FIRST_ACCOUNT}, {@link SetupStep#REGISTRATION} or {@link SetupStep#RECOVERY}
    * @throws SetupException OUT_OF_ORDER, or ALREADY_DONE once setup mode ended
    */
   void requireStepOpen(SetupStep step);
 
   /**
-   * Ends setup mode once every step before the cluster step is done (or preset): the state goes to
-   * {@link InstallState#CLUSTER}, the setup token is void, and the session that ended it keeps
-   * signing in (it loses the setup authority at its next request). Audited ({@code setup.finish}).
+   * Checks that setup mode may end: not ended yet, and every step done (or preset).
+   *
+   * @throws SetupException OUT_OF_ORDER naming the first step not done, or ALREADY_DONE once setup
+   *     mode ended
+   */
+  void requireStepsDone();
+
+  /**
+   * Ends setup mode once every step is done (or preset): the state goes to {@link
+   * InstallState#CLUSTER}, the setup token is void, and the session that ended it keeps signing in
+   * (it loses the setup authority at its next request). Audited ({@code setup.finish}).
    *
    * @param userId the caller, the first account
    * @throws SetupException OUT_OF_ORDER naming the first step not done, ALREADY_DONE once setup

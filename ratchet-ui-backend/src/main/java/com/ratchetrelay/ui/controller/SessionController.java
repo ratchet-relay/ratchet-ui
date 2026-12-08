@@ -11,6 +11,7 @@ import com.ratchetrelay.ui.security.SessionUser;
 import com.ratchetrelay.ui.security.Sessions;
 import com.ratchetrelay.ui.service.EmailAddressService;
 import com.ratchetrelay.ui.service.LoginMethodService;
+import com.ratchetrelay.ui.service.SetupService;
 import com.ratchetrelay.ui.service.SignInService;
 import com.ratchetrelay.ui.service.UiAdminService;
 import com.ratchetrelay.ui.service.UnlockMethodService;
@@ -49,6 +50,7 @@ public class SessionController {
   private final LoginMethodService loginMethods;
   private final SignInService signIns;
   private final UiAdminService admins;
+  private final SetupService setup;
   private final EmailAddressService addresses;
   private final SecurityContextRepository contexts;
   private final UnlockMethodService unlockMethods;
@@ -59,6 +61,7 @@ public class SessionController {
       LoginMethodService loginMethods,
       SignInService signIns,
       UiAdminService admins,
+      SetupService setup,
       EmailAddressService addresses,
       SecurityContextRepository contexts,
       UnlockMethodService unlockMethods,
@@ -71,6 +74,7 @@ public class SessionController {
     this.loginMethods = loginMethods;
     this.signIns = signIns;
     this.admins = admins;
+    this.setup = setup;
   }
 
   /** Who is signed in; 401 when nobody is (a setup session alone included). */
@@ -94,6 +98,7 @@ public class SessionController {
             authentication,
             loginMethods,
             admins,
+            setup,
             addresses.pending(user.get().id()).orElse(null),
             unlockMethods.state(user.get().id(), request.getSession().getId())));
   }

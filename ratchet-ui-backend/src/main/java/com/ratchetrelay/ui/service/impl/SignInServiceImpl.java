@@ -20,7 +20,6 @@ import com.ratchetrelay.ui.repository.UserRepository;
 import com.ratchetrelay.ui.service.AuditService;
 import com.ratchetrelay.ui.service.RecoveryService;
 import com.ratchetrelay.ui.service.RegistrationSettingService;
-import com.ratchetrelay.ui.service.SetupService;
 import com.ratchetrelay.ui.service.SignInService;
 import com.ratchetrelay.ui.support.FailureLimiter;
 import com.ratchetrelay.ui.support.LocalAccountRules;
@@ -289,8 +288,8 @@ public final class SignInServiceImpl implements SignInService {
   }
 
   /**
-   * Whether a known user may sign in through an outside method: not disabled, and before setup is
-   * finished only the first account. In {@link SignInMode#RECOVERY} anyone may (the claim decides).
+   * Whether a known user may sign in through an outside method: not disabled, and in setup mode
+   * only the first account. In {@link SignInMode#RECOVERY} anyone may (the claim decides).
    */
   private AppUser admitted(AppUser user, SignInMode mode) {
     if (mode == SignInMode.RECOVERY) {
@@ -338,7 +337,7 @@ public final class SignInServiceImpl implements SignInService {
       Optional<Install> install = installs.find();
 
       if (install.flatMap(Install::firstUserId).isPresent()) {
-        throw firstAccountExists(install.get());
+        throw firstAccountExists();
       }
 
       return UserState.ACTIVE;
@@ -353,7 +352,7 @@ public final class SignInServiceImpl implements SignInService {
     // The claim holds across instances: another instance's first account may have won since
     // the check above; this transaction then rolls back.
     if (mode == SignInMode.FIRST_ACCOUNT && !installs.claimFirstUser(user.id())) {
-      throw firstAccountExists(installs.find().orElseThrow());
+      throw firstAccountExists();
     }
 
     audit.record(
@@ -671,25 +670,24 @@ public final class SignInServiceImpl implements SignInService {
     }
   }
 
-  private static SignInRefusedException firstAccountExists(Install install) {
+  private static SignInRefusedException firstAccountExists() {
     return new SignInRefusedException(
         SignInRefusedException.Reason.SETUP,
-        install.state() == InstallState.CLUSTER
-            ? SetupService.CLUSTER_STEP_SIGN_IN
-            : "setup is not finished: the first account exists, others come after setup");
+        "setup is not finished: the first account exists, others come after setup");
   }
 
   /**
-   * Before setup is finished only the first account signs in, once it is claimed: anyone else is
-   * refused (in a transaction, which then rolls back).
+   * In setup mode only the first account signs in, once it is claimed: anyone else is refused (in a
+   * transaction, which then rolls back). Once setup mode ends, everyone signs in, the first cluster
+   * added or not.
    */
   private void requireFirstAccount(AppUser user) {
     Optional<Install> install = installs.find();
 
     if (install.isPresent()
-        && install.get().state() != InstallState.DONE
+        && install.get().state() == InstallState.SETUP
         && install.get().firstUserId().map(id -> id != user.id()).orElse(false)) {
-      SignInRefusedException e = firstAccountExists(install.get());
+      SignInRefusedException e = firstAccountExists();
       throw new SignInRefusedException(e.reason(), e.getMessage(), user.id());
     }
   }
