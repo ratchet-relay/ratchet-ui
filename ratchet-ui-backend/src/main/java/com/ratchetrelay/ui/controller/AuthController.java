@@ -12,6 +12,7 @@ import com.ratchetrelay.ui.exception.SignInRefusedException;
 import com.ratchetrelay.ui.mail.Mailer;
 import com.ratchetrelay.ui.model.auth.LoginMethod;
 import com.ratchetrelay.ui.model.auth.LoginMethodKind;
+import com.ratchetrelay.ui.model.auth.ProviderLogo;
 import com.ratchetrelay.ui.model.auth.SignInMode;
 import com.ratchetrelay.ui.model.setup.InstallState;
 import com.ratchetrelay.ui.model.user.AppUser;
@@ -27,6 +28,7 @@ import com.ratchetrelay.ui.service.SignInService;
 import com.ratchetrelay.ui.service.UiAdminService;
 import com.ratchetrelay.ui.service.UnlockMethodService;
 import com.ratchetrelay.ui.service.UserService;
+import com.ratchetrelay.ui.support.ApiNames;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -121,6 +123,7 @@ public class AuthController {
           new SignInMethodResponse(
               m.slug(),
               m.kind().id(),
+              ProviderLogo.of(m).map(ApiNames::of).orElse(null),
               m.displayName(),
               isLocal || isPasskey ? null : "/oauth2/authorization/" + m.slug()));
     }

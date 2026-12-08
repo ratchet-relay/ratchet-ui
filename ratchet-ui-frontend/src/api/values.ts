@@ -37,6 +37,12 @@ export type Blocked =
 /** `GET /api/setup/environment` `certificate.warnings`: `TlsWarning`. */
 export type TlsWarning = "selfSigned" | "privateIssuer" | "expiresSoon" | "notInCertificate";
 
+/**
+ * A login method's or sign-in method's `logo`: `ProviderLogo`. Display only: Google is an OIDC
+ * method whose issuer is `accounts.google.com`. Null for local accounts and passkeys.
+ */
+export type ProviderLogo = "github" | "google" | "oidc";
+
 /** `GET /api/session` `state`, and a user's state elsewhere: `UserState`. */
 export type UserState = "pending" | "active" | "disabled";
 

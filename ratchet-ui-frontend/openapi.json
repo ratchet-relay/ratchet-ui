@@ -7984,6 +7984,9 @@
           "kind" : {
             "type" : "string"
           },
+          "logo" : {
+            "type" : [ "string", "null" ]
+          },
           "name" : {
             "type" : "string"
           },
@@ -8948,6 +8951,9 @@
         "properties" : {
           "kind" : {
             "type" : "string"
+          },
+          "logo" : {
+            "type" : [ "string", "null" ]
           },
           "name" : {
             "type" : "string"
