@@ -1,0 +1,69 @@
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.label {
+    font-size: var(--text-sm);
+    font-weight: var(--weight-strong);
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+}
+
+.card {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-3);
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius);
+    background: var(--color-surface-raised);
+    color: var(--color-text);
+    font: inherit;
+    font-size: var(--text-sm);
+    text-align: left;
+    cursor: pointer;
+}
+
+.card:hover {
+    background: var(--color-surface-hover);
+}
+
+.card[data-state="checked"],
+.card[data-state="checked"]:hover {
+    border-color: var(--color-accent);
+    background: var(--color-accent-surface);
+    box-shadow: 0 0 0 1px var(--color-accent);
+}
+
+.icon {
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    flex: none;
+    border-radius: var(--radius);
+    background: var(--color-surface-hover);
+}
+
+.icon svg {
+    width: 1.125rem;
+    height: 1.125rem;
+}
+
+.text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.detail {
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+}

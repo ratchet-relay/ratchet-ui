@@ -58,4 +58,71 @@ public final class SetupPage {
         .fill(token);
     page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Continue")).click();
   }
+
+  /** The step's primary action, Continue, at the right of the footer. */
+  public void continueStep() {
+    button("Continue").click();
+  }
+
+  /** Master key: confirms a copy is kept and binds the key. */
+  public void bindMasterKey() {
+    page.getByRole(
+            AriaRole.CHECKBOX,
+            new Page.GetByRoleOptions().setName("I keep a copy of this key outside this host"))
+        .click();
+    continueStep();
+  }
+
+  /** Authentication: turns local accounts on. */
+  public void turnOnLocalAccounts() {
+    Locator local =
+        page.getByRole(AriaRole.SWITCH, new Page.GetByRoleOptions().setName("Local accounts"));
+    local.click();
+    assertThat(local).isChecked();
+  }
+
+  /**
+   * Email: tries a mail server on this host, with no TLS and no sign-in, and sends the code.
+   *
+   * @param port its SMTP port on 127.0.0.1
+   * @param from the from address
+   * @param testTo where the code goes
+   */
+  public void sendMailCode(int port, String from, String testTo) {
+    page.getByLabel("Host", new Page.GetByLabelOptions().setExact(true)).fill("127.0.0.1");
+    page.getByLabel("Port").fill(Integer.toString(port));
+    page.getByLabel("Security").selectOption("none");
+    page.getByLabel("From").fill(from);
+    page.getByLabel("Send the test code to").fill(testTo);
+    button("Save and send code").click();
+  }
+
+  /**
+   * Email: types the code from the check mail and confirms it.
+   *
+   * @param code the code
+   */
+  public void confirmMailCode(String code) {
+    page.getByLabel("Code", new Page.GetByLabelOptions().setExact(true)).fill(code);
+    button("Confirm code").click();
+  }
+
+  /**
+   * First account: fills the local account form and creates the account.
+   *
+   * @param userName the user name
+   * @param email the email address
+   * @param password the password, typed twice
+   */
+  public void createLocalAccount(String userName, String email, String password) {
+    page.getByLabel("User name").fill(userName);
+    page.getByLabel("Email", new Page.GetByLabelOptions().setExact(true)).fill(email);
+    page.getByLabel("Password", new Page.GetByLabelOptions().setExact(true)).fill(password);
+    page.getByLabel("Confirm password").fill(password);
+    button("Create account").click();
+  }
+
+  private Locator button(String name) {
+    return page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName(name));
+  }
 }

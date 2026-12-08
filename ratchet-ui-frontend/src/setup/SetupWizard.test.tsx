@@ -1,38 +1,16 @@
-import { QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { createMemoryRouter, RouterProvider } from "react-router";
 import { beforeEach, describe, expect, it } from "vitest";
-import { createQueryClient } from "../app/queryClient";
-import { routes } from "../app/routes";
 import { problem, server } from "../test/server";
+import { renderApp, setupStatus } from "../test/setupApp";
 import type { SetupStatus } from "./screens";
-
-const IDS = [
-    "token",
-    "masterKey",
-    "authentication",
-    "smtp",
-    "firstAccount",
-    "registration",
-    "recovery",
-    "unlock",
-] as const;
 
 /** The fake backend's setup state: the first `done` steps are done. */
 let done = 0;
 
 function status(): SetupStatus {
-    return {
-        mode: "setup",
-        next: IDS[done] ?? null,
-        steps: IDS.map((id, index) => ({
-            id,
-            position: index + 1,
-            state: index < done ? "done" : "todo",
-        })),
-    };
+    return setupStatus(done);
 }
 
 const ENVIRONMENT = {
@@ -58,22 +36,10 @@ beforeEach(() => {
     server.use(http.get("/api/setup", () => HttpResponse.json(status())));
 });
 
-/** The whole app at an address, as `main.tsx` builds it (with a memory history). */
-function app(path: string) {
-    const queryClient = createQueryClient(() => undefined);
-    const router = createMemoryRouter(routes(queryClient), { initialEntries: [path] });
-    render(
-        <QueryClientProvider client={queryClient}>
-            <RouterProvider router={router} />
-        </QueryClientProvider>,
-    );
-    return router;
-}
-
 describe("the setup wizard", () => {
     it("starts a fresh install at Requirements, Start waiting for the box", async () => {
         const user = userEvent.setup();
-        const router = app("/");
+        const router = renderApp("/");
 
         expect(await screen.findByRole("heading", { name: "Before you start" })).toBeVisible();
         expect(screen.getByText("Step 1 of 10")).toBeVisible();
@@ -105,7 +71,7 @@ describe("the setup wizard", () => {
             }),
             http.get("/api/setup/environment", () => HttpResponse.json(ENVIRONMENT)),
         );
-        app("/setup/token");
+        renderApp("/setup/token");
 
         await user.type(await screen.findByRole("textbox", { name: "Setup token" }), "7qk2-mx9h");
         await user.click(screen.getByRole("button", { name: "Continue" }));
@@ -129,7 +95,7 @@ describe("the setup wizard", () => {
                     : problem({ status: 429, title: "Too Many Requests", reason: "limited" });
             }),
         );
-        app("/setup/token");
+        renderApp("/setup/token");
         const field = await screen.findByRole("textbox", { name: "Setup token" });
 
         await user.type(field, "wrong");
@@ -152,7 +118,7 @@ describe("the setup wizard", () => {
                 problem({ status: 401, title: "Unauthorized", reason: "notSignedIn" }),
             ),
         );
-        const router = app("/setup/environment");
+        const router = renderApp("/setup/environment");
 
         expect(await screen.findByText("Open setup in this browser")).toBeVisible();
         expect(router.state.location.pathname).toBe("/setup/token");
@@ -173,7 +139,7 @@ describe("the setup wizard", () => {
                 return HttpResponse.json(status());
             }),
         );
-        const router = app("/setup/master-key");
+        const router = renderApp("/setup/master-key");
 
         expect(await screen.findByText("Keep it.")).toBeVisible();
         const next = screen.getByRole("button", { name: "Continue" });
@@ -205,7 +171,7 @@ describe("the setup wizard", () => {
                 }),
             ),
         );
-        app("/setup/master-key");
+        renderApp("/setup/master-key");
 
         await user.click(
             await screen.findByRole("checkbox", {
@@ -225,7 +191,7 @@ describe("the setup wizard", () => {
                 HttpResponse.json({ ...status(), blocked: "databaseAuthFailed" }),
             ),
         );
-        app("/setup/token");
+        renderApp("/setup/token");
 
         expect(
             await screen.findByRole("heading", { name: "The database refused the sign-in" }),

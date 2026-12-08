@@ -1,0 +1,68 @@
+.overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    background: var(--color-overlay);
+}
+
+.dialog {
+    position: fixed;
+    top: 8vh;
+    left: 50%;
+    z-index: 61;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    width: calc(100% - 2 * var(--space-5));
+    max-width: 38rem;
+    height: 36rem;
+    max-height: calc(100vh - 4rem);
+    padding: var(--space-5);
+    transform: translateX(-50%);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface-raised);
+    box-shadow: var(--shadow-dialog);
+}
+
+.head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-3);
+}
+
+.title {
+    margin: 0;
+    font-size: var(--text-lg);
+    font-weight: var(--weight-strong);
+}
+
+.close {
+    width: var(--control-height);
+    padding: 0;
+}
+
+.close svg {
+    width: 1rem;
+    height: 1rem;
+}
+
+/* 4px of room on every side, so focus rings are not clipped. */
+.body {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-height: 0;
+    margin: -4px;
+    padding: 4px;
+    overflow-y: auto;
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--space-2);
+}
