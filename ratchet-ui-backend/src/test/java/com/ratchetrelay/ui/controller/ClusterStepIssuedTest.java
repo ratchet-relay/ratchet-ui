@@ -108,6 +108,18 @@ public class ClusterStepIssuedTest {
       String signed = chain(TestIssuerChains.pem(intermediate, CLIENT_CA.certificate()));
       JsonNode taken = expect(200, b.put(path + "/issuer", signed)).json();
       assertTrue(taken.get("active").has("notAfter"), taken.toString());
+
+      // The signed chain binds the domain; the other details stay editable.
+      String moved =
+          ClusterFixture.issuedBody("prod", List.of("127.0.0.1:1"), SERVER_CA, "other.org");
+      JsonNode outside = reason(409, "state", b.put(path, moved));
+      assertTrue(
+          outside.get("detail").asString().contains("remove the cluster and add it again"),
+          outside.toString());
+      String renamed =
+          ClusterFixture.issuedBody("prod-eu", List.of("127.0.0.1:1"), SERVER_CA, "example.org");
+      assertEquals("prod-eu", expect(200, b.put(path, renamed)).json().get("name").asString());
+      expect(200, b.put(path, issuedBody("prod")));
     }
 
     // Another restart: the enrollment; challenges were in memory.

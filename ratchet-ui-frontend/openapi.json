@@ -1802,7 +1802,7 @@
                 }
               }
             },
-            "description" : "`exists`: a cluster by that name; `clusterPending`."
+            "description" : "`exists`: a cluster by that name; `clusterPending`; `state`: on a pending cluster whose chain is signed, a trust domain outside the chain's name constraint."
           },
           "423" : {
             "content" : {

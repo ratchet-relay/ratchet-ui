@@ -20,6 +20,7 @@ import com.ratchetrelay.ui.model.cluster.ClusterCreated;
 import com.ratchetrelay.ui.model.cluster.ClusterDefinition;
 import com.ratchetrelay.ui.model.cluster.ClusterMode;
 import com.ratchetrelay.ui.model.cluster.ClusterState;
+import com.ratchetrelay.ui.model.issuer.Issuer;
 import com.ratchetrelay.ui.model.issuer.IssuerKeyStore;
 import com.ratchetrelay.ui.repository.ClusterRepository;
 import com.ratchetrelay.ui.repository.UserCertRepository;
@@ -33,10 +34,13 @@ import com.ratchetrelay.ui.service.UnlockMethodService;
 import com.ratchetrelay.ui.service.UserCertificateService;
 import com.ratchetrelay.ui.support.CheckedConnection;
 import com.ratchetrelay.ui.support.ClusterChecks;
+import com.ratchetrelay.ui.support.EnrollmentChecks;
+import com.ratchetrelay.ui.support.IssuerChains;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Consumer;
 import org.springframework.context.ApplicationEventPublisher;
 
@@ -335,6 +339,7 @@ public final class ClusterServiceImpl implements ClusterService {
 
     unlockMethods.requireUnlocked(userId, sessionId);
     Cluster changed = changed(current, d);
+    requireInsideTheSignedChain(changed);
     database.inTransaction(() -> {
       if (!clusters.update(changed)) {
         throw notFound(current.id());
@@ -344,6 +349,29 @@ public final class ClusterServiceImpl implements ClusterService {
       return null;
     });
     return get(userId, admin, current.id());
+  }
+
+  /**
+   * Once a pending cluster's chain is signed, its name constraint binds the trust domain: one
+   * outside it would only fail at enrollment.
+   */
+  private void requireInsideTheSignedChain(Cluster changed) {
+    String domain = IssuerChains.trustDomain(changed);
+    Optional<String> constraint = issuers.active(changed.id()).flatMap(Issuer::nameConstraint);
+
+    if (constraint.isPresent() && !EnrollmentChecks.permitted(domain, constraint.get())) {
+      throw outsideTheSignedChain(domain, constraint.get());
+    }
+  }
+
+  private static RefusedException outsideTheSignedChain(String domain, String constraint) {
+    return new RefusedException(
+        RefusedException.Reason.STATE,
+        "the trust domain "
+            + domain
+            + " is outside the signed chain's name constraint ("
+            + constraint
+            + "): to use another domain, remove the cluster and add it again");
   }
 
   private Cluster changed(Cluster current, ClusterDefinition d) {

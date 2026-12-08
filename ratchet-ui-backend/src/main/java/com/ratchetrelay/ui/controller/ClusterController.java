@@ -211,7 +211,9 @@ public class ClusterController {
   @ApiResponse(responseCode = "404", description = "`notFound`: no such cluster.")
   @ApiResponse(
       responseCode = "409",
-      description = "`exists`: a cluster by that name; `clusterPending`.")
+      description =
+          "`exists`: a cluster by that name; `clusterPending`; `state`: on a pending cluster"
+              + " whose chain is signed, a trust domain outside the chain's name constraint.")
   @ApiResponse(
       responseCode = "423",
       description = "`locked`: unlock first (`unlockWith` names how).")
