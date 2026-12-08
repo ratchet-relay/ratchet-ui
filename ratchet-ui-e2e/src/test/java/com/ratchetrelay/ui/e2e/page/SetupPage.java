@@ -8,12 +8,12 @@ import com.microsoft.playwright.options.AriaRole;
 import java.util.regex.Pattern;
 
 /**
- * The setup page ({@code /#/setup}), where a fresh install starts. F2 fills it; today it is a
- * placeholder with its heading.
+ * The setup wizard ({@code /#/setup/...}), where a fresh install starts: one screen per step, the
+ * step's title as its heading, Back and the step's action in its footer.
  */
 public final class SetupPage {
 
-  private static final Pattern ADDRESS = Pattern.compile(".*/#/setup$");
+  private static final Pattern REQUIREMENTS = Pattern.compile(".*/#/setup/requirements$");
 
   private final Page page;
 
@@ -22,22 +22,40 @@ public final class SetupPage {
   }
 
   /**
-   * Opens the app at its root, as a person would, and expects it to land on this page.
+   * Opens the app at its root, as a person would, and expects it to land on the first step.
    *
    * @param page a page at the application's address
-   * @return the setup page
+   * @return the setup wizard
    */
   public static SetupPage openFromRoot(Page page) {
     page.navigate("/");
-    assertThat(page).hasURL(ADDRESS);
+    assertThat(page).hasURL(REQUIREMENTS);
     return new SetupPage(page);
   }
 
   /**
-   * @return the page's main heading
+   * @param title a step's title, such as {@code Environment}
+   * @return that step's heading
    */
-  public Locator heading() {
-    return page.getByRole(
-        AriaRole.HEADING, new Page.GetByRoleOptions().setName("Setup").setLevel(1));
+  public Locator heading(String title) {
+    return page.getByRole(AriaRole.HEADING, new Page.GetByRoleOptions().setName(title).setLevel(1));
+  }
+
+  /** Requirements: checks "I have these ready" and starts. */
+  public void start() {
+    page.getByRole(AriaRole.CHECKBOX, new Page.GetByRoleOptions().setName("I have these ready"))
+        .click();
+    page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Start")).click();
+  }
+
+  /**
+   * Setup token: pastes the token and continues.
+   *
+   * @param token the token from the app's log
+   */
+  public void enterToken(String token) {
+    page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Setup token"))
+        .fill(token);
+    page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Continue")).click();
   }
 }

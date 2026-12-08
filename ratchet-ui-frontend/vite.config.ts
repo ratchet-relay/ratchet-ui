@@ -12,6 +12,8 @@ export default defineConfig({
     build: {
         outDir: "target/classes/META-INF/resources",
         emptyOutDir: true,
+        // Every bundled package's license, in the jar beside the app (their notices must ship).
+        license: { fileName: "licenses.md" },
     },
     server: {
         port: 5173,

@@ -1,0 +1,61 @@
+.step {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    height: 100%;
+    min-height: 0;
+}
+
+.header {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.position {
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+}
+
+.title {
+    font-size: var(--text-xl);
+    letter-spacing: -0.01em;
+}
+
+.intro {
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+}
+
+/* The body scrolls inside the card; 4px of room on every side keeps focus rings unclipped. */
+.body {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-height: 0;
+    margin: -4px;
+    padding: 4px calc(var(--space-2) + 4px) 4px 4px;
+    overflow-y: auto;
+}
+
+.footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--color-border);
+}
+
+.end {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin-left: auto;
+}
+
+.reason {
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+}

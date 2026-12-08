@@ -6,6 +6,8 @@ import { BootError } from "../routes/BootError";
 import { Loading } from "../routes/Loading";
 import { NotFound } from "../routes/NotFound";
 import { Placeholder } from "../routes/Placeholder";
+import { SetupScreen, SetupStart } from "../setup/SetupRoutes";
+import { SetupWizard } from "../setup/SetupWizard";
 import { BOOT_KEY, fetchBoot, LIMITED_PATH } from "../session/boot";
 import { ROOT_ROUTE } from "../session/useBoot";
 import { Gate } from "./Gate";
@@ -15,10 +17,18 @@ function later(path: string, title: string, slice: string): RouteObject {
     return { path, element: <Placeholder title={title} slice={slice} /> };
 }
 
-/** The pages outside the app: setup, recovery, sign-in and a limited session's page. */
+/** The setup wizard: its own frame, one screen per step. */
+const SETUP_ROUTE: RouteObject = {
+    path: "setup",
+    element: <SetupWizard />,
+    children: [
+        { index: true, element: <SetupStart /> },
+        { path: ":step", element: <SetupScreen /> },
+    ],
+};
+
+/** The pages outside the app: recovery, sign-in and a limited session's page. */
 const BARE_ROUTES: RouteObject[] = [
-    later("setup", "Setup", "F2"),
-    later("setup/:step", "Setup", "F2"),
     later("recovery", "Recovery", "F8"),
     later("sign-in", "Sign in", "F3"),
     later("register", "Register", "F3"),
@@ -76,6 +86,7 @@ export function routes(queryClient: QueryClient): RouteObject[] {
             errorElement: <BootError />,
             hydrateFallbackElement: <Loading />,
             children: [
+                SETUP_ROUTE,
                 { element: <BarePage />, children: BARE_ROUTES },
                 { element: <Shell />, children: SHELL_ROUTES },
             ],

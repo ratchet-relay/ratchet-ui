@@ -1,7 +1,7 @@
 import { api, read } from "../api/client";
 import { ApiProblem } from "../api/problem";
 import type { components } from "../api/schema.gen";
-import type { InstallMode } from "../api/values";
+import type { Blocked, InstallMode } from "../api/values";
 
 export type Session = components["schemas"]["SessionResponse"];
 
@@ -10,6 +10,8 @@ export type Session = components["schemas"]["SessionResponse"];
  * order (each asked only when the one before leaves the question open).
  */
 export type Boot =
+    /** The app cannot use its database or master key: only the problem shows. */
+    | { kind: "blocked"; reason: Blocked }
     /** Setup is not finished: the wizard. */
     | { kind: "setup" }
     /** Recovery is running and this session is not its claimed account. */
@@ -25,6 +27,12 @@ export const BOOT_KEY = ["boot"] as const;
 /** Asks the backend where the app stands. */
 export async function fetchBoot(): Promise<Boot> {
     const setup = await read(api.GET("/api/setup"));
+
+    const blocked = setup.blocked ?? null;
+
+    if (blocked !== null) {
+        return { kind: "blocked", reason: blocked as Blocked };
+    }
 
     if ((setup.mode as InstallMode) === "setup") {
         return { kind: "setup" };
@@ -86,6 +94,8 @@ export const LIMITED_PATH = "/limited";
  */
 export function target(boot: Boot, path: string, search = ""): string | null {
     switch (boot.kind) {
+        case "blocked":
+            return null;
         case "setup":
             return under(path, "/setup") ? null : "/setup";
         case "recovery":

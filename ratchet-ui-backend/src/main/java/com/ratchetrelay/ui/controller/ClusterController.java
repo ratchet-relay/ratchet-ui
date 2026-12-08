@@ -51,7 +51,7 @@ import org.springframework.web.bind.annotation.RestController;
  * state); UI admins and its creator also see a pending one. A UI admin adds one ({@code POST}: in
  * mode {@code uploaded} with their certificate proving admin on {@code *} there; in mode {@code
  * issued} pending, answered with its issuer's CSR); a user proven admin on {@code *} there changes
- * or removes it, and on a pending one its creator. While the cluster step waits, the first account
+ * or removes it, and on a pending one its creator. While the first cluster waits, the first account
  * adds clusters too (it is not a UI admin, so it sees and changes only those it made), and its
  * first proof of admin on {@code *} finishes setup in the same transaction ({@link
  * SetupService#clusterAdded}).

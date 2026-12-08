@@ -24,6 +24,21 @@ describe("fetchBoot", () => {
         expect(await fetchBoot()).toEqual({ kind: "setup" });
     });
 
+    it("stops at the problem while the database or master key cannot be used", async () => {
+        server.use(
+            http.get("/api/setup", () =>
+                HttpResponse.json({
+                    mode: "setup",
+                    steps: [],
+                    next: null,
+                    blocked: "databaseUnreachable",
+                }),
+            ),
+        );
+
+        expect(await fetchBoot()).toEqual({ kind: "blocked", reason: "databaseUnreachable" });
+    });
+
     it("runs as done while the first cluster waits", async () => {
         backend("cluster", null, session({ canAddCluster: true }));
 

@@ -1,0 +1,51 @@
+.check {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--text-sm);
+}
+
+.box {
+    display: inline-grid;
+    place-items: center;
+    width: 1rem;
+    height: 1rem;
+    flex: none;
+    padding: 0;
+    border: 1.5px solid var(--color-border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--color-bg);
+    color: var(--color-accent-text);
+    cursor: pointer;
+}
+
+.box[data-state="checked"] {
+    border-color: var(--color-accent);
+    background: var(--color-accent);
+}
+
+.box:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.indicator svg {
+    width: 0.75rem;
+    height: 0.75rem;
+    stroke-width: 3;
+}
+
+.check label {
+    cursor: pointer;
+}
+
+.strong {
+    gap: var(--space-3);
+    font-size: var(--text-md);
+    font-weight: var(--weight-strong);
+}
+
+.strong .box {
+    width: 1.125rem;
+    height: 1.125rem;
+}
