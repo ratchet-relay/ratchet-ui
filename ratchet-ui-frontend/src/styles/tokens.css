@@ -1,28 +1,60 @@
 /*
- * Design tokens: every color, size and space the components use. Neutral until the look is chosen
- * (F1c), which replaces these values and adds to them; components read only these variables.
+ * Design tokens: every color, size and space the components use (F1c, from the design's canvas).
+ * Each color is written once as light-dark(light, dark): the page follows the system's scheme, and
+ * data-theme on <html> pins one. Components read only these variables.
  */
 :root {
-    --color-bg: #ffffff;
-    --color-surface: #f5f6f8;
-    --color-surface-raised: #ffffff;
-    --color-border: #d8dce2;
-    --color-text: #1c2026;
-    --color-text-muted: #5a6370;
-    --color-accent: #2c56c9;
-    --color-accent-surface: #e6ecfa;
-    --color-focus: #2c56c9;
-    --color-notice-bg: #fff4e0;
-    --color-notice-text: #6e3d00;
+    color-scheme: light dark;
+}
+
+:root[data-theme="light"] {
+    color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+    color-scheme: dark;
+}
+
+:root {
+    --color-bg: light-dark(#ffffff, #0e1013);
+    --color-surface: light-dark(#f3f4f6, #14171c);
+    --color-surface-raised: light-dark(#ffffff, #1a1e24);
+    --color-surface-hover: light-dark(#e9ebef, #222731);
+    --color-border: light-dark(#dcdfe5, #2a3039);
+    --color-border-strong: light-dark(#878e9a, #626b79);
+    --color-text: light-dark(#15181d, #e8ebef);
+    --color-text-muted: light-dark(#59616d, #9aa3af);
+    --color-accent: light-dark(#1d5bd8, #6aa5ff);
+    --color-accent-surface: light-dark(#e7effd, #142a4d);
+    --color-focus: light-dark(#1d5bd8, #8db9ff);
+    --color-accent-text: light-dark(#ffffff, #0a1426);
+    --color-accent-hover: light-dark(#174bb3, #8db9ff);
+    --color-success: light-dark(#17703a, #5fd38d);
+    --color-success-surface: light-dark(#e3f3e8, #12291c);
+    --color-warning: light-dark(#8a5a00, #f2b84b);
+    --color-warning-surface: light-dark(#fdf1dc, #33270f);
+    --color-danger: light-dark(#b42318, #ff8b7d);
+    --color-danger-surface: light-dark(#fdeceb, #36171a);
+    --color-danger-text: #ffffff;
+    --color-danger-strong: light-dark(#c02a2a, #b62324);
+    --color-info: light-dark(#1a5f8f, #9ccdf2);
+    --color-info-surface: light-dark(#f0f7fd, #172430);
+    --color-overlay: light-dark(rgb(16 20 26 / 45%), rgb(0 0 0 / 62%));
+    --shadow-menu: 0 4px 16px light-dark(rgb(15 18 24 / 12%), rgb(0 0 0 / 50%));
+    --shadow-dialog: 0 16px 48px light-dark(rgb(15 18 24 / 22%), rgb(0 0 0 / 60%));
+    --shadow-toast: 0 8px 24px light-dark(rgb(15 18 24 / 16%), rgb(0 0 0 / 50%));
 
     --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --text-xs: 0.75rem;
     --text-sm: 0.875rem;
     --text-md: 1rem;
-    --text-lg: 1.25rem;
+    --text-lg: 1.125rem;
     --text-xl: 1.5rem;
+    --weight-medium: 500;
     --weight-strong: 600;
     --line-height: 1.5;
+    --tracking-caps: 0.06em; /* small caps labels (nav titles, table heads) */
 
     --space-1: 0.25rem;
     --space-2: 0.5rem;
@@ -32,9 +64,19 @@
     --space-6: 2rem;
 
     --radius: 6px;
-    --shadow-menu: 0 4px 16px rgb(0 0 0 / 12%);
+    --radius-sm: 4px;
+    --radius-lg: 8px;
+    --radius-pill: 999px;
 
-    --sidebar-width: 15rem;
-    --page-max-width: 72rem;
+    --control-height: 2.25rem;
+    --row-height: 2.375rem;
+    --logo-size: 1.25rem;
+    --logo-size-lg: 4rem; /* the full mark above bare pages */
+
+    --sidebar-width: 17.5rem;
+    --topbar-height: 3rem; /* the bar under the banners (pending, lock, user menu) */
+    --page-max-width: 76rem;
     --bare-width: 28rem;
+    --bare-wide-width: 56rem;
+    --wizard-height: 52rem; /* every setup step's card is this tall; the body scrolls */
 }

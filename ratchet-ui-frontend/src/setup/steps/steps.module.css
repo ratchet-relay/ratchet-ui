@@ -1,0 +1,109 @@
+.checklist {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.checklist li {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+    font-size: var(--text-sm);
+}
+
+.tick {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.25rem;
+    height: 1.25rem;
+    flex: none;
+    margin-top: 1px;
+    border: 1.5px solid var(--color-border-strong);
+    border-radius: 50%;
+    color: var(--color-text-muted);
+}
+
+.tick svg {
+    width: 0.75rem;
+    height: 0.75rem;
+    stroke-width: 3;
+}
+
+.need {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+}
+
+.detail {
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+}
+
+.muted {
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+}
+
+.text {
+    font-size: var(--text-sm);
+}
+
+.label {
+    font-size: var(--text-sm);
+    font-weight: var(--weight-strong);
+}
+
+.group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.box {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+}
+
+.boxHead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+}
+
+.boxTitle {
+    font-size: var(--text-md);
+    font-weight: var(--weight-strong);
+}
+
+.ack {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    border: 1px solid var(--color-danger);
+    border-radius: var(--radius);
+    background: var(--color-danger-surface);
+    font-size: var(--text-sm);
+}
+
+.inline {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.unusable {
+    color: var(--color-danger);
+}

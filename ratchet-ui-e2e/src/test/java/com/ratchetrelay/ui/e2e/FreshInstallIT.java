@@ -3,19 +3,16 @@ package com.ratchetrelay.ui.e2e;
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import com.microsoft.playwright.APIResponse;
 import com.microsoft.playwright.Page;
 import com.ratchetrelay.ui.e2e.page.SetupPage;
-import com.ratchetrelay.ui.e2e.support.AppApi;
 import com.ratchetrelay.ui.e2e.support.Chromium;
 import com.ratchetrelay.ui.e2e.support.RunningApp;
 import com.ratchetrelay.ui.e2e.support.VirtualAuthenticator;
-import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 /**
- * A fresh install: the app opens on the setup page, and the setup token from its log opens setup.
+ * A fresh install: the app opens on the setup wizard, and the setup token from its log opens setup.
  */
 class FreshInstallIT {
 
@@ -24,20 +21,21 @@ class FreshInstallIT {
   @RegisterExtension static final Chromium CHROMIUM = new Chromium(APP);
 
   @Test
-  void opensOnTheSetupPage() {
+  void opensOnTheSetupWizard() {
     SetupPage setup = SetupPage.openFromRoot(CHROMIUM.page());
 
-    assertThat(setup.heading()).isVisible();
+    assertThat(setup.heading("Before you start")).isVisible();
   }
 
   @Test
-  void theSetupTokenFromTheLogOpensASetupSession() {
-    Page page = CHROMIUM.page();
-    SetupPage.openFromRoot(page);
+  void theSetupTokenFromTheLogOpensSetup() {
+    SetupPage setup = SetupPage.openFromRoot(CHROMIUM.page());
+    setup.start();
 
-    APIResponse reply = AppApi.post(page, "/api/setup/session", Map.of("token", APP.setupToken()));
+    setup.enterToken(APP.setupToken());
 
-    assertEquals(204, reply.status(), reply.text());
+    assertThat(setup.heading("Environment")).isVisible();
+    assertThat(CHROMIUM.page().getByText("PostgreSQL")).isVisible();
   }
 
   /** The passkey steps (F2, F3) rely on Chromium's virtual authenticator. */

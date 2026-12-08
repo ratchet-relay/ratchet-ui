@@ -24,10 +24,29 @@ body {
 
 h1,
 h2,
-h3 {
+h3,
+p {
     margin: 0;
+}
+
+h1,
+h2,
+h3 {
     font-weight: var(--weight-strong);
     line-height: 1.25;
+}
+
+a {
+    color: var(--color-accent);
+}
+
+a:hover {
+    color: var(--color-accent-hover);
+}
+
+code {
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
 }
 
 :focus-visible {

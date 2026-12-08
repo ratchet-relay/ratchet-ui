@@ -1,24 +1,21 @@
 .page {
     display: flex;
     min-height: 100vh;
+    flex-direction: column;
     align-items: center;
-    justify-content: center;
-    padding: var(--space-5);
+    gap: var(--space-5);
+    padding: var(--space-6) var(--space-4);
     background: var(--color-surface);
 }
 
 .card {
+    display: flex;
     width: 100%;
     max-width: var(--bare-width);
+    flex-direction: column;
+    gap: var(--space-5);
     padding: var(--space-6);
     border: 1px solid var(--color-border);
-    border-radius: var(--radius);
+    border-radius: var(--radius-lg);
     background: var(--color-surface-raised);
-}
-
-.product {
-    margin: 0 0 var(--space-4);
-    color: var(--color-text-muted);
-    font-size: var(--text-sm);
-    font-weight: var(--weight-strong);
 }
