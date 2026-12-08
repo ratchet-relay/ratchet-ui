@@ -1,7 +1,6 @@
 package com.ratchetrelay.ui.config;
 
 import com.ratchetrelay.ui.config.impl.ConfigFileImpl;
-import com.ratchetrelay.ui.config.impl.EnvironmentVariablesImpl;
 import com.ratchetrelay.ui.crypto.Keyring;
 import com.ratchetrelay.ui.crypto.MasterKeySource;
 import com.ratchetrelay.ui.repository.InstallRepository;
@@ -45,8 +44,8 @@ public class SetupConfiguration {
       UserRepository users,
       MailSettingService mail,
       UnlockMethodRepository unlockMethods,
-      EnvironmentVariables variables,
-      ConfigFile configFile) {
+      ConfigFile configFile,
+      Tls tls) {
     return new SetupServiceImpl(
         ui,
         database,
@@ -62,8 +61,8 @@ public class SetupConfiguration {
         users,
         mail,
         unlockMethods,
-        variables,
-        configFile);
+        configFile,
+        tls);
   }
 
   /**
@@ -81,16 +80,10 @@ public class SetupConfiguration {
             .orElseGet(() -> Health.up().build());
   }
 
-  @Bean
-  EnvironmentVariables environmentVariables() {
-    return new EnvironmentVariablesImpl();
-  }
-
-  /** The config file where {@link ConfigFileLoader} found it at start. */
+  /** The operator's config file, where {@link ConfigFileLoader} checked it at start. */
   @Bean
   ConfigFile configFile(RatchetUiConfiguration ui) {
-    String path = ui.configFile();
-    return new ConfigFileImpl(Path.of(path == null ? ConfigFile.NAME : path));
+    return new ConfigFileImpl(Path.of(ui.configFile()));
   }
 
   @Bean

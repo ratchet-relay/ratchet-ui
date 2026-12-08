@@ -1,83 +1,132 @@
 package com.ratchetrelay.ui.config.impl;
 
 import com.ratchetrelay.ui.config.ConfigFile;
-import com.ratchetrelay.ui.model.setup.NotWritten;
+import com.ratchetrelay.ui.exception.ConfigFileException;
 import com.ratchetrelay.ui.model.setup.VariableSetting;
 import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
-import java.nio.file.attribute.PosixFilePermissions;
-import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.locks.ReentrantLock;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.boot.env.YamlPropertySourceLoader;
+import org.springframework.core.env.EnumerablePropertySource;
 import org.springframework.core.env.PropertySource;
 import org.springframework.core.io.FileSystemResource;
 
-/** The {@link ConfigFile} on disk, its names also in memory. */
+/** The {@link ConfigFile} on disk, read once at start. */
 public final class ConfigFileImpl implements ConfigFile {
 
-  private static final Logger LOG = LoggerFactory.getLogger(ConfigFileImpl.class);
-
-  /** A placeholder the wizard writes: the variable, an empty default. */
-  private static final Pattern PLACEHOLDER = Pattern.compile("\\$\\{([A-Za-z_][A-Za-z0-9_]*):}");
-
-  private static final String HEADER =
-      """
-      # Written by Ratchet UI's setup wizard, which rewrites it whole. It holds the names of the
-      # environment variables that hold the database, the master key and the TLS settings, never
-      # their values: set those variables before the UI starts. Keep this file beside the jar, or in
-      # the folder SPRING_CONFIG_ADDITIONAL_LOCATION names (a Kubernetes ConfigMap mounted there).
-      """;
+  /** A setting's value: exactly a placeholder naming a variable, no default. */
+  private static final Pattern PLACEHOLDER = Pattern.compile("\\$\\{([A-Za-z_][A-Za-z0-9_]*)}");
 
   private final Path path;
-  private final ReentrantLock lock = new ReentrantLock();
   private final Map<VariableSetting, String> variables = new EnumMap<>(VariableSetting.class);
 
-  private volatile NotWritten notWritten;
-
   /**
-   * Reads the file when it exists.
-   *
-   * @param path where it is read and written
-   * @throws IllegalStateException when it exists but cannot be read
+   * @param path the file, checked at start
    */
   public ConfigFileImpl(Path path) {
     this.path = path;
-    variables.putAll(read(path));
+    Map<String, String> raw = read(path);
+
+    for (VariableSetting s : VariableSetting.values()) {
+      variable(raw.get(s.property())).ifPresent(v -> variables.put(s, v));
+    }
   }
 
   /**
-   * Where the file is: the first folder in {@code spring.config.additional-location} (a location
-   * that names a file gives its folder), else the jar's folder.
+   * The file {@code spring.config.additional-location} names: one location, a file (with or without
+   * {@code file:} or {@code optional:}).
    *
    * @param additionalLocation the property's value, or null
-   * @param jarFolder the jar's folder
    * @return the file's path
+   * @throws ConfigFileException when it names none, a folder, or several locations
    */
-  public static Path locate(String additionalLocation, Path jarFolder) {
-    if (additionalLocation != null) {
-      for (String entry : additionalLocation.split(",")) {
-        Path folder = folder(entry.strip());
+  public static Path locate(String additionalLocation) {
+    if (additionalLocation == null || additionalLocation.isBlank()) {
+      throw new ConfigFileException(
+          "SPRING_CONFIG_ADDITIONAL_LOCATION is not set: set it to the path of the config file"
+              + " (ratchet-ui.yml, from the template ratchet-ui.example.yml)");
+    }
 
-        if (folder != null) {
-          return folder.resolve(NAME).toAbsolutePath().normalize();
+    String entry = additionalLocation.strip();
+
+    if (entry.contains(",")) {
+      throw new ConfigFileException(
+          "SPRING_CONFIG_ADDITIONAL_LOCATION names several locations: give the config file only");
+    }
+
+    entry = strip(strip(entry, "optional:"), "file:");
+
+    if (entry.endsWith("/")) {
+      throw new ConfigFileException(
+          "SPRING_CONFIG_ADDITIONAL_LOCATION names a folder ("
+              + entry
+              + "): give the config file itself, such as "
+              + entry
+              + NAME);
+    }
+
+    return Path.of(entry).toAbsolutePath().normalize();
+  }
+
+  /**
+   * The file's properties as written: placeholders not resolved.
+   *
+   * @param path the file
+   * @return each property and its text
+   * @throws ConfigFileException when it is missing or cannot be read
+   */
+  public static Map<String, String> read(Path path) {
+    if (!Files.isRegularFile(path)) {
+      throw new ConfigFileException(
+          "the config file "
+              + path
+              + " (SPRING_CONFIG_ADDITIONAL_LOCATION) is not there: write it from the template"
+              + " ratchet-ui.example.yml");
+    }
+
+    List<PropertySource<?>> sources;
+
+    try {
+      sources = new YamlPropertySourceLoader().load(NAME, new FileSystemResource(path));
+    } catch (IOException | RuntimeException e) {
+      throw new ConfigFileException(
+          "the config file " + path + " cannot be read: " + e.getMessage(), e);
+    }
+
+    Map<String, String> found = new LinkedHashMap<>();
+
+    for (PropertySource<?> source : sources) {
+      if (source instanceof EnumerablePropertySource<?> e) {
+        for (String name : e.getPropertyNames()) {
+          Object value = e.getProperty(name);
+          found.putIfAbsent(name, value == null ? null : value.toString());
         }
       }
     }
 
-    return jarFolder.resolve(NAME).toAbsolutePath().normalize();
+    return found;
+  }
+
+  /**
+   * The variable a setting's text names.
+   *
+   * @param text the text, or null
+   * @return the variable, empty when the text is not exactly a placeholder
+   */
+  public static Optional<String> variable(String text) {
+    if (text == null) {
+      return Optional.empty();
+    }
+
+    Matcher m = PLACEHOLDER.matcher(text.strip());
+    return m.matches() ? Optional.of(m.group(1)) : Optional.empty();
   }
 
   @Override
@@ -87,159 +136,10 @@ public final class ConfigFileImpl implements ConfigFile {
 
   @Override
   public Optional<String> variable(VariableSetting setting) {
-    lock.lock();
-
-    try {
-      return Optional.ofNullable(variables.get(setting));
-    } finally {
-      lock.unlock();
-    }
+    return Optional.ofNullable(variables.get(setting));
   }
 
-  @Override
-  public Optional<NotWritten> name(Map<VariableSetting, String> named) {
-    lock.lock();
-
-    try {
-      variables.putAll(named);
-      notWritten = write();
-      return Optional.ofNullable(notWritten);
-    } finally {
-      lock.unlock();
-    }
-  }
-
-  @Override
-  public Optional<NotWritten> notWritten() {
-    return Optional.ofNullable(notWritten);
-  }
-
-  @Override
-  public String text() {
-    lock.lock();
-
-    try {
-      return render(variables);
-    } finally {
-      lock.unlock();
-    }
-  }
-
-  /**
-   * The file's text for some names: nested YAML in the settings' order.
-   *
-   * @param variables the settings and their variables
-   * @return the text
-   */
-  static String render(Map<VariableSetting, String> variables) {
-    StringBuilder out = new StringBuilder(HEADER);
-    List<String> open = new ArrayList<>();
-
-    for (Map.Entry<VariableSetting, String> e : new EnumMap<>(variables).entrySet()) {
-      String[] parts = e.getKey().property().split("\\.");
-      int same = 0;
-
-      while (same < open.size() && same < parts.length - 1 && open.get(same).equals(parts[same])) {
-        same++;
-      }
-
-      open.subList(same, open.size()).clear();
-
-      for (int i = same; i < parts.length - 1; i++) {
-        out.append("  ".repeat(i)).append(parts[i]).append(":\n");
-        open.add(parts[i]);
-      }
-
-      String last = parts[parts.length - 1];
-      out.append("  ".repeat(parts.length - 1)).append(last);
-      out.append(": \"${").append(e.getValue()).append(":}\"\n");
-    }
-
-    return out.toString();
-  }
-
-  private NotWritten write() {
-    Path folder = path.getParent();
-
-    if (folder == null || !Files.isDirectory(folder)) {
-      LOG.warn("The config file cannot be written: the folder {} does not exist", folder);
-      return NotWritten.NO_FOLDER;
-    }
-
-    try {
-      Path temporary = Files.createTempFile(folder, ".ratchet-ui-", ".yml");
-
-      try {
-        permissions(temporary);
-        Files.writeString(temporary, render(variables), StandardCharsets.UTF_8);
-        Files.move(
-            temporary, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-      } finally {
-        Files.deleteIfExists(temporary);
-      }
-
-      LOG.info("Config file written: {}", path);
-      return null;
-    } catch (IOException e) {
-      String why = e instanceof FileSystemException fs ? fs.getReason() : e.getMessage();
-      LOG.warn(
-          "The config file {} cannot be written ({}): the wizard shows it to deploy", path, why);
-      return NotWritten.READ_ONLY;
-    }
-  }
-
-  private static void permissions(Path file) throws IOException {
-    try {
-      Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("rw-r-----"));
-    } catch (UnsupportedOperationException e) {
-      // Not a POSIX file system: its own defaults stand.
-    }
-  }
-
-  private static Map<VariableSetting, String> read(Path path) {
-    Map<VariableSetting, String> found = new EnumMap<>(VariableSetting.class);
-
-    if (!Files.isRegularFile(path)) {
-      return found;
-    }
-
-    List<PropertySource<?>> sources;
-
-    try {
-      sources = new YamlPropertySourceLoader().load(NAME, new FileSystemResource(path));
-    } catch (IOException e) {
-      throw new UncheckedIOException("cannot read the config file " + path, e);
-    }
-
-    for (VariableSetting setting : VariableSetting.values()) {
-      for (PropertySource<?> source : sources) {
-        Object value = source.getProperty(setting.property());
-        Matcher m = PLACEHOLDER.matcher(value == null ? "" : value.toString().strip());
-
-        if (m.matches()) {
-          found.put(setting, m.group(1));
-        }
-      }
-    }
-
-    return found;
-  }
-
-  private static Path folder(String entry) {
-    String location = entry.startsWith("optional:") ? entry.substring("optional:".length()) : entry;
-
-    if (location.startsWith("file:")) {
-      location = location.substring("file:".length());
-    } else if (location.contains(":") && !location.matches("([A-Za-z]:)?[/\\\\].*")) {
-      // classpath:, configtree: and the like hold no folder to write to.
-      return null;
-    }
-
-    if (location.isEmpty()) {
-      return null;
-    }
-
-    Path p = Path.of(location);
-    return location.endsWith("/") || Files.isDirectory(p) ? p : p.getParent();
+  private static String strip(String text, String prefix) {
+    return text.startsWith(prefix) ? text.substring(prefix.length()) : text;
   }
 }

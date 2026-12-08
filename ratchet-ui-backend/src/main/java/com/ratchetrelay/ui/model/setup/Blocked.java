@@ -3,18 +3,13 @@ package com.ratchetrelay.ui.model.setup;
 import com.ratchetrelay.ui.exception.DatabaseOpenException;
 
 /**
- * Why the UI serves nothing but {@code GET /api/setup}: its database or master key, in force at
- * start, cannot be used. Fixed in the environment and by a restart (the database is also retried),
- * never in the wizard. The database's other reasons are those of {@link
- * DatabaseOpenException.Reason}.
+ * Why the UI serves nothing but {@code GET /api/setup}: its database or master key cannot be used.
+ * Fixed in the environment and by a restart (the database is also retried), never in the wizard. A
+ * missing setting stops the start instead (the config file's check). The database's other reasons
+ * are those of {@link DatabaseOpenException.Reason}.
  */
 public enum Blocked {
 
-  /**
-   * The database is not fully given: the config file names its variables but they hold nothing, or
-   * only some of the URL, user and password are set. Never taken for a first install.
-   */
-  DATABASE_NOT_SET,
   /** The host is not found, or refuses or drops the connection. */
   DATABASE_UNREACHABLE,
   /** The server refused the user or password. */
@@ -29,8 +24,6 @@ public enum Blocked {
   MIGRATION_FAILED,
   /** Anything else about the database. */
   DATABASE_ERROR,
-  /** The master key is bound to this install, and none is given. */
-  MASTER_KEY_MISSING,
   /** The master key given is not a key (or its file cannot be used). */
   MASTER_KEY_INVALID,
   /** The master key given is not the one bound to this install. */

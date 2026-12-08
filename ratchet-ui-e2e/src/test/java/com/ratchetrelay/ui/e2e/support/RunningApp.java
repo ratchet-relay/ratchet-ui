@@ -37,9 +37,11 @@ import org.junit.jupiter.api.extension.ExtensionContext;
 /**
  * The packaged application under test, one per test class: the backend's boot jar (frontend inside)
  * started with {@code java -jar} on a new database ({@link TestPostgres}), a new master key and
- * free ports, as an operator would start it. Its output goes to {@code
- * target/e2e-logs/<class>.log}; the setup token is read from it. Register it as a static field with
- * {@code @RegisterExtension}.
+ * free ports, as an operator would start it: its config file ({@code target/e2e-logs/<class>.yml},
+ * named by {@code SPRING_CONFIG_ADDITIONAL_LOCATION}) gives the port and the public URL and names
+ * the default variables, and {@code RATCHET_UI_PLAIN_HTTP} lets it serve plain HTTP, as the local
+ * image does. Its output goes to {@code target/e2e-logs/<class>.log}; the setup token is read from
+ * it. Register it as a static field with {@code @RegisterExtension}.
  */
 public final class RunningApp implements BeforeAllCallback, AfterAllCallback {
 
@@ -54,39 +56,19 @@ public final class RunningApp implements BeforeAllCallback, AfterAllCallback {
   private final Deque<String> lastLines = new ArrayDeque<>();
   private final HttpClient http = HttpClient.newHttpClient();
 
-  private final Map<String, String> named;
-
   private Process process;
   private Thread killer;
   private String baseUrl;
-
-  /** The application with its database and master key under the default variable names. */
-  public RunningApp() {
-    this(null);
-  }
-
-  private RunningApp(Map<String, String> named) {
-    this.named = named == null ? null : Map.copyOf(named);
-  }
-
-  /**
-   * The application with no default variable set: only these, under names the setup wizard is to be
-   * given. Its config file, written beside the jar, is removed when it stops.
-   *
-   * @param variables the environment variables
-   * @return the extension
-   */
-  public static RunningApp withNamedVariables(Map<String, String> variables) {
-    return new RunningApp(variables);
-  }
 
   @Override
   public void beforeAll(ExtensionContext context) {
     String name = context.getRequiredTestClass().getSimpleName();
     int port = freePort();
-    ProcessBuilder builder = new ProcessBuilder(command()).redirectErrorStream(true);
-    environment(builder.environment(), port);
     baseUrl = "http://localhost:" + port;
+    Path configFile = E2eFiles.logs().resolve(name + ".yml");
+    writeConfigFile(configFile, port, baseUrl);
+    ProcessBuilder builder = new ProcessBuilder(command()).redirectErrorStream(true);
+    environment(builder.environment(), configFile);
     process = start(builder);
     killer = new Thread(process::destroyForcibly, "kill-" + name);
     Runtime.getRuntime().addShutdownHook(killer);
@@ -109,21 +91,6 @@ public final class RunningApp implements BeforeAllCallback, AfterAllCallback {
     }
 
     Runtime.getRuntime().removeShutdownHook(killer);
-
-    if (named != null) {
-      try {
-        Files.deleteIfExists(configFile());
-      } catch (IOException e) {
-        throw new UncheckedIOException(e);
-      }
-    }
-  }
-
-  /**
-   * @return the config file the setup wizard writes, beside the jar
-   */
-  public Path configFile() {
-    return E2eFiles.applicationJar().toAbsolutePath().getParent().resolve("ratchet-ui.yml");
   }
 
   /**
@@ -158,20 +125,39 @@ public final class RunningApp implements BeforeAllCallback, AfterAllCallback {
     return List.of(java, "-jar", E2eFiles.applicationJar().toString());
   }
 
-  /** Only what the tests set: nothing of the caller's own installation leaks in. */
-  private void environment(Map<String, String> env, int port) {
-    env.keySet().removeIf(k -> k.startsWith("RATCHET_UI_") || k.startsWith("SPRING_"));
+  /** The operator's config file, as the template with the default variable names. */
+  private static void writeConfigFile(Path file, int port, String publicUrl) {
+    String text =
+        """
+        server:
+          port: %d
+        ratchet:
+          ui:
+            public-url: %s
+            db:
+              url: ${RATCHET_UI_DB_URL}
+              username: ${RATCHET_UI_DB_USERNAME}
+              password: ${RATCHET_UI_DB_PASSWORD}
+            master-key: ${RATCHET_UI_MASTER_KEY}
+        """
+            .formatted(port, publicUrl);
 
-    if (named == null) {
-      env.put("RATCHET_UI_DB_URL", TestPostgres.newDatabase());
-      env.put("RATCHET_UI_DB_USERNAME", TestPostgres.username());
-      env.put("RATCHET_UI_DB_PASSWORD", TestPostgres.password());
-      env.put("RATCHET_UI_MASTER_KEY", masterKey());
-    } else {
-      env.putAll(named);
+    try {
+      Files.writeString(file, text);
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
     }
+  }
 
-    env.put("SERVER_PORT", Integer.toString(port));
+  /** Only what the tests set: nothing of the caller's own installation leaks in. */
+  private static void environment(Map<String, String> env, Path configFile) {
+    env.keySet().removeIf(k -> k.startsWith("RATCHET_UI_") || k.startsWith("SPRING_"));
+    env.put("SPRING_CONFIG_ADDITIONAL_LOCATION", "file:" + configFile.toAbsolutePath());
+    env.put("RATCHET_UI_PLAIN_HTTP", "true");
+    env.put("RATCHET_UI_DB_URL", TestPostgres.newDatabase());
+    env.put("RATCHET_UI_DB_USERNAME", TestPostgres.username());
+    env.put("RATCHET_UI_DB_PASSWORD", TestPostgres.password());
+    env.put("RATCHET_UI_MASTER_KEY", masterKey());
     env.put("MANAGEMENT_SERVER_PORT", Integer.toString(freePort()));
   }
 

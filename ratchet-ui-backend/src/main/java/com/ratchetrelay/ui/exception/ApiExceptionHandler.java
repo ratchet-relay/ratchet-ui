@@ -16,7 +16,7 @@ public class ApiExceptionHandler {
   ProblemDetail setup(SetupException e) {
     HttpStatus status =
         switch (e.reason()) {
-          case INVALID, INVALID_NAME, NOT_SET, INVALID_KEY -> HttpStatus.BAD_REQUEST;
+          case INVALID -> HttpStatus.BAD_REQUEST;
           case OUT_OF_ORDER, ALREADY_DONE, PRESET -> HttpStatus.CONFLICT;
         };
     ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, e.getMessage());
@@ -33,13 +33,10 @@ public class ApiExceptionHandler {
     return problem;
   }
 
-  /** A call that needs the database before setup's database step opened it. */
+  /** A call that needs the database while it is not open (the UI is blocked then). */
   @ExceptionHandler(DatabaseClosedException.class)
   ProblemDetail databaseClosed(DatabaseClosedException e) {
-    ProblemDetail problem =
-        ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, e.getMessage());
-    problem.setProperty("reason", "noDatabase");
-    return problem;
+    return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, e.getMessage());
   }
 
   @ExceptionHandler(RefusedException.class)

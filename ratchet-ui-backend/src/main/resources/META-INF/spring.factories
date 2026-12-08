@@ -1,2 +1,4 @@
 org.springframework.boot.EnvironmentPostProcessor=\
 com.ratchetrelay.ui.config.ConfigFileLoader
+org.springframework.boot.diagnostics.FailureAnalyzer=\
+com.ratchetrelay.ui.config.ConfigFileFailureAnalyzer

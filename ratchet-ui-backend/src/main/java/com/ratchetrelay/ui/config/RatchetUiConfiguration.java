@@ -13,12 +13,17 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * given (null when not set); its reader checks it, treats a blank as not set, and stops the start
  * when it is not valid.
  *
- * @param publicUrl the UI's public URL (preset of the wizard's public URL step)
- * @param db the database (the wizard's database step, or preset)
- * @param masterKey the master key (the wizard's master key step, or preset): base64 of 32 bytes, or
- *     {@code file:} and an absolute path to a file holding that
- * @param configFile where the config file is: set at start by {@link ConfigFileLoader}, above every
- *     other source (not an operator's property)
+ * @param publicUrl the UI's public URL: {@code https://} (or {@code http://} with {@code
+ *     plainHttp})
+ * @param db the database
+ * @param masterKey the master key: base64 of 32 bytes, or {@code file:} and an absolute path to a
+ *     file holding that
+ * @param tls the TLS certificate and key the app serves
+ * @param plainHttp plain HTTP, no TLS entries, and an {@code http://} public URL allowed ({@code
+ *     RATCHET_UI_PLAIN_HTTP}): meant for the local image and tests, or behind a proxy that ends
+ *     HTTPS; otherwise the app serves HTTPS
+ * @param configFile where the operator's config file is: set at start by {@link ConfigFileLoader},
+ *     above every other source (not an operator's property)
  * @param allowedDomains the e-mail domains that may sign in through OIDC and GitHub (default)
  * @param passphrase the unlock passphrases
  * @param cluster calls to clusters
@@ -38,6 +43,8 @@ public record RatchetUiConfiguration(
     String publicUrl,
     @DefaultValue Db db,
     String masterKey,
+    @DefaultValue Tls tls,
+    @DefaultValue("false") boolean plainHttp,
     String configFile,
     List<String> allowedDomains,
     @DefaultValue Passphrase passphrase,
@@ -78,8 +85,22 @@ public record RatchetUiConfiguration(
   }
 
   /**
-   * {@code ratchet.ui.db.*}: the PostgreSQL database, from the variables the config file names, or
-   * {@code RATCHET_UI_DB_URL}, {@code RATCHET_UI_DB_USERNAME} and {@code RATCHET_UI_DB_PASSWORD}.
+   * {@code ratchet.ui.tls.*}: the certificate (then its chain) and its unencrypted key, each PEM or
+   * {@code file:} and an absolute path, from the variables the config file names.
+   *
+   * @param certificate the certificate
+   * @param key the key
+   */
+  public record Tls(String certificate, String key) {
+
+    @Override
+    public String toString() {
+      return "Tls{certificate=" + (certificate == null ? "unset" : "set") + "}";
+    }
+  }
+
+  /**
+   * {@code ratchet.ui.db.*}: the PostgreSQL database, from the variables the config file names.
    *
    * @param url the JDBC URL, {@code jdbc:postgresql://host:port/database}
    * @param username the user

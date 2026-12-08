@@ -16,7 +16,7 @@ class ApiShapesTest {
   void aMatchingAnswerPasses() {
     String setup =
         """
-        {"mode":"setup","steps":[{"id":"publicUrl","position":1,"state":"todo"}],"next":null}
+        {"mode":"setup","steps":[{"id":"masterKey","position":1,"state":"todo"}],"next":null}
         """;
     assertDoesNotThrow(() -> ApiShapes.check("GET", "/api/setup", 200, JSON, setup));
     String noNext =
@@ -42,7 +42,7 @@ class ApiShapesTest {
   void aNullWhereTheSchemaTakesNoneFails() {
     String body =
         """
-        {"mode":null,"steps":[{"id":"publicUrl","position":1,"state":null}]}
+        {"mode":null,"steps":[{"id":"masterKey","position":1,"state":null}]}
         """;
     AssertionError e =
         assertThrows(

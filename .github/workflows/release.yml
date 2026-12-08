@@ -175,10 +175,22 @@ jobs:
           docker run -d --name local -p 127.0.0.1:18081:8081 ratchet-ui:local
           docker/smoke.sh local 18081
 
-      # The service's port is on the runner, so the container uses the runner's network.
+      # The service's port is on the runner, so the container uses the runner's network. A
+      # self-signed certificate: served with a warning.
       - name: Start the server image
         run: |
+          mkdir smoke
+          openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 1 \
+            -subj /CN=localhost -addext subjectAltName=DNS:localhost \
+            -keyout smoke/key.pem -out smoke/certificate.pem
+          sed 's#https://ratchet.example.com#https://localhost:8443#' ratchet-ui.example.yml \
+            > smoke/ratchet-ui.yml
+          chmod 0644 smoke/ratchet-ui.yml
           docker run -d --name server --network host \
+            -v "$PWD/smoke/ratchet-ui.yml:/etc/ratchet-ui/ratchet-ui.yml:ro" \
+            -e SPRING_CONFIG_ADDITIONAL_LOCATION=file:/etc/ratchet-ui/ratchet-ui.yml \
+            -e RATCHET_UI_TLS_CERTIFICATE="$(cat smoke/certificate.pem)" \
+            -e RATCHET_UI_TLS_KEY="$(cat smoke/key.pem)" \
             -e RATCHET_UI_DB_URL=jdbc:postgresql://127.0.0.1:5432/ratchet_ui \
             -e RATCHET_UI_DB_USERNAME=ratchet_ui \
             -e RATCHET_UI_DB_PASSWORD=smoke \

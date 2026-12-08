@@ -62,9 +62,7 @@ public class WizardOrderTest {
       assertEquals(
           List.of(
               "token",
-              "database",
               "masterKey",
-              "publicUrl",
               "authentication",
               "firstAccount",
               "registration",
@@ -91,9 +89,7 @@ public class WizardOrderTest {
       assertEquals(
           List.of(
               "token",
-              "database",
               "masterKey",
-              "publicUrl",
               "authentication",
               "smtp",
               "firstAccount",
@@ -102,7 +98,7 @@ public class WizardOrderTest {
               "unlock",
               "cluster"),
           ids(status));
-      assertEquals(6, position(status, "smtp"));
+      assertEquals(4, position(status, "smtp"));
       assertEquals("smtp", status.json().get("next").asString());
       assertEquals(
           "outOfOrder",
@@ -119,7 +115,7 @@ public class WizardOrderTest {
       assertTrue(auth.get("localEmailVerification").asBoolean());
       assertFalse(auth.get("localAccounts").asBoolean());
       assertEquals("firstAccount", ui.get("/api/setup").json().get("next").asString());
-      assertEquals(9, position(ui.get("/api/setup"), "smtp"));
+      assertEquals(7, position(ui.get("/api/setup"), "smtp"));
     }
   }
 

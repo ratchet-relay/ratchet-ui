@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.CookieManager;
 import java.net.HttpCookie;
+import java.net.ServerSocket;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.http.HttpClient;
@@ -29,6 +30,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import javax.net.ssl.SSLContext;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
 import tools.jackson.databind.JsonNode;
@@ -42,8 +44,11 @@ import tools.jackson.databind.json.JsonMapper;
  *
  * <p>A directory names an installation: its first start makes a new PostgreSQL database ({@link
  * TestPostgres}) and a new master key for it, and every later start with the same directory gets
- * the same ones, as a restart of a real install does. The log of each run goes next to the
- * directory.
+ * the same ones, as a restart of a real install does. Each run writes the operator's config file in
+ * that directory ({@link #configFile}): plain HTTP ({@code ratchet.ui.plain-http}) on a free port,
+ * the public URL {@code http://localhost:<port>}, the database and the master key from the test
+ * variables {@code TEST_*} (given as properties); a test with its own file uses {@link #startWith}.
+ * The log of each run goes next to the directory.
  */
 public final class RunningUi implements AutoCloseable {
 
@@ -58,13 +63,17 @@ public final class RunningUi implements AutoCloseable {
 
   private final ConfigurableApplicationContext context;
   private final Path log;
+  private final String scheme;
+  private final SSLContext trust;
   private final int port;
   private final int managementPort;
   private final Browser main;
 
-  private RunningUi(ConfigurableApplicationContext context, Path log) {
+  private RunningUi(ConfigurableApplicationContext context, Path log, SSLContext trust) {
     this.context = context;
     this.log = log;
+    this.trust = trust;
+    this.scheme = trust == null ? "http" : "https";
     this.port = Integer.parseInt(context.getEnvironment().getRequiredProperty("local.server.port"));
     this.managementPort =
         Integer.parseInt(context.getEnvironment().getRequiredProperty("local.management.port"));
@@ -95,38 +104,108 @@ public final class RunningUi implements AutoCloseable {
   public static RunningUi start(
       Path installation, Map<String, String> properties, Class<?>... sources) {
     Installation install = installation(installation);
+    int port = freePort();
     Map<String, String> all = new HashMap<>();
-    all.put("ratchet.ui.db.url", install.databaseUrl());
-    all.put("ratchet.ui.db.username", TestPostgres.username());
-    all.put("ratchet.ui.db.password", TestPostgres.password());
-    all.put("ratchet.ui.master-key", install.masterKey());
+    all.put("TEST_DB_URL", install.databaseUrl());
+    all.put("TEST_DB_USERNAME", TestPostgres.username());
+    all.put("TEST_DB_PASSWORD", TestPostgres.password());
+    all.put("TEST_MASTER_KEY", install.masterKey());
+    all.put("ratchet.ui.plain-http", "true");
     all.putAll(properties);
-    return run(installation, all, sources);
+    return run(
+        installation, configFile(port, "http://localhost:" + port, false), all, null, sources);
   }
 
   /**
-   * Starts the application with no database and no master key preset: as a first start, the wizard
-   * names them, or its config file does at a later start.
+   * Starts the application with a config file of the test's own (and nothing else preset: no plain
+   * HTTP, no test variables).
    *
-   * @param installation the directory that names the installation (its config file is there)
-   * @param properties the properties, the test's environment variables among them ({@link
-   *     TestVariablesSource})
+   * @param installation the directory that names the installation (the file is written there)
+   * @param configFile the file's text, or null to write none
+   * @param properties the properties, the variables the file names among them
+   * @param trust what the browsers trust when the app serves HTTPS, or null for plain HTTP
    * @return the running application
    */
-  public static RunningUi startWithNothingSet(Path installation, Map<String, String> properties) {
-    return run(installation, properties);
+  public static RunningUi startWith(
+      Path installation, String configFile, Map<String, String> properties, SSLContext trust) {
+    return run(installation, configFile, properties, trust);
+  }
+
+  /**
+   * A config file as the template, with the test variables' names.
+   *
+   * @param port the port
+   * @param publicUrl the public URL
+   * @param tls whether it names the TLS variables {@code TEST_TLS_CERTIFICATE} and {@code
+   *     TEST_TLS_KEY}
+   * @return the file's text
+   */
+  public static String configFile(int port, String publicUrl, boolean tls) {
+    String certificate =
+        tls
+            ? """
+                tls:
+                  certificate: ${TEST_TLS_CERTIFICATE}
+                  key: ${TEST_TLS_KEY}
+            """
+            : "";
+    return """
+    server:
+      port: %d
+    ratchet:
+      ui:
+        public-url: %s
+    %s    db:
+          url: ${TEST_DB_URL}
+          username: ${TEST_DB_USERNAME}
+          password: ${TEST_DB_PASSWORD}
+        master-key: ${TEST_MASTER_KEY}
+    """
+        .formatted(port, publicUrl, certificate);
+  }
+
+  /**
+   * A port free now, below the ephemeral range: the OS hands out ephemeral ports (outgoing
+   * connections, port 0) in the moment between this check and the app binding it.
+   *
+   * @return the port
+   */
+  public static int freePort() {
+    for (int i = 0; i < 100; i++) {
+      int port = 20_000 + RANDOM.nextInt(20_000);
+
+      try (ServerSocket socket = new ServerSocket(port)) {
+        return socket.getLocalPort();
+      } catch (IOException e) {
+        // taken: try another
+      }
+    }
+
+    throw new IllegalStateException("no free port between 20000 and 40000");
   }
 
   private static RunningUi run(
-      Path installation, Map<String, String> properties, Class<?>... sources) {
+      Path installation,
+      String configFile,
+      Map<String, String> properties,
+      SSLContext trust,
+      Class<?>... sources) {
     Path log =
         installation.toAbsolutePath().getParent().resolve("ui-" + RUNS.incrementAndGet() + ".log");
+    Path file = folder(installation).resolve("ratchet-ui.yml");
+
+    if (configFile != null) {
+      try {
+        Files.writeString(file, configFile);
+      } catch (IOException e) {
+        throw new UncheckedIOException(e);
+      }
+    }
+
     Map<String, Object> all = new HashMap<>();
-    all.put("server.port", "0");
     all.put("management.server.port", "0");
     all.put("logging.file.name", log.toString());
-    // The config file goes to the installation's folder, as beside the jar: kept across its runs.
-    all.put("spring.config.additional-location", "optional:file:" + folder(installation) + "/");
+    all.put("spring.config.additional-location", "file:" + file);
     // Argon2id at its lowest, so passphrases do not slow the tests (the KDF's own tests use the
     // real ones).
     all.put("ratchet.ui.passphrase.kdf", "m=1024,t=1,p=1");
@@ -141,16 +220,12 @@ public final class RunningUi implements AutoCloseable {
 
     List<Class<?>> beans =
         new ArrayList<>(
-            List.of(
-                RatchetUiApplication.class,
-                TestAdminsSource.class,
-                TestSmtpTlsSource.class,
-                TestVariablesSource.class));
+            List.of(RatchetUiApplication.class, TestAdminsSource.class, TestSmtpTlsSource.class));
     beans.addAll(List.of(sources));
     ConfigurableApplicationContext context =
         new SpringApplicationBuilder(beans.toArray(new Class<?>[0]))
             .run(args.toArray(new String[0]));
-    return new RunningUi(context, log);
+    return new RunningUi(context, log, trust);
   }
 
   /**
@@ -234,7 +309,7 @@ public final class RunningUi implements AutoCloseable {
    * @return {@code http://localhost:<port>}: a public URL the redirects of a sign-in come back to
    */
   public String baseUrl() {
-    return "http://localhost:" + port;
+    return scheme + "://localhost:" + port;
   }
 
   /**
@@ -295,24 +370,10 @@ public final class RunningUi implements AutoCloseable {
     return context.getBean(type);
   }
 
-  /**
-   * Opens a setup session and does the master key and public URL steps: the key's copy confirmed,
-   * public URL https://ui.example.com.
-   */
-  public void setupThroughPublicUrl() {
-    setupThroughPublicUrl("https://ui.example.com");
-  }
-
-  /**
-   * Opens a setup session and does the master key and public URL steps: the key's copy confirmed
-   * (the database and the key are preset, from the start), then the public URL.
-   *
-   * @param publicUrl the public URL ({@link #baseUrl()} for sign-ins that come back here)
-   */
-  public void setupThroughPublicUrl(String publicUrl) {
+  /** The wizard through the master key step: a setup session, the key bound. */
+  public void setupThroughMasterKey() {
     openSetupSession();
     expect(200, put("/api/setup/master-key", "{\"keyStored\":true}"));
-    expect(200, put("/api/setup/public-url", "{\"url\":\"" + publicUrl + "\"}"));
   }
 
   /**
@@ -364,19 +425,25 @@ public final class RunningUi implements AutoCloseable {
     private final String host;
     private final CookieManager cookies = new BehindTls();
     private final Map<String, String> headers = new LinkedHashMap<>();
-    private final HttpClient http =
-        HttpClient.newBuilder()
-            .cookieHandler(cookies)
-            .version(HttpClient.Version.HTTP_1_1)
-            .connectTimeout(Duration.ofSeconds(10))
-            .build();
+    private final HttpClient http;
 
     private Browser(String host) {
       this.host = host;
+      HttpClient.Builder b =
+          HttpClient.newBuilder()
+              .cookieHandler(cookies)
+              .version(HttpClient.Version.HTTP_1_1)
+              .connectTimeout(Duration.ofSeconds(10));
+
+      if (trust != null) {
+        b.sslContext(trust);
+      }
+
+      this.http = b.build();
     }
 
     private URI here(String path) {
-      return URI.create("http://" + host + ":" + port + path);
+      return URI.create(scheme + "://" + host + ":" + port + path);
     }
 
     /**

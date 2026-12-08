@@ -85,12 +85,26 @@ fi
 
 unset PGPASSWORD
 
-# Injected here under the default names, so the wizard shows its database and master key steps
-# preset: this image skips them, and writes no config file.
+# The config file, written at every start: plain HTTP (RATCHET_UI_PLAIN_HTTP, set by this image) on
+# 8080, and the variables below under the default names.
 export RATCHET_UI_DB_URL=jdbc:postgresql://127.0.0.1:5432/ratchet_ui
 export RATCHET_UI_DB_USERNAME=ratchet_ui
 export RATCHET_UI_DB_PASSWORD="file:$db_password"
 export RATCHET_UI_MASTER_KEY="file:$master_key"
+config="$data/ratchet-ui.yml"
+cat > "$config" <<YAML
+server:
+  port: 8080
+ratchet:
+  ui:
+    public-url: $RATCHET_UI_PUBLIC_URL
+    db:
+      url: \${RATCHET_UI_DB_URL}
+      username: \${RATCHET_UI_DB_USERNAME}
+      password: \${RATCHET_UI_DB_PASSWORD}
+    master-key: \${RATCHET_UI_MASTER_KEY}
+YAML
+export SPRING_CONFIG_ADDITIONAL_LOCATION="file:$config"
 
 say "FOR LOCAL USE ONLY: the master key is kept next to the database it protects. For"
 say "production, use the server image with the database and the master key from your platform."
