@@ -30,6 +30,11 @@ public final class ClientPoolSweepJob {
       fixedDelayString = "${ratchet.ui.cluster.sweep-seconds:30}",
       timeUnit = java.util.concurrent.TimeUnit.SECONDS)
   public void sweep() {
+    // Nothing to sweep, and no setting to read before the database opens.
+    if (pool.size() == 0) {
+      return;
+    }
+
     pool.closeIdle(settings.current().idleClose());
   }
 }

@@ -3,17 +3,17 @@ package com.ratchetrelay.ui.crypto;
 import com.ratchetrelay.ui.config.RatchetUiConfiguration;
 import com.ratchetrelay.ui.exception.CryptoException;
 import com.ratchetrelay.ui.support.SecretReference;
+import java.util.Optional;
 
 /**
- * The master key from the environment variable {@code RATCHET_UI_MASTER_KEY} (or the property
- * {@code ratchet.ui.master-key}): base64 of 32 bytes, or {@code file:} and an absolute path to a
- * file holding that (see {@link SecretReference} for the checks of the file). Both are production
- * forms. Base64 never holds {@code :}, so the two cannot be confused.
+ * The {@link MasterKeySource} over the properties: base64 of 32 bytes, or {@code file:} and an
+ * absolute path to a file holding that (see {@link SecretReference} for the checks of the file).
+ * Base64 never holds {@code :}, so the two cannot be confused.
  */
 public final class EnvironmentMasterKeySource implements MasterKeySource {
 
-  /** The variable, as messages name it. */
-  public static final String VARIABLE = "RATCHET_UI_MASTER_KEY";
+  /** The property, as messages name it when no variable does. */
+  public static final String PROPERTY = "ratchet.ui.master-key";
 
   private final RatchetUiConfiguration ui;
 
@@ -25,40 +25,33 @@ public final class EnvironmentMasterKeySource implements MasterKeySource {
   }
 
   @Override
-  public String describe() {
-    String given = given();
-
-    if (given == null) {
-      return "nothing: " + VARIABLE + " is not set";
-    }
-
-    if (SecretReference.isFile(given)) {
-      try {
-        return "the file " + SecretReference.path(VARIABLE, given);
-      } catch (IllegalStateException e) {
-        return "a file reference that is not valid";
-      }
-    }
-
-    return "the variable " + VARIABLE;
+  public Optional<String> given() {
+    String value = ui.masterKey();
+    return value == null || value.isBlank() ? Optional.empty() : Optional.of(value.strip());
   }
 
   @Override
-  public MasterKey load() {
-    String given = given();
+  public String describe(String variable, String given) {
+    String name = name(variable);
 
-    if (given == null) {
-      throw new CryptoException(
-          VARIABLE
-              + " (or ratchet.ui.master-key) is not set: base64 of 32 random bytes"
-              + " (openssl rand -base64 32), or file:/absolute/path to a file"
-              + " holding that");
+    if (SecretReference.isFile(given)) {
+      try {
+        return "the file " + SecretReference.path(name, given.strip());
+      } catch (IllegalStateException e) {
+        return "a file reference in " + name + " that is not valid";
+      }
     }
 
+    return variable == null ? "the property " + PROPERTY : "the variable " + variable;
+  }
+
+  @Override
+  public MasterKey load(String variable, String given) {
+    String name = name(variable);
     String text;
 
     try {
-      text = SecretReference.resolve(VARIABLE, given);
+      text = SecretReference.resolve(name, given.strip());
     } catch (IllegalStateException e) {
       throw new CryptoException(e.getMessage(), e);
     }
@@ -67,12 +60,11 @@ public final class EnvironmentMasterKeySource implements MasterKeySource {
       return MasterKey.fromBase64(text);
     } catch (CryptoException e) {
       throw new CryptoException(
-          VARIABLE + (SecretReference.isFile(given) ? " (its file)" : "") + ": " + e.getMessage());
+          name + (SecretReference.isFile(given) ? " (its file)" : "") + ": " + e.getMessage());
     }
   }
 
-  private String given() {
-    String value = ui.masterKey();
-    return value == null || value.isBlank() ? null : value.strip();
+  private static String name(String variable) {
+    return variable == null ? PROPERTY : variable;
   }
 }

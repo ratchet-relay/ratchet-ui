@@ -123,31 +123,73 @@ The application's output is in `ratchet-ui-e2e/target/e2e-logs/<class>.log`.
 
 ## Run
 
-The database and the master key come from the environment and are required: without them the UI
-does not start.
-
 ```sh
-export RATCHET_UI_DB_URL=jdbc:postgresql://localhost:5432/ratchet_ui
-export RATCHET_UI_DB_USERNAME=ratchet_ui
-export RATCHET_UI_DB_PASSWORD=...                       # or file:/absolute/path
-export RATCHET_UI_MASTER_KEY="$(openssl rand -base64 32)" # or file:/absolute/path
 java -jar ratchet-ui-backend/target/ratchet-ui-backend-*.jar
 ```
 
-- The database user must be able to create tables: the UI migrates its schema at start.
+The UI starts with nothing configured. On the first start, the log prints a setup token
+(`ratchet_...`). Open the UI and give it the token to start the setup wizard. The wizard never
+takes a secret: it asks for the **names** of the environment variables that hold the database and
+the master key (any names your organization uses), checks what they hold, and writes the names to a
+config file. So set those variables where the UI runs **before** it starts: a process sees only the
+environment it started with, and a variable added later needs a restart.
+
+| What | Holds | Default name |
+| --- | --- | --- |
+| Database URL | `jdbc:postgresql://host:5432/ratchet_ui` (PostgreSQL 14 or later) | `RATCHET_UI_DB_URL` |
+| Database user | a user that can create tables (the UI migrates its schema) | `RATCHET_UI_DB_USERNAME` |
+| Database password | the password, or `file:/absolute/path` | `RATCHET_UI_DB_PASSWORD` |
+| Master key | base64 of 32 random bytes (`openssl rand -base64 32`), or `file:/absolute/path` | `RATCHET_UI_MASTER_KEY` |
+
+Variables set under the default names need no config file: the wizard shows those steps preset.
+
 - **The master key encrypts every secret the UI stores. If it is lost, the installation is lost:
   nothing can recover it.** Keep a copy outside the server. Setup binds the key to the
-  installation, and a different key stops later starts.
+  installation.
 - A secret given as `file:/absolute/path` is checked at every start: others may have no permission
   and the group may not write (`chmod 0400`, or `0440` for a group). For a Kubernetes secret volume,
   use `defaultMode: 0440` with the pod's `fsGroup`, or `0400` only if the pod runs as root.
+- Run **one** instance until setup is finished: each instance prints its own token and keeps its
+  setup session in memory. Sessions stay in memory after setup too: behind a load balancer, keep
+  each user on one instance (sticky sessions).
+
+### Configuration
+
+The jar takes settings the usual Spring Boot ways, with no rebuild: environment variables
+(`RATCHET_UI_PUBLIC_URL` for `ratchet.ui.public-url`), command-line flags
+(`--ratchet.ui.public-url=...`), and files. Other settings are documented in
+`ratchet-ui-backend/src/main/resources/application.properties`.
+
+The wizard's config file is `ratchet-ui.yml`, in the jar's folder by default. It holds only
+variable names, as placeholders with empty defaults:
+
+```yaml
+ratchet:
+  ui:
+    db:
+      url: "${ASBASDFASD:}"
+      username: "${QWERTYQWE:}"
+      password: "${ZXCVZXCVZ:}"
+    master-key: "${MK_7731:}"
+```
+
+To keep it elsewhere, set Spring's own `SPRING_CONFIG_ADDITIONAL_LOCATION` to a folder
+(`/etc/ratchet-ui/`): the UI reads and writes the file there. When the folder cannot be written (a
+read-only container), the wizard shows the file to copy or download. On Kubernetes, put it in a
+ConfigMap mounted at that folder; no persistent volume is needed. Until it is deployed, a restart
+forgets the names, and the wizard asks for them again.
+
+A database or master key in force that cannot be used does not stop the UI: it serves only `GET
+/api/setup`, which says why (`blocked`), its log says more, and its readiness probe is out of
+service, so a rolling deploy stops at the bad instance. A database that cannot be reached is tried
+again every 10 seconds (`ratchet.ui.db.retry`), so an instance that starts before PostgreSQL
+recovers by itself. Database variables that hold nothing block too (`databaseNotSet`) when the
+config file names them or when some of the URL, user and password are set: a secret that failed to
+load is not taken for a first install. With the default names and no config file, losing all three
+looks like a first install: the UI opens the wizard and reports ready.
 
 The UI listens on port 8080 and the actuator (health, metrics) on 8081; keep 8081 on a private
-network. On the first start, the log prints a setup token. Open the UI and give it the token to
-start the setup wizard.
-
-Other settings are Spring Boot properties under `ratchet.ui.*`, documented in
-`ratchet-ui-backend/src/main/resources/application.properties`.
+network. Kubernetes probes: `/actuator/health/liveness` and `/actuator/health/readiness` on 8081.
 
 For development, `RATCHET_UI_API_DOCS_ENABLED=true` serves the OpenAPI document at `/v3/api-docs`
 and Swagger UI at `/swagger-ui.html`. Leave it off in production: the document maps every route.
@@ -240,7 +282,9 @@ docker run -d -p 8080:8080 \
 ```
 
 The same variables as [Run](#run), injected by your platform (a Kubernetes secret, a secret
-store's agent). It runs as user `ratchet` (uid 10001): secret files must be readable by it.
+store's agent), under the default names as here, or under your own names given to the wizard
+([Configuration](#configuration)). It runs as user `ratchet` (uid 10001): secret files must be
+readable by it.
 
 ### Issuer keys on an HSM (optional)
 

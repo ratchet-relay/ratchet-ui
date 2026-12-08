@@ -13,10 +13,12 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * given (null when not set); its reader checks it, treats a blank as not set, and stops the start
  * when it is not valid.
  *
- * @param publicUrl the UI's public URL (preset of wizard step 2)
- * @param db the database (required at start)
- * @param masterKey the master key (required at start): base64 of 32 bytes, or {@code file:} and an
- *     absolute path to a file holding that
+ * @param publicUrl the UI's public URL (preset of the wizard's public URL step)
+ * @param db the database (the wizard's database step, or preset)
+ * @param masterKey the master key (the wizard's master key step, or preset): base64 of 32 bytes, or
+ *     {@code file:} and an absolute path to a file holding that
+ * @param configFile where the config file is: set at start by {@link ConfigFileLoader}, above every
+ *     other source (not an operator's property)
  * @param allowedDomains the e-mail domains that may sign in through OIDC and GitHub (default)
  * @param passphrase the unlock passphrases
  * @param cluster calls to clusters
@@ -36,6 +38,7 @@ public record RatchetUiConfiguration(
     String publicUrl,
     @DefaultValue Db db,
     String masterKey,
+    String configFile,
     List<String> allowedDomains,
     @DefaultValue Passphrase passphrase,
     @DefaultValue Cluster cluster,
@@ -75,18 +78,26 @@ public record RatchetUiConfiguration(
   }
 
   /**
-   * {@code ratchet.ui.db.*}: the PostgreSQL database, from {@code RATCHET_UI_DB_URL}, {@code
-   * RATCHET_UI_DB_USERNAME} and {@code RATCHET_UI_DB_PASSWORD}.
+   * {@code ratchet.ui.db.*}: the PostgreSQL database, from the variables the config file names, or
+   * {@code RATCHET_UI_DB_URL}, {@code RATCHET_UI_DB_USERNAME} and {@code RATCHET_UI_DB_PASSWORD}.
    *
    * @param url the JDBC URL, {@code jdbc:postgresql://host:port/database}
    * @param username the user
    * @param password the password, or {@code file:} and an absolute path to a file holding it
+   * @param retry the wait between tries when the database in force at start cannot be opened
    */
-  public record Db(String url, String username, String password) {
+  public record Db(
+      String url, String username, String password, @DefaultValue("10s") Duration retry) {
 
     @Override
     public String toString() {
-      return "Db{url=" + url + ", username=" + username + ", password=(hidden)}";
+      return "Db{url="
+          + url
+          + ", username="
+          + username
+          + ", password=(hidden), retry="
+          + retry
+          + "}";
     }
   }
 

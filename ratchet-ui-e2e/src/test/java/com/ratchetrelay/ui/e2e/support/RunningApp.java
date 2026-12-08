@@ -54,16 +54,38 @@ public final class RunningApp implements BeforeAllCallback, AfterAllCallback {
   private final Deque<String> lastLines = new ArrayDeque<>();
   private final HttpClient http = HttpClient.newHttpClient();
 
+  private final Map<String, String> named;
+
   private Process process;
   private Thread killer;
   private String baseUrl;
+
+  /** The application with its database and master key under the default variable names. */
+  public RunningApp() {
+    this(null);
+  }
+
+  private RunningApp(Map<String, String> named) {
+    this.named = named == null ? null : Map.copyOf(named);
+  }
+
+  /**
+   * The application with no default variable set: only these, under names the setup wizard is to be
+   * given. Its config file, written beside the jar, is removed when it stops.
+   *
+   * @param variables the environment variables
+   * @return the extension
+   */
+  public static RunningApp withNamedVariables(Map<String, String> variables) {
+    return new RunningApp(variables);
+  }
 
   @Override
   public void beforeAll(ExtensionContext context) {
     String name = context.getRequiredTestClass().getSimpleName();
     int port = freePort();
     ProcessBuilder builder = new ProcessBuilder(command()).redirectErrorStream(true);
-    environment(builder.environment(), TestPostgres.newDatabase(), port);
+    environment(builder.environment(), port);
     baseUrl = "http://localhost:" + port;
     process = start(builder);
     killer = new Thread(process::destroyForcibly, "kill-" + name);
@@ -87,6 +109,21 @@ public final class RunningApp implements BeforeAllCallback, AfterAllCallback {
     }
 
     Runtime.getRuntime().removeShutdownHook(killer);
+
+    if (named != null) {
+      try {
+        Files.deleteIfExists(configFile());
+      } catch (IOException e) {
+        throw new UncheckedIOException(e);
+      }
+    }
+  }
+
+  /**
+   * @return the config file the setup wizard writes, beside the jar
+   */
+  public Path configFile() {
+    return E2eFiles.applicationJar().toAbsolutePath().getParent().resolve("ratchet-ui.yml");
   }
 
   /**
@@ -122,12 +159,18 @@ public final class RunningApp implements BeforeAllCallback, AfterAllCallback {
   }
 
   /** Only what the tests set: nothing of the caller's own installation leaks in. */
-  private static void environment(Map<String, String> env, String databaseUrl, int port) {
+  private void environment(Map<String, String> env, int port) {
     env.keySet().removeIf(k -> k.startsWith("RATCHET_UI_") || k.startsWith("SPRING_"));
-    env.put("RATCHET_UI_DB_URL", databaseUrl);
-    env.put("RATCHET_UI_DB_USERNAME", TestPostgres.username());
-    env.put("RATCHET_UI_DB_PASSWORD", TestPostgres.password());
-    env.put("RATCHET_UI_MASTER_KEY", masterKey());
+
+    if (named == null) {
+      env.put("RATCHET_UI_DB_URL", TestPostgres.newDatabase());
+      env.put("RATCHET_UI_DB_USERNAME", TestPostgres.username());
+      env.put("RATCHET_UI_DB_PASSWORD", TestPostgres.password());
+      env.put("RATCHET_UI_MASTER_KEY", masterKey());
+    } else {
+      env.putAll(named);
+    }
+
     env.put("SERVER_PORT", Integer.toString(port));
     env.put("MANAGEMENT_SERVER_PORT", Integer.toString(freePort()));
   }

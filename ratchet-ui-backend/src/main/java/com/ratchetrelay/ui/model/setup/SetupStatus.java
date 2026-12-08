@@ -13,6 +13,7 @@ public final class SetupStatus {
   private final InstallState state;
   private final List<SetupStep> order;
   private final Map<SetupStep, StepState> states;
+  private final Blocked blocked;
 
   /**
    * @param state where the install stands
@@ -20,6 +21,20 @@ public final class SetupStatus {
    * @param states the state of every step
    */
   public SetupStatus(InstallState state, List<SetupStep> order, Map<SetupStep, StepState> states) {
+    this(state, order, states, null);
+  }
+
+  /**
+   * @param state where the install stands
+   * @param order every step, in this install's order
+   * @param states the state of every step
+   * @param blocked why nothing but the status is served, or null
+   */
+  public SetupStatus(
+      InstallState state,
+      List<SetupStep> order,
+      Map<SetupStep, StepState> states,
+      Blocked blocked) {
     if (order.size() != SetupStep.values().length || !states.keySet().containsAll(order)) {
       throw new IllegalArgumentException("every step needs a place and a state");
     }
@@ -27,6 +42,7 @@ public final class SetupStatus {
     this.state = state;
     this.order = List.copyOf(order);
     this.states = Collections.unmodifiableMap(new EnumMap<>(states));
+    this.blocked = blocked;
   }
 
   /**
@@ -52,6 +68,13 @@ public final class SetupStatus {
    */
   public InstallState installState() {
     return state;
+  }
+
+  /**
+   * @return why nothing but the status is served, empty when the UI serves
+   */
+  public Optional<Blocked> blocked() {
+    return Optional.ofNullable(blocked);
   }
 
   /**

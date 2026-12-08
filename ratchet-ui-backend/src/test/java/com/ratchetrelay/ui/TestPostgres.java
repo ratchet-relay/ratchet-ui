@@ -57,6 +57,36 @@ public final class TestPostgres {
   }
 
   /**
+   * A JDBC URL for a database that does not exist yet ({@link #createDatabase(String)} makes it).
+   *
+   * @param name its name (lower case letters, digits and _)
+   * @return its URL
+   */
+  public static String url(String name) {
+    PostgreSQLContainer server = container();
+    String port = Integer.toString(server.getMappedPort(PostgreSQLContainer.POSTGRESQL_PORT));
+    return "jdbc:postgresql://" + server.getHost() + ":" + port + "/" + name;
+  }
+
+  /**
+   * Makes a database by name.
+   *
+   * @param name its name (lower case letters, digits and _)
+   */
+  public static void createDatabase(String name) {
+    PostgreSQLContainer server = container();
+
+    try (Connection c =
+            DriverManager.getConnection(
+                server.getJdbcUrl(), server.getUsername(), server.getPassword());
+        Statement s = c.createStatement()) {
+      s.execute("CREATE DATABASE " + name);
+    } catch (SQLException e) {
+      throw new IllegalStateException("cannot make the test database " + name, e);
+    }
+  }
+
+  /**
    * @return the user of every test database, who owns them
    */
   public static String username() {

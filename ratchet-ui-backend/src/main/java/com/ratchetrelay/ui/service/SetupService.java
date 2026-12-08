@@ -3,9 +3,11 @@ package com.ratchetrelay.ui.service;
 import com.ratchetrelay.ui.exception.RefusedException;
 import com.ratchetrelay.ui.exception.SetupException;
 import com.ratchetrelay.ui.model.cluster.Cluster;
-import com.ratchetrelay.ui.model.setup.DatabaseServer;
+import com.ratchetrelay.ui.model.setup.Blocked;
+import com.ratchetrelay.ui.model.setup.ConfigFileState;
+import com.ratchetrelay.ui.model.setup.DatabaseStep;
 import com.ratchetrelay.ui.model.setup.InstallState;
-import com.ratchetrelay.ui.model.setup.MasterKeyInfo;
+import com.ratchetrelay.ui.model.setup.MasterKeyStep;
 import com.ratchetrelay.ui.model.setup.PublicUrl;
 import com.ratchetrelay.ui.model.setup.SetupStatus;
 import com.ratchetrelay.ui.model.setup.SetupStep;
@@ -91,36 +93,85 @@ public interface SetupService {
   Optional<PublicUrl> publicUrl();
 
   /**
-   * Step 2.
+   * The public URL step: open once the master key is bound, until the first account exists (the
+   * login methods' redirect URIs are built from it).
    *
    * @param url the public URL
    * @return the URL in its normal form
-   * @throws SetupException when invalid, preset, or step 4 is done (the URL is then fixed)
+   * @throws SetupException INVALID, PRESET, OUT_OF_ORDER before the master key, ALREADY_DONE once
+   *     the first account exists
    */
   PublicUrl setPublicUrl(String url);
 
   /**
-   * Step 3: the database the start opened.
+   * Why the UI serves nothing but {@code GET /api/setup}: the database in force at start cannot be
+   * opened (retried meanwhile), or the bound master key is missing, invalid or another.
    *
-   * @return the server, database and user
+   * @return why, empty when it serves
    */
-  DatabaseServer database();
+  Optional<Blocked> blocked();
 
   /**
-   * Step 4: the master key the start loaded.
+   * Whether the database is open.
    *
-   * @return its id, source, and whether it is bound
+   * @return true once open
    */
-  MasterKeyInfo masterKey();
+  boolean isDatabaseOpen();
 
   /**
-   * Step 4: the installer confirms a copy of the master key is kept outside this server; the key is
-   * then bound to this install (its check value stored), and a different key stops later starts.
+   * The database step: the variables, and the database once open.
+   *
+   * @return the step
+   */
+  DatabaseStep database();
+
+  /**
+   * The database step: reads the named variables, opens the database (migrations included), and
+   * names them in the config file.
+   *
+   * @param urlVariable the variable holding the JDBC URL
+   * @param usernameVariable the variable holding the user
+   * @param passwordVariable the variable holding the password (or {@code file:/path})
+   * @return the step
+   * @throws SetupException INVALID_NAME, NOT_SET (the detail names which), INVALID (the URL),
+   *     ALREADY_DONE once open
+   * @throws com.ratchetrelay.ui.exception.DatabaseOpenException when it cannot be opened
+   */
+  DatabaseStep setDatabase(String urlVariable, String usernameVariable, String passwordVariable);
+
+  /**
+   * The master key step: the variable, the key once loaded, whether bound.
+   *
+   * @return the step
+   */
+  MasterKeyStep masterKey();
+
+  /**
+   * The master key step: reads the named variable and loads the key from it.
+   *
+   * @param variable the variable holding the key (or {@code file:/path})
+   * @return the step
+   * @throws SetupException INVALID_NAME, NOT_SET, INVALID_KEY, OUT_OF_ORDER before the database,
+   *     ALREADY_DONE once bound
+   */
+  MasterKeyStep useMasterKey(String variable);
+
+  /**
+   * The master key step: the installer confirms a copy of the key is kept outside this server; the
+   * key is then bound to this install (its check value stored), the config file names its variable,
+   * and another key blocks later starts.
    *
    * @param keyStored must be true
-   * @throws SetupException INVALID when not true, OUT_OF_ORDER before step 2, ALREADY_DONE
+   * @throws SetupException INVALID when not true, OUT_OF_ORDER with no key loaded, ALREADY_DONE
    */
   void confirmMasterKey(boolean keyStored);
+
+  /**
+   * The config file: where, whether written, its text.
+   *
+   * @return the file
+   */
+  ConfigFileState configFile();
 
   /**
    * Checks that the wizard may do a step now: setup mode not ended, and every step before it in

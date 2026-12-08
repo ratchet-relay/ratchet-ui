@@ -65,7 +65,7 @@ public final class ClusterFixture {
    * @return root's user id
    */
   public static long setUpThroughFirstAccount(RunningUi ui) {
-    ui.setupThroughMasterKey(ui.baseUrl());
+    ui.setupThroughPublicUrl(ui.baseUrl());
     expect(201, ui.post("/api/setup/login-methods", "{\"kind\":\"local\"}"));
     expect(200, ui.put("/api/setup/authentication", "{\"allowedDomains\":[]}"));
     expect(201, ui.post("/api/setup/first-account", account("root")));

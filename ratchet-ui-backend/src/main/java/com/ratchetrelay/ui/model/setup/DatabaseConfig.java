@@ -38,8 +38,8 @@ public final class DatabaseConfig {
 
     if (PASSWORD_IN_URL.matcher(url).find()) {
       throw new IllegalArgumentException(
-          "give the password in RATCHET_UI_DB_PASSWORD, not in the URL (the URL is"
-              + " logged and shown)");
+          "give the password in its own variable, not in the URL (the URL is logged and"
+              + " shown)");
     }
 
     if (username == null || username.isBlank()) {

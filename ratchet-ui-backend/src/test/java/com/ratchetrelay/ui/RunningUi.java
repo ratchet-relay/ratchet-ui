@@ -51,7 +51,7 @@ public final class RunningUi implements AutoCloseable {
   public static final String PASSPHRASE = "a long test passphrase";
 
   private static final AtomicInteger RUNS = new AtomicInteger();
-  private static final Pattern TOKEN = Pattern.compile("Setup token: ([0-9A-Z-]+)");
+  private static final Pattern TOKEN = Pattern.compile("Setup token: (ratchet_[0-9A-Z]+)");
   private static final JsonMapper JSON = JsonMapper.builder().build();
   private static final Map<Path, Installation> INSTALLATIONS = new ConcurrentHashMap<>();
   private static final SecureRandom RANDOM = new SecureRandom();
@@ -94,17 +94,39 @@ public final class RunningUi implements AutoCloseable {
    */
   public static RunningUi start(
       Path installation, Map<String, String> properties, Class<?>... sources) {
-    Path log =
-        installation.toAbsolutePath().getParent().resolve("ui-" + RUNS.incrementAndGet() + ".log");
     Installation install = installation(installation);
-    Map<String, Object> all = new HashMap<>();
+    Map<String, String> all = new HashMap<>();
     all.put("ratchet.ui.db.url", install.databaseUrl());
     all.put("ratchet.ui.db.username", TestPostgres.username());
     all.put("ratchet.ui.db.password", TestPostgres.password());
     all.put("ratchet.ui.master-key", install.masterKey());
+    all.putAll(properties);
+    return run(installation, all, sources);
+  }
+
+  /**
+   * Starts the application with no database and no master key preset: as a first start, the wizard
+   * names them, or its config file does at a later start.
+   *
+   * @param installation the directory that names the installation (its config file is there)
+   * @param properties the properties, the test's environment variables among them ({@link
+   *     TestVariablesSource})
+   * @return the running application
+   */
+  public static RunningUi startWithNothingSet(Path installation, Map<String, String> properties) {
+    return run(installation, properties);
+  }
+
+  private static RunningUi run(
+      Path installation, Map<String, String> properties, Class<?>... sources) {
+    Path log =
+        installation.toAbsolutePath().getParent().resolve("ui-" + RUNS.incrementAndGet() + ".log");
+    Map<String, Object> all = new HashMap<>();
     all.put("server.port", "0");
     all.put("management.server.port", "0");
     all.put("logging.file.name", log.toString());
+    // The config file goes to the installation's folder, as beside the jar: kept across its runs.
+    all.put("spring.config.additional-location", "optional:file:" + folder(installation) + "/");
     // Argon2id at its lowest, so passphrases do not slow the tests (the KDF's own tests use the
     // real ones).
     all.put("ratchet.ui.passphrase.kdf", "m=1024,t=1,p=1");
@@ -119,12 +141,34 @@ public final class RunningUi implements AutoCloseable {
 
     List<Class<?>> beans =
         new ArrayList<>(
-            List.of(RatchetUiApplication.class, TestAdminsSource.class, TestSmtpTlsSource.class));
+            List.of(
+                RatchetUiApplication.class,
+                TestAdminsSource.class,
+                TestSmtpTlsSource.class,
+                TestVariablesSource.class));
     beans.addAll(List.of(sources));
     ConfigurableApplicationContext context =
         new SpringApplicationBuilder(beans.toArray(new Class<?>[0]))
             .run(args.toArray(new String[0]));
     return new RunningUi(context, log);
+  }
+
+  /**
+   * The folder of an installation, made when missing: its config file is written there.
+   *
+   * @param installation the directory that names it
+   * @return the folder
+   */
+  public static Path folder(Path installation) {
+    Path folder = installation.toAbsolutePath().normalize();
+
+    try {
+      Files.createDirectories(folder);
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+
+    return folder;
   }
 
   public static RunningUi start(Path installation) {
@@ -252,23 +296,23 @@ public final class RunningUi implements AutoCloseable {
   }
 
   /**
-   * Opens a setup session and does steps 2 and 4: public URL https://ui.example.com, the master
-   * key's copy confirmed.
+   * Opens a setup session and does the master key and public URL steps: the key's copy confirmed,
+   * public URL https://ui.example.com.
    */
-  public void setupThroughMasterKey() {
-    setupThroughMasterKey("https://ui.example.com");
+  public void setupThroughPublicUrl() {
+    setupThroughPublicUrl("https://ui.example.com");
   }
 
   /**
-   * Opens a setup session and does steps 2 and 4: the public URL, the master key's copy confirmed
-   * (step 3, the database, is done from the start).
+   * Opens a setup session and does the master key and public URL steps: the key's copy confirmed
+   * (the database and the key are preset, from the start), then the public URL.
    *
    * @param publicUrl the public URL ({@link #baseUrl()} for sign-ins that come back here)
    */
-  public void setupThroughMasterKey(String publicUrl) {
+  public void setupThroughPublicUrl(String publicUrl) {
     openSetupSession();
-    expect(200, put("/api/setup/public-url", "{\"url\":\"" + publicUrl + "\"}"));
     expect(200, put("/api/setup/master-key", "{\"keyStored\":true}"));
+    expect(200, put("/api/setup/public-url", "{\"url\":\"" + publicUrl + "\"}"));
   }
 
   /**

@@ -11,6 +11,12 @@ public final class SetupException extends RuntimeException {
   public enum Reason {
     /** The input is not valid. */
     INVALID,
+    /** A variable name the wizard does not take. */
+    INVALID_NAME,
+    /** A named variable holds no value. */
+    NOT_SET,
+    /** The variable named for the master key holds no usable key. */
+    INVALID_KEY,
     /** An earlier step is not done yet. */
     OUT_OF_ORDER,
     /** The step is done already, or setup finished. */

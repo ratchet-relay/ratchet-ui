@@ -29,7 +29,7 @@ public class DatabaseConfigTest {
   void aPasswordInTheUrlIsRefused(String url) {
     IllegalArgumentException e =
         assertThrows(IllegalArgumentException.class, () -> DatabaseConfig.of(url, "ui", ""));
-    assertTrue(e.getMessage().contains("RATCHET_UI_DB_PASSWORD"));
+    assertTrue(e.getMessage().contains("in its own variable"), e.getMessage());
     assertFalse(e.getMessage().contains("=x"));
   }
 

@@ -15,9 +15,30 @@ public class ApiExceptionHandler {
   @ExceptionHandler(SetupException.class)
   ProblemDetail setup(SetupException e) {
     HttpStatus status =
-        e.reason() == SetupException.Reason.INVALID ? HttpStatus.BAD_REQUEST : HttpStatus.CONFLICT;
+        switch (e.reason()) {
+          case INVALID, INVALID_NAME, NOT_SET, INVALID_KEY -> HttpStatus.BAD_REQUEST;
+          case OUT_OF_ORDER, ALREADY_DONE, PRESET -> HttpStatus.CONFLICT;
+        };
     ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, e.getMessage());
     problem.setProperty("reason", Problems.reason(e.reason()));
+    return problem;
+  }
+
+  /** The database step could not open the database: 422 with why (never the password). */
+  @ExceptionHandler(DatabaseOpenException.class)
+  ProblemDetail databaseOpen(DatabaseOpenException e) {
+    ProblemDetail problem =
+        ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, e.getMessage());
+    problem.setProperty("reason", Problems.reason(e.reason()));
+    return problem;
+  }
+
+  /** A call that needs the database before setup's database step opened it. */
+  @ExceptionHandler(DatabaseClosedException.class)
+  ProblemDetail databaseClosed(DatabaseClosedException e) {
+    ProblemDetail problem =
+        ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, e.getMessage());
+    problem.setProperty("reason", "noDatabase");
     return problem;
   }
 

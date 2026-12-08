@@ -30,7 +30,7 @@ import tools.jackson.databind.JsonNode;
 public class RecoveryApiTest {
 
   private static final String PASSWORD = "correct horse battery";
-  private static final Pattern TOKEN = Pattern.compile("Recovery token: ([0-9A-Z-]+)");
+  private static final Pattern TOKEN = Pattern.compile("Recovery token: (ratchet_[0-9A-Z]+)");
 
   @TempDir Path temp;
 

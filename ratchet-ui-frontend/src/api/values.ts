@@ -7,9 +7,9 @@ export type InstallMode = "setup" | "cluster" | "done";
 /** A setup step's `id`: `SetupStep`. */
 export type SetupStepId =
     | "token"
-    | "publicUrl"
     | "database"
     | "masterKey"
+    | "publicUrl"
     | "authentication"
     | "smtp"
     | "firstAccount"
@@ -20,6 +20,29 @@ export type SetupStepId =
 
 /** A setup step's `state`: `StepState`. */
 export type StepState = "todo" | "done" | "preset";
+
+/**
+ * `GET /api/setup` `blocked`: `Blocked`. Why the UI serves nothing but the setup status: its
+ * database or master key in force cannot be used (fixed in the environment, then a restart).
+ */
+export type Blocked =
+    | "databaseNotSet"
+    | "databaseUnreachable"
+    | "databaseAuthFailed"
+    | "databaseNotFound"
+    | "databaseTooOld"
+    | "cannotCreateTables"
+    | "migrationFailed"
+    | "databaseError"
+    | "masterKeyMissing"
+    | "masterKeyInvalid"
+    | "masterKeyWrong";
+
+/** A setup variable's `source`: `VariableSource`. */
+export type VariableSource = "file" | "default" | "property" | "none";
+
+/** `GET /api/setup/config-file` `notWrittenBecause`: `NotWritten`. */
+export type NotWritten = "readOnly" | "noFolder";
 
 /** `GET /api/session` `state`, and a user's state elsewhere: `UserState`. */
 export type UserState = "pending" | "active" | "disabled";
@@ -32,11 +55,12 @@ export type SettingSource = "builtIn" | "property" | "admin";
 
 /**
  * Every problem `reason`: `RefusedException.Reason`, `SignInRefusedException.Reason`,
- * `SetupException.Reason` and the literals of `ApiExceptionHandler`, `SetupModeFilter` and
+ * `SetupException.Reason`, `DatabaseOpenException.Reason`, `Blocked` and the literals of `ApiExceptionHandler`, `SetupModeFilter` and
  * `RecoveryModeFilter`.
  */
 export const REASONS = [
     "alreadyDone",
+    "cannotCreateTables",
     "certificateExpired",
     "certificateInvalid",
     "challengeInvalid",
@@ -46,6 +70,12 @@ export const REASONS = [
     "confirmReduction",
     "conflict",
     "connectionFailed",
+    "databaseAuthFailed",
+    "databaseError",
+    "databaseNotFound",
+    "databaseNotSet",
+    "databaseTooOld",
+    "databaseUnreachable",
     "denied",
     "disabled",
     "domain",
@@ -57,6 +87,8 @@ export const REASONS = [
     "goneAfterCreate",
     "identityInUse",
     "invalid",
+    "invalidKey",
+    "invalidName",
     "issuerExpired",
     "issuerInvalid",
     "issuerKeyMismatch",
@@ -68,8 +100,13 @@ export const REASONS = [
     "limited",
     "locked",
     "locksYouOut",
+    "masterKeyInvalid",
+    "masterKeyMissing",
+    "masterKeyWrong",
     "methodOff",
+    "migrationFailed",
     "noCertificate",
+    "noDatabase",
     "noIssuer",
     "noLocalAccount",
     "noSpiffeId",
@@ -79,6 +116,7 @@ export const REASONS = [
     "notAvailable",
     "notFound",
     "notRecovering",
+    "notSet",
     "notSignedIn",
     "notYetValid",
     "outOfOrder",

@@ -85,6 +85,8 @@ fi
 
 unset PGPASSWORD
 
+# Injected here under the default names, so the wizard shows its database and master key steps
+# preset: this image skips them, and writes no config file.
 export RATCHET_UI_DB_URL=jdbc:postgresql://127.0.0.1:5432/ratchet_ui
 export RATCHET_UI_DB_USERNAME=ratchet_ui
 export RATCHET_UI_DB_PASSWORD="file:$db_password"

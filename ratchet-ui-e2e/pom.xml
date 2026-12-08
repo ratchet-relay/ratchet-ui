@@ -135,6 +135,9 @@
                   <type>jar</type>
                   <outputDirectory>${project.build.directory}/app</outputDirectory>
                   <destFileName>ratchet-ui.jar</destFileName>
+                  <!-- Reproducible builds give every jar the same time: compared by time, the copy
+                       would keep an old one. -->
+                  <overWrite>true</overWrite>
                 </artifactItem>
               </artifactItems>
             </configuration>
