@@ -45,10 +45,12 @@ import tools.jackson.databind.json.JsonMapper;
  * <p>A directory names an installation: its first start makes a new PostgreSQL database ({@link
  * TestPostgres}) and a new master key for it, and every later start with the same directory gets
  * the same ones, as a restart of a real install does. Each run writes the operator's config file in
- * that directory ({@link #configFile}): plain HTTP ({@code ratchet.ui.plain-http}) on a free port,
- * the public URL {@code http://localhost:<port>}, the database and the master key from the test
- * variables {@code TEST_*} (given as properties); a test with its own file uses {@link #startWith}.
- * The log of each run goes next to the directory.
+ * that directory ({@link #configFile}): HTTPS on a free port with a certificate for {@code
+ * localhost} from a test CA that the browsers trust, the public URL {@code
+ * https://localhost:<port>}, the TLS certificate and key, the database and the master key from the
+ * test variables {@code TEST_*} (given as properties). With the property {@code
+ * ratchet.ui.plain-http} it is plain HTTP and {@code http://localhost:<port>} instead. A test with
+ * its own file uses {@link #startWith}. The log of each run goes next to the directory.
  */
 public final class RunningUi implements AutoCloseable {
 
@@ -60,6 +62,7 @@ public final class RunningUi implements AutoCloseable {
   private static final JsonMapper JSON = JsonMapper.builder().build();
   private static final Map<Path, Installation> INSTALLATIONS = new ConcurrentHashMap<>();
   private static final SecureRandom RANDOM = new SecureRandom();
+  private static final TestServerCertificates.Issued TLS = TestServerCertificates.localhost();
 
   private final ConfigurableApplicationContext context;
   private final Path log;
@@ -110,10 +113,13 @@ public final class RunningUi implements AutoCloseable {
     all.put("TEST_DB_USERNAME", TestPostgres.username());
     all.put("TEST_DB_PASSWORD", TestPostgres.password());
     all.put("TEST_MASTER_KEY", install.masterKey());
-    all.put("ratchet.ui.plain-http", "true");
+    all.put("TEST_TLS_CERTIFICATE", TLS.certificatePem());
+    all.put("TEST_TLS_KEY", TLS.keyPem());
     all.putAll(properties);
-    return run(
-        installation, configFile(port, "http://localhost:" + port, false), all, null, sources);
+    boolean plain = Boolean.parseBoolean(all.get("ratchet.ui.plain-http"));
+    String url = (plain ? "http" : "https") + "://localhost:" + port;
+    SSLContext trust = plain ? null : TLS.trust();
+    return run(installation, configFile(port, url, !plain), all, trust, sources);
   }
 
   /**
@@ -203,7 +209,9 @@ public final class RunningUi implements AutoCloseable {
     }
 
     Map<String, Object> all = new HashMap<>();
-    all.put("management.server.port", "0");
+    // Not 0: an ephemeral port may be one a fake provider holds on 127.0.0.1 (the wildcard bind
+    // still succeeds on macOS), and then that fake answers.
+    all.put("management.server.port", String.valueOf(freePort()));
     all.put("logging.file.name", log.toString());
     all.put("spring.config.additional-location", "file:" + file);
     // Argon2id at its lowest, so passphrases do not slow the tests (the KDF's own tests use the
@@ -306,7 +314,8 @@ public final class RunningUi implements AutoCloseable {
   }
 
   /**
-   * @return {@code http://localhost:<port>}: a public URL the redirects of a sign-in come back to
+   * @return {@code https://localhost:<port>} ({@code http://} on plain HTTP): a public URL the
+   *     redirects of a sign-in come back to
    */
   public String baseUrl() {
     return scheme + "://localhost:" + port;

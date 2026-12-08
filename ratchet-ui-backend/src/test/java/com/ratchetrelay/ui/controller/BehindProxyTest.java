@@ -53,7 +53,7 @@ public class BehindProxyTest {
   void cookiesAreSecureWhenThePublicUrlIsHttps() {
     Path data = temp.resolve("data");
 
-    try (RunningUi ui = RunningUi.start(data)) {
+    try (RunningUi ui = RunningUi.start(data, Map.of("ratchet.ui.plain-http", "true"))) {
       RunningUi.Browser before = ui.freshClient();
       String csrf = before.browse("/api/setup").reply().setCookie("XSRF-TOKEN");
       assertNotNull(csrf);
@@ -87,15 +87,6 @@ public class BehindProxyTest {
               .header("X-Forwarded-For", "203.0.113.7")
               .header("X-Forwarded-Proto", "https");
       assertEquals(401, forger.post("/api/auth/login", login("nobody", PASSWORD)).status());
-      String csrf =
-          ui.freshClient()
-              .header("X-Forwarded-Proto", "https")
-              .browse("/api/auth/methods")
-              .reply()
-              .setCookie("XSRF-TOKEN");
-      assertTrue(
-          csrf != null && !csrf.contains("Secure"),
-          "X-Forwarded-Proto is not trusted either: " + csrf);
       AuditEvent failed =
           ui.bean(AuditService.class)
               .find(
@@ -104,6 +95,11 @@ public class BehindProxyTest {
       assertEquals(
           "127.0.0.1", failed.client().orElseThrow(), "the forged address is not believed");
     }
+
+    String csrf = xsrfWithForwardedProto(Map.of());
+    assertTrue(
+        csrf != null && !csrf.contains("Secure"),
+        "X-Forwarded-Proto is not trusted either: " + csrf);
   }
 
   @Test
@@ -138,20 +134,30 @@ public class BehindProxyTest {
       for (AuditEvent e : failed) {
         assertEquals("203.0.113.7", e.client().orElseThrow());
       }
-
-      String csrf =
-          ui.freshClient()
-              .header("X-Forwarded-Proto", "https")
-              .browse("/api/auth/methods")
-              .reply()
-              .setCookie("XSRF-TOKEN");
-      assertTrue(csrf != null && csrf.contains("; Secure"), "https as the proxy says: " + csrf);
     }
+
+    String csrf = xsrfWithForwardedProto(Map.of("server.forward-headers-strategy", "native"));
+    assertTrue(csrf != null && csrf.contains("; Secure"), "https as the proxy says: " + csrf);
   }
 
   /**
-   * Steps 2 to 8 with the UI's own (http) address as the public URL, then setup finished by hand.
+   * The CSRF cookie of a request saying {@code X-Forwarded-Proto: https} to a UI on plain HTTP with
+   * an {@code http://} public URL (over HTTPS every cookie is secure anyway).
    */
+  private String xsrfWithForwardedProto(Map<String, String> properties) {
+    Map<String, String> plain = new HashMap<>(properties);
+    plain.put("ratchet.ui.plain-http", "true");
+
+    try (RunningUi ui = RunningUi.start(temp.resolve("plain"), plain)) {
+      return ui.freshClient()
+          .header("X-Forwarded-Proto", "https")
+          .browse("/api/setup")
+          .reply()
+          .setCookie("XSRF-TOKEN");
+    }
+  }
+
+  /** The wizard's steps with the UI's own (https) address as the public URL, then finished. */
   private void setUp(RunningUi ui) {
     SignInFixture.setupThroughMail(ui, idp, github, "open", List.of());
     expect(201, ui.post("/api/setup/first-account", login("root", PASSWORD)));
