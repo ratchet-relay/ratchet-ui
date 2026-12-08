@@ -2,15 +2,20 @@ package com.ratchetrelay.ui.dto.auth;
 
 import com.ratchetrelay.ui.model.auth.LoginMethod;
 import com.ratchetrelay.ui.model.auth.LoginMethodKind;
+import com.ratchetrelay.ui.model.auth.ProviderLogo;
+import com.ratchetrelay.ui.support.ApiNames;
 import org.jspecify.annotations.Nullable;
 
 /**
  * A login method as the wizard and admins see it, with the redirect URI to register at the provider
- * (null for local accounts, or before the public URL is set); never the client secret.
+ * (null for local accounts, or before the public URL is set); never the client secret. {@code
+ * logo}: the logo a provider's button shows ({@code github}, {@code google}, {@code oidc}), null
+ * for local accounts and passkeys.
  */
 public record LoginMethodResponse(
     String slug,
     String kind,
+    @Nullable String logo,
     String name,
     @Nullable String clientId,
     @Nullable String issuer,
@@ -35,6 +40,7 @@ public record LoginMethodResponse(
     return new LoginMethodResponse(
         m.slug(),
         m.kind().id(),
+        ProviderLogo.of(m).map(ApiNames::of).orElse(null),
         m.displayName(),
         m.clientId().orElse(null),
         m.issuer().orElse(null),

@@ -140,6 +140,9 @@ public class SignInTest {
       }
 
       assertEquals(List.of("corp", "github", "local"), slugs);
+      assertEquals("oidc", methods.get("methods").get(0).get("logo").asString());
+      assertEquals("github", methods.get("methods").get(1).get("logo").asString());
+      assertTrue(methods.get("methods").get(2).get("logo").isNull(), "local accounts: no logo");
       assertEquals(
           "/oauth2/authorization/corp", methods.get("methods").get(0).get("signInUrl").asString());
       assertFalse(anonymous.get("/api/auth/methods").body().contains(SignInFixture.SECRET));
