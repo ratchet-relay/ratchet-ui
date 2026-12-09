@@ -55,6 +55,9 @@ export type UserState = "pending" | "active" | "disabled";
 /** A banner's `kind`: `BannerKind`. */
 export type BannerKind = "issuerExpiring" | "issuerExpired" | "recoveryRun";
 
+/** The registration mode (`GET /api/setup/registration` `mode`): `RegistrationMode`. */
+export type RegistrationMode = "open" | "approval";
+
 /** A setting's `source`: `SettingSource`. */
 export type SettingSource = "builtIn" | "property" | "admin";
 

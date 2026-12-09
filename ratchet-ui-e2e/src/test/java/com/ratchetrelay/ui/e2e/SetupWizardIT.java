@@ -1,23 +1,28 @@
 package com.ratchetrelay.ui.e2e;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import com.microsoft.playwright.Page;
+import com.microsoft.playwright.options.AriaRole;
 import com.ratchetrelay.ui.TestMail;
 import com.ratchetrelay.ui.e2e.page.SetupPage;
 import com.ratchetrelay.ui.e2e.support.Chromium;
 import com.ratchetrelay.ui.e2e.support.RunningApp;
+import com.ratchetrelay.ui.e2e.support.VirtualAuthenticator;
 import jakarta.mail.internet.MimeMessage;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 /**
- * The wizard's sign-in steps on a fresh install: local accounts on, mail proved by the code it
- * sends, then the first account made with a local password.
+ * The whole wizard on a fresh install: local accounts on, mail proved by the code it sends, the
+ * first account made with a local password, registration and recovery as recommended, a passkey
+ * with PRF from Chromium's virtual authenticator, then Finish setup.
  */
-class SetupSignInStepsIT {
+class SetupWizardIT {
 
   private static final String ADDRESS = "ana@corp.example";
 
@@ -38,7 +43,7 @@ class SetupSignInStepsIT {
   }
 
   @Test
-  void localAccountsWithMailMakeTheFirstAccount() {
+  void localAccountsFromTheTokenToFinish() {
     Page page = CHROMIUM.page();
     SetupPage setup = SetupPage.openFromRoot(page);
     setup.start();
@@ -68,5 +73,22 @@ class SetupSignInStepsIT {
     setup.continueStep();
 
     assertThat(setup.heading("Registration")).isVisible();
+    assertThat(setup.choice("Approval")).isChecked();
+    setup.continueStep();
+
+    assertThat(setup.heading("Recovery")).isVisible();
+    assertThat(setup.choice("Not checked")).isChecked();
+    setup.continueStep();
+
+    assertThat(setup.heading("Unlock")).isVisible();
+    VirtualAuthenticator authenticator = VirtualAuthenticator.attach(page);
+    setup.addPasskey();
+    assertThat(page.getByText("Added", new Page.GetByTextOptions().setExact(true))).isVisible();
+    assertEquals(1, authenticator.credentialCount());
+    setup.finish();
+
+    assertThat(page).hasURL(Pattern.compile(".*/#/clusters$"));
+    assertThat(page.getByRole(AriaRole.HEADING, new Page.GetByRoleOptions().setName("Clusters")))
+        .isVisible();
   }
 }

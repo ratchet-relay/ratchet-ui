@@ -13,3 +13,58 @@
 .small {
     font-size: var(--text-xs);
 }
+
+.slot {
+    color: var(--color-text-muted);
+    font-style: italic;
+    text-decoration: underline dashed;
+    text-underline-offset: 3px;
+}
+
+/* The box holds the text and, at its end, the copy button. */
+.withCopy {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding-block: var(--space-1);
+    padding-inline-end: var(--space-1);
+}
+
+.text {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    padding-block: var(--space-2);
+    font: inherit;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.copy {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius);
+    background: transparent;
+    color: var(--color-text-muted);
+    cursor: pointer;
+}
+
+.copy:hover:not(:disabled) {
+    background: var(--color-surface-hover);
+    color: var(--color-text);
+}
+
+.copy:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 1px;
+}
+
+.copy:disabled {
+    cursor: default;
+    opacity: 0.4;
+}
