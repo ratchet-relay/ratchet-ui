@@ -1,0 +1,7 @@
+/* The rest of the dialog's look comes from Dialog.module.css (`.fit`: 30rem, as tall as its content). */
+
+/* The name to type, in the label and in the field: mono, as the canvas's code.mono and .input-mono. */
+.name,
+.typed {
+    font-family: var(--font-mono);
+}

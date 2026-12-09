@@ -1,4 +1,4 @@
-/* The shell's drop-down menus (cluster switcher, pending, user), on Radix DropdownMenu. */
+/* Drop-down menus on Radix DropdownMenu: the kit's Menu and the shell's (switcher, pending, user). */
 
 .content {
     display: flex;
@@ -25,6 +25,7 @@
     border-radius: var(--radius-sm);
     color: var(--color-text);
     font-size: var(--text-sm);
+    text-decoration: none;
     cursor: pointer;
     outline: none;
 }
@@ -33,9 +34,24 @@
     background: var(--color-surface-hover);
 }
 
+/* A destructive item: red text, a red surface when highlighted. */
+.danger {
+    color: var(--color-danger);
+}
+
+.danger[data-highlighted] {
+    background: var(--color-danger-surface);
+}
+
 .item[data-disabled] {
     color: var(--color-text-muted);
     cursor: default;
+}
+
+.item > svg {
+    width: var(--icon-size);
+    height: var(--icon-size);
+    flex: none;
 }
 
 .checked {

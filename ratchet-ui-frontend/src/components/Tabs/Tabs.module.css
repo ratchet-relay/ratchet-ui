@@ -1,0 +1,42 @@
+/* As the canvas's .tabs: muted labels on a line, the chosen one in text color over an accent bar. */
+
+.tabs {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+.list {
+    display: flex;
+    gap: var(--space-1);
+    border-bottom: 1px solid var(--color-border);
+}
+
+/* The bar sits on the list's line: the tab reaches 1px below it. */
+.tab {
+    margin-bottom: -1px;
+    padding: var(--space-2) var(--space-3);
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: none;
+    color: var(--color-text-muted);
+    font: inherit;
+    font-size: var(--text-sm);
+    cursor: pointer;
+}
+
+.tab:hover {
+    color: var(--color-text);
+}
+
+.tab[data-state="active"] {
+    border-bottom-color: var(--color-accent);
+    color: var(--color-text);
+    font-weight: var(--weight-strong);
+}
+
+.panel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}

@@ -9,7 +9,8 @@ export interface FieldControl {
 }
 
 interface FieldProps {
-    label: string;
+    /** Words, or words with a value in mono ("Type <code>orders.eu</code> to confirm"). */
+    label: ReactNode;
     /** A line under the control: what to enter, or why. */
     help?: string | undefined;
     /** What is wrong with the value; marks the control invalid. */

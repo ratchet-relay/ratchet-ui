@@ -1,8 +1,8 @@
-import type { InputHTMLAttributes } from "react";
+import type { InputHTMLAttributes, ReactNode } from "react";
 import { Field, inputClasses } from "../Field/Field";
 
 interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "id"> {
-    label: string;
+    label: ReactNode;
     /** A line under the field: what to enter, or why. */
     help?: string;
     /** What is wrong with the value; marks the field invalid. */

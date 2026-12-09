@@ -3,6 +3,7 @@ import { Dialog as Radix } from "radix-ui";
 import type { ReactNode } from "react";
 import { IconButton } from "../Button/Button";
 import styles from "./Dialog.module.css";
+import { useDialogFocus } from "./useDialogFocus";
 
 interface DialogProps {
     open: boolean;
@@ -16,11 +17,12 @@ interface DialogProps {
 
 /** A modal dialog of fixed height: title and close at the top, a scrolling body, the actions. */
 export function Dialog({ open, onOpenChange, title, actions, children }: DialogProps) {
+    const focus = useDialogFocus();
     return (
         <Radix.Root open={open} onOpenChange={onOpenChange}>
             <Radix.Portal>
                 <Radix.Overlay className={styles.overlay} />
-                <Radix.Content className={styles.dialog} aria-describedby={undefined}>
+                <Radix.Content className={styles.dialog} aria-describedby={undefined} {...focus}>
                     <div className={styles.head}>
                         <Radix.Title className={styles.title}>{title}</Radix.Title>
                         <Radix.Close asChild>

@@ -25,6 +25,12 @@
     box-shadow: var(--shadow-dialog);
 }
 
+/* A dialog as tall as its content (a confirm, unlock): narrower, capped at the window, the body scrolls. */
+.fit {
+    max-width: var(--dialog-width);
+    height: auto;
+}
+
 .head {
     display: flex;
     align-items: flex-start;
@@ -32,10 +38,23 @@
     gap: var(--space-3);
 }
 
+.heading {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+}
+
 .title {
     margin: 0;
     font-size: var(--text-lg);
     font-weight: var(--weight-strong);
+}
+
+.description {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
 }
 
 /* 4px of room on every side, so focus rings are not clipped. */

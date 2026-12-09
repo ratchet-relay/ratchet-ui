@@ -1,7 +1,7 @@
 import { ChevronDown, Server } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { useNavigate } from "react-router";
-import menu from "./Menu.module.css";
+import menu from "../components/Menu/Menu.module.css";
 import styles from "./ClusterSwitcher.module.css";
 
 interface ClusterSwitcherProps {
