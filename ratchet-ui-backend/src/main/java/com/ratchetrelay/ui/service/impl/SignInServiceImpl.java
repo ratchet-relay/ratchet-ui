@@ -145,7 +145,7 @@ public final class SignInServiceImpl implements SignInService {
     // A confirmed address of a local account counts as verified but never links: local accounts
     // stay apart.
     Optional<AppUser> holder =
-        identity.emailVerified()
+        identity.emailVouched()
             ? users
                 .findByVerifiedEmail(identity.email().orElseThrow())
                 .filter(u -> users.localEmail(u.id()).isEmpty())
@@ -171,8 +171,8 @@ public final class SignInServiceImpl implements SignInService {
         LocalAccountRules.displayName(
             identity.displayName().orElse(null), identity.email().orElse(identity.subject()));
     String email = identity.email().orElse(null);
-    boolean taken = email != null && !mayHold(null, email, identity.emailVerified());
-    AppUser user = users.create(name, taken ? null : email, identity.emailVerified(), state, now);
+    boolean taken = email != null && !mayHold(null, email, identity.emailVouched());
+    AppUser user = users.create(name, taken ? null : email, identity.emailVouched(), state, now);
     users.addLogin(user.id(), identity.method(), identity.provider(), identity.subject(), now);
     registered(user, identity.method(), mode);
     return signedIn(claimed(user, mode, null), identity.method(), now, taken);
@@ -536,10 +536,11 @@ public final class SignInServiceImpl implements SignInService {
   }
 
   /**
-   * Display name and e-mail from the provider. A verified address replaces the stored one unless
-   * another user holds it verified (it takes the address from an unverified holder); an unverified
-   * one replaces only an unverified one, and only when nobody else holds it (a verified address is
-   * not lost to a method that does not vouch for it).
+   * Display name and e-mail from the provider. An address the provider vouches for replaces the
+   * stored one unless another user holds it verified (it takes the address from an unverified
+   * holder); any other one (verified by the method's switch alone, or not at all) replaces only an
+   * unverified one, and only when nobody else holds it (a verified address is not lost to a method
+   * that does not vouch for it).
    */
   private Profile updateProfile(AppUser user, ExternalIdentity identity) {
     String name =
@@ -549,7 +550,7 @@ public final class SignInServiceImpl implements SignInService {
     boolean taken = false;
     Optional<String> given = identity.email();
 
-    if (given.isPresent() && identity.emailVerified()) {
+    if (given.isPresent() && identity.emailVouched()) {
       if (!given.get().equals(email) || !verified) {
         if (mayHold(user.id(), given.get(), true)) {
           email = given.get();
@@ -640,6 +641,9 @@ public final class SignInServiceImpl implements SignInService {
             .detail(
                 "email-verified",
                 identity.email().isPresent() ? Boolean.toString(identity.emailVerified()) : null)
+            .detail(
+                "email-verified-by",
+                identity.emailVerified() ? (identity.emailVouched() ? "provider" : "switch") : null)
             .build());
     return new SignInRefusedException(reason, message);
   }

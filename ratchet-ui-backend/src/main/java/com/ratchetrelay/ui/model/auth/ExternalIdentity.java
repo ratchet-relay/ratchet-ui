@@ -6,8 +6,10 @@ import java.util.Optional;
 
 /**
  * Who an OIDC provider or GitHub says signed in. {@code provider} + {@code subject} is the
- * identity; the e-mail counts only when verified (OIDC {@code email_verified}, the method's
- * "verifies e-mail" switch, GitHub's verified primary).
+ * identity; the e-mail counts only when verified. The provider vouches for it through OIDC {@code
+ * email_verified}, Entra's {@code xms_edov}, or GitHub's verified primary; the method's "verifies
+ * e-mail" switch alone makes it verified for the allowed domains only: such an address never links
+ * to another account, takes an address from one, or is stored as verified.
  */
 public final class ExternalIdentity {
 
@@ -16,6 +18,7 @@ public final class ExternalIdentity {
   private final String subject;
   private final String email;
   private final boolean emailVerified;
+  private final boolean emailVouched;
   private final String displayName;
 
   private ExternalIdentity(Builder b) {
@@ -23,7 +26,8 @@ public final class ExternalIdentity {
     this.provider = Objects.requireNonNull(b.provider, "provider");
     this.subject = Objects.requireNonNull(b.subject, "subject");
     this.email = LocalAccountRules.normalizeEmail(b.email).orElse(null);
-    this.emailVerified = this.email != null && b.emailVerified;
+    this.emailVerified = this.email != null && (b.emailVouched || b.emailBySwitch);
+    this.emailVouched = this.email != null && b.emailVouched;
     this.displayName = b.displayName;
   }
 
@@ -68,10 +72,20 @@ public final class ExternalIdentity {
   }
 
   /**
-   * @return whether the e-mail is verified
+   * @return whether the e-mail is verified, by the provider or by the method's switch: enough for
+   *     the allowed domains
    */
   public boolean emailVerified() {
     return emailVerified;
+  }
+
+  /**
+   * @return whether the provider itself vouches for the e-mail (not only the method's switch):
+   *     needed to link to another account by address, take an address from one, or store it as
+   *     verified
+   */
+  public boolean emailVouched() {
+    return emailVouched;
   }
 
   /**
@@ -83,7 +97,12 @@ public final class ExternalIdentity {
 
   @Override
   public String toString() {
-    return "ExternalIdentity{" + method + " " + subject + (emailVerified ? " verified" : "") + "}";
+    return "ExternalIdentity{"
+        + method
+        + " "
+        + subject
+        + (emailVouched ? " verified" : emailVerified ? " verified by switch" : "")
+        + "}";
   }
 
   /** Builds an {@link ExternalIdentity}. */
@@ -93,7 +112,8 @@ public final class ExternalIdentity {
     private final String provider;
     private final String subject;
     private String email;
-    private boolean emailVerified;
+    private boolean emailVouched;
+    private boolean emailBySwitch;
     private String displayName;
 
     private Builder(String method, String provider, String subject) {
@@ -104,12 +124,27 @@ public final class ExternalIdentity {
 
     /**
      * @param value the e-mail, or null
-     * @param verified whether it is verified
+     * @param verified whether the provider vouches for it
      * @return this builder
      */
     public Builder email(String value, boolean verified) {
       this.email = value;
-      this.emailVerified = verified;
+      this.emailVouched = verified;
+      this.emailBySwitch = false;
+      return this;
+    }
+
+    /**
+     * An e-mail the provider does not vouch for, counted verified by the method's "verifies e-mail"
+     * switch: for the allowed domains only.
+     *
+     * @param value the e-mail, or null
+     * @return this builder
+     */
+    public Builder emailVerifiedBySwitch(String value) {
+      this.email = value;
+      this.emailVouched = false;
+      this.emailBySwitch = true;
       return this;
     }
 

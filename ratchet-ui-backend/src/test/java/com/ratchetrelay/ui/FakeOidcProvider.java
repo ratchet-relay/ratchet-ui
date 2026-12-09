@@ -421,6 +421,17 @@ public final class FakeOidcProvider implements AutoCloseable {
     }
 
     /**
+     * @param name a claim's name
+     * @param value its value
+     * @return this user with that claim too
+     */
+    public User claim(String name, Object value) {
+      Map<String, Object> c = new LinkedHashMap<>(claims);
+      c.put(name, value);
+      return new User(c);
+    }
+
+    /**
      * @return the claims, {@code sub} first
      */
     public Map<String, Object> claims() {

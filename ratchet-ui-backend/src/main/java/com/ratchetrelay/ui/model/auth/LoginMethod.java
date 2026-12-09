@@ -132,9 +132,9 @@ public final class LoginMethod {
   }
 
   /**
-   * Whether this provider's e-mail addresses count as verified when it sends no {@code
-   * email_verified} (OIDC only). On, the provider can sign in as any user whose address it hands
-   * out.
+   * Whether this provider's e-mail addresses count as verified when it sends neither {@code
+   * email_verified} nor Entra's {@code xms_edov} (OIDC only). For the allowed domains only: such an
+   * address never links to another account, takes an address from one, or is stored as verified.
    *
    * @return the switch
    */

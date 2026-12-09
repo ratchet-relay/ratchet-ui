@@ -8,6 +8,7 @@ import com.ratchetrelay.ui.model.auth.SignInMode;
 import com.ratchetrelay.ui.model.user.AppUser;
 import com.ratchetrelay.ui.service.LoginMethodService;
 import com.ratchetrelay.ui.service.SignInService;
+import java.util.Locale;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserRequest;
@@ -20,11 +21,16 @@ import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 
 /**
  * An OIDC sign-in, after Spring checked the ID token (and read the user info endpoint): the
- * identity is the issuer and {@code sub}; the e-mail counts as verified with {@code email_verified}
- * true, or with no such claim when the method's "verifies e-mail" switch is on. Then {@link
+ * identity is the issuer and {@code sub}. The provider vouches for the e-mail with {@code
+ * email_verified} true or, without that claim, Entra's optional claim {@code xms_edov} true (the
+ * address's domain is one the user's tenant verified). With neither claim, the method's "verifies
+ * e-mail" switch counts it verified for the allowed domains only. Then {@link
  * SignInService#external} decides.
  */
 public final class OidcUserLoader implements OAuth2UserService<OidcUserRequest, OidcUser> {
+
+  /** Entra's optional claim: the e-mail's domain is one the user's tenant verified. */
+  static final String DOMAIN_OWNER_VERIFIED = "xms_edov";
 
   private final OidcUserService delegate = new OidcUserService();
   private final LoginMethodService methods;
@@ -49,17 +55,27 @@ public final class OidcUserLoader implements OAuth2UserService<OidcUserRequest, 
       SignInMode mode = gate.mode(before, slug);
       OidcUser oidc = delegate.loadUser(request);
       boolean switchOn = methods.find(slug).map(LoginMethod::verifiesEmail).orElse(false);
-      ExternalIdentity identity =
+      ExternalIdentity.Builder builder =
           ExternalIdentity.builder(
                   slug,
                   request.getClientRegistration().getProviderDetails().getIssuerUri(),
                   oidc.getSubject())
-              .email(
-                  oidc.getEmail(),
-                  emailVerified(oidc.getEmail(), oidc.getEmailVerified(), switchOn))
               .displayName(
-                  oidc.getFullName() != null ? oidc.getFullName() : oidc.getPreferredUsername())
-              .build();
+                  oidc.getFullName() != null ? oidc.getFullName() : oidc.getPreferredUsername());
+      EmailCheck check =
+          emailCheck(
+              oidc.getEmail(),
+              oidc.getEmailVerified(),
+              flag(oidc.getClaims().get(DOMAIN_OWNER_VERIFIED)),
+              switchOn);
+
+      if (check == EmailCheck.SWITCH) {
+        builder.emailVerifiedBySwitch(oidc.getEmail());
+      } else {
+        builder.email(oidc.getEmail(), check == EmailCheck.PROVIDER);
+      }
+
+      ExternalIdentity identity = builder.build();
       AppUser user = signIns.external(identity, mode);
       return new SignedInOidcUser(oidc, Sessions.authentication(user, before, mode));
     } catch (SignInRefusedException e) {
@@ -70,19 +86,58 @@ public final class OidcUserLoader implements OAuth2UserService<OidcUserRequest, 
   }
 
   /**
-   * Whether an OIDC e-mail counts as verified.
+   * How an OIDC e-mail counts: {@code email_verified} when present, else Entra's {@code xms_edov}
+   * when present, else the method's switch.
    *
    * @param email the {@code email} claim, or null
-   * @param claim the {@code email_verified} claim, or null when absent
+   * @param emailVerified the {@code email_verified} claim, or null when absent
+   * @param domainOwnerVerified the {@code xms_edov} claim, or null when absent
    * @param switchOn the method's "verifies e-mail" switch
-   * @return true when the claim says so, or the claim is absent and the switch is on
+   * @return how it counts
    */
-  static boolean emailVerified(String email, Boolean claim, boolean switchOn) {
+  static EmailCheck emailCheck(
+      String email, Boolean emailVerified, Boolean domainOwnerVerified, boolean switchOn) {
     if (email == null || email.isBlank()) {
-      return false;
+      return EmailCheck.NONE;
     }
 
-    return claim != null ? claim : switchOn;
+    Boolean claim = emailVerified != null ? emailVerified : domainOwnerVerified;
+
+    if (claim != null) {
+      return claim ? EmailCheck.PROVIDER : EmailCheck.NONE;
+    }
+
+    return switchOn ? EmailCheck.SWITCH : EmailCheck.NONE;
+  }
+
+  /**
+   * A boolean claim as sent: a JSON boolean, or the text {@code true}, {@code false}, {@code 1} or
+   * {@code 0}; null when absent or anything else.
+   */
+  static Boolean flag(Object claim) {
+    if (claim instanceof Boolean b) {
+      return b;
+    }
+
+    if (claim instanceof String text) {
+      return switch (text.strip().toLowerCase(Locale.ROOT)) {
+        case "true", "1" -> Boolean.TRUE;
+        case "false", "0" -> Boolean.FALSE;
+        default -> null;
+      };
+    }
+
+    return null;
+  }
+
+  /** How an OIDC e-mail counts. */
+  enum EmailCheck {
+    /** Not verified (or no e-mail). */
+    NONE,
+    /** Verified by the method's switch alone: for the allowed domains only. */
+    SWITCH,
+    /** Vouched for by the provider's claim. */
+    PROVIDER
   }
 
   static OAuth2AuthenticationException refused(SignInRefusedException e) {

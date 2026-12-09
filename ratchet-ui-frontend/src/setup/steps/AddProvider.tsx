@@ -53,6 +53,10 @@ const OIDC_GUIDES: readonly (readonly [string, readonly (readonly [string, strin
                 "Add a client secret",
                 "https://learn.microsoft.com/en-us/entra/identity-platform/how-to-add-credentials",
             ],
+            [
+                "Add the email and xms_edov ID token claims",
+                "https://learn.microsoft.com/en-us/entra/identity-platform/optional-claims",
+            ],
         ],
     ],
     [
