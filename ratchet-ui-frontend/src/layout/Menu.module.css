@@ -1,0 +1,70 @@
+/* The shell's drop-down menus (cluster switcher, pending, user), on Radix DropdownMenu. */
+
+.content {
+    display: flex;
+    min-width: 13rem;
+    flex-direction: column;
+    padding: var(--space-1);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface-raised);
+    box-shadow: var(--shadow-menu);
+    z-index: 40;
+}
+
+.full {
+    width: var(--radix-dropdown-menu-trigger-width);
+    min-width: 0;
+}
+
+.item {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-sm);
+    color: var(--color-text);
+    font-size: var(--text-sm);
+    cursor: pointer;
+    outline: none;
+}
+
+.item[data-highlighted] {
+    background: var(--color-surface-hover);
+}
+
+.item[data-disabled] {
+    color: var(--color-text-muted);
+    cursor: default;
+}
+
+.checked {
+    font-weight: var(--weight-strong);
+}
+
+.check {
+    width: 1rem;
+    height: 1rem;
+    flex: none;
+    margin-left: auto;
+    color: var(--color-accent);
+}
+
+.label {
+    padding: var(--space-1) var(--space-3);
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+}
+
+.note {
+    display: block;
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+    font-weight: normal;
+}
+
+.separator {
+    height: 1px;
+    margin: var(--space-1) 0;
+    background: var(--color-border);
+}

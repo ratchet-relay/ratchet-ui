@@ -1,64 +1,90 @@
-import { NavLink, useParams } from "react-router";
+import { ChevronRight } from "lucide-react";
+import { matchPath, NavLink, useLocation, useParams } from "react-router";
+import { ProductMark } from "../components/ProductMark/ProductMark";
 import type { Session } from "../session/boot";
-import { ADMIN_ENTRIES, clusterEntries, COMMON_ENTRIES, type NavEntry } from "./navigation";
+import { ClusterSwitcher } from "./ClusterSwitcher";
+import {
+    ADMIN_SECTION,
+    clusterSection,
+    isGroup,
+    type NavEntry,
+    type NavGroup,
+    type NavSection,
+    UI_SECTION,
+} from "./navigation";
 import styles from "./Sidebar.module.css";
-import { UserMenu } from "./UserMenu";
 
 interface SidebarProps {
     session: Session;
+    /** No cluster exists yet. */
+    firstCluster: boolean;
 }
 
 /**
- * The signed-in app's sidebar: the product and the cluster switcher, the navigation, the user menu.
- * Entries the user can never use are left out, not disabled.
+ * The signed-in app's sidebar: the product, the cluster switcher and the navigation. Entries the
+ * user can never use are left out, not disabled.
  */
-export function Sidebar({ session }: SidebarProps) {
+export function Sidebar({ session, firstCluster }: SidebarProps) {
     const { clusterId } = useParams();
     return (
         <aside className={styles.sidebar}>
-            <div className={styles.head}>
-                <p className={styles.product}>Ratchet UI</p>
-                {/* The cluster switcher comes with F4. */}
-                <p className={styles.switcher}>No cluster</p>
-            </div>
+            <ProductMark place="shell" />
+            <ClusterSwitcher firstCluster={firstCluster} canAddCluster={session.canAddCluster} />
             <nav className={styles.nav} aria-label="Main">
-                {clusterId !== undefined && (
-                    <Section title="Cluster" entries={clusterEntries(clusterId)} />
-                )}
-                <Section entries={COMMON_ENTRIES} />
-                {session.admin && <Section title="Admin" entries={ADMIN_ENTRIES} />}
+                {clusterId !== undefined && <Section section={clusterSection(clusterId)} />}
+                <Section section={UI_SECTION} />
+                {session.admin && <Section section={ADMIN_SECTION} />}
             </nav>
-            <div className={styles.foot}>
-                <UserMenu session={session} />
-            </div>
         </aside>
     );
 }
 
-interface SectionProps {
-    title?: string;
-    entries: NavEntry[];
-}
-
-function Section({ title, entries }: SectionProps) {
+function Section({ section }: { section: NavSection }) {
     return (
-        <div className={styles.section}>
-            {title !== undefined && <h2 className={styles.sectionTitle}>{title}</h2>}
+        <div>
+            <h2 className={styles.title}>{section.title}</h2>
             <ul className={styles.list}>
-                {entries.map((entry) => (
-                    <li key={entry.to}>
-                        <NavLink
-                            to={entry.to}
-                            end={entry.end ?? false}
-                            className={({ isActive }) =>
-                                [styles.link, isActive ? styles.current : ""].join(" ")
-                            }
-                        >
-                            {entry.label}
-                        </NavLink>
+                {section.items.map((item) => (
+                    <li key={item.label}>
+                        {isGroup(item) ? <Group group={item} /> : <Entry entry={item} />}
                     </li>
                 ))}
             </ul>
         </div>
+    );
+}
+
+/** A heading that opens and closes its links; open from the start, marked when one is current. */
+function Group({ group }: { group: NavGroup }) {
+    const { pathname } = useLocation();
+    const current = group.entries.some(
+        (e) => matchPath({ path: e.to, end: e.end ?? false }, pathname) !== null,
+    );
+    return (
+        <details className={styles.group} open>
+            <summary className={`${styles.link} ${current ? styles.groupCurrent : ""}`}>
+                {group.label}
+                <ChevronRight className={styles.chevron} aria-hidden="true" />
+            </summary>
+            <ul className={styles.sub}>
+                {group.entries.map((entry) => (
+                    <li key={entry.to}>
+                        <Entry entry={entry} />
+                    </li>
+                ))}
+            </ul>
+        </details>
+    );
+}
+
+function Entry({ entry }: { entry: NavEntry }) {
+    return (
+        <NavLink
+            to={entry.to}
+            end={entry.end ?? false}
+            className={({ isActive }) => `${styles.link} ${isActive ? styles.current : ""}`}
+        >
+            {entry.label}
+        </NavLink>
     );
 }

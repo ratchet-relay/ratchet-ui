@@ -1,5 +1,9 @@
-.header {
-    margin-bottom: var(--space-4);
+.title {
+    margin: 0;
+    font-size: var(--text-xl);
+    font-weight: var(--weight-strong);
+    line-height: 1.25;
+    letter-spacing: -0.01em;
 }
 
 .text {

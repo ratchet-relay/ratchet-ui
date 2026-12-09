@@ -4,23 +4,27 @@
 }
 
 .main {
+    display: flex;
     min-width: 0;
-    flex: 1;
+    flex: 1 1 auto;
+    flex-direction: column;
+}
+
+.banners {
+    display: flex;
+    flex-direction: column;
 }
 
 .banners:empty {
     display: none;
 }
 
-.notice {
-    margin: 0;
-    padding: var(--space-2) var(--space-5);
-    border-bottom: 1px solid var(--color-border);
-    background: var(--color-warning-surface);
-    color: var(--color-text);
-}
-
 .page {
+    display: flex;
+    width: 100%;
     max-width: var(--page-max-width);
-    padding: var(--space-5);
+    flex-direction: column;
+    gap: var(--space-5);
+    margin: 0 auto;
+    padding: var(--space-6);
 }

@@ -3,6 +3,7 @@ package com.ratchetrelay.ui.e2e;
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
 import com.ratchetrelay.ui.TestMail;
@@ -91,5 +92,14 @@ class SetupWizardIT {
     assertThat(page).hasURL(Pattern.compile(".*/#/clusters$"));
     assertThat(page.getByRole(AriaRole.HEADING, new Page.GetByRoleOptions().setName("Clusters")))
         .isVisible();
+    // The first account lands in the shell with no cluster yet: asked to add the first one.
+    assertThat(heading(page, "Add your first cluster")).isVisible();
+    assertThat(page.getByRole(AriaRole.STATUS)).containsText("Setup is not finished");
+    assertThat(page.getByText("No clusters yet")).isVisible();
+  }
+
+  private static Locator heading(Page page, String name) {
+    return page.getByRole(
+        AriaRole.HEADING, new Page.GetByRoleOptions().setName(name).setExact(true));
   }
 }

@@ -3,17 +3,18 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import type { Session } from "../session/boot";
 import { session } from "../test/fixtures";
+import { resetThemeChoice, THEME_KEY } from "../theme/themeChoice";
 import { problem, server } from "../test/server";
 import { createQueryClient } from "./queryClient";
 import { routes } from "./routes";
 
-/** The backend after setup: with this session, or none. */
-function signedIn(user: Session | null): void {
+/** The backend after setup (or, in mode `cluster`, before the first cluster): this session, or none. */
+function signedIn(user: Session | null, mode: "done" | "cluster" = "done"): void {
     server.use(
-        http.get("/api/setup", () => HttpResponse.json({ mode: "done", steps: [], next: null })),
+        http.get("/api/setup", () => HttpResponse.json({ mode, steps: [], next: null })),
         http.get("/api/recovery", () => HttpResponse.json({ running: false })),
         http.get("/api/session", () =>
             user === null
@@ -34,6 +35,12 @@ function app(path: string) {
     );
     return router;
 }
+
+afterEach(() => {
+    window.localStorage.clear();
+    delete document.documentElement.dataset.theme;
+    resetThemeChoice();
+});
 
 describe("the app", () => {
     it("sends a signed-out visitor to sign-in, keeping the address", async () => {
@@ -80,7 +87,63 @@ describe("the app", () => {
 
         const nav = await screen.findByRole("navigation", { name: "Main" });
         expect(within(nav).getByRole("heading", { name: "Admin" })).toBeInTheDocument();
-        expect(within(nav).getByRole("link", { name: "Audit" })).toBeInTheDocument();
+        expect(within(nav).getByRole("link", { name: "Audit log" })).toBeInTheDocument();
+        expect(within(nav).getByText("System")).toBeInTheDocument();
+    });
+
+    it("marks the group that holds the current page", async () => {
+        signedIn(session());
+
+        app("/c/1/nodes");
+
+        const nav = await screen.findByRole("navigation", { name: "Main" });
+        expect(within(nav).getByRole("link", { name: "Nodes" })).toHaveAttribute(
+            "aria-current",
+            "page",
+        );
+        expect(within(nav).getByText("Infrastructure").closest("details")).toHaveAttribute("open");
+    });
+
+    it("sends the first account to the Clusters page to add the first cluster", async () => {
+        signedIn(session({ canAddCluster: true }), "cluster");
+
+        const router = app("/");
+
+        expect(
+            await screen.findByRole("heading", { name: "Add your first cluster" }),
+        ).toBeInTheDocument();
+        expect(router.state.location.pathname).toBe("/clusters");
+        expect(screen.getByRole("status")).toHaveTextContent("Setup is not finished");
+        expect(screen.getAllByRole("link", { name: "Add cluster" })).toHaveLength(2);
+        expect(screen.getByText("No clusters yet")).toBeInTheDocument();
+        expect(screen.getByText("First account")).toBeInTheDocument();
+    });
+
+    it("tells everyone else that no cluster exists yet", async () => {
+        signedIn(session(), "cluster");
+
+        app("/clusters");
+
+        expect(await screen.findByRole("heading", { name: "No clusters yet" })).toBeInTheDocument();
+        expect(screen.queryByRole("link", { name: "Add cluster" })).toBeNull();
+        expect(screen.queryByRole("status")).toBeNull();
+        expect(screen.getByText("Member")).toBeInTheDocument();
+    });
+
+    it("pins the theme from the user menu and remembers it", async () => {
+        signedIn(session());
+        const user = userEvent.setup();
+        app("/clusters");
+
+        await user.click(await screen.findByRole("button", { name: /Ada Admin/ }));
+        expect(screen.getByRole("menuitemradio", { name: /System/ })).toHaveAttribute(
+            "aria-checked",
+            "true",
+        );
+        await user.click(screen.getByRole("menuitemradio", { name: "Dark" }));
+
+        expect(document.documentElement.dataset.theme).toBe("dark");
+        expect(window.localStorage.getItem(THEME_KEY)).toBe("dark");
     });
 
     it("shows not found for an unknown address", async () => {
@@ -111,7 +174,7 @@ describe("the app", () => {
         const user = userEvent.setup();
         app("/clusters");
 
-        await user.click(await screen.findByRole("button", { name: "Ada Admin" }));
+        await user.click(await screen.findByRole("button", { name: /Ada Admin/ }));
         await user.click(await screen.findByRole("menuitem", { name: "Sign out" }));
 
         expect(await screen.findByRole("heading", { name: "Sign in" })).toBeInTheDocument();

@@ -1,10 +1,13 @@
 import { Outlet } from "react-router";
+import { Banner } from "../components/Banner/Banner";
+import { ButtonLink } from "../components/Button/Button";
 import { useLocked } from "../session/locked";
 import { useBoot } from "../session/useBoot";
 import styles from "./Shell.module.css";
 import { Sidebar } from "./Sidebar";
+import { TopBar } from "./TopBar";
 
-/** The signed-in app's frame: the sidebar, then the banners and the page. */
+/** The signed-in app's frame: the sidebar; then the banners, the top bar and the page. */
 export function Shell() {
     const boot = useBoot();
     const locked = useLocked();
@@ -13,26 +16,42 @@ export function Shell() {
         return null;
     }
 
+    const { session, firstCluster } = boot;
     return (
         <div className={styles.shell}>
-            <Sidebar session={boot.session} />
-            <main className={styles.main}>
+            <Sidebar session={session} firstCluster={firstCluster} />
+            <div className={styles.main}>
                 <div className={styles.banners}>
                     {boot.recoveryAccount && (
-                        <p className={styles.notice} role="status">
-                            Recovery is running. You are signed in as its account.
-                        </p>
+                        <Banner tone="warning">
+                            <strong>Recovery in progress.</strong> You are signed in as the recovery
+                            account; only the recovery screens are open.
+                        </Banner>
+                    )}
+                    {firstCluster && session.canAddCluster && (
+                        <Banner
+                            tone="warning"
+                            action={
+                                <ButtonLink to="/clusters/add" small>
+                                    Add cluster
+                                </ButtonLink>
+                            }
+                        >
+                            <strong>Setup is not finished:</strong> add the first cluster. Until
+                            then, no one else can use Ratchet UI.
+                        </Banner>
                     )}
                     {locked && (
-                        <p className={styles.notice} role="status">
-                            Your session is locked: cluster actions need it unlocked.
-                        </p>
+                        <Banner tone="info">
+                            Your session is locked. Your clusters wait until you unlock it.
+                        </Banner>
                     )}
                 </div>
-                <div className={styles.page}>
+                <TopBar session={session} firstCluster={firstCluster} />
+                <main className={styles.page}>
                     <Outlet />
-                </div>
-            </main>
+                </main>
+            </div>
         </div>
     );
 }

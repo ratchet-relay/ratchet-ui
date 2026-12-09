@@ -1,8 +1,9 @@
 .trigger {
-    display: block;
-    width: 100%;
-    padding: var(--space-2);
-    border: 1px solid transparent;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-2);
+    border: 0;
     border-radius: var(--radius);
     background: transparent;
     color: var(--color-text);
@@ -13,38 +14,42 @@
 
 .trigger:hover,
 .trigger[data-state="open"] {
-    border-color: var(--color-border);
-    background: var(--color-surface-raised);
+    background: var(--color-surface-hover);
 }
 
-.content {
-    min-width: calc(var(--sidebar-width) - 2 * var(--space-2));
-    padding: var(--space-1);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius);
-    background: var(--color-surface-raised);
-    box-shadow: var(--shadow-menu);
-}
-
-.item {
-    padding: var(--space-2);
-    border-radius: var(--radius);
-    cursor: pointer;
-    outline: none;
-}
-
-.item[data-highlighted] {
+.avatar {
+    display: grid;
+    width: 1.75rem;
+    height: 1.75rem;
+    flex: none;
+    place-items: center;
+    border-radius: var(--radius-pill);
     background: var(--color-accent-surface);
     color: var(--color-accent);
+    font-size: var(--text-xs);
+    font-weight: var(--weight-strong);
 }
 
-.separator {
-    height: 1px;
-    margin: var(--space-1) 0;
-    background: var(--color-border);
+.name {
+    display: block;
+    font-size: var(--text-sm);
+    font-weight: var(--weight-strong);
+}
+
+.role {
+    display: block;
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+}
+
+.chevron {
+    width: 1rem;
+    height: 1rem;
+    flex: none;
 }
 
 .error {
-    margin: var(--space-2) 0 0;
+    margin: 0;
+    color: var(--color-danger);
     font-size: var(--text-sm);
 }

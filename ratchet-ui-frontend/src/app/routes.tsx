@@ -3,6 +3,7 @@ import type { RouteObject } from "react-router";
 import { BarePage } from "../layout/BarePage";
 import { Shell } from "../layout/Shell";
 import { BootError } from "../routes/BootError";
+import { Clusters, Home } from "../routes/Clusters";
 import { Loading } from "../routes/Loading";
 import { NotFound } from "../routes/NotFound";
 import { Placeholder } from "../routes/Placeholder";
@@ -47,9 +48,10 @@ const BARE_ROUTES: RouteObject[] = [
 
 /** The signed-in app's pages (`f1.md` section 2). */
 const SHELL_ROUTES: RouteObject[] = [
-    { index: true, element: <Placeholder title="Ratchet UI" slice="F4 and F5" /> },
+    { index: true, element: <Home /> },
     later("account", "Account", "F3"),
-    later("clusters", "Clusters", "F4"),
+    { path: "clusters", element: <Clusters /> },
+    later("clusters/add", "Add cluster", "F4"),
     later("clusters/:id", "Cluster", "F4"),
     later("clusters/:id/certificate", "Certificate", "F4"),
     later("clusters/:id/issuer", "Issuer", "F4"),
@@ -65,9 +67,9 @@ const SHELL_ROUTES: RouteObject[] = [
     later("admin/registrations", "Registrations", "F7"),
     later("admin/login-methods", "Login methods", "F7"),
     later("admin/domains", "Domains", "F7"),
-    later("admin/settings", "Settings", "F7"),
-    later("admin/smtp", "SMTP", "F7"),
-    later("admin/audit", "Audit", "F7"),
+    later("admin/settings", "UI settings", "F7"),
+    later("admin/smtp", "Email", "F7"),
+    later("admin/audit", "Audit log", "F7"),
     { path: "*", element: <NotFound /> },
 ];
 

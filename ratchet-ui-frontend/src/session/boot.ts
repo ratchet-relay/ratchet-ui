@@ -18,8 +18,11 @@ export type Boot =
     | { kind: "recovery" }
     /** No session. */
     | { kind: "signedOut" }
-    /** A session; `recoveryAccount` when it is the account claimed by the running recovery. */
-    | { kind: "signedIn"; session: Session; recoveryAccount: boolean };
+    /**
+     * A session; `recoveryAccount` when it is the account claimed by the running recovery;
+     * `firstCluster` while no cluster exists yet (install mode `cluster`).
+     */
+    | { kind: "signedIn"; session: Session; recoveryAccount: boolean; firstCluster: boolean };
 
 /** The query key of the boot answer; invalidated whenever a problem shows the mode changed. */
 export const BOOT_KEY = ["boot"] as const;
@@ -40,6 +43,7 @@ export async function fetchBoot(): Promise<Boot> {
 
     // Mode `cluster` (the first cluster not added yet) runs as `done`: everyone signs in, and the
     // session's `canAddCluster` says who may add it.
+    const firstCluster = (setup.mode as InstallMode) === "cluster";
     const recovery = await read(api.GET("/api/recovery"));
     const session = await fetchSession();
 
@@ -50,14 +54,14 @@ export async function fetchBoot(): Promise<Boot> {
             return { kind: "recovery" };
         }
 
-        return { kind: "signedIn", session, recoveryAccount: true };
+        return { kind: "signedIn", session, recoveryAccount: true, firstCluster };
     }
 
     if (session === null) {
         return { kind: "signedOut" };
     }
 
-    return { kind: "signedIn", session, recoveryAccount: false };
+    return { kind: "signedIn", session, recoveryAccount: false, firstCluster };
 }
 
 /** The session, or null when there is none (401). */
