@@ -3,11 +3,14 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { createHashRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
+import { reloadWhenCodeIsMissing } from "./app/missingCode";
 import { createQueryClient } from "./app/queryClient";
 import { routes } from "./app/routes";
 import { BOOT_KEY } from "./session/boot";
 import "./styles/tokens.css";
 import "./styles/base.css";
+
+reloadWhenCodeIsMissing();
 
 const queryClient = createQueryClient(() => {
     queryClient.removeQueries({ queryKey: BOOT_KEY });

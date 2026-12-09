@@ -6,8 +6,6 @@ import { BootError } from "../routes/BootError";
 import { Loading } from "../routes/Loading";
 import { NotFound } from "../routes/NotFound";
 import { Placeholder } from "../routes/Placeholder";
-import { SetupScreen, SetupStart } from "../setup/SetupRoutes";
-import { SetupWizard } from "../setup/SetupWizard";
 import { BOOT_KEY, fetchBoot, LIMITED_PATH } from "../session/boot";
 import { ROOT_ROUTE } from "../session/useBoot";
 import { Gate } from "./Gate";
@@ -17,13 +15,22 @@ function later(path: string, title: string, slice: string): RouteObject {
     return { path, element: <Placeholder title={title} slice={slice} /> };
 }
 
-/** The setup wizard: its own frame, one screen per step. */
+/**
+ * The setup wizard: its own frame, one screen per step. Loaded when first opened, in files of its
+ * own: an install runs it once, so the signed-in app never downloads it.
+ */
 const SETUP_ROUTE: RouteObject = {
     path: "setup",
-    element: <SetupWizard />,
+    lazy: async () => ({ Component: (await import("../setup/SetupWizard")).SetupWizard }),
     children: [
-        { index: true, element: <SetupStart /> },
-        { path: ":step", element: <SetupScreen /> },
+        {
+            index: true,
+            lazy: async () => ({ Component: (await import("../setup/SetupRoutes")).SetupStart }),
+        },
+        {
+            path: ":step",
+            lazy: async () => ({ Component: (await import("../setup/SetupRoutes")).SetupScreen }),
+        },
     ],
 };
 
