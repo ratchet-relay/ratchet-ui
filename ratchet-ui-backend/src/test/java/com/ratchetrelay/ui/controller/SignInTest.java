@@ -335,6 +335,49 @@ public class SignInTest {
   }
 
   @Test
+  void anAddressVerifiedByTheSwitchAloneNeverLinks() {
+    try (RunningUi ui = SignInFixture.start(temp.resolve("data"), github)) {
+      SignInFixture.setupThroughMail(ui, idp, github, "open", List.of());
+      idp.nextUser(FakeOidcProvider.User.of("root", "root@example.com", true));
+      assertEquals("/", ui.browser().signIn("corp"));
+      SignInFixture.finishSetup(ui);
+      long root = ui.get("/api/session").json().get("id").asLong();
+      ui.bean(LoginMethodService.class)
+          .update("corp", LoginMethodChange.builder().verifiesEmail(true).build());
+
+      // No claim, the switch on: verified for the domains, but a user of its own without the
+      // first admin's address.
+      RunningUi.Browser impostor = ui.freshClient();
+      idp.nextUser(FakeOidcProvider.User.of("other", "root@example.com", null));
+      assertEquals("/", impostor.signIn("corp"));
+      JsonNode other = expect(200, impostor.get("/api/session")).json();
+      assertNotEquals(root, other.get("id").asLong());
+      assertTrue(other.get("email").isNull(), "root holds the address");
+      assertFalse(other.get("emailVerified").asBoolean());
+
+      // An address of its own is kept, but not as verified: a vouched sign-in takes it later.
+      RunningUi.Browser fresh = ui.freshClient();
+      idp.nextUser(FakeOidcProvider.User.of("fresh", "fresh@example.com", null));
+      assertEquals("/", fresh.signIn("corp"));
+      JsonNode freshSession = expect(200, fresh.get("/api/session")).json();
+      assertEquals("fresh@example.com", freshSession.get("email").asString());
+      assertFalse(freshSession.get("emailVerified").asBoolean());
+
+      // Entra's xms_edov vouches for the address when email_verified is absent: it links.
+      RunningUi.Browser entra = ui.freshClient();
+      idp.nextUser(
+          FakeOidcProvider.User.of("root-entra", "root@example.com", null).claim("xms_edov", true));
+      assertEquals("/", entra.signIn("corp"));
+      assertEquals(root, expect(200, entra.get("/api/session")).json().get("id").asLong());
+
+      List<AuditEvent> signIns =
+          ui.bean(AuditService.class)
+              .find(AuditQuery.builder().action("user.login-linked").build());
+      assertEquals(1, signIns.size(), "only the xms_edov sign-in linked");
+    }
+  }
+
+  @Test
   void oneUserPerAddress() {
     try (RunningUi ui = SignInFixture.start(temp.resolve("data"), github)) {
       SignInFixture.setupThroughMail(ui, idp, github, "open", List.of());

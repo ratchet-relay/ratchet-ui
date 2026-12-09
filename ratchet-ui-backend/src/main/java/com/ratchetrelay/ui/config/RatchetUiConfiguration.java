@@ -254,7 +254,8 @@ public record RatchetUiConfiguration(
      * @param issuer the OIDC issuer
      * @param clientId the client id
      * @param clientSecret the client secret
-     * @param verifiesEmail whether the provider's addresses count as verified (OIDC)
+     * @param verifiesEmail whether the provider's addresses count as verified for the allowed
+     *     domains when it sends no verification claim (OIDC); they never link to another account
      * @param enabled whether it is on (default on)
      */
     public record Method(

@@ -145,6 +145,14 @@ describe("the authentication step", () => {
         expect(
             within(dialog).getByRole("link", { name: /Create the OAuth client/ }),
         ).toHaveAttribute("href", "https://support.google.com/cloud/answer/15549257");
+        expect(
+            within(dialog).getByRole("link", {
+                name: /Add the email and xms_edov ID token claims/,
+            }),
+        ).toHaveAttribute(
+            "href",
+            "https://learn.microsoft.com/en-us/entra/identity-platform/optional-claims",
+        );
         expect(within(dialog).getByText(/Its last part comes from the name/)).toBeVisible();
         expect(
             within(dialog).getByText("https://ratchet.corp.example/login/oauth2/code/", {
