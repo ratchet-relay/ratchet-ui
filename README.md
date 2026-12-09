@@ -157,9 +157,11 @@ the file and the environment give it and binds the master key.
 - A secret given as `file:/absolute/path` is checked at every start: others may have no permission
   and the group may not write (`chmod 0400`, or `0440` for a group). For a Kubernetes secret volume,
   use `defaultMode: 0440` with the pod's `fsGroup`, or `0400` only if the pod runs as root.
-- Run **one** instance until setup is finished: each instance prints its own token and keeps its
-  setup session in memory. Sessions stay in memory after setup too: behind a load balancer, keep
-  each user on one instance (sticky sessions).
+- Several instances can run from the first start: the first one makes the setup token, stores it in
+  the database, and every instance prints that same token, so any instance's log has it. A restart
+  keeps it; it stops working when setup finishes. Sessions, the setup session among them, live in
+  each instance's memory: behind a load balancer, keep each user on one instance (sticky sessions)
+  from the first start.
 
 ### Configuration
 

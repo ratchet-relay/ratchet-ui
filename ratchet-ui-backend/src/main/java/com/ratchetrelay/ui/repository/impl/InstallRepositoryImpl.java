@@ -46,7 +46,11 @@ public final class InstallRepositoryImpl implements InstallRepository {
     database
         .jdbc()
         .sql(
-            "INSERT INTO install (id, state, step_done, created_at) VALUES (1, :state, :step, :created)")
+            """
+            INSERT INTO install (id, state, step_done, created_at)
+            VALUES (1, :state, :step, :created)
+            ON CONFLICT (id) DO NOTHING\
+            """)
         .param("state", InstallState.SETUP.name())
         .param("step", stepDone)
         .param("created", createdAt.toEpochMilli())
@@ -82,6 +86,20 @@ public final class InstallRepositoryImpl implements InstallRepository {
         .param("id", masterKeyId)
         .param("check", keyCheck)
         .update();
+  }
+
+  @Override
+  public String setupToken(String candidate) {
+    database
+        .jdbc()
+        .sql("UPDATE install SET setup_token = :token WHERE id = 1 AND setup_token IS NULL")
+        .param("token", candidate)
+        .update();
+    return database
+        .jdbc()
+        .sql("SELECT setup_token FROM install WHERE id = 1")
+        .query(String.class)
+        .single();
   }
 
   @Override
@@ -130,7 +148,11 @@ public final class InstallRepositoryImpl implements InstallRepository {
   public boolean endSetupMode() {
     return database
             .jdbc()
-            .sql("UPDATE install SET state = :cluster WHERE id = 1 AND state = :setup")
+            .sql(
+                """
+                UPDATE install SET state = :cluster, setup_token = NULL
+                WHERE id = 1 AND state = :setup\
+                """)
             .param("cluster", InstallState.CLUSTER.name())
             .param("setup", InstallState.SETUP.name())
             .update()

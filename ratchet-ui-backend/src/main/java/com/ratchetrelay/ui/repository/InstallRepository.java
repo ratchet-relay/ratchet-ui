@@ -15,7 +15,7 @@ public interface InstallRepository {
   Optional<Install> find();
 
   /**
-   * Makes the row when there is none.
+   * Makes the row when there is none. Instances starting together may both try: one makes it.
    *
    * @param stepDone the step just done
    * @param createdAt now
@@ -47,6 +47,16 @@ public interface InstallRepository {
   void masterKey(String stepDone, String masterKeyId, String keyCheck);
 
   /**
+   * The setup token every instance prints: stores the one given only while none is stored, so the
+   * first instance to start sets it for all and a restart keeps it. Kept as is, not hashed (the
+   * owner's exception), until setup mode ends.
+   *
+   * @param candidate a new token's text, stored only when none is
+   * @return the stored token's text
+   */
+  String setupToken(String candidate);
+
+  /**
    * Records that the setup token opened a session; the first time only.
    *
    * @param at when
@@ -73,7 +83,7 @@ public interface InstallRepository {
 
   /**
    * Ends setup mode: the state goes from {@code SETUP} to {@code CLUSTER}, so the cluster step runs
-   * outside it.
+   * outside it, and the setup token is cleared.
    *
    * @return false when setup mode had ended already
    */

@@ -13,8 +13,7 @@ import { SETUP_STATUS_KEY, useSetupStatus } from "../useSetupStatus";
 import styles from "./steps.module.css";
 
 /** The line the app prints, its token left out (a placeholder is never a value). */
-const LOG_LINE =
-    "Setup is not finished. Setup token: ratchet_… (valid until setup finishes or the next restart)";
+const LOG_LINE = "Setup is not finished. Setup token: ratchet_… (valid until setup finishes)";
 
 /** The id of the form, so the footer's Continue submits it. */
 const FORM = "setup-token";

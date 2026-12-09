@@ -7,10 +7,11 @@ import java.security.SecureRandom;
 import java.util.Locale;
 
 /**
- * A token printed in the log: the setup token (each start in setup mode) and the recovery token
- * (each start in recovery). 128 random bits, printed as {@code ratchet_} and 26 Crockford base32
- * characters ({@code ratchet_7QK2MX9H4RPZ3TDWV81NC5JB6Y}): the prefix lets secret scanners and log
- * filters find it. Only its SHA-256 is kept, in memory. Input is read leniently: with or without
+ * A token printed in the log: the setup token (made by the first instance to start in setup mode,
+ * stored in the install row and printed by every instance) and the recovery token (each start in
+ * recovery). 128 random bits, printed as {@code ratchet_} and 26 Crockford base32 characters
+ * ({@code ratchet_7QK2MX9H4RPZ3TDWV81NC5JB6Y}): the prefix lets secret scanners and log filters
+ * find it. This object keeps only its SHA-256, in memory. Input is read leniently: with or without
  * the prefix, any case, dashes and spaces ignored, {@code O} as {@code 0}, {@code I} and {@code L}
  * as {@code 1}.
  */
