@@ -7,10 +7,14 @@ import { reloadWhenCodeIsMissing } from "./app/missingCode";
 import { createQueryClient } from "./app/queryClient";
 import { routes } from "./app/routes";
 import { BOOT_KEY } from "./session/boot";
+import { showTheme, storedTheme } from "./theme/themeChoice";
 import "./styles/tokens.css";
 import "./styles/base.css";
 
 reloadWhenCodeIsMissing();
+// The user's theme before the first render. (No inline script in index.html: the policy allows
+// none, so a pinned theme that differs from the system's shows a moment after the page.)
+showTheme(storedTheme());
 
 const queryClient = createQueryClient(() => {
     queryClient.removeQueries({ queryKey: BOOT_KEY });

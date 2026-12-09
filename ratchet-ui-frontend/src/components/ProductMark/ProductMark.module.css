@@ -37,3 +37,7 @@
     width: var(--logo-size-lg);
     height: var(--logo-size-lg);
 }
+
+.shell {
+    padding: 0 var(--space-2);
+}

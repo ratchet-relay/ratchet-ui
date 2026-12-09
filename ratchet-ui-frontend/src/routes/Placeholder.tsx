@@ -11,9 +11,7 @@ interface PlaceholderProps {
 export function Placeholder({ title, slice }: PlaceholderProps) {
     return (
         <>
-            <header className={styles.header}>
-                <h1>{title}</h1>
-            </header>
+            <h1 className={styles.title}>{title}</h1>
             <p className={styles.text}>This page comes with {slice}.</p>
         </>
     );

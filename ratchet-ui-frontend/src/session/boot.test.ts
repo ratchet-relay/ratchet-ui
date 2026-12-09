@@ -46,6 +46,7 @@ describe("fetchBoot", () => {
             kind: "signedIn",
             session: session({ canAddCluster: true }),
             recoveryAccount: false,
+            firstCluster: true,
         });
     });
 
@@ -68,6 +69,7 @@ describe("fetchBoot", () => {
             kind: "signedIn",
             session: session(),
             recoveryAccount: false,
+            firstCluster: false,
         });
     });
 
@@ -84,6 +86,7 @@ describe("fetchBoot", () => {
             kind: "signedIn",
             session: session(),
             recoveryAccount: true,
+            firstCluster: false,
         });
     });
 
@@ -97,7 +100,12 @@ describe("fetchBoot", () => {
 });
 
 describe("target", () => {
-    const signedIn: Boot = { kind: "signedIn", session: session(), recoveryAccount: false };
+    const signedIn: Boot = {
+        kind: "signedIn",
+        session: session(),
+        recoveryAccount: false,
+        firstCluster: false,
+    };
 
     it.each<[string, Boot, string, string | null]>([
         ["setup stays in the wizard", { kind: "setup" }, "/setup/masterKey", null],
@@ -121,13 +129,19 @@ describe("target", () => {
                 kind: "signedIn",
                 session: session({ mustChangePassword: true }),
                 recoveryAccount: false,
+                firstCluster: false,
             },
             "/clusters",
             "/limited",
         ],
         [
             "an account waiting for approval is limited",
-            { kind: "signedIn", session: session({ state: "pending" }), recoveryAccount: false },
+            {
+                kind: "signedIn",
+                session: session({ state: "pending" }),
+                recoveryAccount: false,
+                firstCluster: false,
+            },
             "/limited",
             null,
         ],
