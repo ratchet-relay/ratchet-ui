@@ -68,26 +68,6 @@
     font-weight: var(--weight-strong);
 }
 
-.close {
-    display: grid;
-    place-items: center;
-    flex: none;
-    /* One-off size: the toast's close button. */
-    width: 1.5rem;
-    height: 1.5rem;
-    padding: 0;
-    border: 0;
-    border-radius: var(--radius);
-    background: transparent;
-    color: var(--color-text-muted);
-    cursor: pointer;
-}
-
-.close:hover {
-    background: var(--color-surface-hover);
-    color: var(--color-text);
-}
-
 @keyframes slide-in {
     from {
         transform: translateX(calc(100% + var(--space-5)));

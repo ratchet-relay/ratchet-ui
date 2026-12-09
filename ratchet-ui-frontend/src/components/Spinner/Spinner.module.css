@@ -22,8 +22,9 @@
     animation: turn 2.4s linear infinite;
 }
 
+/* A filled button sets --spinner-pawl to its text color. */
 .pawl {
-    fill: var(--color-brand-amber);
+    fill: var(--spinner-pawl, var(--color-brand-amber));
 }
 
 @keyframes turn {

@@ -35,6 +35,20 @@ const SETUP_ROUTE: RouteObject = {
     ],
 };
 
+/**
+ * The kit sandbox, only in `npm run dev`: beside the root route, so it needs no backend, boot or
+ * sign-in. The build makes `import.meta.env.DEV` false, so neither the route nor its page is in it.
+ */
+const DEV_ROUTES: RouteObject[] = import.meta.env.DEV
+    ? [
+          {
+              path: "/dev/kit",
+              lazy: async () => ({ Component: (await import("../dev/KitPage")).KitPage }),
+              hydrateFallbackElement: <Loading />,
+          },
+      ]
+    : [];
+
 /** The pages outside the app: recovery, sign-in and a limited session's page. */
 const BARE_ROUTES: RouteObject[] = [
     later("recovery", "Recovery", "F8"),
@@ -100,5 +114,6 @@ export function routes(queryClient: QueryClient): RouteObject[] {
                 { element: <Shell />, children: SHELL_ROUTES },
             ],
         },
+        ...DEV_ROUTES,
     ];
 }

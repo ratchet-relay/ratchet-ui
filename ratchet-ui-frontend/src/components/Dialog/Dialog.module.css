@@ -38,16 +38,6 @@
     font-weight: var(--weight-strong);
 }
 
-.close {
-    width: var(--control-height);
-    padding: 0;
-}
-
-.close svg {
-    width: var(--icon-size);
-    height: var(--icon-size);
-}
-
 /* 4px of room on every side, so focus rings are not clipped. */
 .body {
     display: flex;

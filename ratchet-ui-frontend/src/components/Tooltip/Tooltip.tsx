@@ -1,5 +1,5 @@
 import { Tooltip as Radix } from "radix-ui";
-import { useState, type ReactElement, type ReactNode } from "react";
+import { useState, type FocusEvent, type ReactElement, type ReactNode } from "react";
 import styles from "./Tooltip.module.css";
 
 /** How long a pointer rests on the trigger before the tooltip shows. */
@@ -15,13 +15,18 @@ interface TooltipProps {
     side?: "top" | "right" | "bottom" | "left";
 }
 
-/** A short label beside a control, shown on hover and keyboard focus (Radix). */
+/**
+ * A short label beside a control, shown on hover and keyboard focus (Radix). Focus from code or a
+ * click (a dialog focusing its close button as it opens) does not show it.
+ */
 export function Tooltip({ content, children, open, side = "top" }: TooltipProps) {
     const [shown, setShown] = useState(false);
     return (
         <Radix.Provider delayDuration={DELAY_MS}>
             <Radix.Root open={open ?? shown} onOpenChange={setShown}>
-                <Radix.Trigger asChild>{children}</Radix.Trigger>
+                <Radix.Trigger asChild onFocus={onlyKeyboardFocus}>
+                    {children}
+                </Radix.Trigger>
                 <Radix.Portal>
                     <Radix.Content
                         className={styles.tooltip}
@@ -35,4 +40,20 @@ export function Tooltip({ content, children, open, side = "top" }: TooltipProps)
             </Radix.Root>
         </Radix.Provider>
     );
+}
+
+/** Keeps Radix from opening the tooltip on a focus the browser shows no focus ring for. */
+function onlyKeyboardFocus(event: FocusEvent<HTMLElement>) {
+    if (!focusVisible(event.currentTarget)) {
+        event.preventDefault();
+    }
+}
+
+function focusVisible(element: HTMLElement) {
+    try {
+        return element.matches(":focus-visible");
+    } catch {
+        // A browser (or test DOM) without :focus-visible: show it on every focus.
+        return true;
+    }
 }

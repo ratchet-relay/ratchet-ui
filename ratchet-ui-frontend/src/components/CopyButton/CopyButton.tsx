@@ -1,6 +1,6 @@
 import { Check, Copy, TriangleAlert } from "lucide-react";
 import { useEffect, useState, type RefObject } from "react";
-import { Tooltip } from "../Tooltip/Tooltip";
+import { IconButton } from "../Button/Button";
 import styles from "./CopyButton.module.css";
 
 /** How long the button shows how the copy went. */
@@ -63,21 +63,21 @@ export function CopyButton({ text, what, target, small = false }: CopyButtonProp
     }[result];
     return (
         <>
-            <Tooltip content={message} open={result === "none" ? undefined : true}>
-                <button
-                    type="button"
-                    className={`${styles.copy} ${small ? styles.small : ""} ${styles[result]}`}
-                    disabled={text === null}
-                    aria-label={label}
-                    onClick={() => {
-                        if (text !== null) {
-                            copy(text);
-                        }
-                    }}
-                >
-                    <Icon aria-hidden />
-                </button>
-            </Tooltip>
+            <IconButton
+                label={label}
+                size={small ? "xsmall" : "small"}
+                tooltip={message}
+                tooltipOpen={result === "none" ? undefined : true}
+                className={styles[result]}
+                disabled={text === null}
+                onClick={() => {
+                    if (text !== null) {
+                        copy(text);
+                    }
+                }}
+            >
+                <Icon aria-hidden />
+            </IconButton>
             <span className={styles.hidden} role="status">
                 {result === "none" ? "" : message}
             </span>

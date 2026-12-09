@@ -1,6 +1,7 @@
 import { Check, TriangleAlert, X } from "lucide-react";
 import { Toast as Radix } from "radix-ui";
 import { createContext, useContext, useMemo, useRef, useState, type ReactNode } from "react";
+import { IconButton } from "../Button/Button";
 import styles from "./Toast.module.css";
 
 /** How long a success toast stays. */
@@ -106,8 +107,10 @@ function ToastItem({ entry, onClosed }: { entry: ToastEntry; onClosed: () => voi
                     <Radix.Description>{entry.detail}</Radix.Description>
                 )}
             </div>
-            <Radix.Close className={styles.close} aria-label="Dismiss">
-                <X aria-hidden="true" size={16} />
+            <Radix.Close asChild>
+                <IconButton label="Dismiss" size="xsmall">
+                    <X aria-hidden="true" />
+                </IconButton>
             </Radix.Close>
         </Radix.Root>
     );
