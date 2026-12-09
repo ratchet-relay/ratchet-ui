@@ -4,7 +4,7 @@ import { useState, type SyntheticEvent } from "react";
 import { api, read } from "../../api/client";
 import type { components } from "../../api/schema.gen";
 import { Button } from "../../components/Button/Button";
-import { CodeBlock } from "../../components/CodeBlock/CodeBlock";
+import { CodeBlock, CodeSlot } from "../../components/CodeBlock/CodeBlock";
 import { ChoiceCards, type Choice } from "../../components/ChoiceCards/ChoiceCards";
 import { Dialog } from "../../components/Dialog/Dialog";
 import { ExternalLink } from "../../components/ExternalLink/ExternalLink";
@@ -179,10 +179,8 @@ export function AddProvider({ open, onOpenChange, onAdded }: AddProviderProps) {
     }
 
     const slug = kind === null ? "" : slugOf(kind, name);
-    const redirectUri =
-        publicUrl === null || slug === ""
-            ? null
-            : `${publicUrl.replace(/\/+$/, "")}/login/oauth2/code/${slug}`;
+    const redirectBase =
+        publicUrl === null ? null : `${publicUrl.replace(/\/+$/, "")}/login/oauth2/code/`;
     const filled =
         kind !== null &&
         (kind !== "oidc" || (slug !== "" && issuer.trim() !== "")) &&
@@ -273,16 +271,22 @@ export function AddProvider({ open, onOpenChange, onAdded }: AddProviderProps) {
                     </div>
                     <div className={styles.group}>
                         <span className={styles.label}>Redirect URI to register</span>
-                        {redirectUri !== null ? (
-                            <CodeBlock small>{redirectUri}</CodeBlock>
-                        ) : (
-                            <p className={styles.muted}>
-                                Type a name: the redirect URI ends with it.
-                            </p>
+                        {redirectBase !== null && (
+                            <CodeBlock
+                                small
+                                copy={{
+                                    text: slug === "" ? null : redirectBase + slug,
+                                    what: "redirect URI",
+                                }}
+                            >
+                                {redirectBase}
+                                {slug === "" ? <CodeSlot>name</CodeSlot> : slug}
+                            </CodeBlock>
                         )}
                         <p className={styles.muted}>
-                            Enter it at the provider exactly as shown. It follows the name, so a
-                            different name needs a different URI.
+                            {slug === ""
+                                ? "Its last part comes from the name you type above."
+                                : "Enter it at the provider exactly as shown. It follows the name, so a different name needs a different URI."}
                         </p>
                     </div>
                     {add.isError && (

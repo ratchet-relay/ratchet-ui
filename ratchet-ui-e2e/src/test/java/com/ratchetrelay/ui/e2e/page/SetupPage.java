@@ -122,6 +122,27 @@ public final class SetupPage {
     button("Create account").click();
   }
 
+  /**
+   * A card of a choice step (Registration, Recovery), by its title.
+   *
+   * @param title the card's title: plain words (it starts a pattern the browser reads)
+   * @return the card, a radio button
+   */
+  public Locator choice(String title) {
+    return page.getByRole(
+        AriaRole.RADIO, new Page.GetByRoleOptions().setName(Pattern.compile("^" + title + " ")));
+  }
+
+  /** Unlock: adds a passkey (the page's authenticator answers both ceremonies). */
+  public void addPasskey() {
+    button("Add a passkey").click();
+  }
+
+  /** Unlock: ends setup mode. */
+  public void finish() {
+    button("Finish setup").click();
+  }
+
   private Locator button(String name) {
     return page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName(name));
   }

@@ -5,10 +5,12 @@ import { Authentication } from "./steps/Authentication";
 import { Email } from "./steps/Email";
 import { Environment } from "./steps/Environment";
 import { FirstAccount } from "./steps/FirstAccount";
-import { Later } from "./steps/Later";
 import { MasterKey } from "./steps/MasterKey";
+import { Recovery } from "./steps/Recovery";
+import { Registration } from "./steps/Registration";
 import { Requirements } from "./steps/Requirements";
 import { Token } from "./steps/Token";
+import { Unlock } from "./steps/Unlock";
 import { useSetupStatus } from "./useSetupStatus";
 
 /** Each screen's page, by its address under `/setup/`. */
@@ -20,9 +22,9 @@ const PAGES: Record<string, ReactNode> = {
     authentication: <Authentication />,
     email: <Email />,
     "first-account": <FirstAccount />,
-    registration: <Later title="Registration" slice="F2-3" />,
-    recovery: <Later title="Recovery" slice="F2-3" />,
-    unlock: <Later title="Unlock" slice="F2-3" />,
+    registration: <Registration />,
+    recovery: <Recovery />,
+    unlock: <Unlock />,
 };
 
 /** `/setup`: where the wizard starts, from the backend's steps. */

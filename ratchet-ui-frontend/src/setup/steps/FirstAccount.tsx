@@ -9,12 +9,12 @@ import { Notice } from "../../components/Notice/Notice";
 import { ProviderButton } from "../../components/ProviderButton/ProviderButton";
 import { Spinner } from "../../components/Spinner/Spinner";
 import { TextField } from "../../components/TextField/TextField";
+import { SESSION_KEY } from "../queries";
 import { needsToken, TOKEN_AGAIN } from "../setupSession";
 import { useSetupStatus, useStatusAnswer } from "../useSetupStatus";
 import { WizardStep } from "../WizardStep";
 import styles from "./steps.module.css";
 
-const SESSION_KEY = ["session"] as const;
 const NEXT = "/setup/registration";
 const MIN_PASSWORD = 12;
 const MAX_PASSWORD_BYTES = 72;
