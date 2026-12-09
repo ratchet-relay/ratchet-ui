@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ToastProvider, useToast } from "./Toast";
@@ -59,7 +59,7 @@ describe("Toast", () => {
         expect(screen.queryByText("Topic created")).not.toBeInTheDocument();
     });
 
-    it("keeps an error until it is dismissed", async () => {
+    it("keeps an error for 10 seconds", () => {
         vi.useFakeTimers();
         renderWrites();
 
@@ -67,12 +67,22 @@ describe("Toast", () => {
             screen.getByRole("button", { name: "Publish" }).click();
         });
         act(() => {
-            vi.advanceTimersByTime(60_000);
+            vi.advanceTimersByTime(9000);
         });
 
         expect(screen.getByText("The cluster is busy")).toBeInTheDocument();
 
-        vi.useRealTimers();
+        act(() => {
+            vi.advanceTimersByTime(1000);
+        });
+
+        expect(screen.queryByText("The cluster is busy")).not.toBeInTheDocument();
+    });
+
+    it("closes a toast when it is dismissed", async () => {
+        renderWrites();
+
+        await userEvent.click(screen.getByRole("button", { name: "Publish" }));
         await userEvent.click(screen.getByRole("button", { name: "Dismiss" }));
 
         expect(screen.queryByText("The cluster is busy")).not.toBeInTheDocument();
@@ -84,11 +94,10 @@ describe("Toast", () => {
         await userEvent.click(screen.getByRole("button", { name: "Create" }));
         await userEvent.click(screen.getByRole("button", { name: "Publish" }));
 
-        const titles = screen.getAllByText(/Topic created|The cluster is busy/);
-        expect(titles.map((title) => title.textContent)).toEqual([
-            "Topic created",
-            "The cluster is busy",
-        ]);
+        const toasts = within(screen.getByRole("region")).getAllByRole("listitem");
+        expect(toasts).toHaveLength(2);
+        expect(toasts[0]).toHaveTextContent("Topic created");
+        expect(toasts[1]).toHaveTextContent("The cluster is busy");
     });
 
     it("refuses a page outside the provider", () => {

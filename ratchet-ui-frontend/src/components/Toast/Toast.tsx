@@ -6,6 +6,9 @@ import styles from "./Toast.module.css";
 /** How long a success toast stays. */
 const SUCCESS_MS = 5000;
 
+/** How long an error toast stays: longer, to read the reason. */
+const ERROR_MS = 10_000;
+
 /** What happened: a toast is named by its outcome, and an error is drawn in the danger colors. */
 type ToastKind = "success" | "error";
 
@@ -23,7 +26,7 @@ export interface Toasts {
     /**
      * A write failed and left the page as it was, and no place on the page fits the reason (a
      * button's or a menu's write; a form's or a dialog's failure goes in a notice there). Announced
-     * at once; stays until closed.
+     * at once; closes by itself after 10 seconds.
      */
     error: (title: string, detail?: string) => void;
 }
@@ -89,7 +92,7 @@ function ToastItem({ entry, onClosed }: { entry: ToastEntry; onClosed: () => voi
         <Radix.Root
             className={`${styles.toast} ${styles[entry.kind]}`}
             type={error ? "foreground" : "background"}
-            duration={error ? Infinity : SUCCESS_MS}
+            duration={error ? ERROR_MS : SUCCESS_MS}
             onOpenChange={(open) => {
                 if (!open) {
                     onClosed();
