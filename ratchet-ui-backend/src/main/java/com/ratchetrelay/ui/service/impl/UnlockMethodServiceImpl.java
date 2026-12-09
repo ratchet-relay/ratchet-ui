@@ -165,7 +165,7 @@ public final class UnlockMethodServiceImpl implements UnlockMethodService {
 
     requireUnlockedIfHasMethod(userId, sessionId);
     AppUser user = users.find(userId).orElseThrow();
-    String name = users.localUserName(userId).or(user::email).orElse(user.displayName());
+    String name = users.localEmail(userId).or(user::email).orElse(user.displayName());
     return relyingParty.creation(userId, name, user.displayName(), methods.passkeys(userId), l);
   }
 
@@ -706,13 +706,13 @@ public final class UnlockMethodServiceImpl implements UnlockMethodService {
   }
 
   private boolean isSignInPassword(long userId, char[] passphrase) {
-    Optional<String> userName = users.localUserName(userId);
+    Optional<String> address = users.localEmail(userId);
 
-    if (userName.isEmpty()) {
+    if (address.isEmpty()) {
       return false;
     }
 
-    Optional<LocalCredential> credential = users.findCredential(userName.get());
+    Optional<LocalCredential> credential = users.findCredential(address.get());
     return credential.isPresent()
         && encoder.matches(new String(passphrase), credential.get().passwordHash());
   }

@@ -33,7 +33,7 @@ import tools.jackson.databind.JsonNode;
  */
 public class AdminLockoutTest {
 
-  private static final String PASSWORD = "correct horse battery";
+  private static final String PASSWORD = "Correct-Horse-9";
 
   @TempDir Path temp;
 
@@ -118,7 +118,7 @@ public class AdminLockoutTest {
 
       // A local registration holds the limited authority until its link is used.
       RunningUi.Browser alice = ui.freshClient();
-      expect(201, alice.post("/api/auth/register", account("alice", "alice@example.com")));
+      expect(201, alice.post("/api/auth/register", account("alice@example.com")));
       assertEquals(200, alice.get("/api/session").status());
       assertEquals(403, alice.get("/api/session/passkeys").status());
       assertEquals(403, alice.get("/api/session/audit").status());
@@ -128,7 +128,7 @@ public class AdminLockoutTest {
       // With approval: the address first (the link may be sent again), then the approval.
       expect(200, ui.put("/api/admin/settings", "{\"registrationMode\":\"approval\"}"));
       RunningUi.Browser bob = ui.freshClient();
-      expect(201, bob.post("/api/auth/register", account("bob", "bob@example.com")));
+      expect(201, bob.post("/api/auth/register", account("bob@example.com")));
       assertEquals("pending", bob.get("/api/session").json().get("state").asString());
       expect(
           202,
@@ -157,7 +157,7 @@ public class AdminLockoutTest {
   void anUnconfirmedLocalAdminCannotTurnTheVerificationOn() {
     try (RunningUi ui = SignInFixture.start(temp.resolve("data"), github)) {
       SignInFixture.setupThroughMail(ui, idp, github, "open", List.of());
-      expect(201, ui.post("/api/setup/first-account", account("root", "root@example.com")));
+      expect(201, ui.post("/api/setup/first-account", account("root@example.com")));
       SignInFixture.finishSetup(ui);
       SignInFixture.makeAdmin(ui);
 
@@ -238,13 +238,11 @@ public class AdminLockoutTest {
     return reason.asString();
   }
 
-  private static String account(String userName, String email) {
-    return "{\"userName\":\""
-        + userName
-        + "\",\"password\":\""
+  private static String account(String email) {
+    return "{"
+        + (email == null ? "" : "\"email\":\"" + email + "\",")
+        + "\"password\":\""
         + PASSWORD
-        + "\""
-        + (email == null ? "" : ",\"email\":\"" + email + "\"")
-        + "}";
+        + "\"}";
   }
 }

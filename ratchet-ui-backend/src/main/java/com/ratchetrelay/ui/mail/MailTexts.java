@@ -24,21 +24,18 @@ public final class MailTexts {
    *
    * @param publicUrl the UI's public URL
    * @param userId the user
-   * @param userName the user's local user name
    * @param to the confirmed address
    * @param token the token
    * @return the mail
    */
-  public static MailMessage passwordReset(
-      String publicUrl, long userId, String userName, String to, String token) {
+  public static MailMessage passwordReset(String publicUrl, long userId, String to, String token) {
     return new MailMessage(
         "password-reset",
         userId,
         to,
         "Reset your Ratchet UI password",
-        "Someone asked to reset the password of the Ratchet UI account \""
-            + userName
-            + "\" at "
+        "Someone asked to reset the password of the Ratchet UI account that signs in with this"
+            + " address at "
             + publicUrl
             + ".\n\n"
             + "To choose a new password, open this link within "
@@ -56,20 +53,16 @@ public final class MailTexts {
    *
    * @param publicUrl the UI's public URL
    * @param userId the user
-   * @param userName the user's local user name
    * @param to the confirmed address
    * @return the mail
    */
-  public static MailMessage passwordWasReset(
-      String publicUrl, long userId, String userName, String to) {
+  public static MailMessage passwordWasReset(String publicUrl, long userId, String to) {
     return new MailMessage(
         "password-reset-done",
         userId,
         to,
         "Your Ratchet UI password was reset",
-        "The password of the Ratchet UI account \""
-            + userName
-            + "\" at "
+        "The password of the Ratchet UI account that signs in with this address at "
             + publicUrl
             + " was reset through a link sent to this address. Every session of the account was signed out.\n\n"
             + "If this was not you, tell your Ratchet UI admin.\n");
@@ -80,21 +73,17 @@ public final class MailTexts {
    *
    * @param publicUrl the UI's public URL
    * @param userId the user
-   * @param userName the user's local user name
    * @param to the address to confirm
    * @param token the token
    * @return the mail
    */
-  public static MailMessage confirmEmail(
-      String publicUrl, long userId, String userName, String to, String token) {
+  public static MailMessage confirmEmail(String publicUrl, long userId, String to, String token) {
     return new MailMessage(
         "email-confirm",
         userId,
         to,
         "Confirm your e-mail address for Ratchet UI",
-        "The Ratchet UI account \""
-            + userName
-            + "\" at "
+        "A Ratchet UI account at "
             + publicUrl
             + " gave this address. To confirm it, "
             + "open this link within "
@@ -104,7 +93,10 @@ public final class MailTexts {
             + "/confirm-email#token="
             + token
             + "\n\n"
-            + "If this was not you, ignore this mail: the address is not added.\n");
+            + "If this was not you, someone may have registered with your address. To take the"
+            + " account over, reset its password at "
+            + publicUrl
+            + "; or ignore this mail.\n");
   }
 
   /**
@@ -112,20 +104,16 @@ public final class MailTexts {
    *
    * @param publicUrl the UI's public URL
    * @param userId the user
-   * @param userName the user's local user name
    * @param to the old address
    * @return the mail
    */
-  public static MailMessage emailChanged(
-      String publicUrl, long userId, String userName, String to) {
+  public static MailMessage emailChanged(String publicUrl, long userId, String to) {
     return new MailMessage(
         "email-changed",
         userId,
         to,
         "Your Ratchet UI e-mail address changed",
-        "The Ratchet UI account \""
-            + userName
-            + "\" at "
+        "The Ratchet UI account that signed in with this address at "
             + publicUrl
             + " now uses another e-mail address. "
             + "Mail for the account, password resets included, no longer comes here.\n\n"

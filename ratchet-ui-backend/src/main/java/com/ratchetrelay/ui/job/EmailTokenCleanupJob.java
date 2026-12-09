@@ -9,7 +9,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 
 /**
- * Deletes the links sent by mail that stopped working: two minutes after start, then once a day.
+ * Deletes the links sent by mail that stopped working, and the unused local accounts whose address
+ * was not confirmed within 7 days: two minutes after start, then once a day.
  */
 public final class EmailTokenCleanupJob {
 
@@ -37,9 +38,16 @@ public final class EmailTokenCleanupJob {
       if (deleted > 0) {
         LOG.info("{} expired mail links deleted", deleted);
       }
+
+      int accounts = emails.deleteUnusedUnconfirmed(clock.instant());
+
+      if (accounts > 0) {
+        LOG.info("{} unused local accounts with an unconfirmed address deleted", accounts);
+      }
     } catch (RuntimeException e) {
       LOG.warn(
-          "Deleting expired mail links failed; it runs again tomorrow: {}", e.getClass().getName());
+          "Deleting expired mail links or unconfirmed accounts failed; it runs again tomorrow: {}",
+          e.getClass().getName());
     }
   }
 }

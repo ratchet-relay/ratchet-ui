@@ -30,7 +30,7 @@ import org.junit.jupiter.api.io.TempDir;
  */
 public class BehindProxyTest {
 
-  private static final String PASSWORD = "correct horse battery";
+  private static final String PASSWORD = "Correct-Horse-9";
 
   @TempDir Path temp;
 
@@ -165,11 +165,11 @@ public class BehindProxyTest {
   }
 
   /** A local account; with mail on (R7) it needs an address. */
-  private static String account(String userName) {
-    return login(userName, PASSWORD).replace("}", ",\"email\":\"" + userName + "@example.com\"}");
+  private static String account(String name) {
+    return login(name, PASSWORD);
   }
 
-  private static String login(String userName, String password) {
-    return "{\"userName\":\"" + userName + "\",\"password\":\"" + password + "\"}";
+  private static String login(String name, String password) {
+    return "{\"email\":\"" + name + "@example.com\",\"password\":\"" + password + "\"}";
   }
 }

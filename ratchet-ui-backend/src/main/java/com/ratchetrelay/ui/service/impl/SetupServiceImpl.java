@@ -508,7 +508,7 @@ public final class SetupServiceImpl
    * local account, and no confirmed address.
    */
   private boolean mustConfirm(long userId, boolean verification) {
-    if (!verification || users.localUserName(userId).isEmpty()) {
+    if (!verification || users.localEmail(userId).isEmpty()) {
       return false;
     }
 

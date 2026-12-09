@@ -140,32 +140,63 @@ public final class UserRepositoryImpl implements UserRepository {
   }
 
   @Override
-  public Optional<LocalCredential> findCredential(String userName) {
+  public Optional<LocalCredential> findCredential(String email) {
     return database
         .jdbc()
         .sql(
             """
-            SELECT user_id, user_name, password_hash, must_change FROM local_credential
-            WHERE user_name = :name\
+            SELECT user_id, email, password_hash, must_change FROM local_credential
+            WHERE email = :email\
             """)
-        .param("name", userName)
+        .param("email", email)
         .query((rs, row) ->
             new LocalCredential(
                 rs.getLong("user_id"),
-                rs.getString("user_name"),
+                rs.getString("email"),
                 rs.getString("password_hash"),
                 rs.getBoolean("must_change")))
         .optional();
   }
 
   @Override
-  public Optional<String> localUserName(long userId) {
+  public Optional<String> localEmail(long userId) {
     return database
         .jdbc()
-        .sql("SELECT user_name FROM local_credential WHERE user_id = :id")
+        .sql("SELECT email FROM local_credential WHERE user_id = :id")
         .param("id", userId)
         .query(String.class)
         .optional();
+  }
+
+  @Override
+  public void setLocalEmail(long userId, String email) {
+    database
+        .jdbc()
+        .sql("UPDATE local_credential SET email = :email WHERE user_id = :id")
+        .param("email", email)
+        .param("id", userId)
+        .update();
+  }
+
+  @Override
+  public List<Long> deleteUnusedUnconfirmed(Instant before) {
+    // Registering signs in once, at the same instant: a later sign-in moves last_sign_in_at on.
+    return database
+        .jdbc()
+        .sql(
+            """
+            DELETE FROM app_user u
+            WHERE u.email IS NULL AND u.created_at < :before
+              AND u.last_sign_in_at IS NOT DISTINCT FROM u.created_at
+              AND EXISTS (SELECT 1 FROM local_credential c WHERE c.user_id = u.id)
+              AND NOT EXISTS (SELECT 1 FROM passkey p WHERE p.user_id = u.id)
+              AND NOT EXISTS (SELECT 1 FROM unlock_passphrase q WHERE q.user_id = u.id)
+              AND NOT EXISTS (SELECT 1 FROM install i WHERE i.first_user_id = u.id)
+            RETURNING u.id\
+            """)
+        .param("before", before.toEpochMilli())
+        .query(Long.class)
+        .list();
   }
 
   @Override
@@ -229,16 +260,16 @@ public final class UserRepositoryImpl implements UserRepository {
   }
 
   @Override
-  public void addCredential(long userId, String userName, String passwordHash, Instant at) {
+  public void addCredential(long userId, String email, String passwordHash, Instant at) {
     database
         .jdbc()
         .sql(
             """
-            INSERT INTO local_credential (user_id, user_name, password_hash, must_change, updated_at)
-            VALUES (:user, :name, :hash, :mustChange, :at)\
+            INSERT INTO local_credential (user_id, email, password_hash, must_change, updated_at)
+            VALUES (:user, :email, :hash, :mustChange, :at)\
             """)
         .param("user", userId)
-        .param("name", userName)
+        .param("email", email)
         .param("hash", passwordHash)
         .param("mustChange", false)
         .param("at", at.toEpochMilli())

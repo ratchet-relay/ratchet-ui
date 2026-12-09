@@ -12,6 +12,7 @@ import com.ratchetrelay.ui.model.user.AllowedDomains;
 import com.ratchetrelay.ui.model.user.AppUser;
 import com.ratchetrelay.ui.model.user.EmailToken;
 import com.ratchetrelay.ui.model.user.EmailTokenPurpose;
+import com.ratchetrelay.ui.model.user.LocalCredential;
 import com.ratchetrelay.ui.model.user.UserState;
 import com.ratchetrelay.ui.repository.EmailTokenRepository;
 import com.ratchetrelay.ui.repository.UserRepository;
@@ -26,6 +27,7 @@ import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.dao.DuplicateKeyException;
 
@@ -34,6 +36,9 @@ public final class EmailAddressServiceImpl implements EmailAddressService {
 
   private static final Duration LIFETIME = Duration.ofHours(MailTexts.CONFIRM_HOURS);
   private static final String CHANGE = "user.email-change";
+
+  /** How long a local account whose address is not confirmed is kept unused. */
+  private static final Duration UNCONFIRMED_KEPT = Duration.ofDays(7);
 
   private final Database database;
   private final UserRepository users;
@@ -80,37 +85,31 @@ public final class EmailAddressServiceImpl implements EmailAddressService {
   }
 
   @Override
-  public Optional<String> forNewAccount(String email) {
-    boolean on = mailer.isOn();
-
+  public String forNewAccount(String email) {
     if (email == null || email.isBlank()) {
-      if (on) {
-        throw new RefusedException(
-            RefusedException.Reason.INVALID, "email is needed: password resets go to it");
-      }
-
-      return Optional.empty();
-    }
-
-    if (!on) {
-      throw new RefusedException(RefusedException.Reason.INVALID, "mail is off: leave email out");
+      throw new RefusedException(
+          RefusedException.Reason.INVALID, "email is needed: the account signs in with it");
     }
 
     String address = address(email);
     requireFree(address, null);
-    return Optional.of(address);
+    return address;
   }
 
   @Override
   public void sendConfirmation(long userId, String email) {
-    String userName = users.localUserName(userId).orElseThrow(() -> noLocalAccount());
+    if (!mailer.isOn()) {
+      return;
+    }
+
+    users.localEmail(userId).orElseThrow(() -> noLocalAccount());
     String token = LinkTokens.newToken(random);
     Instant now = clock.instant();
     database.inTransaction(() -> {
       replaceToken(userId, email, token, now);
       return null;
     });
-    mailer.queue(MailTexts.confirmEmail(publicUrl(), userId, userName, email, token));
+    mailer.queue(MailTexts.confirmEmail(publicUrl(), userId, email, token));
   }
 
   @Override
@@ -145,9 +144,9 @@ public final class EmailAddressServiceImpl implements EmailAddressService {
         tokens.find(LinkTokens.hash(token), EmailTokenPurpose.CONFIRM, now);
     Optional<AppUser> user =
         found.flatMap(t -> users.find(t.userId())).filter(u -> u.state() != UserState.DISABLED);
-    Optional<String> userName = user.flatMap(u -> users.localUserName(u.id()));
+    boolean local = user.flatMap(u -> users.localEmail(u.id())).isPresent();
 
-    if (found.isEmpty() || userName.isEmpty()) {
+    if (found.isEmpty() || !local) {
       badTokens.failed(client);
       audit.record(
           AuditEvent.builder("user.email-confirm", AuditOutcome.FAILED)
@@ -181,7 +180,7 @@ public final class EmailAddressServiceImpl implements EmailAddressService {
     }
 
     if (old.isPresent()) {
-      mailer.queue(MailTexts.emailChanged(publicUrl(), u.id(), userName.get(), old.get()));
+      mailer.queue(MailTexts.emailChanged(publicUrl(), u.id(), old.get()));
     }
   }
 
@@ -199,10 +198,17 @@ public final class EmailAddressServiceImpl implements EmailAddressService {
   }
 
   /**
-   * Refuses an address that another user holds verified (an unverified holder gives it up at
-   * confirmation).
+   * Refuses an address that another local account signs in with, confirmed or not, or that another
+   * user holds verified (an unverified holder gives it up at confirmation).
    */
   private void requireFree(String address, Long userId) {
+    Optional<LocalCredential> local = users.findCredential(address);
+
+    if (local.isPresent() && (userId == null || local.get().userId() != userId)) {
+      throw new RefusedException(
+          RefusedException.Reason.EMAIL_TAKEN, "another account holds this address");
+    }
+
     Optional<AppUser> holder = users.findByEmail(address);
 
     if (holder.isPresent()
@@ -228,6 +234,22 @@ public final class EmailAddressServiceImpl implements EmailAddressService {
     return tokens.deleteExpired(now);
   }
 
+  @Override
+  public int deleteUnusedUnconfirmed(Instant now) {
+    List<Long> deleted = users.deleteUnusedUnconfirmed(now.minus(UNCONFIRMED_KEPT));
+
+    for (long id : deleted) {
+      audit.record(
+          AuditEvent.builder("user.delete", AuditOutcome.OK)
+              .userId(id)
+              .target(Long.toString(id))
+              .detail("reason", "unconfirmed")
+              .build());
+    }
+
+    return deleted.size();
+  }
+
   private void replaceToken(long userId, String email, String token, Instant now) {
     tokens.replace(
         userId, EmailTokenPurpose.CONFIRM, LinkTokens.hash(token), email, now, now.plus(LIFETIME));
@@ -248,6 +270,7 @@ public final class EmailAddressServiceImpl implements EmailAddressService {
     holder.ifPresent(other -> release(other));
     Optional<String> before = u.email().filter(e -> !e.equals(t.email()));
     users.updateProfile(u.id(), u.displayName(), t.email(), true);
+    users.setLocalEmail(u.id(), t.email());
     audit.record(
         AuditEvent.builder("user.email-confirmed", AuditOutcome.OK)
             .userId(u.id())

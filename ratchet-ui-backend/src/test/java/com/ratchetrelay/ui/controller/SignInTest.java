@@ -98,7 +98,7 @@ public class SignInTest {
           409,
           ui.post(
                   "/api/setup/first-account",
-                  "{\"userName\":\"other\",\"password\":\"a-long-password-1\"}")
+                  "{\"email\":\"other@example.com\",\"password\":\"A-long-password-1\"}")
               .status());
       assertEquals(503, ui.get("/api/clusters").status(), "setup is not finished");
 

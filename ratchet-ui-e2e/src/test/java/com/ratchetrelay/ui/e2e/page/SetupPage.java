@@ -110,12 +110,10 @@ public final class SetupPage {
   /**
    * First account: fills the local account form and creates the account.
    *
-   * @param userName the user name
-   * @param email the email address
+   * @param email the email address it signs in with
    * @param password the password, typed twice
    */
-  public void createLocalAccount(String userName, String email, String password) {
-    page.getByLabel("User name").fill(userName);
+  public void createLocalAccount(String email, String password) {
     page.getByLabel("Email", new Page.GetByLabelOptions().setExact(true)).fill(email);
     page.getByLabel("Password", new Page.GetByLabelOptions().setExact(true)).fill(password);
     page.getByLabel("Confirm password").fill(password);

@@ -244,7 +244,7 @@ public class SettingDefaultsTest {
         200,
         ui.post(
             "/api/auth/login",
-            "{\"userName\":\"root\",\"password\":\"" + ClusterFixture.PASSWORD + "\"}"));
+            "{\"email\":\"root@example.com\",\"password\":\"" + ClusterFixture.PASSWORD + "\"}"));
     ui.admins().grant(root);
   }
 

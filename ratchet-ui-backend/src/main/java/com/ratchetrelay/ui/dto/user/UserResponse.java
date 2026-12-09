@@ -10,8 +10,9 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A user as UI admins see it. Times are ISO-8601 in UTC; {@code userName} is the local user name,
- * null without a local account; {@code approvedBy} the admin's user id.
+ * A user as UI admins see it. Times are ISO-8601 in UTC; {@code localEmail} is the address the
+ * local account signs in with, confirmed or not, null without a local account; {@code approvedBy}
+ * the admin's user id.
  */
 public record UserResponse(
     long id,
@@ -19,7 +20,7 @@ public record UserResponse(
     @Nullable String email,
     boolean emailVerified,
     String state,
-    @Nullable String userName,
+    @Nullable String localEmail,
     List<SessionLoginMethodResponse> methods,
     String createdAt,
     @Nullable Long approvedBy,
@@ -35,7 +36,7 @@ public record UserResponse(
         user.email().orElse(null),
         user.emailVerified(),
         user.state().id(),
-        account.userName().orElse(null),
+        account.localEmail().orElse(null),
         SessionResponse.methods(account, loginMethods),
         user.createdAt().toString(),
         user.approvedBy().orElse(null),

@@ -107,7 +107,7 @@ public class SetupStepsFiveToSevenTest {
           ui.post(
               "/api/setup/first-account",
               """
-              {"userName":"root","password":"correct horse battery","email":"root@example.com"}\
+              {"email":"root@example.com","password":"Correct-Horse-9"}\
               """));
       assertEquals("registration", ui.get("/api/setup").json().get("next").asString());
       assertEquals(
@@ -345,7 +345,7 @@ public class SetupStepsFiveToSevenTest {
           ui.post(
               "/api/setup/first-account",
               """
-              {"userName":"root","password":"correct horse battery","email":"root@example.com"}\
+              {"email":"root@example.com","password":"Correct-Horse-9"}\
               """));
       reg = expect(200, ui.put("/api/setup/registration", "{\"mode\":\"open\"}")).json();
       assertEquals("open", reg.get("mode").asString());

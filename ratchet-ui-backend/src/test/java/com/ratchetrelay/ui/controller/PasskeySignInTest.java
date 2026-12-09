@@ -28,7 +28,7 @@ import tools.jackson.databind.json.JsonMapper;
  */
 public class PasskeySignInTest {
 
-  private static final String PASSWORD = "correct horse battery";
+  private static final String PASSWORD = "Correct-Horse-9";
 
   @TempDir Path temp;
 
@@ -77,7 +77,7 @@ public class PasskeySignInTest {
 
       RunningUi.Browser b = ui.freshClient();
       JsonNode session = expect(200, PasskeyFlows.signIn(b, key, true)).json();
-      assertEquals("root", session.get("userName").asString());
+      assertEquals("root@example.com", session.get("localEmail").asString());
       assertTrue(
           session.get("unlock").get("unlocked").asBoolean(), "one ceremony signs in and unlocks");
       assertTrue(
@@ -148,7 +148,7 @@ public class PasskeySignInTest {
 
       // The passkey signs its own user in; once disabled, refused.
       JsonNode session = expect(200, PasskeyFlows.signIn(ui.freshClient(), carolsKey, true)).json();
-      assertEquals("carol", session.get("userName").asString());
+      assertEquals("carol@example.com", session.get("localEmail").asString());
       expect(200, ui.post("/api/admin/users/" + carolId + "/disable", ""));
       assertEquals(
           "disabled",
@@ -166,13 +166,7 @@ public class PasskeySignInTest {
   }
 
   /** A local account; with mail on (R7) it needs an address. */
-  private static String account(String userName, String password) {
-    return "{\"userName\":\""
-        + userName
-        + "\",\"password\":\""
-        + password
-        + "\",\"email\":\""
-        + userName
-        + "@example.com\"}";
+  private static String account(String name, String password) {
+    return "{\"email\":\"" + name + "@example.com\",\"password\":\"" + password + "\"}";
   }
 }

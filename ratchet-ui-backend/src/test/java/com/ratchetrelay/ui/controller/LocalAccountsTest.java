@@ -32,7 +32,7 @@ import tools.jackson.databind.JsonNode;
 /** Local accounts: wizard step 9, registration, sign-in, the limiter, the audit log; whole app. */
 public class LocalAccountsTest {
 
-  private static final String PASSWORD = "correct horse battery";
+  private static final String PASSWORD = "Correct-Horse-9";
 
   @TempDir Path temp;
 
@@ -97,11 +97,20 @@ public class LocalAccountsTest {
           "registration waits for setup");
 
       assertEquals(400, ui.post("/api/setup/first-account", account("root", "too-short")).status());
-      assertEquals(400, ui.post("/api/setup/first-account", account("ro", PASSWORD)).status());
+      assertEquals(
+          400,
+          ui.post(
+                  "/api/setup/first-account",
+                  "{\"email\":\"not an address\",\"password\":\"" + PASSWORD + "\"}")
+              .status());
+      assertEquals(
+          400,
+          ui.post("/api/setup/first-account", "{\"password\":\"" + PASSWORD + "\"}").status(),
+          "the address is required");
       String before = ui.browser().cookie("JSESSIONID");
       String root =
           """
-          {"userName": "Root", "password": "%s", "name": "The Root", "email": "root@example.com"}
+          {"email": "Root@Example.com", "password": "%s", "name": "The Root"}
           """
               .formatted(PASSWORD);
       RunningUi.Reply made = expect(201, ui.post("/api/setup/first-account", root));
@@ -116,7 +125,8 @@ public class LocalAccountsTest {
       assertEquals("done", ui.get("/api/setup").step("unlock"));
       JsonNode session = expect(200, ui.get("/api/session")).json();
       assertEquals("active", session.get("state").asString(), "active under approval");
-      assertEquals("root", session.get("userName").asString(), "user names in lower case");
+      assertEquals(
+          "root@example.com", session.get("localEmail").asString(), "addresses in lower case");
       assertEquals("The Root", session.get("name").asString());
       assertEquals("local", session.get("methods").get(0).get("slug").asString());
       assertTrue(session.get("setup").asBoolean());
@@ -154,8 +164,8 @@ public class LocalAccountsTest {
       assertEquals(400, frank.post("/api/auth/register", account("frank", "short")).status());
       assertEquals(
           400,
-          frank.post("/api/auth/register", account("frank", "frank-is-my-password")).status(),
-          "the password holds the user name");
+          frank.post("/api/auth/register", account("frank", "Frankpassword1")).status(),
+          "a password needs a symbol");
       assertEquals(400, frank.post("/api/auth/register", account("fr ank", PASSWORD)).status());
       JsonNode registered =
           expect(201, frank.post("/api/auth/register", account("frank", PASSWORD))).json();
@@ -165,15 +175,15 @@ public class LocalAccountsTest {
           "approval; the domain list does not apply");
       assertEquals(403, frank.get("/api/clusters").status());
       assertEquals(
-          "exists",
+          "emailTaken",
           ui.freshClient()
               .post("/api/auth/register", account("FRANK", PASSWORD))
               .json()
               .get("reason")
               .asString(),
-          "user names ignore case");
+          "an unconfirmed address is held, case ignored");
 
-      // An unknown user and a wrong password get the same answer.
+      // An unknown address and a wrong password get the same answer.
       RunningUi.Browser guess = ui.freshClient();
       RunningUi.Reply unknown = guess.post("/api/auth/login", login("nobody", PASSWORD));
       RunningUi.Reply wrong = guess.post("/api/auth/login", login("frank", PASSWORD + "x"));
@@ -183,11 +193,14 @@ public class LocalAccountsTest {
       assertEquals("wrongCredentials", wrong.json().get("reason").asString());
       assertEquals(401, guess.get("/api/session").status());
 
+      // The address signs in before it is confirmed, case ignored.
       JsonNode signedIn =
           expect(200, guess.post("/api/auth/login", login("Frank", PASSWORD))).json();
       assertEquals(registered.get("id").asLong(), signedIn.get("id").asLong());
+      assertTrue(signedIn.get("email").isNull(), "not confirmed yet");
+      assertEquals("frank@example.com", signedIn.get("pendingEmail").asString());
 
-      // Five failures a minute per user name: frank has one; four more from another address.
+      // Five failures a minute per address: frank has one; four more from another client.
       RunningUi.Browser v6 = ui.freshClient("[::1]");
 
       for (int i = 0; i < 4; i++) {
@@ -243,7 +256,7 @@ public class LocalAccountsTest {
                 + e.userId().map(String::valueOf).orElse("-"));
         assertFalse(e.toString().contains(PASSWORD) || e.details().toString().contains(PASSWORD));
         assertFalse(
-            e.details().toString().contains("nobody"), "an unknown user name is not recorded");
+            e.details().toString().contains("nobody"), "an unknown address is not recorded");
       }
 
       String frankId = registered.get("id").asString();
@@ -273,25 +286,18 @@ public class LocalAccountsTest {
                   "user.disable:ok:1"));
       assertEquals(expected, actions);
       AuditEvent unknownEvent = events.get(6);
-      assertNull(
-          unknownEvent.userId().orElse(null), "an unknown user name: a failure with no user");
+      assertNull(unknownEvent.userId().orElse(null), "an unknown address: a failure with no user");
       assertEquals("local", unknownEvent.target().orElseThrow());
       assertEquals("0:0:0:0:0:0:0:1", events.get(13).client().orElseThrow());
     }
   }
 
-  /** A local account; with mail on (R7) it needs an address. */
-  private static String account(String userName, String password) {
-    return "{\"userName\":\""
-        + userName
-        + "\",\"password\":\""
-        + password
-        + "\",\"email\":\""
-        + userName
-        + "@example.com\"}";
+  /** A local account signing in with {@code name@example.com}. */
+  private static String account(String name, String password) {
+    return "{\"email\":\"" + name + "@example.com\",\"password\":\"" + password + "\"}";
   }
 
-  private static String login(String userName, String password) {
-    return "{\"userName\":\"" + userName + "\",\"password\":\"" + password + "\"}";
+  private static String login(String name, String password) {
+    return "{\"email\":\"" + name + "@example.com\",\"password\":\"" + password + "\"}";
   }
 }

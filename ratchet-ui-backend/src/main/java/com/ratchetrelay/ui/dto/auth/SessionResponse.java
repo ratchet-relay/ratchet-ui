@@ -22,10 +22,11 @@ import org.springframework.security.core.Authentication;
  * methods. {@code setup}: the session also holds the setup authority (the wizard's first account).
  * {@code mustChangePassword}: an admin set the password; only {@code PUT /api/session/password}
  * (and this, and sign-out) until it is changed. {@code admin}: a UI admin ({@code /api/admin}).
- * {@code pendingEmail}: a local account's address waiting for its confirmation link ({@code email}
- * is the confirmed one). {@code canAddCluster}: the user may add a cluster: a UI admin, or the
- * first account while the first cluster waits (R8). {@code unlock}: whether this session holds the
- * user's data key, and what the user can unlock with (U3a).
+ * {@code localEmail}: the address the local account signs in with, confirmed or not; null without a
+ * local account. {@code pendingEmail}: a local account's address waiting for its confirmation link
+ * ({@code email} is the confirmed one). {@code canAddCluster}: the user may add a cluster: a UI
+ * admin, or the first account while the first cluster waits (R8). {@code unlock}: whether this
+ * session holds the user's data key, and what the user can unlock with (U3a).
  */
 public record SessionResponse(
     long id,
@@ -33,7 +34,7 @@ public record SessionResponse(
     @Nullable String email,
     boolean emailVerified,
     String state,
-    @Nullable String userName,
+    @Nullable String localEmail,
     List<SessionLoginMethodResponse> methods,
     boolean setup,
     boolean mustChangePassword,
@@ -61,7 +62,7 @@ public record SessionResponse(
         user.email().orElse(null),
         user.emailVerified(),
         user.state().id(),
-        account.userName().orElse(null),
+        account.localEmail().orElse(null),
         methods(account, loginMethods),
         Sessions.hasSetup(authentication),
         mustChange,
@@ -82,7 +83,7 @@ public record SessionResponse(
       UserAccount account, LoginMethodService loginMethods) {
     List<SessionLoginMethodResponse> methods = new ArrayList<>();
 
-    if (account.userName().isPresent()) {
+    if (account.localEmail().isPresent()) {
       methods.add(
           new SessionLoginMethodResponse(
               LoginMethod.LOCAL_SLUG,
@@ -90,7 +91,7 @@ public record SessionResponse(
               loginMethods
                   .find(LoginMethod.LOCAL_SLUG)
                   .map(LoginMethod::displayName)
-                  .orElse("User name and password")));
+                  .orElse("Email and password")));
     }
 
     for (UserLogin login : account.logins()) {

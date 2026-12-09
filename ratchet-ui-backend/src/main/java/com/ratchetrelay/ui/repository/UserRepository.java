@@ -12,8 +12,8 @@ import java.util.Optional;
 
 /**
  * The {@code app_user}, {@code user_login} and {@code local_credential} tables. E-mail addresses
- * and user names come in their stored form (lower case). Writes that break a unique rule (a second
- * user with the same e-mail, a login or user name taken) throw Spring's {@code
+ * come in their stored form (lower case). Writes that break a unique rule (a second user with the
+ * same e-mail, a login or a local account's address taken) throw Spring's {@code
  * DuplicateKeyException}.
  */
 public interface UserRepository {
@@ -83,20 +83,38 @@ public interface UserRepository {
   Map<Long, String> displayNames(Collection<Long> ids);
 
   /**
-   * A local account's credential.
+   * The local account that signs in with an address, confirmed or not.
    *
-   * @param userName the user name, stored form
+   * @param email the address, stored form
    * @return the credential
    */
-  Optional<LocalCredential> findCredential(String userName);
+  Optional<LocalCredential> findCredential(String email);
 
   /**
-   * A user's local user name.
+   * The address a user's local account signs in with.
    *
    * @param userId the user
-   * @return the user name, empty when the user has no local account
+   * @return the address, empty when the user has no local account
    */
-  Optional<String> localUserName(long userId);
+  Optional<String> localEmail(long userId);
+
+  /**
+   * Changes the address a local account signs in with (a new address confirmed).
+   *
+   * @param userId the user
+   * @param email the address, stored form
+   */
+  void setLocalEmail(long userId, String email);
+
+  /**
+   * Deletes the local accounts nobody uses: the address never confirmed, no sign-in since
+   * registering, no passkey and no passphrase, registered before a time, and never the first
+   * account. Their logins, links and credentials go with them.
+   *
+   * @param before registered before this
+   * @return the deleted users' ids
+   */
+  List<Long> deleteUnusedUnconfirmed(Instant before);
 
   /**
    * A user's logins at OIDC providers and GitHub, oldest first.
@@ -134,11 +152,11 @@ public interface UserRepository {
    * Adds a local account to a user.
    *
    * @param userId the user
-   * @param userName the user name, stored form
+   * @param email the address it signs in with, stored form
    * @param passwordHash the hash
    * @param at now
    */
-  void addCredential(long userId, String userName, String passwordHash, Instant at);
+  void addCredential(long userId, String email, String passwordHash, Instant at);
 
   /**
    * Replaces a password hash (a rehash at sign-in, or a new password).

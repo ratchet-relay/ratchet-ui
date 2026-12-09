@@ -5,25 +5,28 @@ import java.time.Instant;
 import java.util.Optional;
 
 /**
- * The e-mail addresses of local accounts. An address is on an account only once confirmed through a
- * link sent to it; until then it waits in the link's token. A confirmed address counts as verified
- * (no provider's sign-in takes it) but never links a provider's login to the local account. With
- * mail off, local accounts take no address.
+ * The e-mail addresses of local accounts. A local account signs in with its address and holds it
+ * from registration on; the address is on the account (verified) only once confirmed through a link
+ * sent to it. A changed address waits in the link's token, and the account signs in with the old
+ * one until the new one is confirmed. A local account's address, confirmed or not, is taken by no
+ * provider's sign-in, and never links a provider's login to the local account.
  */
 public interface EmailAddressService {
 
   /**
-   * Checks the address given with a new local account (registration, the first account): required
-   * while mail is on, refused while it is off.
+   * Checks the address a new local account (registration, the first account) signs in with:
+   * required, and held by no other account (a local account's address, confirmed or not, or another
+   * user's confirmed one).
    *
    * @param email the address as typed, or null
-   * @return the stored form; empty when none is given and mail is off
+   * @return the stored form
    * @throws com.ratchetrelay.ui.exception.RefusedException INVALID, EMAIL_TAKEN
    */
-  Optional<String> forNewAccount(String email);
+  String forNewAccount(String email);
 
   /**
-   * Sends a confirmation link for an address (24 hours; replaces an earlier link).
+   * Sends a confirmation link for an address (24 hours; replaces an earlier link); nothing while
+   * mail is off.
    *
    * @param userId the user, with a local account
    * @param email the address, stored form
@@ -72,4 +75,14 @@ public interface EmailAddressService {
    * @return how many went
    */
   int deleteExpiredLinks(Instant now);
+
+  /**
+   * Deletes the local accounts registered more than 7 days ago whose address was never confirmed
+   * and that nobody uses: no sign-in since registering, no passkey and no passphrase, and never the
+   * first account. Audited as {@code user.delete} on each.
+   *
+   * @param now now
+   * @return how many went
+   */
+  int deleteUnusedUnconfirmed(Instant now);
 }

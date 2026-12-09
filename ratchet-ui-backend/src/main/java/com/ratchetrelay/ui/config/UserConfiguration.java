@@ -97,6 +97,8 @@ public class UserConfiguration {
   PasswordResetService passwordResets(
       Database database,
       UserRepository users,
+      UnlockMethodRepository unlocks,
+      UserCertRepository certs,
       EmailTokenRepository tokens,
       PasswordEncoder encoder,
       Mailer mailer,
@@ -106,7 +108,8 @@ public class UserConfiguration {
       SecureRandom random,
       ApplicationEventPublisher events) {
     return new PasswordResetServiceImpl(
-        database, users, tokens, encoder, mailer, setup, audit, clock, random, events);
+        database, users, unlocks, certs, tokens, encoder, mailer, setup, audit, clock, random,
+        events);
   }
 
   @Bean

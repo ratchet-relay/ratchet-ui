@@ -170,7 +170,7 @@ export function Authentication() {
                         description={
                             local?.preset === true
                                 ? "Set by the config."
-                                : "User name and password in this UI. Keep on so a local admin can still sign in when a provider is down."
+                                : "Email and password in this UI. Keep on so a local admin can still sign in when a provider is down."
                         }
                         checked={localOn}
                         disabled={toggle.isPending || local?.preset === true}

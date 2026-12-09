@@ -16,7 +16,7 @@ function local(enabled: boolean): LoginMethod {
     return {
         slug: "local",
         kind: "local",
-        name: "User name and password",
+        name: "Email and password",
         enabled,
         preset: false,
         hasClientSecret: false,

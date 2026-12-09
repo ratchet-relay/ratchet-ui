@@ -28,7 +28,7 @@ import tools.jackson.databind.JsonNode;
 /** The B unlock (U3a): passkeys with PRF, the passphrase, locking, wizard step 9; whole app. */
 public class UnlockTest {
 
-  private static final String PASSWORD = "correct horse battery";
+  private static final String PASSWORD = "Correct-Horse-9";
 
   @TempDir Path temp;
 
@@ -203,9 +203,7 @@ public class UnlockTest {
           204,
           b.put(
               "/api/session/password",
-              "{\"currentPassword\":\""
-                  + PASSWORD
-                  + "\",\"newPassword\":\"another good password\"}"));
+              "{\"currentPassword\":\"" + PASSWORD + "\",\"newPassword\":\"Another-Good-1\"}"));
       assertEquals(1, keys.size(), "the other session's key is gone");
       assertTrue(
           b.get("/api/session").json().get("unlock").get("unlocked").asBoolean(),
@@ -221,13 +219,7 @@ public class UnlockTest {
   }
 
   /** A local account; with mail on (R7) it needs an address. */
-  private static String account(String userName, String password) {
-    return "{\"userName\":\""
-        + userName
-        + "\",\"password\":\""
-        + password
-        + "\",\"email\":\""
-        + userName
-        + "@example.com\"}";
+  private static String account(String name, String password) {
+    return "{\"email\":\"" + name + "@example.com\",\"password\":\"" + password + "\"}";
   }
 }

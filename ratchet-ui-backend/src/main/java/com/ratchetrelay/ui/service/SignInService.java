@@ -34,26 +34,29 @@ public interface SignInService {
   /**
    * Makes a local account and its user: active with open registration or in {@link
    * SignInMode#FIRST_ACCOUNT} or {@link SignInMode#RECOVERY} (then the run's recovery account),
-   * pending with approval. The allowed domains do not apply.
+   * pending with approval. The allowed domains do not apply. The account signs in with its address,
+   * which it holds from now on, before the address is confirmed.
    *
-   * @param userName the user name
+   * @param email the address it signs in with, stored form ({@link
+   *     com.ratchetrelay.ui.service.EmailAddressService#forNewAccount})
    * @param password the password; never kept, logged or audited
-   * @param displayName the name shown, or null for the user name
+   * @param displayName the name shown, or null for the address
    * @param mode the rules
    * @return the user
-   * @throws com.ratchetrelay.ui.exception.RefusedException INVALID (name or password rules), EXISTS
-   *     (name taken), STATE (the recovery run has another recovery account)
+   * @throws com.ratchetrelay.ui.exception.RefusedException INVALID (address or password rules),
+   *     EMAIL_TAKEN (another account holds the address), STATE (the recovery run has another
+   *     recovery account)
    * @throws SignInRefusedException SETUP (a second user during setup)
    */
-  AppUser registerLocal(String userName, String password, String displayName, SignInMode mode);
+  AppUser registerLocal(String email, String password, String displayName, SignInMode mode);
 
   /**
-   * A local sign-in. An unknown user name and a wrong password get the same answer. Five failures a
-   * minute per user name, and per client address, then {@code LIMITED}. In {@link
-   * SignInMode#RECOVERY} a disabled user signs in too, and the user becomes the run's recovery
-   * account (made active).
+   * A local sign-in with the account's address, confirmed or not. An unknown address and a wrong
+   * password get the same answer. Five failures a minute per address, and per client address, then
+   * {@code LIMITED}. In {@link SignInMode#RECOVERY} a disabled user signs in too, and the user
+   * becomes the run's recovery account (made active).
    *
-   * @param userName the user name as typed
+   * @param email the address as typed
    * @param password the password; never kept, logged or audited
    * @param client the client address
    * @param mode the rules
@@ -62,7 +65,7 @@ public interface SignInService {
    * @throws com.ratchetrelay.ui.exception.RefusedException STATE (the recovery run has another
    *     recovery account)
    */
-  AppUser local(String userName, String password, String client, SignInMode mode);
+  AppUser local(String email, String password, String client, SignInMode mode);
 
   /**
    * Signs in through a passkey already checked ({@link UnlockMethodService#signIn}): the user's

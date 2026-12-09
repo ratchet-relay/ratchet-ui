@@ -8,11 +8,8 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
-/** The rules for local user names, passwords and stored e-mail addresses. */
+/** The rules for local passwords and stored e-mail addresses. */
 public final class LocalAccountRules {
-
-  /** The shortest password. */
-  public static final int MIN_PASSWORD = 12;
 
   /**
    * The longest password, in UTF-8 bytes: bcrypt reads no further, and Spring refuses longer ones.
@@ -22,63 +19,34 @@ public final class LocalAccountRules {
   /** The longest display name kept. */
   public static final int MAX_DISPLAY_NAME = 200;
 
-  private static final Pattern USER_NAME = Pattern.compile("[A-Za-z0-9._@-]{3,64}");
+  /**
+   * A password: 8 to 64 characters, no whitespace, with a lower case letter, an upper case letter,
+   * a digit and a character that is none of those.
+   */
+  private static final Pattern PASSWORD =
+      Pattern.compile("^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[^a-zA-Z0-9\\s])\\S{8,64}$");
+
   private static final int MAX_EMAIL = 320;
 
   private LocalAccountRules() {}
 
   /**
-   * Checks a user name: ASCII letters, digits, {@code .}, {@code _}, {@code -} and {@code @}; 3 to
-   * 64. User names ignore case: the stored form is lower case.
-   *
-   * @param userName the user name
-   * @return the stored form
-   * @throws IllegalArgumentException when not valid
-   */
-  public static String userName(String userName) {
-    if (userName == null || !USER_NAME.matcher(userName.strip()).matches()) {
-      throw new IllegalArgumentException(
-          "the user name must be 3 to 64 letters, digits, '.', '_', '-' or '@'");
-    }
-
-    return userName.strip().toLowerCase(Locale.ROOT);
-  }
-
-  /**
-   * The stored form of a user name typed at sign-in, if it can be one.
-   *
-   * @param userName what was typed
-   * @return the stored form, empty when it cannot be a user name
-   */
-  public static Optional<String> userNameIfValid(String userName) {
-    try {
-      return Optional.of(userName(userName));
-    } catch (IllegalArgumentException e) {
-      return Optional.empty();
-    }
-  }
-
-  /**
-   * Checks a new password: at least 12 characters, at most 72 bytes in UTF-8, and not holding the
-   * user name (case ignored). No other rules.
+   * Checks a new password: 8 to 64 characters with no whitespace, holding a lower case letter, an
+   * upper case letter, a digit and a symbol; and at most 72 bytes in UTF-8.
    *
    * @param password the password
-   * @param userName the user name, stored form
    * @throws IllegalArgumentException when not valid; the message never holds the password
    */
-  public static void password(String password, String userName) {
-    if (password == null || password.codePointCount(0, password.length()) < MIN_PASSWORD) {
+  public static void password(String password) {
+    if (password == null || !PASSWORD.matcher(password).matches()) {
       throw new IllegalArgumentException(
-          "the password must be at least " + MIN_PASSWORD + " characters");
+          "the password must be 8 to 64 characters with no spaces, and hold a lower case letter,"
+              + " an upper case letter, a digit and a symbol");
     }
 
     if (!fits(password)) {
       throw new IllegalArgumentException(
           "the password must be at most " + MAX_PASSWORD_BYTES + " bytes (UTF-8)");
-    }
-
-    if (password.toLowerCase(Locale.ROOT).contains(userName)) {
-      throw new IllegalArgumentException("the password must not hold the user name");
     }
   }
 

@@ -100,7 +100,7 @@ public final class LockoutGuardServiceImpl implements LockoutGuardService {
       }
     }
 
-    if (users.localUserName(userId).isPresent()
+    if (users.localEmail(userId).isPresent()
         && rules.isEnabled(LoginMethod.LOCAL_SLUG)
         && (!rules.verification || verified)) {
       return true;

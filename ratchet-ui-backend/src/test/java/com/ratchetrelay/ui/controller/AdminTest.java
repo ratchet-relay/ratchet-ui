@@ -33,9 +33,9 @@ import tools.jackson.databind.JsonNode;
 /** The admin API (registrations, users, passwords, login methods, domains, settings); whole app. */
 public class AdminTest {
 
-  private static final String PASSWORD = "correct horse battery";
-  private static final String TEMPORARY = "a temporary one, given";
-  private static final String CHOSEN = "my own choice this time";
+  private static final String PASSWORD = "Correct-Horse-9";
+  private static final String TEMPORARY = "A-Temporary-1";
+  private static final String CHOSEN = "My-Own-Choice-2";
 
   @TempDir Path temp;
 
@@ -218,9 +218,8 @@ public class AdminTest {
           400, ui.put("/api/admin/users/" + frankId + "/password", password("short")).status());
       assertEquals(
           400,
-          ui.put("/api/admin/users/" + frankId + "/password", password("frank forgot it again"))
-              .status(),
-          "holds the user name");
+          ui.put("/api/admin/users/" + frankId + "/password", password("no-capitals-1")).status(),
+          "the password rules");
       assertEquals(
           "self",
           ui.put("/api/admin/users/" + root + "/password", password(TEMPORARY))
@@ -462,14 +461,8 @@ public class AdminTest {
   }
 
   /** A local account; with mail on (R7) it needs an address. */
-  private static String account(String userName, String password) {
-    return "{\"userName\":\""
-        + userName
-        + "\",\"password\":\""
-        + password
-        + "\",\"email\":\""
-        + userName
-        + "@example.com\"}";
+  private static String account(String name, String password) {
+    return "{\"email\":\"" + name + "@example.com\",\"password\":\"" + password + "\"}";
   }
 
   private static String password(String value) {

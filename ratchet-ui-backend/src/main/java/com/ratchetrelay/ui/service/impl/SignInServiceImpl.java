@@ -55,7 +55,7 @@ public final class SignInServiceImpl implements SignInService {
   private final RecoveryService recovery;
   private final AuditService audit;
   private final Clock clock;
-  private final FailureLimiter byName;
+  private final FailureLimiter byAddress;
   private final FailureLimiter byClient;
   private final ReentrantLock lock = new ReentrantLock();
   private volatile String dummyHash;
@@ -87,7 +87,7 @@ public final class SignInServiceImpl implements SignInService {
     this.recovery = recovery;
     this.audit = audit;
     this.clock = clock;
-    this.byName = new FailureLimiter(clock, FAILURES_PER_MINUTE, Duration.ofMinutes(1));
+    this.byAddress = new FailureLimiter(clock, FAILURES_PER_MINUTE, Duration.ofMinutes(1));
     this.byClient = new FailureLimiter(clock, FAILURES_PER_MINUTE, Duration.ofMinutes(1));
   }
 
@@ -148,7 +148,7 @@ public final class SignInServiceImpl implements SignInService {
         identity.emailVerified()
             ? users
                 .findByVerifiedEmail(identity.email().orElseThrow())
-                .filter(u -> users.localUserName(u.id()).isEmpty())
+                .filter(u -> users.localEmail(u.id()).isEmpty())
             : Optional.empty();
 
     if (holder.isPresent()) {
@@ -179,24 +179,27 @@ public final class SignInServiceImpl implements SignInService {
   }
 
   @Override
-  public AppUser registerLocal(
-      String userName, String password, String displayName, SignInMode mode) {
-    String name;
+  public AppUser registerLocal(String email, String password, String displayName, SignInMode mode) {
+    String address =
+        LocalAccountRules.mailAddress(email)
+            .orElseThrow(() ->
+                new RefusedException(
+                    RefusedException.Reason.INVALID,
+                    "email is not an address, such as alice@example.com"));
 
     try {
-      name = LocalAccountRules.userName(userName);
-      LocalAccountRules.password(password, name);
+      LocalAccountRules.password(password);
     } catch (IllegalArgumentException e) {
       throw new RefusedException(RefusedException.Reason.INVALID, e.getMessage());
     }
 
-    String shown = LocalAccountRules.displayName(displayName, userName.strip());
+    String shown = LocalAccountRules.displayName(displayName, address);
     String hash = encoder.encode(password);
     Registration rules = registration.current();
 
     try {
       return locked(
-          () -> database.inTransaction(() -> createLocal(name, shown, hash, mode, rules)));
+          () -> database.inTransaction(() -> createLocal(address, shown, hash, mode, rules)));
     } catch (DuplicateKeyException e) {
       throw taken();
     } catch (SignInRefusedException e) {
@@ -213,14 +216,14 @@ public final class SignInServiceImpl implements SignInService {
   }
 
   @Override
-  public AppUser local(String userName, String password, String client, SignInMode mode) {
-    String key = userName == null ? "" : userName.strip().toLowerCase(Locale.ROOT);
+  public AppUser local(String email, String password, String client, SignInMode mode) {
+    String key = email == null ? "" : email.strip().toLowerCase(Locale.ROOT);
 
-    if (key.length() > 64) {
-      key = key.substring(0, 64);
+    if (key.length() > 320) {
+      key = key.substring(0, 320);
     }
 
-    if (!byName.allowed(key) || !byClient.allowed(client)) {
+    if (!byAddress.allowed(key) || !byClient.allowed(client)) {
       audit.record(
           AuditEvent.builder(SIGN_IN, AuditOutcome.DENIED)
               .target(LOCAL)
@@ -232,7 +235,7 @@ public final class SignInServiceImpl implements SignInService {
     }
 
     Optional<LocalCredential> credential =
-        LocalAccountRules.userNameIfValid(userName).flatMap(users::findCredential);
+        LocalAccountRules.normalizeEmail(email).flatMap(users::findCredential);
     boolean matches =
         password != null
             && LocalAccountRules.fits(password)
@@ -240,17 +243,17 @@ public final class SignInServiceImpl implements SignInService {
                 password, credential.map(LocalCredential::passwordHash).orElseGet(this::dummyHash));
 
     if (credential.isEmpty() || !matches) {
-      byName.failed(key);
+      byAddress.failed(key);
       byClient.failed(client);
       audit.record(
           AuditEvent.builder(SIGN_IN, AuditOutcome.FAILED)
               .userId(credential.map(LocalCredential::userId).orElse(null))
               .target(LOCAL)
               .client(client)
-              .error(credential.isEmpty() ? "unknown user name" : "wrong password")
+              .error(credential.isEmpty() ? "unknown address" : "wrong password")
               .build());
       throw new SignInRefusedException(
-          SignInRefusedException.Reason.WRONG_CREDENTIALS, "wrong user name or password");
+          SignInRefusedException.Reason.WRONG_CREDENTIALS, "wrong email or password");
     }
 
     LocalCredential found = credential.get();
@@ -381,15 +384,15 @@ public final class SignInServiceImpl implements SignInService {
   /** Checks the current password; returns the credential. */
   private LocalCredential verifyCurrent(
       long userId, String currentPassword, String client, String action) {
-    String userName =
+    String address =
         users
-            .localUserName(userId)
+            .localEmail(userId)
             .orElseThrow(() ->
                 new RefusedException(
                     RefusedException.Reason.NO_LOCAL_ACCOUNT,
                     "this account has no password: it signs in through a login method"));
 
-    if (!byName.allowed(userName) || !byClient.allowed(client)) {
+    if (!byAddress.allowed(address) || !byClient.allowed(client)) {
       audit.record(
           AuditEvent.builder(action, AuditOutcome.DENIED)
               .userId(userId)
@@ -401,14 +404,14 @@ public final class SignInServiceImpl implements SignInService {
           SignInRefusedException.Reason.LIMITED, "too many wrong passwords; wait a minute");
     }
 
-    LocalCredential credential = users.findCredential(userName).orElseThrow();
+    LocalCredential credential = users.findCredential(address).orElseThrow();
     boolean matches =
         currentPassword != null
             && LocalAccountRules.fits(currentPassword)
             && encoder.matches(currentPassword, credential.passwordHash());
 
     if (!matches) {
-      byName.failed(userName);
+      byAddress.failed(address);
       byClient.failed(client);
       audit.record(
           AuditEvent.builder(action, AuditOutcome.FAILED)
@@ -428,10 +431,9 @@ public final class SignInServiceImpl implements SignInService {
   public void changePassword(
       long userId, String currentPassword, String newPassword, String client) {
     LocalCredential credential = verifyCurrent(userId, currentPassword, client, PASSWORD_CHANGE);
-    String userName = credential.userName();
 
     try {
-      LocalAccountRules.password(newPassword, userName);
+      LocalAccountRules.password(newPassword);
     } catch (IllegalArgumentException e) {
       throw new RefusedException(RefusedException.Reason.INVALID, e.getMessage());
     }
@@ -502,15 +504,16 @@ public final class SignInServiceImpl implements SignInService {
 
   /** Creates a local account and signs it in: in the registration's transaction. */
   private AppUser createLocal(
-      String name, String shown, String hash, SignInMode mode, Registration rules) {
-    if (users.findCredential(name).isPresent()) {
+      String email, String shown, String hash, SignInMode mode, Registration rules) {
+    if (users.findCredential(email).isPresent()
+        || users.findByEmail(email).filter(AppUser::emailVerified).isPresent()) {
       throw taken();
     }
 
     UserState state = newUserState(mode, rules);
     Instant now = clock.instant();
     AppUser user = users.create(shown, null, false, state, now);
-    users.addCredential(user.id(), name, hash, now);
+    users.addCredential(user.id(), email, hash, now);
     registered(user, LOCAL, mode);
     return signedIn(claimed(user, mode, null), LOCAL, now, false);
   }
@@ -574,8 +577,9 @@ public final class SignInServiceImpl implements SignInService {
   }
 
   /**
-   * Whether a user may hold an address (one user per address). A verified claim takes the address
-   * from an unverified holder, audited as {@code user.email-released} on that holder.
+   * Whether a user may hold an address (one user per address). A local account's address is held by
+   * it alone, confirmed or not. Otherwise a verified claim takes the address from an unverified
+   * holder, audited as {@code user.email-released} on that holder.
    *
    * @param userId the user, or null for one about to be made
    * @param email the address, stored form
@@ -583,6 +587,13 @@ public final class SignInServiceImpl implements SignInService {
    * @return true when the user may store it
    */
   private boolean mayHold(Long userId, String email, boolean verified) {
+    // A local account holds its address from registration on, confirmed or not.
+    Optional<LocalCredential> local = users.findCredential(email);
+
+    if (local.isPresent() && (userId == null || local.get().userId() != userId)) {
+      return false;
+    }
+
     Optional<AppUser> holder = users.findByEmail(email);
 
     if (holder.isEmpty() || (userId != null && holder.get().id() == userId)) {
@@ -710,6 +721,7 @@ public final class SignInServiceImpl implements SignInService {
   }
 
   private static RefusedException taken() {
-    return new RefusedException(RefusedException.Reason.EXISTS, "this user name is taken");
+    return new RefusedException(
+        RefusedException.Reason.EMAIL_TAKEN, "another account holds this address");
   }
 }

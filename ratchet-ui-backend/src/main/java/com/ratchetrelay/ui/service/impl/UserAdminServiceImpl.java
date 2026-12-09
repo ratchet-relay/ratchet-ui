@@ -133,16 +133,14 @@ public final class UserAdminServiceImpl implements UserAdminService {
     }
 
     users.find(id).orElseThrow(() -> notFound(id));
-    String userName =
-        users
-            .localUserName(id)
-            .orElseThrow(() ->
-                new RefusedException(
-                    RefusedException.Reason.NO_LOCAL_ACCOUNT,
-                    "user " + id + " has no local account"));
+    users
+        .localEmail(id)
+        .orElseThrow(() ->
+            new RefusedException(
+                RefusedException.Reason.NO_LOCAL_ACCOUNT, "user " + id + " has no local account"));
 
     try {
-      LocalAccountRules.password(password, userName);
+      LocalAccountRules.password(password);
     } catch (IllegalArgumentException e) {
       throw new RefusedException(RefusedException.Reason.INVALID, e.getMessage());
     }

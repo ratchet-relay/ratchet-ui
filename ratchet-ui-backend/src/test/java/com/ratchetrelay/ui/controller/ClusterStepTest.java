@@ -126,7 +126,7 @@ public class ClusterStepTest {
       ClusterFixture.setUpThroughFirstAccount(ui);
       ClusterFixture.endSetupMode(ui);
       ui.bean(SignInService.class)
-          .registerLocal("ann", ClusterFixture.PASSWORD, null, SignInMode.NORMAL);
+          .registerLocal("ann@example.com", ClusterFixture.PASSWORD, null, SignInMode.NORMAL);
 
       // The first account: the normal routes, the cluster routes, no admin routes.
       expect(200, ui.get("/api/session"));
@@ -279,13 +279,11 @@ public class ClusterStepTest {
 
   /** A local account; with mail on (R7) it needs an address. */
   private static String account(String name) {
-    return "{\"userName\":\""
+    return "{\"email\":\""
         + name
-        + "\",\"password\":\""
+        + "@example.com\",\"password\":\""
         + ClusterFixture.PASSWORD
-        + "\",\"email\":\""
-        + name
-        + "@example.com\"}";
+        + "\"}";
   }
 
   private static String passphrase() {

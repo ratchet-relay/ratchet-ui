@@ -65,10 +65,11 @@ class SetupWizardIT {
     setup.continueStep();
 
     assertThat(setup.heading("First account")).isVisible();
-    setup.createLocalAccount("ana.ruiz", ADDRESS, "a long enough password");
+    setup.createLocalAccount(ADDRESS, "Long-Enough-Password-1");
     assertThat(
             page.getByText(
-                "You finish setup with this account.", new Page.GetByTextOptions().setExact(false)))
+                ADDRESS + ". You finish setup with this account.",
+                new Page.GetByTextOptions().setExact(false)))
         .isVisible();
     setup.continueStep();
 

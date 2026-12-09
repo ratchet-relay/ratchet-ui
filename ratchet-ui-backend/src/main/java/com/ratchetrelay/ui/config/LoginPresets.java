@@ -69,8 +69,7 @@ public final class LoginPresets {
     if (properties.local()) {
       methods.put(
           LoginMethod.LOCAL_SLUG,
-          LoginMethod.builder(
-                  LoginMethod.LOCAL_SLUG, LoginMethodKind.LOCAL, "User name and password")
+          LoginMethod.builder(LoginMethod.LOCAL_SLUG, LoginMethodKind.LOCAL, "Email and password")
               .preset(true)
               .build());
     }

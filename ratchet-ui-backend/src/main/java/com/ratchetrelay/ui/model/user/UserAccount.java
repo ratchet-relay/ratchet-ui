@@ -5,26 +5,26 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * A user with how it signs in: its local user name, if any, whether it must change its password,
- * and its logins at OIDC providers and GitHub, oldest first.
+ * A user with how it signs in: its local account's sign-in address, if any, whether it must change
+ * its password, and its logins at OIDC providers and GitHub, oldest first.
  */
 public final class UserAccount {
 
   private final AppUser user;
-  private final String userName;
+  private final String localEmail;
   private final boolean mustChangePassword;
   private final List<UserLogin> logins;
 
   /**
    * @param user the user
-   * @param userName its local user name, null without a local account
+   * @param localEmail the address its local account signs in with, null without one
    * @param mustChangePassword whether it must change its password before anything else
    * @param logins its logins, oldest first
    */
   public UserAccount(
-      AppUser user, String userName, boolean mustChangePassword, List<UserLogin> logins) {
+      AppUser user, String localEmail, boolean mustChangePassword, List<UserLogin> logins) {
     this.user = Objects.requireNonNull(user, "user");
-    this.userName = userName;
+    this.localEmail = localEmail;
     this.mustChangePassword = mustChangePassword;
     this.logins = List.copyOf(logins);
   }
@@ -37,10 +37,10 @@ public final class UserAccount {
   }
 
   /**
-   * @return the local user name, empty without a local account
+   * @return the address the local account signs in with, empty without a local account
    */
-  public Optional<String> userName() {
-    return Optional.ofNullable(userName);
+  public Optional<String> localEmail() {
+    return Optional.ofNullable(localEmail);
   }
 
   /**
@@ -61,14 +61,14 @@ public final class UserAccount {
   public boolean equals(Object o) {
     return o instanceof UserAccount a
         && a.user.equals(user)
-        && Objects.equals(a.userName, userName)
+        && Objects.equals(a.localEmail, localEmail)
         && a.mustChangePassword == mustChangePassword
         && a.logins.equals(logins);
   }
 
   @Override
   public int hashCode() {
-    return Objects.hash(user, userName, mustChangePassword, logins);
+    return Objects.hash(user, localEmail, mustChangePassword, logins);
   }
 
   @Override

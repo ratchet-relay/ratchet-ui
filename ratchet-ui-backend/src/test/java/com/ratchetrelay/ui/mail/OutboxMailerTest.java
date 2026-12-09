@@ -74,11 +74,11 @@ public class OutboxMailerTest {
   @Test
   void mailMessagesHideTheirText() {
     MailMessage m =
-        MailTexts.passwordReset("https://ui.example.com", 3, "alice", "a@example.com", "TOKEN123");
+        MailTexts.passwordReset("https://ui.example.com", 3, "a@example.com", "TOKEN123");
     assertFalse(m.toString().contains("TOKEN123"));
     assertTrue(m.text().contains("https://ui.example.com/reset-password#token=TOKEN123"), m.text());
     assertTrue(
-        MailTexts.confirmEmail("https://ui.example.com", 3, "alice", "a@example.com", "T")
+        MailTexts.confirmEmail("https://ui.example.com", 3, "a@example.com", "T")
             .text()
             .contains("https://ui.example.com/confirm-email#token=T"));
     assertTrue(

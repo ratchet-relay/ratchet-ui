@@ -16,8 +16,9 @@ import { WizardStep } from "../WizardStep";
 import styles from "./steps.module.css";
 
 const NEXT = "/setup/registration";
-const MIN_PASSWORD = 12;
 const MAX_PASSWORD_BYTES = 72;
+/** The backend's password rule: 8 to 64 characters, no whitespace, a-z, A-Z, a digit, a symbol. */
+const PASSWORD = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^a-zA-Z0-9\s])\S{8,64}$/;
 
 /** Why a provider sign-in that came back refused was refused, by the backend's reason. */
 const REFUSED: Record<string, string> = {
@@ -31,39 +32,31 @@ const REFUSED: Record<string, string> = {
 /** The local account form as typed. */
 interface Account {
     name: string;
-    userName: string;
     email: string;
     password: string;
     again: string;
 }
 
-const EMPTY: Account = { name: "", userName: "", email: "", password: "", again: "" };
+const EMPTY: Account = { name: "", email: "", password: "", again: "" };
 
 /** The first thing wrong with the form, checked in order, or null. */
-function problemOf(a: Account, emailRequired: boolean): string | null {
-    const userName = a.userName.trim();
+function problemOf(a: Account): string | null {
     const email = a.email.trim();
 
-    if (userName === "" || (emailRequired && email === "") || a.password === "" || a.again === "") {
-        return emailRequired
-            ? "Fill in the user name, email and both passwords."
-            : "Fill in the user name and both passwords.";
+    if (email === "" || a.password === "" || a.again === "") {
+        return "Fill in the email and both passwords.";
     }
 
-    if (email !== "" && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
         return "That email address does not look right.";
     }
 
-    if (a.password.length < MIN_PASSWORD) {
-        return `The password needs at least ${String(MIN_PASSWORD)} characters.`;
+    if (!PASSWORD.test(a.password)) {
+        return "The password needs 8 to 64 characters with no spaces, including a lower case letter, an upper case letter, a digit and a symbol.";
     }
 
     if (new TextEncoder().encode(a.password).length > MAX_PASSWORD_BYTES) {
         return `The password is too long: at most ${String(MAX_PASSWORD_BYTES)} bytes.`;
-    }
-
-    if (a.password.toLowerCase().includes(userName.toLowerCase())) {
-        return "The password cannot contain the user name.";
     }
 
     if (a.password !== a.again) {
@@ -122,10 +115,9 @@ export function FirstAccount() {
             read(
                 api.POST("/api/setup/first-account", {
                     body: {
-                        userName: account.userName.trim(),
+                        email: account.email.trim(),
                         password: account.password,
                         name: account.name.trim() === "" ? null : account.name.trim(),
-                        email: account.email.trim() === "" ? null : account.email.trim(),
                     },
                 }),
             ),
@@ -157,14 +149,13 @@ export function FirstAccount() {
     const ready = state !== "todo";
     // Made, but its address waits for the confirmation link.
     const waiting = !ready && me !== null;
-    const emailRequired = methods.data?.emailRequired ?? false;
     const providers = (methods.data?.methods ?? []).filter(
         (m) => (m.kind === "oidc" || m.kind === "github") && m.signInUrl !== null,
     );
 
     function submit(event: SyntheticEvent) {
         event.preventDefault();
-        const found = problemOf(account, emailRequired);
+        const found = problemOf(account);
         setWrong(found);
 
         if (found === null) {
@@ -212,10 +203,7 @@ export function FirstAccount() {
             {ready && me !== null && (
                 <Notice tone="success" title={`Signed in as ${me.name}`} live>
                     <p>
-                        {[me.userName, me.email]
-                            .filter((v) => v !== null && v !== undefined)
-                            .join(", ")}
-                        . You finish setup with this account.
+                        {me.localEmail ?? me.email ?? me.name}. You finish setup with this account.
                     </p>
                 </Notice>
             )}
@@ -262,25 +250,20 @@ export function FirstAccount() {
                                     {...field("name")}
                                 />
                                 <TextField
-                                    label="User name"
+                                    label="Email"
+                                    type="email"
                                     autoComplete="username"
-                                    placeholder="For example ana.ruiz"
-                                    {...field("userName")}
+                                    placeholder="you@example.com"
+                                    help="You sign in with it."
+                                    {...field("email")}
                                 />
                             </div>
-                            <TextField
-                                label={emailRequired ? "Email" : "Email (optional)"}
-                                type="email"
-                                autoComplete="email"
-                                placeholder="you@example.com"
-                                {...field("email")}
-                            />
                             <div className={styles.pair}>
                                 <TextField
                                     label="Password"
                                     type="password"
                                     autoComplete="new-password"
-                                    help={`At least ${String(MIN_PASSWORD)} characters.`}
+                                    help="8 to 64 characters: upper and lower case letters, a digit and a symbol."
                                     {...field("password")}
                                 />
                                 <TextField

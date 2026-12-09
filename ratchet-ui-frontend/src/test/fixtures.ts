@@ -8,7 +8,7 @@ export function session(change: Partial<Session> = {}): Session {
         email: "ada@example.com",
         emailVerified: true,
         state: "active",
-        userName: "ada",
+        localEmail: "ada@example.com",
         methods: [],
         setup: false,
         mustChangePassword: false,

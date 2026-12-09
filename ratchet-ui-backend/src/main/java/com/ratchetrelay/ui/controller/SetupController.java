@@ -504,8 +504,7 @@ public class SetupController {
       description = "`invalid`: the fields, or local accounts are off.")
   @ApiResponse(
       responseCode = "409",
-      description =
-          "`alreadyDone`: the first account exists; `exists`: the user name;" + " `outOfOrder`.")
+      description = "`alreadyDone`: the first account exists; `emailTaken`; `outOfOrder`.")
   ResponseEntity<SetupResponse> firstAccount(
       @RequestBody FirstAccountRequest body,
       HttpServletRequest request,
@@ -523,11 +522,10 @@ public class SetupController {
               + " login method");
     }
 
-    Optional<String> email = addresses.forNewAccount(body.email());
+    String email = addresses.forNewAccount(body.email());
     AppUser user =
-        signIns.registerLocal(
-            body.userName(), body.password(), body.name(), SignInMode.FIRST_ACCOUNT);
-    email.ifPresent(e -> addresses.sendConfirmation(user.id(), e));
+        signIns.registerLocal(email, body.password(), body.name(), SignInMode.FIRST_ACCOUNT);
+    addresses.sendConfirmation(user.id(), email);
     Sessions.signIn(user, SignInMode.FIRST_ACCOUNT, request, response, contexts);
     return ResponseEntity.status(HttpStatus.CREATED).body(status());
   }

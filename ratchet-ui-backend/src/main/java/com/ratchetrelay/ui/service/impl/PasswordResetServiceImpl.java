@@ -8,13 +8,17 @@ import com.ratchetrelay.ui.mail.MailTexts;
 import com.ratchetrelay.ui.mail.Mailer;
 import com.ratchetrelay.ui.model.audit.AuditEvent;
 import com.ratchetrelay.ui.model.audit.AuditOutcome;
+import com.ratchetrelay.ui.model.certificate.UserCertificate;
 import com.ratchetrelay.ui.model.setup.PublicUrl;
+import com.ratchetrelay.ui.model.unlock.Passkey;
 import com.ratchetrelay.ui.model.user.AllowedDomains;
 import com.ratchetrelay.ui.model.user.AppUser;
 import com.ratchetrelay.ui.model.user.EmailToken;
 import com.ratchetrelay.ui.model.user.EmailTokenPurpose;
 import com.ratchetrelay.ui.model.user.UserState;
 import com.ratchetrelay.ui.repository.EmailTokenRepository;
+import com.ratchetrelay.ui.repository.UnlockMethodRepository;
+import com.ratchetrelay.ui.repository.UserCertRepository;
 import com.ratchetrelay.ui.repository.UserRepository;
 import com.ratchetrelay.ui.service.AuditService;
 import com.ratchetrelay.ui.service.PasswordResetService;
@@ -40,6 +44,8 @@ public final class PasswordResetServiceImpl implements PasswordResetService {
   private final ApplicationEventPublisher events;
   private final Database database;
   private final UserRepository users;
+  private final UnlockMethodRepository unlocks;
+  private final UserCertRepository certs;
   private final EmailTokenRepository tokens;
   private final PasswordEncoder encoder;
   private final Mailer mailer;
@@ -54,6 +60,8 @@ public final class PasswordResetServiceImpl implements PasswordResetService {
   /**
    * @param database the database
    * @param users the users
+   * @param unlocks passkeys and passphrases (deleted when an account is taken over)
+   * @param certs cluster certificates (deleted when an account is taken over)
    * @param tokens the links sent
    * @param encoder the password encoder
    * @param mailer sends the mails
@@ -66,6 +74,8 @@ public final class PasswordResetServiceImpl implements PasswordResetService {
   public PasswordResetServiceImpl(
       Database database,
       UserRepository users,
+      UnlockMethodRepository unlocks,
+      UserCertRepository certs,
       EmailTokenRepository tokens,
       PasswordEncoder encoder,
       Mailer mailer,
@@ -77,6 +87,8 @@ public final class PasswordResetServiceImpl implements PasswordResetService {
     this.events = events;
     this.database = database;
     this.users = users;
+    this.unlocks = unlocks;
+    this.certs = certs;
     this.tokens = tokens;
     this.encoder = encoder;
     this.mailer = mailer;
@@ -122,15 +134,18 @@ public final class PasswordResetServiceImpl implements PasswordResetService {
     }
 
     byAddress.failed(address);
-    Optional<AppUser> user = users.findByEmail(address).filter(AppUser::emailVerified);
-    Optional<String> userName = user.flatMap(u -> users.localUserName(u.id()));
+    Optional<AppUser> user =
+        users
+            .findCredential(address)
+            .flatMap(c -> users.find(c.userId()))
+            .filter(u -> resetsTo(u, address));
 
-    if (user.isEmpty() || userName.isEmpty()) {
+    if (user.isEmpty()) {
       denied(client, "no-account", domain, null);
       return;
     }
 
-    if (user.get().state() != UserState.ACTIVE) {
+    if (!mayReset(user.get())) {
       denied(client, "state", domain, user.get().id());
       return;
     }
@@ -150,7 +165,7 @@ public final class PasswordResetServiceImpl implements PasswordResetService {
       audit.record(requested);
       return null;
     });
-    mailer.queue(MailTexts.passwordReset(publicUrl(), id, userName.get(), address, token));
+    mailer.queue(MailTexts.passwordReset(publicUrl(), id, address, token));
   }
 
   @Override
@@ -165,13 +180,9 @@ public final class PasswordResetServiceImpl implements PasswordResetService {
     Optional<AppUser> user =
         found
             .flatMap(t -> users.find(t.userId()))
-            .filter(u ->
-                u.state() == UserState.ACTIVE
-                    && u.emailVerified()
-                    && u.email().filter(e -> e.equals(found.get().email())).isPresent());
-    Optional<String> userName = user.flatMap(u -> users.localUserName(u.id()));
+            .filter(u -> mayReset(u) && resetsTo(u, found.get().email()));
 
-    if (found.isEmpty() || userName.isEmpty()) {
+    if (found.isEmpty() || user.isEmpty()) {
       badTokens.failed(client);
       audit.record(
           AuditEvent.builder(RESET, AuditOutcome.FAILED)
@@ -183,10 +194,12 @@ public final class PasswordResetServiceImpl implements PasswordResetService {
       throw tokenInvalid();
     }
 
-    long id = user.get().id();
+    AppUser u = user.get();
+    long id = u.id();
+    boolean takeOver = !u.emailVerified();
 
     try {
-      LocalAccountRules.password(newPassword, userName.get());
+      LocalAccountRules.password(newPassword);
     } catch (IllegalArgumentException e) {
       throw new RefusedException(RefusedException.Reason.INVALID, e.getMessage());
     }
@@ -198,19 +211,76 @@ public final class PasswordResetServiceImpl implements PasswordResetService {
             .userId(id)
             .target(Long.toString(id))
             .client(client)
+            .detail("took-over", takeOver ? "true" : null)
             .build();
-    database.inTransaction(() -> {
-      if (!tokens.delete(t.id())) {
-        throw tokenInvalid();
-      }
-
-      users.setPassword(id, hash, false, clock.instant());
-      users.bumpSessionVersion(id);
-      audit.record(reset);
-      return null;
-    });
+    database.inTransaction(() -> reset(t, u, takeOver, hash, reset));
     events.publishEvent(new UserSessionsEndedEvent(id, null));
-    mailer.queue(MailTexts.passwordWasReset(publicUrl(), id, userName.get(), t.email()));
+    mailer.queue(MailTexts.passwordWasReset(publicUrl(), id, t.email()));
+  }
+
+  /** Uses the link and sets the password: the body of the reset's transaction. */
+  private Void reset(EmailToken t, AppUser u, boolean takeOver, String hash, AuditEvent reset) {
+    if (!tokens.delete(t.id())) {
+      throw tokenInvalid();
+    }
+
+    if (takeOver) {
+      takeOver(u, t.email());
+    }
+
+    users.setPassword(u.id(), hash, false, clock.instant());
+    users.bumpSessionVersion(u.id());
+    audit.record(reset);
+    return null;
+  }
+
+  /**
+   * Whether a reset for an address goes to this user: its confirmed address, or the address its
+   * local account signs in with while none is confirmed (a takeover).
+   */
+  private boolean resetsTo(AppUser user, String address) {
+    if (user.emailVerified()) {
+      return user.email().filter(address::equals).isPresent();
+    }
+
+    return users.localEmail(user.id()).filter(address::equals).isPresent();
+  }
+
+  /**
+   * Whether a user may reset: active; or, for a takeover, pending too (whoever registered with the
+   * address may have done so while registration needs approval).
+   */
+  private static boolean mayReset(AppUser user) {
+    return user.state() == UserState.ACTIVE
+        || (!user.emailVerified() && user.state() == UserState.PENDING);
+  }
+
+  /**
+   * Takes an unconfirmed account over for the address's owner, in the reset's transaction: confirms
+   * the address (another user holding it unverified gives it up), shows the address as the name,
+   * and deletes the passkeys, the passphrase and the cluster certificates.
+   */
+  private void takeOver(AppUser user, String address) {
+    Optional<AppUser> holder = users.findByEmail(address).filter(h -> h.id() != user.id());
+
+    if (holder.isPresent()) {
+      AppUser other = holder.get();
+      users.updateProfile(other.id(), other.displayName(), null, false);
+    }
+
+    users.updateProfile(user.id(), address, address, true);
+
+    for (Passkey passkey : unlocks.passkeys(user.id())) {
+      unlocks.deletePasskey(passkey.id(), user.id());
+    }
+
+    unlocks.deletePassphrase(user.id());
+
+    for (UserCertificate cert : certs.forUser(user.id())) {
+      certs.delete(user.id(), cert.clusterId());
+    }
+
+    tokens.deleteAll(user.id(), EmailTokenPurpose.CONFIRM);
   }
 
   private void denied(String client, String reason, String domain, Long userId) {

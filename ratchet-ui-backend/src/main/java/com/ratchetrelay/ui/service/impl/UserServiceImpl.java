@@ -36,9 +36,9 @@ public final class UserServiceImpl implements UserService {
 
   @Override
   public UserAccount account(AppUser user) {
-    Optional<String> userName = users.localUserName(user.id());
-    boolean mustChange = userName.isPresent() && users.mustChangePassword(user.id());
-    return new UserAccount(user, userName.orElse(null), mustChange, users.logins(user.id()));
+    Optional<String> localEmail = users.localEmail(user.id());
+    boolean mustChange = localEmail.isPresent() && users.mustChangePassword(user.id());
+    return new UserAccount(user, localEmail.orElse(null), mustChange, users.logins(user.id()));
   }
 
   @Override
@@ -50,7 +50,7 @@ public final class UserServiceImpl implements UserService {
       return false;
     }
 
-    return users.localUserName(userId).isPresent() && registration.localEmailVerificationRequired();
+    return users.localEmail(userId).isPresent() && registration.localEmailVerificationRequired();
   }
 
   @Override
