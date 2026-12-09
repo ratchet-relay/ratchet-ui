@@ -120,7 +120,7 @@ describe("the setup wizard", () => {
         );
         const router = renderApp("/setup/environment");
 
-        expect(await screen.findByText("Open setup in this browser")).toBeVisible();
+        expect(await screen.findByText("Open setup again")).toBeVisible();
         expect(router.state.location.pathname).toBe("/setup/token");
         expect(screen.getByRole("textbox", { name: "Setup token" })).toBeVisible();
     });

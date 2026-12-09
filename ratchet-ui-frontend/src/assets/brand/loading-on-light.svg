@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+<circle cx="50" cy="50" r="40" fill="none" stroke="#14161B" stroke-width="3.5" opacity="0.35"/>
+<g transform="translate(50 50)">
+<g>
+<path transform="translate(-50 -50)" fill="#14161B" fill-rule="evenodd" d="M64.6 37.8 L70.7 32.6 L69.0 48.7 L76.9 48.1 L66.1 60.1 L72.9 64.3 L57.1 67.6 L60.1 75.0 L45.4 68.4 L43.5 76.2 L35.4 62.2 L29.3 67.4 L31.0 51.3 L23.1 51.9 L33.9 39.9 L27.1 35.7 L42.9 32.4 L39.9 25.0 L54.6 31.6 L56.5 23.8 Z M57 50 A7 7 0 1 0 43 50 A7 7 0 1 0 57 50 Z"/>
+<animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="6s" repeatCount="indefinite"/>
+</g>
+</g>
+<circle fill="#14161B" cx="60.4" cy="88.6" r="7"/>
+<circle fill="#14161B" cx="11.4" cy="39.6" r="7"/>
+<path fill="#B45F06" d="M74.9 18.8 L64.4 36.3 L66.2 37.9 L81.7 24.6 Z">
+<animateTransform attributeName="transform" type="translate" values="0 0;4.5 -5.35;0 0" keyTimes="0;0.96;1" dur="0.6s" repeatCount="indefinite"/>
+</path>
+<circle fill="#B45F06" cx="78.3" cy="21.7" r="9"/>
+</svg>
