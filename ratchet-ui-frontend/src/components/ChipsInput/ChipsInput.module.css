@@ -30,6 +30,7 @@
     display: inline-flex;
     align-items: center;
     gap: var(--space-1);
+    /* One-off size: a chip fits inside the field's control height. */
     height: 1.625rem;
     padding: 0 var(--space-1) 0 var(--space-2);
     border-radius: var(--radius-pill);
@@ -40,6 +41,7 @@
 .remove {
     display: inline-grid;
     place-items: center;
+    /* One-off size: the chip's remove button. */
     width: 1.25rem;
     height: 1.25rem;
     padding: 0;
@@ -55,13 +57,14 @@
 }
 
 .remove svg {
-    width: 0.875rem;
-    height: 0.875rem;
+    width: var(--icon-size-sm);
+    height: var(--icon-size-sm);
 }
 
 .input {
     flex: 1 1 12rem;
     min-width: 0;
+    /* One-off size: the typing input fits beside the chips. */
     height: 1.75rem;
     border: 0;
     outline: none;

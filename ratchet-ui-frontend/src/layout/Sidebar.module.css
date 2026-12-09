@@ -34,7 +34,7 @@
 .sub {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--gap-hair);
     margin: 0;
     padding: 0;
     list-style: none;
@@ -80,8 +80,8 @@
 }
 
 .chevron {
-    width: 0.875rem;
-    height: 0.875rem;
+    width: var(--icon-size-sm);
+    height: var(--icon-size-sm);
 }
 
 .group[open] > summary .chevron {

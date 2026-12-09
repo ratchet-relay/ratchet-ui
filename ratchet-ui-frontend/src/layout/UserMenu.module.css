@@ -19,6 +19,7 @@
 
 .avatar {
     display: grid;
+    /* One-off size: the user's initials. */
     width: 1.75rem;
     height: 1.75rem;
     flex: none;
@@ -43,8 +44,8 @@
 }
 
 .chevron {
-    width: 1rem;
-    height: 1rem;
+    width: var(--icon-size);
+    height: var(--icon-size);
     flex: none;
 }
 

@@ -1,0 +1,60 @@
+.copy {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: var(--tile-size);
+    height: var(--tile-size);
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius);
+    background: transparent;
+    color: var(--color-text-muted);
+    cursor: pointer;
+}
+
+.copy svg {
+    width: var(--icon-size);
+    height: var(--icon-size);
+}
+
+/* As the canvas's btn-xs icon button, beside a value in a line. */
+.small {
+    /* One-off size: the inline copy button fits a line of text. */
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: var(--radius-sm);
+}
+
+.small svg {
+    width: var(--icon-size-sm);
+    height: var(--icon-size-sm);
+}
+
+.copy:hover:not(:disabled) {
+    background: var(--color-surface-hover);
+    color: var(--color-text);
+}
+
+.copied,
+.copied:hover:not(:disabled) {
+    color: var(--color-success);
+}
+
+.failed,
+.failed:hover:not(:disabled) {
+    color: var(--color-warning);
+}
+
+.copy:disabled {
+    cursor: default;
+    opacity: 0.4;
+}
+
+.hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}

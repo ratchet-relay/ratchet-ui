@@ -1,0 +1,14 @@
+/* As the canvas's .copy: the value and its button on one line, the value wrapping anywhere. */
+.copyable {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-width: 0;
+    vertical-align: middle;
+}
+
+.value {
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    overflow-wrap: anywhere;
+}

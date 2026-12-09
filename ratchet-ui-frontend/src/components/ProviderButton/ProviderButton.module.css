@@ -3,6 +3,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
+    /* One-off size: a sign-in button is taller than a control. */
     height: 2.75rem;
     padding: 0 var(--space-6);
     border: 1px solid var(--color-border-strong);

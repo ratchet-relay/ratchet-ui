@@ -5,11 +5,12 @@
 }
 
 .inline {
-    width: 1rem;
-    height: 1rem;
+    width: var(--icon-size);
+    height: var(--icon-size);
 }
 
 .section {
+    /* One-off size: the gear for a section's wait. */
     width: 2rem;
     height: 2rem;
 }

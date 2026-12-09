@@ -1,0 +1,94 @@
+.drop {
+    display: flex;
+    flex-direction: column;
+}
+
+/* Out of sight but focusable: the box and the row show its focus, and Enter or Space opens it. */
+.input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.input:focus-visible + .box,
+.input:focus-visible + .row {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+}
+
+/* Empty, as the canvas's .drop. */
+.box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-5);
+    border: 1.5px dashed var(--color-border-strong);
+    border-radius: var(--radius);
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    text-align: center;
+    cursor: pointer;
+}
+
+.box svg {
+    width: var(--tile-size);
+    height: var(--tile-size);
+    stroke-width: 1.5;
+}
+
+.choose {
+    color: var(--color-accent);
+    font-weight: var(--weight-medium);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+/* A file taken: one line, the name and size, Remove at the end. */
+.row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--control-height);
+    padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius);
+    background: var(--color-bg);
+    font-size: var(--text-sm);
+}
+
+.row svg {
+    width: var(--icon-size);
+    height: var(--icon-size);
+    flex: none;
+    color: var(--color-text-muted);
+}
+
+.name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.size {
+    flex: none;
+    color: var(--color-text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+/* A file dragged over: the drop lands here. */
+.over {
+    border-style: solid;
+    border-color: var(--color-accent);
+    background: var(--color-accent-surface);
+    color: var(--color-text);
+}
+
+.invalid {
+    border-color: var(--color-danger);
+}
