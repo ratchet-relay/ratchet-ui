@@ -39,32 +39,3 @@
     white-space: pre-wrap;
     overflow-wrap: anywhere;
 }
-
-.copy {
-    display: grid;
-    place-items: center;
-    flex: none;
-    width: 2rem;
-    height: 2rem;
-    padding: 0;
-    border: 0;
-    border-radius: var(--radius);
-    background: transparent;
-    color: var(--color-text-muted);
-    cursor: pointer;
-}
-
-.copy:hover:not(:disabled) {
-    background: var(--color-surface-hover);
-    color: var(--color-text);
-}
-
-.copy:focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 1px;
-}
-
-.copy:disabled {
-    cursor: default;
-    opacity: 0.4;
-}

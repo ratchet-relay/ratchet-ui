@@ -10,12 +10,13 @@
 }
 
 .icon {
-    width: 1rem;
-    height: 1rem;
+    width: var(--icon-size);
+    height: var(--icon-size);
 }
 
 .separator {
     width: 1px;
+    /* One-off size: the separator between the bar's groups. */
     height: 1.5rem;
     background: var(--color-border);
 }

@@ -2,7 +2,7 @@
 
 .content {
     display: flex;
-    min-width: 13rem;
+    min-width: var(--menu-min-width);
     flex-direction: column;
     padding: var(--space-1);
     border: 1px solid var(--color-border);
@@ -43,8 +43,8 @@
 }
 
 .check {
-    width: 1rem;
-    height: 1rem;
+    width: var(--icon-size);
+    height: var(--icon-size);
     flex: none;
     margin-left: auto;
     color: var(--color-accent);

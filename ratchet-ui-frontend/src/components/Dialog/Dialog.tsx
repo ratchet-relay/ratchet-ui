@@ -1,7 +1,7 @@
 import { X } from "lucide-react";
 import { Dialog as Radix } from "radix-ui";
 import type { ReactNode } from "react";
-import { Button } from "../Button/Button";
+import { IconButton } from "../Button/Button";
 import styles from "./Dialog.module.css";
 
 interface DialogProps {
@@ -24,14 +24,9 @@ export function Dialog({ open, onOpenChange, title, actions, children }: DialogP
                     <div className={styles.head}>
                         <Radix.Title className={styles.title}>{title}</Radix.Title>
                         <Radix.Close asChild>
-                            <Button
-                                variant="ghost"
-                                small
-                                className={styles.close}
-                                aria-label="Close"
-                            >
+                            <IconButton label="Close" size="small">
                                 <X aria-hidden="true" />
-                            </Button>
+                            </IconButton>
                         </Radix.Close>
                     </div>
                     <div className={styles.body}>{children}</div>

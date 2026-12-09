@@ -1,0 +1,15 @@
+/* As the canvas's textarea.input: the field's look, its own height, resized only up and down. */
+.area {
+    height: auto;
+    padding: var(--space-2) var(--space-3);
+    resize: vertical;
+    line-height: var(--line-height);
+}
+
+.code {
+    font-family: var(--font-mono);
+}
+
+.prose {
+    font-family: var(--font-sans);
+}

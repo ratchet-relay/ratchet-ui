@@ -1,5 +1,5 @@
-import { useId, type SelectHTMLAttributes } from "react";
-import fieldStyles from "../TextField/TextField.module.css";
+import type { SelectHTMLAttributes } from "react";
+import { Field, inputClasses } from "../Field/Field";
 import styles from "./SelectField.module.css";
 
 interface SelectFieldProps extends Omit<SelectHTMLAttributes<HTMLSelectElement>, "id"> {
@@ -11,29 +11,21 @@ interface SelectFieldProps extends Omit<SelectHTMLAttributes<HTMLSelectElement>,
 
 /** A labeled choice from a short list, the browser's own select styled as a field. */
 export function SelectField({ label, options, help, className, ...select }: SelectFieldProps) {
-    const id = useId();
     return (
-        <div className={fieldStyles.field}>
-            <label className={fieldStyles.label} htmlFor={id}>
-                {label}
-            </label>
-            <select
-                {...select}
-                id={id}
-                className={`${fieldStyles.input} ${styles.select} ${className ?? ""}`.trim()}
-                aria-describedby={help === undefined ? undefined : `${id}-help`}
-            >
-                {options.map(([value, text]) => (
-                    <option key={value} value={value}>
-                        {text}
-                    </option>
-                ))}
-            </select>
-            {help !== undefined && (
-                <p className={fieldStyles.help} id={`${id}-help`}>
-                    {help}
-                </p>
+        <Field label={label} help={help}>
+            {(control) => (
+                <select
+                    {...select}
+                    {...control}
+                    className={inputClasses(false, styles.select, className)}
+                >
+                    {options.map(([value, text]) => (
+                        <option key={value} value={value}>
+                            {text}
+                        </option>
+                    ))}
+                </select>
             )}
-        </div>
+        </Field>
     );
 }

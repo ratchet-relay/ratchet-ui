@@ -1,0 +1,12 @@
+/* As the canvas's .tooltip: the text and page colors swapped, small, above everything else. */
+.tooltip {
+    z-index: 80;
+    /* One-off size: a tooltip wraps past this width. */
+    max-width: 16rem;
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-sm);
+    background: var(--color-text);
+    color: var(--color-bg);
+    font-size: var(--text-xs);
+    line-height: 1.4;
+}

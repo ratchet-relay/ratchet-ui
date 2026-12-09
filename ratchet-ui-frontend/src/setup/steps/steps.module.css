@@ -18,6 +18,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    /* One-off size: a checklist line's ring. */
     width: 1.25rem;
     height: 1.25rem;
     flex: none;
@@ -28,8 +29,8 @@
 }
 
 .tick svg {
-    width: 0.75rem;
-    height: 0.75rem;
+    width: var(--icon-size-xs);
+    height: var(--icon-size-xs);
     stroke-width: 3;
 }
 
@@ -171,6 +172,7 @@
     flex-direction: column;
     gap: var(--space-2);
     width: 100%;
+    /* One-off size: the sign-in buttons' column. */
     max-width: 22rem;
     margin: 0 auto;
 }

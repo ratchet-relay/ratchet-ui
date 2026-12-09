@@ -25,6 +25,7 @@
 
 .switch {
     position: relative;
+    /* One-off size: the track; the thumb below fits it with 2px around. */
     width: 2.25rem;
     height: 1.25rem;
     flex: none;

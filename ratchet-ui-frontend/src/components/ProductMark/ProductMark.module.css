@@ -21,6 +21,7 @@
 }
 
 .wizard .icon {
+    /* One-off size: the mark above the wizard's steps. */
     width: 3rem;
     height: 3rem;
     margin-left: -10px;

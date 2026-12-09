@@ -44,14 +44,15 @@
 .icon {
     display: grid;
     place-items: center;
-    width: 2rem;
-    height: 2rem;
+    width: var(--tile-size);
+    height: var(--tile-size);
     flex: none;
     border-radius: var(--radius);
     background: var(--color-surface-hover);
 }
 
 .icon svg {
+    /* One-off size: the icon inside the card's tile. */
     width: 1.125rem;
     height: 1.125rem;
 }
@@ -59,7 +60,7 @@
 .text {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--gap-hair);
     min-width: 0;
 }
 

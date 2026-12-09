@@ -1,0 +1,19 @@
+/* Doubled, to win over the ghost button's own hover color. */
+.copied.copied,
+.copied.copied:hover:not(:disabled) {
+    color: var(--color-success);
+}
+
+.failed.failed,
+.failed.failed:hover:not(:disabled) {
+    color: var(--color-warning);
+}
+
+.hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}

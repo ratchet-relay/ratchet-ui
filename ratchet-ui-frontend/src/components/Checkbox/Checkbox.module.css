@@ -8,6 +8,7 @@
 .box {
     display: inline-grid;
     place-items: center;
+    /* One-off size: the box, a little larger in the strong one below. */
     width: 1rem;
     height: 1rem;
     flex: none;
@@ -30,8 +31,8 @@
 }
 
 .indicator svg {
-    width: 0.75rem;
-    height: 0.75rem;
+    width: var(--icon-size-xs);
+    height: var(--icon-size-xs);
     stroke-width: 3;
 }
 
@@ -46,6 +47,7 @@
 }
 
 .strong .box {
+    /* One-off size: an acknowledgment's box, larger than a plain one. */
     width: 1.125rem;
     height: 1.125rem;
 }

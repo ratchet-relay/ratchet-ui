@@ -42,8 +42,8 @@
 }
 
 .icon {
-    width: 1rem;
-    height: 1rem;
+    width: var(--icon-size);
+    height: var(--icon-size);
     flex: none;
     margin-top: 0.2rem;
 }
@@ -66,25 +66,6 @@
 
 .title {
     font-weight: var(--weight-strong);
-}
-
-.close {
-    display: grid;
-    place-items: center;
-    flex: none;
-    width: 1.5rem;
-    height: 1.5rem;
-    padding: 0;
-    border: 0;
-    border-radius: var(--radius);
-    background: transparent;
-    color: var(--color-text-muted);
-    cursor: pointer;
-}
-
-.close:hover {
-    background: var(--color-surface-hover);
-    color: var(--color-text);
 }
 
 @keyframes slide-in {

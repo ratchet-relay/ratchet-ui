@@ -67,6 +67,7 @@
     --space-4: 1rem;
     --space-5: 1.5rem;
     --space-6: 2rem;
+    --gap-hair: 2px; /* tight lists: nav groups, the wizard's steps, a card's lines */
 
     --radius: 6px;
     --radius-sm: 4px;
@@ -77,6 +78,10 @@
     --row-height: 2.375rem;
     --logo-size: 1.25rem;
     --logo-size-lg: 4rem; /* the full mark above bare pages */
+    --icon-size: 1rem;
+    --icon-size-sm: 0.875rem; /* chevrons, step checks, a chip's remove */
+    --icon-size-xs: 0.75rem; /* a check inside a small ring or box */
+    --tile-size: 2rem; /* a square icon tile or icon button */
 
     --sidebar-width: 17.5rem;
     --topbar-height: 3rem; /* the bar under the banners (pending, lock, user menu) */
@@ -85,5 +90,9 @@
     --bare-wide-width: 56rem;
     --wizard-height: 52rem; /* every setup step's card is this tall; the body scrolls */
     --toast-width: 24rem;
+    --dialog-width: 30rem;
+    --dialog-wide-width: 38rem;
+    --dialog-tall-height: 52rem; /* a fixed-height dialog: the longest add-provider form fits */
+    --menu-min-width: 13rem;
     --loader-page-size: 7.5rem; /* the animated mark over a loading page */
 }
