@@ -1,5 +1,5 @@
 import { Ellipsis, Plus, Server, Trash2 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { ApiProblem } from "../api/problem";
 import { Badge } from "../components/Badge/Badge";
 import { Banner } from "../components/Banner/Banner";
@@ -29,6 +29,8 @@ import { useToast } from "../components/Toast/Toast";
 import { Tooltip } from "../components/Tooltip/Tooltip";
 import { chooseTheme, useThemeChoice, type ThemeChoice } from "../theme/themeChoice";
 import styles from "./KitPage.module.css";
+import { StructureSpecimens } from "./KitStructure";
+import { Specimen } from "./Specimen";
 
 /** How long the page loader shows when asked for. */
 const PAGE_LOADER_MS = 3000;
@@ -122,6 +124,7 @@ function Specimens() {
             </Specimen>
             <StateSpecimens />
             <PopupSpecimens />
+            <StructureSpecimens />
         </>
     );
 }
@@ -402,14 +405,5 @@ function PopupSpecimens() {
                 <TextField label="Name" placeholder="Corp SSO" />
             </Dialog>
         </Specimen>
-    );
-}
-
-function Specimen({ title, children }: { title: string; children: ReactNode }) {
-    return (
-        <div className={styles.specimen}>
-            <h2 className={styles.specimenTitle}>{title}</h2>
-            <div className={styles.frame}>{children}</div>
-        </div>
     );
 }

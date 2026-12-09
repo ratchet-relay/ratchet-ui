@@ -7,7 +7,7 @@ import { api, done } from "../api/client";
 import type { Session } from "../session/boot";
 import { useReboot } from "../session/useBoot";
 import { chooseTheme, type ThemeChoice, useThemeChoice } from "../theme/themeChoice";
-import menu from "./Menu.module.css";
+import menu from "../components/Menu/Menu.module.css";
 import styles from "./UserMenu.module.css";
 
 interface UserMenuProps {

@@ -1,0 +1,18 @@
+/* The rest of the dialog's look comes from Dialog.module.css (`.fit`: 30rem, as tall as its content). */
+
+/* "or" between the two methods, on a line: as the canvas's .divider. */
+.divider {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+}
+
+.divider::before,
+.divider::after {
+    flex: 1 1 auto;
+    height: 1px;
+    background: var(--color-border);
+    content: "";
+}
