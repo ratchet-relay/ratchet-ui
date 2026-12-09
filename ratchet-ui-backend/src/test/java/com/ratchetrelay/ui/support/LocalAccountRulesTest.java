@@ -13,43 +13,26 @@ import org.junit.jupiter.api.Test;
 public class LocalAccountRulesTest {
 
   @Test
-  void userNames() {
-    assertEquals("alice", LocalAccountRules.userName("Alice"));
-    assertEquals("a.b_c-d@e", LocalAccountRules.userName(" a.b_c-d@E "));
-    assertEquals("abc", LocalAccountRules.userName("abc"));
-    assertEquals(64, LocalAccountRules.userName("a".repeat(64)).length());
+  void passwords() {
+    assertDoesNotThrow(() -> LocalAccountRules.password("Abcdef1!"));
+    assertDoesNotThrow(() -> LocalAccountRules.password("Correct-Horse-9"));
+    assertDoesNotThrow(() -> LocalAccountRules.password("Ünïcödé-Pässwörd-1"));
+    IllegalArgumentException shortOne =
+        assertThrows(IllegalArgumentException.class, () -> LocalAccountRules.password("Abcde1!"));
+    assertFalse(shortOne.getMessage().contains("Abcde1!"), "the message never holds the password");
+    assertThrows(IllegalArgumentException.class, () -> LocalAccountRules.password(null));
 
     for (String bad :
-        new String[] {null, "", "ab", "a".repeat(65), "a b c", "élise", "a/b", "a+b"}) {
-      assertThrows(
-          IllegalArgumentException.class,
-          () -> LocalAccountRules.userName(bad),
-          String.valueOf(bad));
+        new String[] {
+          "abcdefg1!", "ABCDEFG1!", "Abcdefgh!", "Abcdefgh1", "Abcd efg1!", "Ab1!" + "x".repeat(61)
+        }) {
+      assertThrows(IllegalArgumentException.class, () -> LocalAccountRules.password(bad), bad);
     }
 
-    assertEquals(Optional.empty(), LocalAccountRules.userNameIfValid("x"));
-  }
-
-  @Test
-  void passwords() {
-    assertDoesNotThrow(() -> LocalAccountRules.password("twelve chars", "alice"));
-    assertDoesNotThrow(() -> LocalAccountRules.password("ünïcödé-pässwörd", "alice"));
-    IllegalArgumentException shortOne =
-        assertThrows(
-            IllegalArgumentException.class,
-            () -> LocalAccountRules.password("eleven char", "alice"));
-    assertFalse(
-        shortOne.getMessage().contains("eleven char"), "the message never holds the password");
-    assertThrows(IllegalArgumentException.class, () -> LocalAccountRules.password(null, "alice"));
+    assertDoesNotThrow(() -> LocalAccountRules.password("Ab1!" + "x".repeat(60)));
     assertThrows(
         IllegalArgumentException.class,
-        () -> LocalAccountRules.password("my name is ALICE!", "alice"));
-    assertThrows(
-        IllegalArgumentException.class, () -> LocalAccountRules.password("x".repeat(73), "alice"));
-    assertDoesNotThrow(() -> LocalAccountRules.password("x".repeat(72), "alice"));
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> LocalAccountRules.password("é".repeat(37), "alice"),
+        () -> LocalAccountRules.password("Ab1!" + "é".repeat(35)),
         "74 bytes in UTF-8");
     assertTrue(LocalAccountRules.fits("x".repeat(72)));
   }

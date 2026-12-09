@@ -18,7 +18,7 @@ function session() {
         email: "ana@corp.example",
         emailVerified: true,
         state: "active",
-        userName: "ana.ruiz",
+        localEmail: "ana@example.com",
         methods: [],
         setup: !finished,
         mustChangePassword: false,

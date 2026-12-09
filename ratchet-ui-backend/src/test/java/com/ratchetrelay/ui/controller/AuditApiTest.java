@@ -64,7 +64,9 @@ public class AuditApiTest {
       assertEquals(
           401,
           ui.freshClient()
-              .post("/api/auth/login", "{\"userName\":\"nobody\",\"password\":\"whatever it is\"}")
+              .post(
+                  "/api/auth/login",
+                  "{\"email\":\"nobody@example.com\",\"password\":\"Whatever-it-1\"}")
               .status());
 
       // Everything, newest first, with names.

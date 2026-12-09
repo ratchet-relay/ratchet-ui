@@ -115,9 +115,7 @@ public class ClusterStepIT {
           201,
           ann.post(
               "/api/auth/register",
-              "{\"userName\":\"ann\",\"password\":\""
-                  + ClusterFixture.PASSWORD
-                  + "\",\"email\":\"ann@example.com\"}"));
+              "{\"email\":\"ann@example.com\",\"password\":\"" + ClusterFixture.PASSWORD + "\"}"));
       assertEquals(1, expect(200, ann.get("/api/clusters")).json().size());
     }
   }
@@ -137,7 +135,7 @@ public class ClusterStepIT {
           200,
           ui.post(
               "/api/auth/login",
-              "{\"userName\":\"root\",\"password\":\"" + ClusterFixture.PASSWORD + "\"}"));
+              "{\"email\":\"root@example.com\",\"password\":\"" + ClusterFixture.PASSWORD + "\"}"));
       expect(200, ui.post("/api/session/unlock", UNLOCK));
       expect(200, ui.get("/api/admin/settings"));
       assertTrue(

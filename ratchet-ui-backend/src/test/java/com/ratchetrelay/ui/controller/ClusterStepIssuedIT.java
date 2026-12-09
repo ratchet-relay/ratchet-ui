@@ -44,7 +44,7 @@ public class ClusterStepIssuedIT {
 
   private static final String DOMAIN = SpiffeIds.trustDomain(LocalRrd.CLIENT_ID);
   private static final String LOGIN =
-      "{\"userName\":\"root\",\"password\":\"" + ClusterFixture.PASSWORD + "\"}";
+      "{\"email\":\"root@example.com\",\"password\":\"" + ClusterFixture.PASSWORD + "\"}";
   private static final String UNLOCK =
       "{\"method\":\"passphrase\",\"passphrase\":\"" + RunningUi.PASSPHRASE + "\"}";
 

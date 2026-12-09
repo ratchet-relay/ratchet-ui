@@ -65,13 +65,18 @@ public final class UserStorageChecks {
     users.loginUsed("https://api.github.com", "42", now.plusSeconds(60));
     assertEquals(now.plusSeconds(60), users.logins(a.id()).get(1).lastUsedAt().orElseThrow());
 
-    users.addCredential(u2.id(), "user-two", "{bcrypt}$2a$10$x", now);
+    users.addCredential(u2.id(), "two@example.com", "{bcrypt}$2a$10$x", now);
     assertThrows(
         DuplicateKeyException.class,
-        () -> users.addCredential(noMail.id(), "user-two", "{noop}x", now));
-    assertEquals("user-two", users.localUserName(u2.id()).orElseThrow());
+        () -> users.addCredential(noMail.id(), "two@example.com", "{noop}x", now));
+    assertEquals("two@example.com", users.localEmail(u2.id()).orElseThrow());
+    users.setLocalEmail(u2.id(), "two@example.org");
+    assertTrue(users.findCredential("two@example.com").isEmpty(), "the old address is free");
+    assertEquals(u2.id(), users.findCredential("two@example.org").orElseThrow().userId());
+    users.setLocalEmail(u2.id(), "two@example.com");
     users.setPasswordHash(u2.id(), "{bcrypt}$2a$10$y", now);
-    assertEquals("{bcrypt}$2a$10$y", users.findCredential("user-two").orElseThrow().passwordHash());
+    assertEquals(
+        "{bcrypt}$2a$10$y", users.findCredential("two@example.com").orElseThrow().passwordHash());
     users.signedIn(u2.id(), now.plusSeconds(5));
     assertEquals(
         now.plusSeconds(5), users.find(u2.id()).orElseThrow().lastSignInAt().orElseThrow());
@@ -82,7 +87,7 @@ public final class UserStorageChecks {
     assertTrue(users.setPassword(u2.id(), "{bcrypt}$2a$10$z", true, now));
     users.setPasswordHash(u2.id(), "{bcrypt}$2a$10$w", now);
     assertTrue(users.mustChangePassword(u2.id()));
-    assertTrue(users.findCredential("user-two").orElseThrow().mustChange());
+    assertTrue(users.findCredential("two@example.com").orElseThrow().mustChange());
     assertTrue(users.setPassword(u2.id(), "{bcrypt}$2a$10$v", false, now));
     assertFalse(users.mustChangePassword(u2.id()));
     assertFalse(users.setPassword(a.id(), "{bcrypt}$2a$10$v", true, now), "no local account");
@@ -117,9 +122,9 @@ public final class UserStorageChecks {
     assertTrue(users.deletePending(u2.id()));
     assertFalse(users.deletePending(u2.id()));
     assertTrue(users.find(u2.id()).isEmpty());
-    assertTrue(users.findCredential("user-two").isEmpty());
+    assertTrue(users.findCredential("two@example.com").isEmpty());
     assertTrue(users.findByLogin("https://idp.example.com", "sub-u2").isEmpty());
-    assertTrue(users.localUserName(u2.id()).isEmpty());
+    assertTrue(users.localEmail(u2.id()).isEmpty());
   }
 
   private static List<Long> ids(List<AppUser> list) {

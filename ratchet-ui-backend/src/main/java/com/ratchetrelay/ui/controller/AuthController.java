@@ -35,7 +35,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -138,13 +137,16 @@ public class AuthController {
         passkey);
   }
 
-  /** Local sign-in. 401 for a wrong user name or password (the same for both), 429 when limited. */
+  /**
+   * Local sign-in with the account's address. 401 for a wrong address or password (the same for
+   * both), 429 when limited.
+   */
   @PostMapping("/login")
   @Operation(summary = "Sign in with a local account")
   @ApiResponse(responseCode = "200", description = "The new session.")
   @ApiResponse(
       responseCode = "401",
-      description = "`wrongCredentials`: the same for a wrong user name or password.")
+      description = "`wrongCredentials`: the same for a wrong address or password.")
   @ApiResponse(responseCode = "403", description = "`disabled`, `methodOff`, `setup`.")
   @ApiResponse(responseCode = "409", description = "`state`: a second recovery account.")
   @ApiResponse(responseCode = "429", description = "`limited`.")
@@ -156,7 +158,7 @@ public class AuthController {
       HttpServletResponse response) {
     SignInMode mode = gate.mode(current, LoginMethod.LOCAL_SLUG);
     requireLocal();
-    AppUser user = signIns.local(body.userName(), body.password(), request.getRemoteAddr(), mode);
+    AppUser user = signIns.local(body.email(), body.password(), request.getRemoteAddr(), mode);
     Sessions.signIn(user, mode, request, response, contexts);
     return SessionResponse.of(
         users.account(user),
@@ -179,13 +181,12 @@ public class AuthController {
           "Once setup mode ended, or from a recovery session (the run's recovery"
               + " account). Signs in; with approval on, the account waits for an admin.")
   @ApiResponse(responseCode = "201", description = "Registered and signed in.")
-  @ApiResponse(responseCode = "400", description = "`invalid`: the user name, password or address.")
+  @ApiResponse(responseCode = "400", description = "`invalid`: the address or the password.")
   @ApiResponse(responseCode = "403", description = "`methodOff`, `setup`.")
   @ApiResponse(
       responseCode = "409",
       description =
-          "`exists`: the user name is taken; `emailTaken`; `state`: a second recovery"
-              + " account.")
+          "`emailTaken`: another account holds the address; `state`: a second recovery account.")
   @ApiResponse(responseCode = "503", description = "`recovery`: not a recovery session.")
   ResponseEntity<SessionResponse> register(
       @RequestBody RegisterRequest body,
@@ -201,9 +202,9 @@ public class AuthController {
     }
 
     requireLocal();
-    Optional<String> email = addresses.forNewAccount(body.email());
-    AppUser user = signIns.registerLocal(body.userName(), body.password(), body.name(), mode);
-    email.ifPresent(e -> addresses.sendConfirmation(user.id(), e));
+    String email = addresses.forNewAccount(body.email());
+    AppUser user = signIns.registerLocal(email, body.password(), body.name(), mode);
+    addresses.sendConfirmation(user.id(), email);
     Sessions.signIn(user, mode, request, response, contexts);
     return ResponseEntity.status(HttpStatus.CREATED)
         .body(

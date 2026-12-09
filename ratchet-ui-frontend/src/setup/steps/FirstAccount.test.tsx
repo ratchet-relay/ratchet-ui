@@ -24,7 +24,7 @@ function session() {
         email: "ana@corp.example",
         emailVerified: true,
         state: "active",
-        userName: "ana.ruiz",
+        localEmail: "ana@corp.example",
         methods: [],
         setup: true,
         mustChangePassword: false,
@@ -71,8 +71,7 @@ async function fill(
     password: string,
     again: string = password,
 ) {
-    await user.type(await screen.findByLabelText("User name"), "ana.ruiz");
-    await user.type(screen.getByLabelText("Email"), "ana@corp.example");
+    await user.type(await screen.findByLabelText("Email"), "ana@corp.example");
     await user.type(screen.getByLabelText("Password"), password);
     await user.type(screen.getByLabelText("Confirm password"), again);
 }
@@ -102,15 +101,20 @@ describe("the first account step", () => {
 
         await user.click(await screen.findByRole("button", { name: "Create account" }));
         expect(await screen.findByRole("alert")).toHaveTextContent(
-            "Fill in the user name, email and both passwords.",
+            "Fill in the email and both passwords.",
         );
 
-        await fill(user, "short");
+        await fill(user, "Short1!");
         await user.click(screen.getByRole("button", { name: "Create account" }));
-        expect(screen.getByRole("alert")).toHaveTextContent("at least 12 characters");
+        expect(screen.getByRole("alert")).toHaveTextContent("8 to 64 characters");
 
         await user.clear(screen.getByLabelText("Password"));
-        await user.type(screen.getByLabelText("Password"), "a long password, two");
+        await user.type(screen.getByLabelText("Password"), "nouppercase1!");
+        await user.click(screen.getByRole("button", { name: "Create account" }));
+        expect(screen.getByRole("alert")).toHaveTextContent("an upper case letter");
+
+        await user.clear(screen.getByLabelText("Password"));
+        await user.type(screen.getByLabelText("Password"), "Long-Password-2");
         await user.click(screen.getByRole("button", { name: "Create account" }));
         expect(screen.getByRole("alert")).toHaveTextContent("The passwords do not match.");
     });
@@ -120,10 +124,9 @@ describe("the first account step", () => {
         server.use(
             http.post("/api/setup/first-account", async ({ request }) => {
                 expect(await request.json()).toEqual({
-                    userName: "ana.ruiz",
-                    password: "a long password",
-                    name: null,
                     email: "ana@corp.example",
+                    password: "Long-Password-1",
+                    name: null,
                 });
                 made = true;
                 return HttpResponse.json(setupStatus(5), { status: 201 });
@@ -131,10 +134,11 @@ describe("the first account step", () => {
         );
         const router = renderApp("/setup/first-account");
 
-        await fill(user, "a long password");
+        await fill(user, "Long-Password-1");
         await user.click(screen.getByRole("button", { name: "Create account" }));
 
         expect(await screen.findByText("Signed in as Ana Ruiz")).toBeVisible();
+        expect(screen.getByText(/ana@corp\.example\. You finish setup/)).toBeVisible();
         expect(screen.queryByRole("button", { name: "Create account" })).toBeNull();
         await user.click(screen.getByRole("button", { name: "Continue" }));
         expect(router.state.location.pathname).toBe("/setup/registration");

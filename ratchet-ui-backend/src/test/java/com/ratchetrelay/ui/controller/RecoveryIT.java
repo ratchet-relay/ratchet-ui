@@ -137,7 +137,7 @@ public class RecoveryIT {
       assertEquals(1, banners.size(), banners.toString());
       JsonNode banner = banners.get(0);
       assertEquals(runId, banner.get("runId").asLong());
-      assertEquals("rescuer", banner.get("claimedBy").asString());
+      assertEquals("rescuer@example.com", banner.get("claimedBy").asString());
       assertTrue(banner.get("cleared").asBoolean());
       assertEquals(1, banner.get("clearedCount").asInt());
 
@@ -149,13 +149,11 @@ public class RecoveryIT {
 
   /** A local account; with mail on (R7) it needs an address. */
   private static String account(String name) {
-    return "{\"userName\":\""
+    return "{\"email\":\""
         + name
-        + "\",\"password\":\""
+        + "@example.com\",\"password\":\""
         + ClusterFixture.PASSWORD
-        + "\",\"email\":\""
-        + name
-        + "@example.com\"}";
+        + "\"}";
   }
 
   private static int sessionVersion(RunningUi ui, long userId) {

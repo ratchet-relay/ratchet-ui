@@ -33,7 +33,7 @@ import tools.jackson.databind.JsonNode;
  */
 public class WizardOrderTest {
 
-  private static final String PASSWORD = "correct horse battery";
+  private static final String PASSWORD = "Correct-Horse-9";
 
   @TempDir Path temp;
 
@@ -89,9 +89,7 @@ public class WizardOrderTest {
       assertEquals(4, position(status, "smtp"));
       assertEquals("smtp", status.json().get("next").asString());
       assertEquals(
-          "outOfOrder",
-          reason(ui.post("/api/setup/first-account", account("root", null))),
-          "SMTP first");
+          "outOfOrder", reason(ui.post("/api/setup/first-account", account(null))), "SMTP first");
       assertEquals(
           "mailRequired",
           reason(ui.put("/api/setup/smtp", "{\"enabled\":false}")),
@@ -122,9 +120,9 @@ public class WizardOrderTest {
       assertEquals("firstAccount", ui.get("/api/setup").json().get("next").asString());
       assertEquals(
           "invalid",
-          reason(ui.post("/api/setup/first-account", account("root", null))),
+          reason(ui.post("/api/setup/first-account", account(null))),
           "an address is needed");
-      expect(201, ui.post("/api/setup/first-account", account("root", "root@example.com")));
+      expect(201, ui.post("/api/setup/first-account", account("root@example.com")));
       mail.waitFor(2);
       assertEquals("todo", ui.get("/api/setup").step("firstAccount"), "not confirmed yet");
       assertEquals("firstAccount", ui.get("/api/setup").json().get("next").asString());
@@ -146,8 +144,7 @@ public class WizardOrderTest {
           "outOfOrder",
           reason(ui.put("/api/setup/registration", "{\"mode\":\"open\"}")),
           "the steps after the first account wait for the address");
-      assertEquals(
-          "alreadyDone", reason(ui.post("/api/setup/first-account", account("other", null))));
+      assertEquals("alreadyDone", reason(ui.post("/api/setup/first-account", account(null))));
     }
 
     // A restart: a new token; only the first account's session reaches the wizard.
@@ -212,8 +209,7 @@ public class WizardOrderTest {
       assertEquals("done", ui.get("/api/setup").step("firstAccount"));
 
       assertEquals("firstAccount", reason(other.get("/api/setup/authentication")));
-      assertEquals(
-          "firstAccount", reason(other.post("/api/setup/first-account", account("second", null))));
+      assertEquals("firstAccount", reason(other.post("/api/setup/first-account", account(null))));
       assertEquals(
           "firstAccount",
           reason(other.put("/api/setup/authentication", "{\"allowedDomains\":[]}")));
@@ -270,7 +266,7 @@ public class WizardOrderTest {
     try (RunningUi ui = SignInFixture.start(temp.resolve("data"), github)) {
       SignInFixture.setupThroughAuthentication(ui, idp, github, List.of());
       SignInFixture.mailOn(ui);
-      expect(201, ui.post("/api/setup/first-account", account("root", "root@example.com")));
+      expect(201, ui.post("/api/setup/first-account", account("root@example.com")));
       assertEquals(
           "locksYouOut",
           reason(ui.put("/api/setup/authentication", "{\"localEmailVerification\":true}")));
@@ -340,18 +336,16 @@ public class WizardOrderTest {
     return reason.asString();
   }
 
-  private static String account(String userName, String email) {
-    return "{\"userName\":\""
-        + userName
-        + "\",\"password\":\""
+  private static String account(String email) {
+    return "{"
+        + (email == null ? "" : "\"email\":\"" + email + "\",")
+        + "\"password\":\""
         + PASSWORD
-        + "\""
-        + (email == null ? "" : ",\"email\":\"" + email + "\"")
-        + "}";
+        + "\"}";
   }
 
-  private static String login(String userName) {
-    return "{\"userName\":\"" + userName + "\",\"password\":\"" + PASSWORD + "\"}";
+  private static String login(String name) {
+    return "{\"email\":\"" + name + "@example.com\",\"password\":\"" + PASSWORD + "\"}";
   }
 
   private static String token(String token) {

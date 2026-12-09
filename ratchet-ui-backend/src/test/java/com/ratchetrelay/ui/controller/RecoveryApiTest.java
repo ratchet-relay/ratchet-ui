@@ -29,7 +29,7 @@ import tools.jackson.databind.JsonNode;
 /** U6a: recovery mode, its token, the summary, fixing sign-in, and finishing without a claim. */
 public class RecoveryApiTest {
 
-  private static final String PASSWORD = "correct horse battery";
+  private static final String PASSWORD = "Correct-Horse-9";
   private static final Pattern TOKEN = Pattern.compile("Recovery token: (ratchet_[0-9A-Z]+)");
 
   @TempDir Path temp;
@@ -294,14 +294,8 @@ public class RecoveryApiTest {
   }
 
   /** A local account; with mail on (R7) it needs an address. */
-  private static String account(String userName) {
-    return "{\"userName\":\""
-        + userName
-        + "\",\"password\":\""
-        + PASSWORD
-        + "\",\"email\":\""
-        + userName
-        + "@example.com\"}";
+  private static String account(String name) {
+    return "{\"email\":\"" + name + "@example.com\",\"password\":\"" + PASSWORD + "\"}";
   }
 
   private static String login() {

@@ -151,9 +151,9 @@ public class ClusterApiTest {
           201,
           frank.post(
               "/api/auth/register",
-              "{\"userName\":\"frank\",\"password\":\""
+              "{\"email\":\"frank@example.com\",\"password\":\""
                   + ClusterFixture.PASSWORD
-                  + "\",\"email\":\"frank@example.com\"}"));
+                  + "\"}"));
       JsonCheck.reason(
           409,
           "noUnlockMethod",

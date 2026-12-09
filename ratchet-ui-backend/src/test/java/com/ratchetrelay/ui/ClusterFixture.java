@@ -38,7 +38,7 @@ import java.util.List;
 public final class ClusterFixture {
 
   /** Every local account's password here. */
-  public static final String PASSWORD = "correct horse battery";
+  public static final String PASSWORD = "Correct-Horse-9";
 
   private ClusterFixture() {}
 
@@ -269,7 +269,7 @@ public final class ClusterFixture {
    * unlocked).
    *
    * @param ui the UI
-   * @param name the user name
+   * @param name the part of the address before {@code @example.com}
    * @return the user's browser
    */
   public static RunningUi.Browser user(RunningUi ui, String name) {
@@ -289,7 +289,7 @@ public final class ClusterFixture {
    * {@link #user} set.
    *
    * @param ui the UI
-   * @param name the user name
+   * @param name the part of the address before {@code @example.com}
    * @return the user's new browser, signed in and unlocked
    */
   public static RunningUi.Browser signIn(RunningUi ui, String name) {
@@ -488,12 +488,12 @@ public final class ClusterFixture {
     return out.append(']').toString();
   }
 
-  /** A local account; with mail on (R7) it needs an address. */
+  /** A local account, signing in with {@code name@example.com}. */
   private static String account(String name) {
     return """
-    {"userName":"%s","password":"%s","email":"%s@example.com"}\
+    {"email":"%s@example.com","password":"%s"}\
     """
-        .formatted(name, PASSWORD, name);
+        .formatted(name, PASSWORD);
   }
 
   private static String passphrase(String value) {

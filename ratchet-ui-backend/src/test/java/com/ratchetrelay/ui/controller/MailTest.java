@@ -8,16 +8,21 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.ratchetrelay.ui.FakeGitHub;
 import com.ratchetrelay.ui.FakeOidcProvider;
+import com.ratchetrelay.ui.PasskeyFlows;
 import com.ratchetrelay.ui.RunningUi;
 import com.ratchetrelay.ui.SignInFixture;
+import com.ratchetrelay.ui.TestAuthenticator;
 import com.ratchetrelay.ui.TestMail;
 import com.ratchetrelay.ui.config.Database;
 import com.ratchetrelay.ui.model.audit.AuditEvent;
 import com.ratchetrelay.ui.model.audit.AuditQuery;
 import com.ratchetrelay.ui.repository.SettingRepository;
 import com.ratchetrelay.ui.service.AuditService;
+import com.ratchetrelay.ui.service.EmailAddressService;
 import jakarta.mail.internet.MimeMessage;
 import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -36,8 +41,8 @@ import tools.jackson.databind.JsonNode;
  */
 public class MailTest {
 
-  private static final String PASSWORD = "correct horse battery";
-  private static final String NEW_PASSWORD = "a brand new password";
+  private static final String PASSWORD = "Correct-Horse-9";
+  private static final String NEW_PASSWORD = "Brand-New-Pass-1";
   private static final String WRONG_SMTP_PASSWORD = "wrong-smtp-password-987";
 
   @TempDir Path temp;
@@ -70,8 +75,7 @@ public class MailTest {
       assertEquals("smtp", ui.get("/api/setup").json().get("next").asString());
       assertTrue(expect(200, ui.get("/api/setup/smtp")).json().get("enabled").isNull());
       assertEquals(
-          "outOfOrder",
-          reason(ui.post("/api/setup/first-account", account("root", "root@example.com"))));
+          "outOfOrder", reason(ui.post("/api/setup/first-account", account("root@example.com"))));
 
       String noneOnARemoteHost =
           """
@@ -140,11 +144,10 @@ public class MailTest {
       assertFalse(sealed.contains(TestMail.PASSWORD), "sealed with the master key");
 
       // Step 9 needs an address now; a link confirms it, signed out too.
-      assertEquals("invalid", reason(ui.post("/api/setup/first-account", account("root", null))));
+      assertEquals("invalid", reason(ui.post("/api/setup/first-account", account(null))));
       assertEquals(
-          "invalid",
-          reason(ui.post("/api/setup/first-account", account("root", "Root <r@example.com>"))));
-      expect(201, ui.post("/api/setup/first-account", account("root", "Root@Example.com")));
+          "invalid", reason(ui.post("/api/setup/first-account", account("Root <r@example.com>"))));
+      expect(201, ui.post("/api/setup/first-account", account("Root@Example.com")));
       JsonNode session = expect(200, ui.get("/api/session")).json();
       assertEquals("root@example.com", session.get("pendingEmail").asString());
       assertTrue(session.get("email").isNull());
@@ -186,7 +189,7 @@ public class MailTest {
     try (RunningUi ui = SignInFixture.start(temp.resolve("data"), github)) {
       SignInFixture.setupThroughRecovery(ui, idp, github, "open", List.of());
       mailBeforeTheFirstAccount(ui);
-      expect(201, ui.post("/api/setup/first-account", account("root", "root@example.com")));
+      expect(201, ui.post("/api/setup/first-account", account("root@example.com")));
       verificationOff(ui);
       mail.waitFor(2);
       SignInFixture.finishSetup(ui);
@@ -216,7 +219,7 @@ public class MailTest {
       assertEquals("mailRequired", reason(ui.put("/api/admin/smtp", "{\"enabled\":false}")));
       assertTrue(ui.get("/api/auth/methods").json().get("passwordReset").asBoolean());
       RunningUi.Browser bob = ui.freshClient();
-      expect(201, bob.post("/api/auth/register", account("bob", "bob@example.com")));
+      expect(201, bob.post("/api/auth/register", account("bob@example.com")));
       assertEquals(403, bob.get("/api/admin/smtp").status());
       assertEquals(403, bob.put("/api/admin/smtp", "{\"enabled\":false}").status());
     }
@@ -230,7 +233,7 @@ public class MailTest {
     try (RunningUi ui = RunningUi.start(temp.resolve("data"), properties)) {
       SignInFixture.setupThroughRecovery(ui, idp, github, "open", List.of());
       mailBeforeTheFirstAccount(ui);
-      expect(201, ui.post("/api/setup/first-account", account("root", "root@example.com")));
+      expect(201, ui.post("/api/setup/first-account", account("root@example.com")));
       verificationOff(ui);
       confirmLink(ui, 2, "root@example.com");
       SignInFixture.finishSetup(ui);
@@ -241,17 +244,14 @@ public class MailTest {
 
       RunningUi.Browser a1 = client(ui);
       assertEquals(
-          "invalid",
-          reason(a1.post("/api/auth/register", account("alice", null))),
-          "an address is needed");
+          "invalid", reason(a1.post("/api/auth/register", account(null))), "an address is needed");
       long alice =
-          expect(201, a1.post("/api/auth/register", account("alice", "alice@example.com")))
+          expect(201, a1.post("/api/auth/register", account("alice@example.com")))
               .json()
               .get("id")
               .asLong();
       assertEquals(
-          "emailTaken",
-          reason(client(ui).post("/api/auth/register", account("carol", "root@example.com"))));
+          "emailTaken", reason(client(ui).post("/api/auth/register", account("root@example.com"))));
       confirmLink(ui, 3, "alice@example.com");
       RunningUi.Browser a2 = client(ui);
       expect(200, a2.post("/api/auth/login", login("alice", PASSWORD)));
@@ -268,7 +268,9 @@ public class MailTest {
           "invalid", reason(client(ui).post("/api/auth/password-reset", email("not an address"))));
       MimeMessage first = mail.last(4, "alice@example.com");
       assertEquals("Reset your Ratchet UI password", TestMail.subject(first));
-      assertTrue(TestMail.text(first).contains("\"alice\""), TestMail.text(first));
+      assertTrue(
+          TestMail.text(first).contains("account that signs in with this address"),
+          TestMail.text(first));
       assertTrue(
           TestMail.text(first).contains(ui.baseUrl() + "/reset-password#token="),
           TestMail.text(first));
@@ -378,7 +380,7 @@ public class MailTest {
     try (RunningUi ui = SignInFixture.start(temp.resolve("data"), github)) {
       SignInFixture.setupThroughRecovery(ui, idp, github, "open", List.of());
       mailBeforeTheFirstAccount(ui);
-      expect(201, ui.post("/api/setup/first-account", account("root", "root@example.com")));
+      expect(201, ui.post("/api/setup/first-account", account("root@example.com")));
       verificationOff(ui);
       confirmLink(ui, 2, "root@example.com");
       SignInFixture.finishSetup(ui);
@@ -403,8 +405,19 @@ public class MailTest {
           session.get("email").asString(),
           "the confirmed one stays until the link");
       assertEquals("root@example.org", session.get("pendingEmail").asString());
+      assertEquals(
+          401,
+          ui.freshClient().post("/api/auth/login", loginAt("root@example.org", PASSWORD)).status(),
+          "the new address signs in only once confirmed");
+      expect(200, ui.freshClient().post("/api/auth/login", loginAt("root@example.com", PASSWORD)));
       confirmLink(ui, 3, "root@example.org");
       assertEquals("root@example.org", ui.get("/api/session").json().get("email").asString());
+      assertEquals("root@example.org", ui.get("/api/session").json().get("localEmail").asString());
+      expect(200, ui.freshClient().post("/api/auth/login", loginAt("root@example.org", PASSWORD)));
+      assertEquals(
+          401,
+          ui.freshClient().post("/api/auth/login", loginAt("root@example.com", PASSWORD)).status(),
+          "the old address no longer signs in");
       MimeMessage notice = mail.last(4, "root@example.com");
       assertEquals("Your Ratchet UI e-mail address changed", TestMail.subject(notice));
 
@@ -506,7 +519,7 @@ public class MailTest {
     try (RunningUi ui = RunningUi.start(temp.resolve("data"), presets)) {
       assertEquals("preset", ui.get("/api/setup").step("smtp"));
       SignInFixture.setupThroughRecovery(ui, idp, github, "open", List.of());
-      expect(201, ui.post("/api/setup/first-account", account("root", "root@example.com")));
+      expect(201, ui.post("/api/setup/first-account", account("root@example.com")));
       JsonNode view = expect(200, ui.get("/api/setup/smtp")).json();
       assertTrue(view.get("preset").asBoolean());
       assertTrue(view.get("enabled").asBoolean());
@@ -562,6 +575,173 @@ public class MailTest {
     return ui.freshClient().header("X-Forwarded-For", "203.0.113." + clients.incrementAndGet());
   }
 
+  /**
+   * An unconfirmed address is held from registration on: against another registration and a
+   * provider vouching for it. Its owner takes the account over by password reset, which leaves
+   * whoever registered it no way in; a reset of a confirmed account keeps its unlock methods.
+   */
+  @Test
+  void theOwnerOfAnUnconfirmedAddressTakesTheAccountOver() {
+    Map<String, String> properties = new HashMap<>(github.properties());
+    properties.put("server.forward-headers-strategy", "native");
+
+    try (RunningUi ui = RunningUi.start(temp.resolve("data"), properties)) {
+      SignInFixture.setupThroughRecovery(ui, idp, github, "open", List.of());
+      mailBeforeTheFirstAccount(ui);
+      expect(201, ui.post("/api/setup/first-account", account("root@example.com")));
+      verificationOff(ui);
+      confirmLink(ui, 2, "root@example.com");
+      SignInFixture.finishSetup(ui);
+
+      // Someone registers with an address that is not theirs, and adds a way to unlock.
+      RunningUi.Browser mallory = client(ui);
+      long id =
+          expect(201, mallory.post("/api/auth/register", account("victim@example.com")))
+              .json()
+              .get("id")
+              .asLong();
+      mail.last(3, "victim@example.com");
+      expect(
+          204,
+          mallory.put(
+              "/api/session/passphrase", "{\"passphrase\":\"" + RunningUi.PASSPHRASE + "\"}"));
+      expect(201, PasskeyFlows.enroll(mallory, new TestAuthenticator(ui.baseUrl()), "mallory"));
+      assertEquals(1, count(ui, "SELECT COUNT(*) FROM passkey WHERE user_id = " + id));
+      assertEquals(1, count(ui, "SELECT COUNT(*) FROM unlock_passphrase WHERE user_id = " + id));
+
+      // The address is held: no second registration, and a provider vouching for it does not
+      // take it or link to the account.
+      assertEquals(
+          "emailTaken",
+          reason(client(ui).post("/api/auth/register", account("Victim@Example.com"))));
+      idp.nextUser(FakeOidcProvider.User.of("sso-victim", "victim@example.com", true));
+      RunningUi.Browser sso = ui.freshClient();
+      assertEquals("/", sso.signIn("corp"));
+      JsonNode ssoUser = sso.get("/api/session").json();
+      assertFalse(ssoUser.get("id").asLong() == id, "not linked");
+      assertTrue(ssoUser.get("email").isNull(), "the held address is not taken");
+
+      // The owner resets the password through the address: the account is theirs alone.
+      expect(202, client(ui).post("/api/auth/password-reset", email("victim@example.com")));
+      String token = TestMail.token(mail.last(4, "victim@example.com"));
+      expect(204, client(ui).post("/api/auth/password-reset/confirm", reset(token, NEW_PASSWORD)));
+      mail.last(5, "victim@example.com");
+      assertEquals(401, mallory.get("/api/session").status(), "every session ended");
+      assertEquals(
+          401,
+          client(ui).post("/api/auth/login", loginAt("victim@example.com", PASSWORD)).status());
+      RunningUi.Browser owner = client(ui);
+      JsonNode session =
+          expect(200, owner.post("/api/auth/login", loginAt("victim@example.com", NEW_PASSWORD)))
+              .json();
+      assertEquals(id, session.get("id").asLong());
+      assertEquals("victim@example.com", session.get("email").asString());
+      assertTrue(session.get("emailVerified").asBoolean(), "the reset confirmed the address");
+      assertEquals("victim@example.com", session.get("name").asString());
+      assertEquals(0, count(ui, "SELECT COUNT(*) FROM passkey WHERE user_id = " + id));
+      assertEquals(0, count(ui, "SELECT COUNT(*) FROM unlock_passphrase WHERE user_id = " + id));
+      assertTrue(sso.get("/api/session").json().get("email").isNull());
+      List<AuditEvent> resets =
+          ui.bean(AuditService.class)
+              .find(AuditQuery.builder().action("user.password-reset").userId(id).build());
+      assertTrue(
+          resets.stream().anyMatch(e -> "true".equals(e.details().get("took-over"))),
+          resets.toString());
+
+      // A reset of the now confirmed account keeps its unlock methods.
+      expect(
+          204,
+          owner.put(
+              "/api/session/passphrase", "{\"passphrase\":\"" + RunningUi.PASSPHRASE + "\"}"));
+      expect(202, client(ui).post("/api/auth/password-reset", email("victim@example.com")));
+      String again = TestMail.token(mail.last(6, "victim@example.com"));
+      expect(204, client(ui).post("/api/auth/password-reset/confirm", reset(again, PASSWORD)));
+      assertEquals(1, count(ui, "SELECT COUNT(*) FROM unlock_passphrase WHERE user_id = " + id));
+      assertEquals(
+          "victim@example.com",
+          expect(200, client(ui).post("/api/auth/login", loginAt("victim@example.com", PASSWORD)))
+              .json()
+              .get("email")
+              .asString());
+    }
+  }
+
+  /**
+   * The daily clean-up deletes a local account whose address was not confirmed within 7 days only
+   * when nobody uses it: never one that signed in again, has a passphrase, is the first account, is
+   * confirmed, or is younger.
+   */
+  @Test
+  void unusedUnconfirmedAccountsGoAfterSevenDays() {
+    try (RunningUi ui = SignInFixture.start(temp.resolve("data"), github)) {
+      SignInFixture.setupThroughRecovery(ui, idp, github, "open", List.of());
+      mailBeforeTheFirstAccount(ui);
+      expect(201, ui.post("/api/setup/first-account", account("root@example.com")));
+      verificationOff(ui);
+      SignInFixture.finishSetup(ui);
+      long first = ui.get("/api/session").json().get("id").asLong();
+      long unused = register(ui, "unused@example.com");
+      long again = register(ui, "again@example.com");
+      long phrase = register(ui, "phrase@example.com");
+      long confirmed = register(ui, "confirmed@example.com");
+      long young = register(ui, "young@example.com");
+      RunningUi.Browser b = ui.freshClient();
+      expect(200, b.post("/api/auth/login", loginAt("phrase@example.com", PASSWORD)));
+      expect(
+          204,
+          b.put("/api/session/passphrase", "{\"passphrase\":\"" + RunningUi.PASSPHRASE + "\"}"));
+      // Mail so far: the SMTP code, then a confirmation link for each account.
+      confirmLink(ui, 7, "confirmed@example.com");
+      long now = System.currentTimeMillis();
+      long old = now - Duration.ofDays(8).toMillis();
+
+      for (long id : List.of(first, unused, phrase, confirmed)) {
+        age(ui, id, old, old);
+      }
+
+      age(ui, again, old, old + Duration.ofHours(1).toMillis());
+      age(ui, young, now - Duration.ofDays(6).toMillis(), now - Duration.ofDays(6).toMillis());
+
+      assertEquals(
+          1, ui.bean(EmailAddressService.class).deleteUnusedUnconfirmed(Instant.ofEpochMilli(now)));
+      assertEquals(0, count(ui, "SELECT COUNT(*) FROM app_user WHERE id = " + unused));
+
+      for (long kept : List.of(first, again, phrase, confirmed, young)) {
+        assertEquals(1, count(ui, "SELECT COUNT(*) FROM app_user WHERE id = " + kept), "" + kept);
+      }
+
+      List<AuditEvent> deleted =
+          ui.bean(AuditService.class).find(AuditQuery.builder().action("user.delete").build());
+      assertEquals(1, deleted.size(), deleted.toString());
+      assertEquals(unused, deleted.get(0).userId().orElseThrow());
+      assertEquals("unconfirmed", deleted.get(0).details().get("reason"));
+      assertEquals(
+          0, ui.bean(EmailAddressService.class).deleteUnusedUnconfirmed(Instant.ofEpochMilli(now)));
+    }
+  }
+
+  private long register(RunningUi ui, String email) {
+    return expect(201, client(ui).post("/api/auth/register", account(email)))
+        .json()
+        .get("id")
+        .asLong();
+  }
+
+  /** Moves a user's registration and last sign-in back in time. */
+  private static void age(RunningUi ui, long id, long createdAt, long lastSignInAt) {
+    ui.bean(Database.class)
+        .jdbc()
+        .sql("UPDATE app_user SET created_at = :created, last_sign_in_at = :last WHERE id = :id")
+        .param("created", createdAt)
+        .param("last", lastSignInAt)
+        .param("id", id)
+        .update();
+  }
+
+  private static long count(RunningUi ui, String sql) {
+    return ui.bean(Database.class).jdbc().sql(sql).query(Long.class).single();
+  }
+
   /** Checks no audit event holds any of the secrets; returns the events as action:outcome. */
   private static List<String> noSecretsInTheAuditLog(RunningUi ui, String... secrets) {
     List<String> actions = new ArrayList<>();
@@ -594,18 +774,20 @@ public class MailTest {
     return reason.asString();
   }
 
-  private static String account(String userName, String email) {
-    return "{\"userName\":\""
-        + userName
-        + "\",\"password\":\""
+  private static String account(String email) {
+    return "{"
+        + (email == null ? "" : "\"email\":\"" + email + "\",")
+        + "\"password\":\""
         + PASSWORD
-        + "\""
-        + (email == null ? "" : ",\"email\":\"" + email + "\"")
-        + "}";
+        + "\"}";
   }
 
-  private static String login(String userName, String password) {
-    return "{\"userName\":\"" + userName + "\",\"password\":\"" + password + "\"}";
+  private static String login(String name, String password) {
+    return "{\"email\":\"" + name + "@example.com\",\"password\":\"" + password + "\"}";
+  }
+
+  private static String loginAt(String email, String password) {
+    return "{\"email\":\"" + email + "\",\"password\":\"" + password + "\"}";
   }
 
   private static String code(String code) {

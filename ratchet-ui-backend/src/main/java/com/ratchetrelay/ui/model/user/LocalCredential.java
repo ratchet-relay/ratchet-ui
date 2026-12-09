@@ -6,19 +6,19 @@ import java.util.Objects;
 public final class LocalCredential {
 
   private final long userId;
-  private final String userName;
+  private final String email;
   private final String passwordHash;
   private final boolean mustChange;
 
   /**
    * @param userId its user
-   * @param userName the user name, lower case
+   * @param email the address it signs in with, stored form
    * @param passwordHash the hash, with its encoder prefix ({@code {bcrypt}...})
    * @param mustChange whether the user must set a new password at the next sign-in
    */
-  public LocalCredential(long userId, String userName, String passwordHash, boolean mustChange) {
+  public LocalCredential(long userId, String email, String passwordHash, boolean mustChange) {
     this.userId = userId;
-    this.userName = Objects.requireNonNull(userName, "userName");
+    this.email = Objects.requireNonNull(email, "email");
     this.passwordHash = Objects.requireNonNull(passwordHash, "passwordHash");
     this.mustChange = mustChange;
   }
@@ -31,10 +31,10 @@ public final class LocalCredential {
   }
 
   /**
-   * @return the user name, lower case
+   * @return the address it signs in with, stored form: held from registration on, confirmed or not
    */
-  public String userName() {
-    return userName;
+  public String email() {
+    return email;
   }
 
   /**
@@ -53,6 +53,6 @@ public final class LocalCredential {
 
   @Override
   public String toString() {
-    return "LocalCredential{user " + userId + ", " + userName + "}";
+    return "LocalCredential{user " + userId + "}";
   }
 }

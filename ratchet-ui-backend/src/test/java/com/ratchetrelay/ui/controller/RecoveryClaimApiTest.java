@@ -34,7 +34,7 @@ import tools.jackson.databind.JsonNode;
  */
 public class RecoveryClaimApiTest {
 
-  private static final String PASSWORD = "correct horse battery";
+  private static final String PASSWORD = "Correct-Horse-9";
   private static final Pattern TOKEN = Pattern.compile("Recovery token: (ratchet_[0-9A-Z]+)");
 
   @TempDir Path temp;
@@ -124,7 +124,8 @@ public class RecoveryClaimApiTest {
           "state", reason(expectStatus(409, other.post("/api/auth/register", account("eve")))));
       idp.nextUser(root());
       assertEquals("/?signin=refused&reason=state", other.signIn("corp"));
-      assertEquals(0, count(ui, "SELECT COUNT(*) FROM local_credential WHERE user_name = 'eve'"));
+      assertEquals(
+          0, count(ui, "SELECT COUNT(*) FROM local_credential WHERE email = 'eve@example.com'"));
 
       // Clearing needs the recovery account's current proof of admin on *.
       assertEquals(
@@ -173,7 +174,7 @@ public class RecoveryClaimApiTest {
       assertEquals(1, banners.size());
       JsonNode banner = banners.get(0);
       assertEquals(runId, banner.get("runId").asLong());
-      assertEquals("bob", banner.get("claimedBy").asString());
+      assertEquals("bob@example.com", banner.get("claimedBy").asString());
       assertTrue(banner.get("cleared").asBoolean());
       assertEquals(1, banner.get("clearedCount").asInt());
       assertNotNull(banner.get("startedAt"));
@@ -266,7 +267,10 @@ public class RecoveryClaimApiTest {
       assertEquals(2, banners.size(), banners.toString());
       assertEquals(firstRun, banners.get(0).get("runId").asLong());
       assertNull(banners.get(0).get("finishedAt"), "ended without finishing");
-      assertEquals("dave", banners.get(0).get("claimedBy").asString());
+      assertEquals(
+          "dave@example.com",
+          banners.get(0).get("claimedBy").asString(),
+          "no name given: the address");
       assertFalse(banners.get(0).get("cleared").asBoolean());
       assertEquals(secondRun, banners.get(1).get("runId").asLong());
       assertNotNull(banners.get(1).get("finishedAt"));
@@ -426,13 +430,7 @@ public class RecoveryClaimApiTest {
   }
 
   /** A local account; with mail on (R7) it needs an address. */
-  private static String account(String userName) {
-    return "{\"userName\":\""
-        + userName
-        + "\",\"password\":\""
-        + PASSWORD
-        + "\",\"email\":\""
-        + userName
-        + "@example.com\"}";
+  private static String account(String name) {
+    return "{\"email\":\"" + name + "@example.com\",\"password\":\"" + PASSWORD + "\"}";
   }
 }

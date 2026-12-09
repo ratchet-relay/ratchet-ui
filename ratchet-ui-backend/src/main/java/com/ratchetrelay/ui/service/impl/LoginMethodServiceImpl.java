@@ -420,7 +420,7 @@ public final class LoginMethodServiceImpl implements LoginMethodService {
     String name =
         given == null || given.isBlank()
             ? switch (kind) {
-              case LOCAL -> "User name and password";
+              case LOCAL -> "Email and password";
               case GITHUB -> "GitHub";
               case PASSKEY -> "Passkey";
               case OIDC -> slug;

@@ -1080,7 +1080,7 @@
                 }
               }
             },
-            "description" : "`wrongCredentials`: the same for a wrong user name or password."
+            "description" : "`wrongCredentials`: the same for a wrong address or password."
           },
           "403" : {
             "content" : {
@@ -1396,7 +1396,7 @@
                 }
               }
             },
-            "description" : "`invalid`: the user name, password or address."
+            "description" : "`invalid`: the address or the password."
           },
           "403" : {
             "content" : {
@@ -1416,7 +1416,7 @@
                 }
               }
             },
-            "description" : "`exists`: the user name is taken; `emailTaken`; `state`: a second recovery account."
+            "description" : "`emailTaken`: another account holds the address; `state`: a second recovery account."
           },
           "503" : {
             "content" : {
@@ -6206,7 +6206,7 @@
                 }
               }
             },
-            "description" : "`alreadyDone`: the first account exists; `exists`: the user name; `outOfOrder`."
+            "description" : "`alreadyDone`: the first account exists; `emailTaken`; `outOfOrder`."
           }
         },
         "summary" : "Make the first account (local)",
@@ -7737,19 +7737,16 @@
         "type" : "object",
         "properties" : {
           "email" : {
-            "type" : [ "string", "null" ]
+            "type" : "string"
           },
           "name" : {
             "type" : [ "string", "null" ]
           },
           "password" : {
             "type" : "string"
-          },
-          "userName" : {
-            "type" : "string"
           }
         },
-        "required" : [ "password", "userName" ]
+        "required" : [ "email", "password" ]
       },
       "GroupListResponse" : {
         "type" : "object",
@@ -8023,14 +8020,14 @@
       "LoginRequest" : {
         "type" : "object",
         "properties" : {
-          "password" : {
+          "email" : {
             "type" : "string"
           },
-          "userName" : {
+          "password" : {
             "type" : "string"
           }
         },
-        "required" : [ "password", "userName" ]
+        "required" : [ "email", "password" ]
       },
       "MasterKeyRequest" : {
         "type" : "object",
@@ -8732,19 +8729,16 @@
         "type" : "object",
         "properties" : {
           "email" : {
-            "type" : [ "string", "null" ]
+            "type" : "string"
           },
           "name" : {
             "type" : [ "string", "null" ]
           },
           "password" : {
             "type" : "string"
-          },
-          "userName" : {
-            "type" : "string"
           }
         },
-        "required" : [ "password", "userName" ]
+        "required" : [ "email", "password" ]
       },
       "RegistrationRequest" : {
         "type" : "object",
@@ -8839,6 +8833,9 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "localEmail" : {
+            "type" : [ "string", "null" ]
+          },
           "methods" : {
             "type" : "array",
             "items" : {
@@ -8862,9 +8859,6 @@
           },
           "unlock" : {
             "$ref" : "#/components/schemas/SessionUnlockResponse"
-          },
-          "userName" : {
-            "type" : [ "string", "null" ]
           }
         },
         "required" : [ "admin", "canAddCluster", "emailVerified", "id", "methods", "mustChangePassword", "name", "setup", "state", "unlock" ]
@@ -9490,6 +9484,9 @@
           "lastSignInAt" : {
             "type" : [ "string", "null" ]
           },
+          "localEmail" : {
+            "type" : [ "string", "null" ]
+          },
           "methods" : {
             "type" : "array",
             "items" : {
@@ -9504,9 +9501,6 @@
           },
           "state" : {
             "type" : "string"
-          },
-          "userName" : {
-            "type" : [ "string", "null" ]
           }
         },
         "required" : [ "createdAt", "emailVerified", "id", "methods", "mustChangePassword", "name", "state" ]
