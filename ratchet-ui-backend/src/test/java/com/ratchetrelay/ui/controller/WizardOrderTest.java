@@ -147,7 +147,7 @@ public class WizardOrderTest {
       assertEquals("alreadyDone", reason(ui.post("/api/setup/first-account", account(null))));
     }
 
-    // A restart: a new token; only the first account's session reaches the wizard.
+    // A restart: the same token; only the first account's session reaches the wizard.
     try (RunningUi ui = SignInFixture.start(data, github)) {
       RunningUi.Browser b = ui.browser();
       b.openSetupSession();

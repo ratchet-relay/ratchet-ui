@@ -66,7 +66,8 @@ import org.springframework.core.Ordered;
  * config file names (a bad one is remembered, not fatal), then opens the database (retried in the
  * background while it cannot be opened: the UI is then blocked, and prints no token). When the
  * database opens it makes the install row, checks the key bound at the master key step (a different
- * or unusable key blocks the UI), and prints a token while setup is not finished.
+ * or unusable key blocks the UI), and prints the setup token while setup is not finished: the one
+ * stored in the install row, which the first instance to start sets for all.
  */
 public final class SetupServiceImpl
     implements SetupService,
@@ -210,7 +211,7 @@ public final class SetupServiceImpl
       }
 
       if (install.state() == InstallState.SETUP && token == null) {
-        newToken();
+        sharedToken();
       }
 
       LoadedKey key = loadedKey;
@@ -612,12 +613,14 @@ public final class SetupServiceImpl
     return new LoadedKey(key, masterKeySource.describe(variable, value));
   }
 
-  private void newToken() {
-    String text = LogToken.newText(random);
+  /**
+   * The token every instance shares: the stored one, or a new one when this instance is the first
+   * to start in setup mode. Printed by every instance, so any one's log has it.
+   */
+  private void sharedToken() {
+    String text = installs.setupToken(LogToken.newText(random));
     token = LogToken.of(text);
-    LOG.info(
-        "Setup is not finished. Setup token: {} (valid until setup finishes or the next restart)",
-        text);
+    LOG.info("Setup is not finished. Setup token: {} (valid until setup finishes)", text);
   }
 
   private void tokenAccepted(String client) {

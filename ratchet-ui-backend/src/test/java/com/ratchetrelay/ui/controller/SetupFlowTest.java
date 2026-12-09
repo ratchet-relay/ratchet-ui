@@ -3,11 +3,13 @@ package com.ratchetrelay.ui.controller;
 import static com.ratchetrelay.ui.RunningUi.expect;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.ratchetrelay.ui.ClusterFixture;
 import com.ratchetrelay.ui.RunningUi;
 import com.ratchetrelay.ui.TestPostgres;
+import com.ratchetrelay.ui.config.Database;
 import com.ratchetrelay.ui.crypto.MasterKey;
 import com.ratchetrelay.ui.model.audit.AuditEvent;
 import com.ratchetrelay.ui.model.audit.AuditQuery;
@@ -25,6 +27,8 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import tools.jackson.databind.JsonNode;
@@ -160,7 +164,7 @@ public class SetupFlowTest {
   }
 
   @Test
-  void aRestartKeepsTheStepsAndPrintsANewToken() {
+  void aRestartKeepsTheStepsAndTheToken() {
     Path data = temp.resolve("data");
     String first;
 
@@ -170,15 +174,57 @@ public class SetupFlowTest {
     }
 
     try (RunningUi ui = RunningUi.start(data)) {
-      assertNotEquals(first, ui.token());
-      assertEquals(
-          401,
-          ui.post("/api/setup/session", "{\"token\":\"" + first + "\"}").status(),
-          "old token void");
+      assertEquals(first, ui.token(), "printed again");
+      expect(204, ui.post("/api/setup/session", "{\"token\":\"" + first + "\"}"));
       RunningUi.Reply status = ui.get("/api/setup");
       assertEquals("done", status.step("masterKey"));
       assertFalse(ui.logText().contains("is bound to this install at the master key step"));
     }
+  }
+
+  @Test
+  void instancesOnOneDatabaseShareTheFirstOnesToken() {
+    Path data = temp.resolve("data");
+
+    try (RunningUi first = RunningUi.start(data);
+        RunningUi second = RunningUi.start(data)) {
+      String token = first.token();
+      // One JVM sets up logging once: the second instance writes to the first one's log.
+      Matcher printed =
+          Pattern.compile("Setup token: (ratchet_[0-9A-Z]+)").matcher(first.logText());
+      List<String> tokens = new ArrayList<>();
+
+      while (printed.find()) {
+        tokens.add(printed.group(1));
+      }
+
+      assertEquals(List.of(token, token), tokens, "each instance prints the stored token");
+      assertEquals(token, storedToken(second));
+      expect(204, second.post("/api/setup/session", "{\"token\":\"" + token + "\"}"));
+      expect(204, first.post("/api/setup/session", "{\"token\":\"" + token + "\"}"));
+      first.setupThroughMasterKey();
+      assertEquals("done", second.get("/api/setup").step("masterKey"), "one install");
+    }
+  }
+
+  @Test
+  void endingSetupModeClearsTheStoredToken() {
+    try (RunningUi ui = RunningUi.start(temp.resolve("data"))) {
+      assertEquals(ui.token(), storedToken(ui));
+      ClusterFixture.setUpThroughFirstAccount(ui);
+      ClusterFixture.endSetupMode(ui);
+      assertNull(storedToken(ui));
+    }
+  }
+
+  /** The setup token in the install row, as the instances share it. */
+  private static String storedToken(RunningUi ui) {
+    return ui.bean(Database.class)
+        .jdbc()
+        .sql("SELECT setup_token FROM install WHERE id = 1")
+        .query(String.class)
+        .optional()
+        .orElse(null);
   }
 
   @Test
