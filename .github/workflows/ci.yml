@@ -1,6 +1,7 @@
-# Every pull request and the merge queue run the whole build: the format and Checkstyle checks,
-# the frontend, the tests and the integration tests (*IT) against an rrd built from the server
-# commit in .github/ratchet-server.ref. A new push to a pull request cancels its run in progress.
+# Every pull request and the merge queue run the whole build, unless only docs or only the
+# frontend changed (see below): the format and Checkstyle checks, the frontend, the tests and the
+# integration tests (*IT) against an rrd built from the server commit in
+# .github/ratchet-server.ref. A new push to a pull request cancels its run in progress.
 #
 # The SDK is not released: the build job installs ratchet-sdk and ratchet-test from the SDK commit
 # in .github/ratchet-sdk.ref into the local Maven repository first, cached by that commit. Move
@@ -36,6 +37,13 @@
 # tested in full by a manual run). When the files cannot be listed, or on a manual run,
 # everything runs.
 #
+# A pull request whose code changes are all in the frontend (under ratchet-ui-frontend/, except
+# its pom.xml and openapi.json, which the backend's tests check against the code) runs only
+# "frontend": the frontend module's verify (Prettier, ESLint, the type check, Vitest, the build),
+# with no rrd, no SDK and no backend tests. In the merge queue such a change still builds rrd for
+# e2e, which tests the frontend against the backend. A change to Java alone runs everything: the
+# backend's jar holds the frontend's, so the frontend builds anyway, and its tests take seconds.
+#
 # Make only "CI result" a required check: it passes when every job passed or was skipped.
 name: CI
 
@@ -59,11 +67,12 @@ jobs:
     timeout-minutes: 5
     outputs:
       code: ${{ steps.list.outputs.code }}
+      backend: ${{ steps.list.outputs.backend }}
     steps:
       - uses: actions/checkout@v4
 
       # The pull request's merge commit, or the queue's commit, against the base it goes onto.
-      # Any failed step leaves code true, so everything runs.
+      # Any failed step leaves code and backend true, so everything runs.
       - name: List the changed files
         id: list
         env:
@@ -71,6 +80,7 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
         run: |
           code=true
+          backend=true
 
           if [ "$EVENT" != workflow_dispatch ] && [ -n "$BASE" ] \
             && git fetch --no-tags --depth=1 origin "$BASE" \
@@ -83,10 +93,21 @@ jobs:
             if [ -n "$files" ] && [ -z "$found" ]; then
               code=false
             fi
+
+            # Code outside the frontend, or the frontend's files the backend builds or checks.
+            frontend_only='^ratchet-ui-frontend/'
+            backend_files='^ratchet-ui-frontend/(pom\.xml|openapi\.json)$'
+            outside=$(printf '%s\n' "$found" | grep -vE "$frontend_only" || true)
+            checked=$(printf '%s\n' "$found" | grep -E "$backend_files" || true)
+
+            if [ -n "$found" ] && [ -z "$outside" ] && [ -z "$checked" ]; then
+              backend=false
+            fi
           fi
 
           echo "code=$code" >> "$GITHUB_OUTPUT"
-          echo "code: $code"
+          echo "backend=$backend" >> "$GITHUB_OUTPUT"
+          echo "code: $code, backend: $backend"
 
   covered:
     name: already tested
@@ -135,10 +156,12 @@ jobs:
     name: build rrd
     needs: [changes, covered]
     # Also when "already tested" skips the build: the queue's e2e job needs it. Not when no code
-    # changed, which skips "build and test" and e2e with it.
+    # changed, which skips "build and test" and e2e with it, nor for a pull request's frontend-only
+    # change (its own run has no e2e).
     if: >-
       ${{ !cancelled() && needs.covered.result != 'failure'
-      && needs.changes.outputs.code != 'false' }}
+      && needs.changes.outputs.code != 'false'
+      && (needs.changes.outputs.backend != 'false' || github.event_name != 'pull_request') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     container: debian:trixie-slim
@@ -194,12 +217,43 @@ jobs:
           path: rrd.tar
           retention-days: 1
 
-  build:
-    name: build and test
-    needs: [covered, rrd]
+  # A frontend-only change: the frontend module alone, on the runner itself (no rrd to match).
+  frontend:
+    name: frontend
+    needs: [changes, covered]
     # Runs when "covered" was skipped (not in the queue) or found nothing to skip.
     if: >-
-      ${{ !cancelled() && needs.rrd.result == 'success' && needs.covered.outputs.skip != 'true' }}
+      ${{ !cancelled() && needs.covered.result != 'failure'
+      && needs.changes.outputs.code != 'false' && needs.changes.outputs.backend == 'false'
+      && needs.covered.outputs.skip != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: maven
+
+      - name: Restore the npm download cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: npm-${{ hashFiles('ratchet-ui-frontend/package-lock.json') }}
+
+      - name: Check, test and build the frontend
+        run: ./mvnw -B -ntp verify -pl ratchet-ui-frontend
+
+  build:
+    name: build and test
+    needs: [changes, covered, rrd]
+    # Runs when "covered" was skipped (not in the queue) or found nothing to skip, and the change
+    # is not the frontend's alone.
+    if: >-
+      ${{ !cancelled() && needs.rrd.result == 'success' && needs.covered.outputs.skip != 'true'
+      && needs.changes.outputs.backend != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     # Same image as the rrd build, so the binaries find the OpenSSL they were linked against.
@@ -406,16 +460,31 @@ jobs:
   result:
     name: CI result
     if: always()
-    needs: [changes, covered, rrd, build, e2e]
+    needs: [changes, covered, rrd, frontend, build, e2e]
     runs-on: ubuntu-latest
     steps:
       - name: Fail when a job failed or was cancelled
         if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
         run: exit 1
 
+      # A skipped job passes, so a wrong condition could skip every build of a code change and
+      # still pass here. Code changed, nothing was already tested, yet neither build ran: fail.
+      - name: Fail when code changed and no build ran
+        env:
+          CODE: ${{ needs.changes.outputs.code }}
+          COVERED: ${{ needs.covered.outputs.skip }}
+          FRONTEND: ${{ needs.frontend.result }}
+          BUILD: ${{ needs.build.result }}
+        run: |
+          if [ "$CODE" = true ] && [ "$COVERED" != true ] && [ "$FRONTEND" = skipped ] \
+            && [ "$BUILD" = skipped ]; then
+            echo "code changed, but neither \"frontend\" nor \"build and test\" ran"
+            exit 1
+          fi
+
   report:
     name: report the failure on the pull request
-    needs: [covered, rrd, build, e2e]
+    needs: [covered, rrd, frontend, build, e2e]
     if: >-
       ${{ always() && github.event_name == 'merge_group'
       && contains(needs.*.result, 'failure') }}
@@ -434,6 +503,7 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           COVERED: ${{ needs.covered.result }}
           RRD: ${{ needs.rrd.result }}
+          FRONTEND: ${{ needs.frontend.result }}
           BUILD: ${{ needs.build.result }}
           E2E: ${{ needs.e2e.result }}
         run: |
@@ -451,8 +521,8 @@ jobs:
             echo
             echo "Failed:"
 
-            for job in "already tested=$COVERED" "build rrd=$RRD" "build and test=$BUILD" \
-              "e2e=$E2E"; do
+            for job in "already tested=$COVERED" "build rrd=$RRD" "frontend=$FRONTEND" \
+              "build and test=$BUILD" "e2e=$E2E"; do
               if [ "${job#*=}" = failure ]; then
                 echo "- ${job%=*}"
               fi
