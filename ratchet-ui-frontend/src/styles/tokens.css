@@ -79,4 +79,5 @@
     --bare-width: 28rem;
     --bare-wide-width: 56rem;
     --wizard-height: 52rem; /* every setup step's card is this tall; the body scrolls */
+    --toast-width: 24rem;
 }

@@ -4,6 +4,7 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import type { SetupStepId, StepState } from "../api/values";
 import { createQueryClient } from "../app/queryClient";
 import { routes } from "../app/routes";
+import { ToastProvider } from "../components/Toast/Toast";
 import type { SetupStatus } from "../setup/screens";
 
 /** The backend's setup steps in order. */
@@ -46,7 +47,9 @@ export function renderApp(path: string) {
     const router = createMemoryRouter(routes(queryClient), { initialEntries: [path] });
     render(
         <QueryClientProvider client={queryClient}>
-            <RouterProvider router={router} />
+            <ToastProvider>
+                <RouterProvider router={router} />
+            </ToastProvider>
         </QueryClientProvider>,
     );
     return router;

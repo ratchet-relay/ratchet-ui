@@ -6,6 +6,7 @@ import { RouterProvider } from "react-router/dom";
 import { reloadWhenCodeIsMissing } from "./app/missingCode";
 import { createQueryClient } from "./app/queryClient";
 import { routes } from "./app/routes";
+import { ToastProvider } from "./components/Toast/Toast";
 import { BOOT_KEY } from "./session/boot";
 import { showTheme, storedTheme } from "./theme/themeChoice";
 import "./styles/tokens.css";
@@ -30,7 +31,9 @@ if (root === null) {
 createRoot(root).render(
     <StrictMode>
         <QueryClientProvider client={queryClient}>
-            <RouterProvider router={router} />
+            <ToastProvider>
+                <RouterProvider router={router} />
+            </ToastProvider>
         </QueryClientProvider>
     </StrictMode>,
 );

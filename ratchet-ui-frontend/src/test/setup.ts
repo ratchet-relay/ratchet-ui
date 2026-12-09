@@ -5,6 +5,9 @@ import { server } from "./server";
 
 // jsdom lays nothing out, so it has no scrolling: a result scrolled into view stays where it is.
 Element.prototype.scrollIntoView = () => undefined;
+// Nor pointer capture, which Radix's toasts ask about when one is clicked (for a swipe).
+Element.prototype.hasPointerCapture = () => false;
+Element.prototype.releasePointerCapture = () => undefined;
 
 // Every test's calls go to msw; one nobody answers fails the test.
 beforeAll(() => {
