@@ -26,6 +26,11 @@
 # job comments there with the jobs that failed and a link to the run. Cancelled runs (the queue
 # rebuilds when a pull request ahead fails) are not reported.
 #
+# A change to docs only (Markdown files, LICENSE, NOTICE, .git-blame-ignore-revs) runs nothing:
+# "code changed" finds no other file, so rrd, and with it "build and test" and e2e, are skipped,
+# on the pull request and in the queue. A change to this workflow is code. When the files cannot
+# be listed, or on a manual run, everything runs.
+#
 # Make only "CI result" a required check: it passes when every job passed or was skipped.
 name: CI
 
@@ -43,6 +48,40 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  changes:
+    name: code changed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.list.outputs.code }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # The pull request's merge commit, or the queue's commit, against the base it goes onto.
+      # Any failed step leaves code true, so everything runs.
+      - name: List the changed files
+        id: list
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+        run: |
+          code=true
+
+          if [ "$EVENT" != workflow_dispatch ] && [ -n "$BASE" ] \
+            && git fetch --no-tags --depth=1 origin "$BASE" \
+            && files=$(git diff --name-only "$BASE" HEAD); then
+            printf '%s\n' "$files"
+            others=$(printf '%s\n' "$files" \
+              | grep -Ev '(^|/)[^/]+\.md$|^LICENSE$|^NOTICE$|^\.git-blame-ignore-revs$' || true)
+
+            if [ -n "$files" ] && [ -z "$others" ]; then
+              code=false
+            fi
+          fi
+
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "code: $code"
+
   covered:
     name: already tested
     if: github.event_name == 'merge_group'
@@ -88,9 +127,12 @@ jobs:
 
   rrd:
     name: build rrd
-    needs: covered
-    # Also when "already tested" skips the build: the queue's e2e job needs it.
-    if: ${{ !cancelled() && needs.covered.result != 'failure' }}
+    needs: [changes, covered]
+    # Also when "already tested" skips the build: the queue's e2e job needs it. Not for docs
+    # only, which skips "build and test" and e2e with it.
+    if: >-
+      ${{ !cancelled() && needs.covered.result != 'failure'
+      && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     container: debian:trixie-slim
@@ -358,7 +400,7 @@ jobs:
   result:
     name: CI result
     if: always()
-    needs: [covered, rrd, build, e2e]
+    needs: [changes, covered, rrd, build, e2e]
     runs-on: ubuntu-latest
     steps:
       - name: Fail when a job failed or was cancelled

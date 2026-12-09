@@ -40,6 +40,11 @@
     --color-info: light-dark(#1a5f8f, #9ccdf2);
     --color-info-surface: light-dark(#f0f7fd, #172430);
     --color-overlay: light-dark(rgb(16 20 26 / 45%), rgb(0 0 0 / 62%));
+    /* Behind the page loader: the page's own color, so what was there shows faintly. */
+    --color-loading-overlay: light-dark(rgb(255 255 255 / 85%), rgb(14 16 19 / 85%));
+    /* The mark's fixed colors (the owner's files), for the gear drawn in code. */
+    --color-brand-ink: light-dark(#14161b, #e8e6e1);
+    --color-brand-amber: light-dark(#b45f06, #f5a524);
     --shadow-menu: 0 4px 16px light-dark(rgb(15 18 24 / 12%), rgb(0 0 0 / 50%));
     --shadow-dialog: 0 16px 48px light-dark(rgb(15 18 24 / 22%), rgb(0 0 0 / 60%));
     --shadow-toast: 0 8px 24px light-dark(rgb(15 18 24 / 16%), rgb(0 0 0 / 50%));
@@ -80,4 +85,5 @@
     --bare-wide-width: 56rem;
     --wizard-height: 52rem; /* every setup step's card is this tall; the body scrolls */
     --toast-width: 24rem;
+    --loader-page-size: 7.5rem; /* the animated mark over a loading page */
 }

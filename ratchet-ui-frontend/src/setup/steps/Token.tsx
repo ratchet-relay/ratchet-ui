@@ -74,10 +74,11 @@ export function Token() {
             }
         >
             {again && (
-                <Notice tone="info" title="Open setup in this browser">
+                <Notice tone="info" title="Open setup again">
                     <p>
-                        This browser has no setup session: setup was opened in another browser, or
-                        the app restarted and printed a new token. Paste the token from the log.
+                        This browser's setup session ended: it sat idle for 30 minutes, setup was
+                        opened in another browser, or the app restarted. Paste the token from the
+                        log: the one printed at the app's last start.
                     </p>
                 </Notice>
             )}
