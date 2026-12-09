@@ -26,12 +26,15 @@
 # job comments there with the jobs that failed and a link to the run. Cancelled runs (the queue
 # rebuilds when a pull request ahead fails) are not reported.
 #
-# A change to docs and images only runs nothing: "code changed" finds no other file, so rrd, and
-# with it "build and test" and e2e, are skipped, on the pull request and in the queue. Docs are
-# Markdown files, LICENSE, NOTICE and .git-blame-ignore-revs; images (svg, png, ico, jpg, gif,
-# webp) count only outside a src folder, as the frontend's public files: under src they are built
-# into the app and its tests read them. Every other file is code, index.html and this workflow
-# among them. When the files cannot be listed, or on a manual run, everything runs.
+# Only a change to code runs the build and the tests: "code changed" looks for one, and when it
+# finds none, rrd, and with it "build and test" and e2e, are skipped, on the pull request and in
+# the queue. Code is anything under a src folder (sources, resources, tests, the images the app
+# bundles), sources and build files by extension (java, ts, tsx, js, mjs, cjs, css, sql, xml,
+# json, properties), the Maven wrapper, .npmrc and .nvmrc, and the SDK and server commits in
+# .github/*.ref. Everything else skips: docs, the frontend's public files and index.html, the
+# Docker files, the example config and the workflows, this one included (a workflow change is
+# tested in full by a manual run). When the files cannot be listed, or on a manual run,
+# everything runs.
 #
 # Make only "CI result" a required check: it passes when every job passed or was skipped.
 name: CI
@@ -73,16 +76,11 @@ jobs:
             && git fetch --no-tags --depth=1 origin "$BASE" \
             && files=$(git diff --name-only "$BASE" HEAD); then
             printf '%s\n' "$files"
-            docs='(^|/)[^/]+\.md$|^LICENSE$|^NOTICE$|^\.git-blame-ignore-revs$'
-            images='\.(svg|png|ico|jpe?g|gif|webp)$'
-            rest=$(printf '%s\n' "$files" | grep -Ev "$docs" || true)
-            # What is left: every file that is not an image, and the images under a src folder.
-            others=$(
-              printf '%s\n' "$rest" | grep -Ev "$images" || true
-              printf '%s\n' "$rest" | grep -E "$images" | grep -E '(^|/)src/' || true
-            )
+            code_files='(^|/)src/|\.(java|ts|tsx|js|mjs|cjs|css|sql|xml|json|properties)$'
+            code_files+='|^mvnw(\.cmd)?$|^\.mvn/|(^|/)\.npmrc$|(^|/)\.nvmrc$|^\.github/[^/]+\.ref$'
+            found=$(printf '%s\n' "$files" | grep -E "$code_files" || true)
 
-            if [ -n "$files" ] && [ -z "$others" ]; then
+            if [ -n "$files" ] && [ -z "$found" ]; then
               code=false
             fi
           fi
@@ -136,8 +134,8 @@ jobs:
   rrd:
     name: build rrd
     needs: [changes, covered]
-    # Also when "already tested" skips the build: the queue's e2e job needs it. Not for docs
-    # only, which skips "build and test" and e2e with it.
+    # Also when "already tested" skips the build: the queue's e2e job needs it. Not when no code
+    # changed, which skips "build and test" and e2e with it.
     if: >-
       ${{ !cancelled() && needs.covered.result != 'failure'
       && needs.changes.outputs.code != 'false' }}
