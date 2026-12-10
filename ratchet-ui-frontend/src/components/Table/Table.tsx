@@ -46,6 +46,8 @@ interface CommonProps<T> {
     rowKey: (row: T) => string;
     /** A row's actions, usually a `RowMenu`, in a last column with no heading. */
     rowMenu?: (row: T) => ReactNode;
+    /** One quiet line across the table when it has no rows, such as why it is empty. */
+    empty?: ReactNode;
 }
 
 interface WholeListProps<T> extends CommonProps<T> {
@@ -71,7 +73,7 @@ const TEXT = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" }
  * actions sit in a menu at its end.
  */
 export function Table<T>(props: TableProps<T>) {
-    const { title, description, actions, columns, rows, rowKey, rowMenu, more } = props;
+    const { title, description, actions, columns, rows, rowKey, rowMenu, empty, more } = props;
     const titleId = useId();
     const [sort, setSort] = useState<Sort | undefined>(props.sort);
     const sortable = more === undefined;
@@ -131,6 +133,16 @@ export function Table<T>(props: TableProps<T>) {
                                 )}
                             </tr>
                         ))}
+                        {rows.length === 0 && empty !== undefined && (
+                            <tr>
+                                <td
+                                    className={styles.empty}
+                                    colSpan={columns.length + (rowMenu === undefined ? 0 : 1)}
+                                >
+                                    {empty}
+                                </td>
+                            </tr>
+                        )}
                     </tbody>
                 </table>
             </div>

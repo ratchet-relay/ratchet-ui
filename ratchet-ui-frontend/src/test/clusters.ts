@@ -1,5 +1,6 @@
 import { http, HttpResponse } from "msw";
 import type { InstallMode } from "../api/values";
+import type { Me } from "../cluster/queries";
 import type { Certificate, ClusterDetail, ClusterItem, Issuer } from "../clusters/queries";
 import type { Session } from "../session/boot";
 import { problem, server } from "./server";
@@ -121,4 +122,65 @@ function found<T extends object>(entries: Record<number, T>, id: unknown) {
     return entry === undefined
         ? problem({ status: 404, title: "Not Found", reason: "notFound" })
         : HttpResponse.json(entry);
+}
+
+/** The principal of the user's certificate in the cluster tests. */
+export const PRINCIPAL = "spiffe://corp.example/user/ana.ruiz";
+
+/** `/me` of admin on `*`; override what a test needs. */
+export function rights(change: Partial<Me> = {}): Me {
+    return {
+        clusterId: 1,
+        principal: PRINCIPAL,
+        rightsKnown: true,
+        admin: true,
+        monitor: true,
+        topicAdmin: ["*"],
+        publish: ["*"],
+        consume: ["*"],
+        rules: [{ principal: PRINCIPAL, topic: "*", actions: ["admin"] }],
+        tableVersion: 87,
+        checkedAt: "2026-12-10T14:31:00Z",
+        can: {
+            nodes: true,
+            health: true,
+            groups: true,
+            settings: true,
+            changeSettings: true,
+            membership: true,
+            transferLeader: true,
+            transactions: true,
+            acls: "all",
+            topicAdmin: ["*"],
+            publish: ["*"],
+            consume: ["*"],
+        },
+        ...change,
+    };
+}
+
+/** `/me` of a certificate no rule names. */
+export function noRights(): Me {
+    return rights({
+        admin: false,
+        monitor: false,
+        topicAdmin: [],
+        publish: [],
+        consume: [],
+        rules: [],
+        can: {
+            nodes: false,
+            health: false,
+            groups: false,
+            settings: false,
+            changeSettings: false,
+            membership: false,
+            transferLeader: false,
+            transactions: false,
+            acls: "own",
+            topicAdmin: [],
+            publish: [],
+            consume: [],
+        },
+    });
 }

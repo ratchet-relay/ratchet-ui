@@ -13,6 +13,7 @@ import {
     UI_SECTION,
 } from "./navigation";
 import styles from "./Sidebar.module.css";
+import { YourAccess } from "./YourAccess";
 
 interface SidebarProps {
     session: Session;
@@ -21,8 +22,8 @@ interface SidebarProps {
 }
 
 /**
- * The signed-in app's sidebar: the product, the cluster switcher and the navigation. Entries the
- * user can never use are left out, not disabled.
+ * The signed-in app's sidebar: the product, the cluster switcher, the navigation and, in a cluster,
+ * the user's access there. Entries the user can never use are left out, not disabled.
  */
 export function Sidebar({ session, firstCluster }: SidebarProps) {
     const { clusterId } = useParams();
@@ -35,6 +36,9 @@ export function Sidebar({ session, firstCluster }: SidebarProps) {
                 <Section section={UI_SECTION} />
                 {session.admin && <Section section={ADMIN_SECTION} />}
             </nav>
+            {clusterId !== undefined && Number.isSafeInteger(Number(clusterId)) && (
+                <YourAccess clusterId={Number(clusterId)} />
+            )}
         </aside>
     );
 }

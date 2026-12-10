@@ -4,9 +4,10 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * One node's health: its state ({@code OK}, {@code DEGRADED}, {@code UNHEALTHY}, {@code UNKNOWN}),
- * the reasons it gave ({@code EXTENSION_MISSING}, {@code APPLY_STOPPED}), and the reason bits this
- * client does not know.
+ * One node's health: its state ({@code ok}, {@code degraded}, {@code unhealthy}, {@code unknown}),
+ * the reasons it gave ({@code extensionMissing}, {@code applyStopped}), and the reason bits this
+ * client does not know. States and reasons are the SDK's constants in the API's lower camel case
+ * ({@code ApiNames}).
  */
 public final class NodeHealthStatus {
 

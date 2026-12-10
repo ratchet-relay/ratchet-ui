@@ -21,6 +21,7 @@ import com.ratchetrelay.ui.model.node.DataGroup;
 import com.ratchetrelay.ui.model.node.Node;
 import com.ratchetrelay.ui.model.node.NodeHealthStatus;
 import com.ratchetrelay.ui.repository.NodeRepository;
+import com.ratchetrelay.ui.support.ApiNames;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -38,7 +39,7 @@ public final class NodeRepositoryImpl implements NodeRepository {
   @Override
   public ClusterHealthStatus health(RatchetClient client) {
     ClusterHealth h = client.cluster().health();
-    return new ClusterHealthStatus(h.worstState().name(), nodes(h.nodes()));
+    return new ClusterHealthStatus(ApiNames.of(h.worstState()), nodes(h.nodes()));
   }
 
   @Override
@@ -178,10 +179,11 @@ public final class NodeRepositoryImpl implements NodeRepository {
     TreeSet<String> reasons = new TreeSet<>();
 
     for (HealthReason r : h.reasons()) {
-      reasons.add(r.name());
+      reasons.add(ApiNames.of(r));
     }
 
-    return new NodeHealthStatus(h.state().name(), new ArrayList<>(reasons), h.unknownReasonBits());
+    return new NodeHealthStatus(
+        ApiNames.of(h.state()), new ArrayList<>(reasons), h.unknownReasonBits());
   }
 
   private static List<Integer> ids(List<NodeInfo> nodes) {

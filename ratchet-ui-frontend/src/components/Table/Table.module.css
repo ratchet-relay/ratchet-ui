@@ -147,6 +147,13 @@
     visibility: visible;
 }
 
+/* The quiet line of an empty table. */
+.table td.empty {
+    padding-block: var(--space-6);
+    color: var(--color-text-muted);
+    text-align: center;
+}
+
 .foot {
     display: flex;
     align-items: center;

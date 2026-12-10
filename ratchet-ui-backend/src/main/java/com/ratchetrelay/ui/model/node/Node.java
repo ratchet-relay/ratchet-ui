@@ -114,7 +114,7 @@ public final class Node {
     private boolean voting;
     private boolean readOnly;
     private boolean answering;
-    private NodeHealthStatus health = new NodeHealthStatus("UNKNOWN", List.of(), 0);
+    private NodeHealthStatus health = new NodeHealthStatus("unknown", List.of(), 0);
     private Duration healthReportAge;
 
     private Builder(int id, String address) {
