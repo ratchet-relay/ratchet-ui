@@ -61,6 +61,16 @@ export type BannerKind = "issuerExpiring" | "issuerExpired" | "recoveryRun";
 /** The registration mode (`GET /api/setup/registration` `mode`): `RegistrationMode`. */
 export type RegistrationMode = "open" | "approval";
 
+/**
+ * A cluster's `mode`: `ClusterMode`. `uploaded`: each user uploads a certificate and key from the
+ * company's CA; `issued`: each user enrolls theirs, and the UI's intermediate CA issues short-lived
+ * session certificates for it.
+ */
+export type ClusterMode = "uploaded" | "issued";
+
+/** A cluster's `state`: `ClusterState`. `pending`: an issued cluster its creator has not finished. */
+export type ClusterState = "active" | "pending";
+
 /** A setting's `source`: `SettingSource`. */
 export type SettingSource = "builtIn" | "property" | "admin";
 

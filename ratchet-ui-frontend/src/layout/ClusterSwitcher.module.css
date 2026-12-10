@@ -62,3 +62,8 @@
     height: var(--icon-size);
     flex: none;
 }
+
+/* An expired certificate's line in the menu: said in words, red as well. */
+.expired {
+    color: var(--color-danger);
+}

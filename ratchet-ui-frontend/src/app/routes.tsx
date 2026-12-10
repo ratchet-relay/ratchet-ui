@@ -8,10 +8,12 @@ import { Register } from "../auth/Register";
 import { ResetPassword } from "../auth/ResetPassword";
 import { SignIn } from "../auth/SignIn";
 import { UnlockStep } from "../auth/UnlockStep";
+import { AddCluster } from "../clusters/AddCluster";
+import { ClusterPage } from "../clusters/ClusterPage";
+import { Clusters, Home } from "../clusters/Clusters";
 import { BarePage } from "../layout/BarePage";
 import { Shell } from "../layout/Shell";
 import { BootError } from "../routes/BootError";
-import { Clusters, Home } from "../routes/Clusters";
 import { Loading } from "../routes/Loading";
 import { NotFound } from "../routes/NotFound";
 import { Placeholder } from "../routes/Placeholder";
@@ -76,10 +78,9 @@ const SHELL_ROUTES: RouteObject[] = [
     { path: "account", element: <Account /> },
     { path: "account/:tab", element: <Account /> },
     { path: "clusters", element: <Clusters /> },
-    later("clusters/add", "Add cluster", "F4"),
-    later("clusters/:id", "Cluster", "F4"),
-    later("clusters/:id/certificate", "Certificate", "F4"),
-    later("clusters/:id/issuer", "Issuer", "F4"),
+    { path: "clusters/add", element: <AddCluster /> },
+    { path: "clusters/:id", element: <ClusterPage /> },
+    { path: "clusters/:id/:tab", element: <ClusterPage /> },
     later("c/:clusterId", "Overview", "F5"),
     later("c/:clusterId/nodes", "Nodes", "F5"),
     later("c/:clusterId/groups", "Groups", "F5"),

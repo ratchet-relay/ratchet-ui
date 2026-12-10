@@ -20,7 +20,7 @@ import type { Session } from "../session/boot";
 import { enrollPasskey, type Passkey } from "../session/passkeys";
 import { useReboot } from "../session/useBoot";
 import { failureOf, isBrowserRefusal } from "../webauthn/webauthn";
-import { Card } from "./Card";
+import { Card } from "../components/Card/Card";
 import { day, moment } from "./dates";
 
 /** The query key of the user's passkeys. */
