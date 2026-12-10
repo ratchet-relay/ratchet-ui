@@ -1,0 +1,70 @@
+name: rrd
+description: >-
+  Puts rrd, rr_certgen and the rr_protobuf extension, built from the server commit in
+  .github/ratchet-server.ref, under ratchet-server/build: from the cache when a build of that
+  commit is there, otherwise built here and, when save is true, saved for later runs. Runs in
+  debian:trixie-slim after apt-get update, with zstd installed (see ci.yml).
+inputs:
+  save:
+    description: >-
+      "true" to save a new build in the cache. "false" in the merge queue, whose caches no later
+      run can read.
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Read the server commit
+      id: ref
+      shell: bash
+      run: echo "sha=$(tr -d '[:space:]' < .github/ratchet-server.ref)" >> "$GITHUB_OUTPUT"
+
+    - name: Restore a build of this commit
+      id: cache
+      uses: actions/cache/restore@v4
+      with:
+        path: rrd.tar
+        key: rrd-trixie-${{ steps.ref.outputs.sha }}
+
+    - name: Install the server's build tools
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: apt-get install -y --no-install-recommends build-essential cmake ninja-build libssl-dev
+
+    - name: Check out ratchet-server
+      if: steps.cache.outputs.cache-hit != 'true'
+      uses: actions/checkout@v4
+      with:
+        repository: ratchet-relay/ratchet-server
+        ref: ${{ steps.ref.outputs.sha }}
+        path: ratchet-server
+
+    # rr_certgen is a script that configure writes. The extension is named by its file: in Ninja,
+    # "rr_protobuf" is the CLI tool of the same output name. RR_WERROR off: the server's CI owns
+    # its warnings, and a compiler warning must not stop the UI's tests.
+    - name: Build rrd, rr_certgen and rr_protobuf
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        cmake -S ratchet-server -B ratchet-server/build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+          -DRR_WERROR=OFF
+        cmake --build ratchet-server/build --target rrd src/extension/rr_protobuf/rr_protobuf.so
+        tar -cf rrd.tar \
+          ratchet-server/build/rrd \
+          ratchet-server/build/tools/rr_certgen \
+          ratchet-server/build/src/extension/rr_protobuf/rr_protobuf.so
+
+    - name: Save the build
+      if: steps.cache.outputs.cache-hit != 'true' && inputs.save == 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: rrd.tar
+        key: ${{ steps.cache.outputs.cache-primary-key }}
+
+    # A missing binary would skip the integration tests rather than fail them: check first.
+    - name: Unpack rrd
+      shell: bash
+      run: |
+        tar -xf rrd.tar
+        test -x ratchet-server/build/rrd
+        test -x ratchet-server/build/tools/rr_certgen
+        test -f ratchet-server/build/src/extension/rr_protobuf/rr_protobuf.so

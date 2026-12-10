@@ -3,9 +3,18 @@
 # integration tests (*IT) against an rrd built from the server commit in
 # .github/ratchet-server.ref. A new push to a pull request cancels its run in progress.
 #
-# The SDK is not released: the build job installs ratchet-sdk and ratchet-test from the SDK commit
-# in .github/ratchet-sdk.ref into the local Maven repository first, cached by that commit. Move
-# the commit there to take a new SDK.
+# The SDK is not released: the jobs install ratchet-sdk and ratchet-test from the SDK commit in
+# .github/ratchet-sdk.ref into the local Maven repository first (the sdk action), cached by that
+# commit. Move the commit there to take a new SDK. rrd, rr_certgen and rr_protobuf come the same
+# way from the server commit (the rrd action): each job that needs them restores them from the
+# cache, or builds them when the cache has no build of that commit.
+#
+# The caches: a pull request's run reads the caches of its own branch and of main; the merge queue
+# reads only main's, and what a queue run saves no later run can read. So caches.yml saves them
+# from main after every push there, and the jobs here save only outside the queue (SAVE_CACHES),
+# each cache under the key it restored with. The jobs run in a container, which has no zstd
+# unless installed; it is, in every job here and in caches.yml, because a cache is found only
+# under the compression it was saved with (and zstd is much faster than gzip).
 #
 # The tests run on PostgreSQL 14, the oldest the UI supports, through Testcontainers, as local
 # builds do: the Docker socket that GitHub mounts into the job's container starts it. The jobs run
@@ -14,9 +23,9 @@
 # The browser tests (ratchet-ui-e2e) run only in the merge queue (and manual runs), never on a
 # pull request's pushes, in their own job "e2e", next to "build and test": it builds the jar
 # itself, installs Chromium and its system libraries through Playwright's own CLI, and runs only
-# those tests. In the queue it always runs, even when "already tested" skips the build. A failed
-# run keeps the traces, screenshots and the application's logs as the "e2e-traces" artifact, and
-# the "report" job tells the pull request.
+# those tests. In the queue it runs whenever code changed, even when "already tested" skips the
+# build. A failed run keeps the traces, screenshots and the application's logs as the
+# "e2e-traces" artifact, and the "report" job tells the pull request.
 #
 # In the merge queue, the build is skipped when the pull request's own run already tested the same
 # files: the queue's commit has the tree of the pull request's head (the branch was up to date with
@@ -28,20 +37,20 @@
 # rebuilds when a pull request ahead fails) are not reported.
 #
 # Only a change to code runs the build and the tests: "code changed" looks for one, and when it
-# finds none, rrd, and with it "build and test" and e2e, are skipped, on the pull request and in
-# the queue. Code is anything under a src folder (sources, resources, tests, the images the app
-# bundles), sources and build files by extension (java, ts, tsx, js, mjs, cjs, css, sql, xml,
-# json, properties), the Maven wrapper, .npmrc and .nvmrc, and the SDK and server commits in
-# .github/*.ref. Everything else skips: docs, the frontend's public files and index.html, the
-# Docker files, the example config and the workflows, this one included (a workflow change is
-# tested in full by a manual run). When the files cannot be listed, or on a manual run,
+# finds none, "build and test" and e2e are skipped, on the pull request and in the queue. Code is
+# anything under a src folder (sources, resources, tests, the images the app bundles), sources
+# and build files by extension (java, ts, tsx, js, mjs, cjs, css, sql, xml, json, properties), the
+# Maven wrapper, .npmrc and .nvmrc, and the SDK and server commits in .github/*.ref. Everything
+# else skips: docs, the frontend's public files and index.html, the Docker files, the example
+# config, the workflows, this one included, and the actions they use (a workflow change is tested
+# in full by a manual run). When the files cannot be listed, or on a manual run,
 # everything runs.
 #
 # A pull request whose code changes are all in the frontend (under ratchet-ui-frontend/, except
 # its pom.xml and openapi.json, which the backend's tests check against the code) runs only
 # "frontend": the frontend module's verify (Prettier, ESLint, the type check, Vitest, the build),
-# with no rrd, no SDK and no backend tests. In the merge queue such a change still builds rrd for
-# e2e, which tests the frontend against the backend. A change to Java alone runs everything: the
+# with no rrd, no SDK and no backend tests. In the merge queue such a change still runs e2e,
+# which tests the frontend against the backend. A change to Java alone runs everything: the
 # backend's jar holds the frontend's, so the frontend builds anyway, and its tests take seconds.
 #
 # Make only "CI result" a required check: it passes when every job passed or was skipped.
@@ -59,6 +68,15 @@ permissions:
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# The caches (see the top). caches.yml names the same Maven paths: a cache is found only under the
+# paths it was saved with.
+env:
+  SAVE_CACHES: ${{ github.event_name != 'merge_group' }}
+  MAVEN_CACHE: |
+    ~/.m2/repository
+    !~/.m2/repository/com/ratchetrelay
+    ~/.m2/wrapper
 
 jobs:
   changes:
@@ -152,71 +170,6 @@ jobs:
           echo "skip=$skip" >> "$GITHUB_OUTPUT"
           echo "skip: $skip"
 
-  rrd:
-    name: build rrd
-    needs: [changes, covered]
-    # Also when "already tested" skips the build: the queue's e2e job needs it. Not when no code
-    # changed, which skips "build and test" and e2e with it, nor for a pull request's frontend-only
-    # change (its own run has no e2e).
-    if: >-
-      ${{ !cancelled() && needs.covered.result != 'failure'
-      && needs.changes.outputs.code != 'false'
-      && (needs.changes.outputs.backend != 'false' || github.event_name != 'pull_request') }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    container: debian:trixie-slim
-    steps:
-      - name: Install packages
-        run: |
-          apt-get update
-          apt-get install -y --no-install-recommends \
-            build-essential cmake ninja-build libssl-dev openssl ca-certificates git
-
-      - uses: actions/checkout@v4
-        with:
-          sparse-checkout: .github/ratchet-server.ref
-          sparse-checkout-cone-mode: false
-
-      - name: Read the server commit
-        id: ref
-        run: echo "sha=$(tr -d '[:space:]' < .github/ratchet-server.ref)" >> "$GITHUB_OUTPUT"
-
-      - name: Restore a build of this commit
-        id: cache
-        uses: actions/cache@v4
-        with:
-          path: rrd.tar
-          key: rrd-trixie-${{ steps.ref.outputs.sha }}
-
-      - name: Check out ratchet-server
-        if: steps.cache.outputs.cache-hit != 'true'
-        uses: actions/checkout@v4
-        with:
-          repository: ratchet-relay/ratchet-server
-          ref: ${{ steps.ref.outputs.sha }}
-          path: ratchet-server
-
-      # rr_certgen is a script that configure writes. The extension is named by its file: in
-      # Ninja, "rr_protobuf" is the CLI tool of the same output name. RR_WERROR off: the server's
-      # CI owns its warnings, and a compiler warning must not stop the UI's tests.
-      - name: Build rrd, rr_certgen and rr_protobuf
-        if: steps.cache.outputs.cache-hit != 'true'
-        run: |
-          cmake -S ratchet-server -B ratchet-server/build -G Ninja -DCMAKE_BUILD_TYPE=Release \
-            -DRR_WERROR=OFF
-          cmake --build ratchet-server/build --target rrd \
-            src/extension/rr_protobuf/rr_protobuf.so
-          tar -cf rrd.tar \
-            ratchet-server/build/rrd \
-            ratchet-server/build/tools/rr_certgen \
-            ratchet-server/build/src/extension/rr_protobuf/rr_protobuf.so
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: rrd
-          path: rrd.tar
-          retention-days: 1
-
   # A frontend-only change: the frontend module alone, on the runner itself (no rrd to match).
   frontend:
     name: frontend
@@ -248,25 +201,26 @@ jobs:
 
   build:
     name: build and test
-    needs: [changes, covered, rrd]
-    # Runs when "covered" was skipped (not in the queue) or found nothing to skip, and the change
-    # is not the frontend's alone.
+    needs: [changes, covered]
+    # Runs when code changed, the change is not the frontend's alone, and "covered" was skipped
+    # (not in the queue) or found nothing to skip.
     if: >-
-      ${{ !cancelled() && needs.rrd.result == 'success' && needs.covered.outputs.skip != 'true'
-      && needs.changes.outputs.backend != 'false' }}
+      ${{ !cancelled() && needs.covered.result != 'failure'
+      && needs.changes.outputs.code != 'false' && needs.changes.outputs.backend != 'false'
+      && needs.covered.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    # Same image as the rrd build, so the binaries find the OpenSSL they were linked against.
+    # The image rrd is built in (the rrd action), so it finds the OpenSSL it was linked against.
     container: debian:trixie-slim
     steps:
       # openssl: LocalRrd makes its certificate authorities with it. curl and unzip: the Maven
       # wrapper. libatomic1: the Node that the frontend build downloads. softhsm2: the PKCS#11
-      # token of the issuer key tests (TestSoftHsm).
+      # token of the issuer key tests (TestSoftHsm). zstd: the caches (see the top).
       - name: Install packages
         run: |
           apt-get update
           apt-get install -y --no-install-recommends \
-            openssl ca-certificates curl unzip git libatomic1 softhsm2
+            openssl ca-certificates curl unzip git libatomic1 zstd softhsm2
 
       # Maven's JVM takes its home from /etc/passwd (/root in this container), not from $HOME
       # (/github/home), where the cache steps look: without this nothing under ~/.m2 is saved
@@ -280,56 +234,50 @@ jobs:
         with:
           distribution: temurin
           java-version: 25
-          cache: maven
 
-      - name: Read the SDK commit
-        id: sdk
-        run: echo "sha=$(tr -d '[:space:]' < .github/ratchet-sdk.ref)" >> "$GITHUB_OUTPUT"
-
-      - name: Restore a build of this SDK commit
-        id: sdk-cache
-        uses: actions/cache@v4
+      - name: Restore the Maven repository
+        id: maven
+        uses: actions/cache/restore@v4
         with:
-          path: ~/.m2/repository/com/ratchetrelay
-          key: ratchet-sdk-${{ steps.sdk.outputs.sha }}
+          path: ${{ env.MAVEN_CACHE }}
+          key: maven-${{ hashFiles('**/pom.xml') }}
+          restore-keys: maven-
 
-      - name: Check out ratchet-sdk-java
-        if: steps.sdk-cache.outputs.cache-hit != 'true'
-        uses: actions/checkout@v4
+      - uses: ./.github/actions/sdk
         with:
-          repository: ratchet-relay/ratchet-sdk-java
-          ref: ${{ steps.sdk.outputs.sha }}
-          path: ratchet-sdk-java
-
-      # Only the modules the UI uses, and what they need.
-      - name: Install ratchet-sdk and ratchet-test
-        if: steps.sdk-cache.outputs.cache-hit != 'true'
-        working-directory: ratchet-sdk-java
-        run: ./mvnw -B -ntp install -DskipTests -pl ratchet-sdk,ratchet-test -am
+          save: ${{ env.SAVE_CACHES }}
 
       # npm's download cache: npm ci fetches every package otherwise (Node itself is in ~/.m2).
       - name: Restore the npm download cache
-        uses: actions/cache@v4
+        id: npm
+        uses: actions/cache/restore@v4
         with:
           path: ~/.npm
           key: npm-${{ hashFiles('ratchet-ui-frontend/package-lock.json') }}
+          restore-keys: npm-
 
-      - uses: actions/download-artifact@v4
+      - uses: ./.github/actions/rrd
         with:
-          name: rrd
-
-      # A missing binary would skip the integration tests rather than fail them: check first.
-      - name: Unpack rrd
-        run: |
-          tar -xf rrd.tar
-          test -x ratchet-server/build/rrd
-          test -x ratchet-server/build/tools/rr_certgen
-          test -f ratchet-server/build/src/extension/rr_protobuf/rr_protobuf.so
+          save: ${{ env.SAVE_CACHES }}
 
       - name: Build and run every test
         run: >-
           ./mvnw -B -ntp verify -DskipE2e
           -Dratchet.server="$GITHUB_WORKSPACE/ratchet-server"
+
+      - name: Save the Maven repository
+        if: env.SAVE_CACHES == 'true' && steps.maven.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.MAVEN_CACHE }}
+          key: ${{ steps.maven.outputs.cache-primary-key }}
+
+      - name: Save the npm download cache
+        if: env.SAVE_CACHES == 'true' && steps.npm.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.npm
+          key: ${{ steps.npm.outputs.cache-primary-key }}
 
       - name: Keep the test reports
         if: failure()
@@ -343,11 +291,13 @@ jobs:
 
   e2e:
     name: e2e
-    needs: rrd
+    needs: changes
     # Only in the merge queue and manual runs, never on a pull request's pushes; in the queue
-    # always, even when "already tested" skips the build (pull requests never run it).
+    # always when code changed, even when "already tested" skips the build (pull requests never
+    # run it).
     if: >-
-      ${{ !cancelled() && github.event_name != 'pull_request' && needs.rrd.result == 'success' }}
+      ${{ !cancelled() && github.event_name != 'pull_request'
+      && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # As "build and test": LocalRrd's binaries need this image's OpenSSL.
@@ -358,7 +308,7 @@ jobs:
         run: |
           apt-get update
           apt-get install -y --no-install-recommends \
-            openssl ca-certificates curl unzip git libatomic1
+            openssl ca-certificates curl unzip git libatomic1 zstd
 
       # Maven's JVM takes its home from /etc/passwd (/root in this container), not from $HOME
       # (/github/home), where the cache steps look: without this nothing under ~/.m2 is saved
@@ -372,38 +322,26 @@ jobs:
         with:
           distribution: temurin
           java-version: 25
-          cache: maven
 
-      - name: Read the SDK commit
-        id: sdk
-        run: echo "sha=$(tr -d '[:space:]' < .github/ratchet-sdk.ref)" >> "$GITHUB_OUTPUT"
-
-      # In the queue only the caches of main reach this job: build the SDK when it is missing.
-      - name: Restore a build of this SDK commit
-        id: sdk-cache
-        uses: actions/cache@v4
+      - name: Restore the Maven repository
+        id: maven
+        uses: actions/cache/restore@v4
         with:
-          path: ~/.m2/repository/com/ratchetrelay
-          key: ratchet-sdk-${{ steps.sdk.outputs.sha }}
+          path: ${{ env.MAVEN_CACHE }}
+          key: maven-${{ hashFiles('**/pom.xml') }}
+          restore-keys: maven-
 
-      - name: Check out ratchet-sdk-java
-        if: steps.sdk-cache.outputs.cache-hit != 'true'
-        uses: actions/checkout@v4
+      - uses: ./.github/actions/sdk
         with:
-          repository: ratchet-relay/ratchet-sdk-java
-          ref: ${{ steps.sdk.outputs.sha }}
-          path: ratchet-sdk-java
-
-      - name: Install ratchet-sdk and ratchet-test
-        if: steps.sdk-cache.outputs.cache-hit != 'true'
-        working-directory: ratchet-sdk-java
-        run: ./mvnw -B -ntp install -DskipTests -pl ratchet-sdk,ratchet-test -am
+          save: ${{ env.SAVE_CACHES }}
 
       - name: Restore the npm download cache
-        uses: actions/cache@v4
+        id: npm
+        uses: actions/cache/restore@v4
         with:
           path: ~/.npm
           key: npm-${{ hashFiles('ratchet-ui-frontend/package-lock.json') }}
+          restore-keys: npm-
 
       - name: Read the Playwright version
         id: playwright
@@ -412,7 +350,8 @@ jobs:
           >> "$GITHUB_OUTPUT"
 
       - name: Restore the browser
-        uses: actions/cache@v4
+        id: browser
+        uses: actions/cache/restore@v4
         with:
           path: ~/.cache/ms-playwright
           key: playwright-chromium-${{ steps.playwright.outputs.version }}
@@ -430,21 +369,35 @@ jobs:
 
           java -cp 'target/playwright/*' com.microsoft.playwright.CLI install --with-deps chromium
 
-      - uses: actions/download-artifact@v4
+      - name: Save the browser
+        if: env.SAVE_CACHES == 'true' && steps.browser.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
         with:
-          name: rrd
+          path: ~/.cache/ms-playwright
+          key: ${{ steps.browser.outputs.cache-primary-key }}
 
-      - name: Unpack rrd
-        run: |
-          tar -xf rrd.tar
-          test -x ratchet-server/build/rrd
-          test -x ratchet-server/build/tools/rr_certgen
-          test -f ratchet-server/build/src/extension/rr_protobuf/rr_protobuf.so
+      - uses: ./.github/actions/rrd
+        with:
+          save: ${{ env.SAVE_CACHES }}
 
       - name: Run the browser tests
         run: >-
           ./mvnw -B -ntp verify -pl ratchet-ui-e2e -am -DskipTests -DskipITs -DskipE2e=false
           -Dratchet.server="$GITHUB_WORKSPACE/ratchet-server"
+
+      - name: Save the Maven repository
+        if: env.SAVE_CACHES == 'true' && steps.maven.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.MAVEN_CACHE }}
+          key: ${{ steps.maven.outputs.cache-primary-key }}
+
+      - name: Save the npm download cache
+        if: env.SAVE_CACHES == 'true' && steps.npm.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.npm
+          key: ${{ steps.npm.outputs.cache-primary-key }}
 
       - name: Keep the traces and logs
         if: failure()
@@ -460,7 +413,7 @@ jobs:
   result:
     name: CI result
     if: always()
-    needs: [changes, covered, rrd, frontend, build, e2e]
+    needs: [changes, covered, frontend, build, e2e]
     runs-on: ubuntu-latest
     steps:
       - name: Fail when a job failed or was cancelled
@@ -484,7 +437,7 @@ jobs:
 
   report:
     name: report the failure on the pull request
-    needs: [covered, rrd, frontend, build, e2e]
+    needs: [covered, frontend, build, e2e]
     if: >-
       ${{ always() && github.event_name == 'merge_group'
       && contains(needs.*.result, 'failure') }}
@@ -502,7 +455,6 @@ jobs:
           HEAD_SHA: ${{ github.event.merge_group.head_sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           COVERED: ${{ needs.covered.result }}
-          RRD: ${{ needs.rrd.result }}
           FRONTEND: ${{ needs.frontend.result }}
           BUILD: ${{ needs.build.result }}
           E2E: ${{ needs.e2e.result }}
@@ -521,8 +473,8 @@ jobs:
             echo
             echo "Failed:"
 
-            for job in "already tested=$COVERED" "build rrd=$RRD" "frontend=$FRONTEND" \
-              "build and test=$BUILD" "e2e=$E2E"; do
+            for job in "already tested=$COVERED" "frontend=$FRONTEND" "build and test=$BUILD" \
+              "e2e=$E2E"; do
               if [ "${job#*=}" = failure ]; then
                 echo "- ${job%=*}"
               fi
