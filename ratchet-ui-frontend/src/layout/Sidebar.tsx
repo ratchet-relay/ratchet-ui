@@ -23,10 +23,10 @@ interface SidebarProps {
 }
 
 /**
- * The signed-in app's sidebar: the product, the cluster switcher, the navigation and, once a
- * cluster is chosen, its pages and the user's access there. The chosen cluster stays chosen on the
- * pages outside it (Clusters, Account, Admin). Entries the user can never use are left out, not
- * disabled.
+ * The signed-in app's sidebar: the product, the cluster switcher, the navigation (Clusters and
+ * Account first, untitled; then, once a cluster is chosen, its pages; then Admin) and the user's
+ * access in the chosen cluster. The chosen cluster stays chosen on the pages outside it (Clusters,
+ * Account, Admin). Entries the user can never use are left out, not disabled.
  */
 export function Sidebar({ session, firstCluster }: SidebarProps) {
     const selected = useSelectedCluster(session.id);
@@ -39,8 +39,8 @@ export function Sidebar({ session, firstCluster }: SidebarProps) {
                 selected={selected}
             />
             <nav className={styles.nav} aria-label="Main">
-                {selected !== null && <Section section={clusterSection(String(selected))} />}
                 <Section section={UI_SECTION} />
+                {selected !== null && <Section section={clusterSection(String(selected))} />}
                 {session.admin && <Section section={ADMIN_SECTION} />}
             </nav>
             {selected !== null && <YourAccess clusterId={selected} />}
@@ -51,7 +51,7 @@ export function Sidebar({ session, firstCluster }: SidebarProps) {
 function Section({ section }: { section: NavSection }) {
     return (
         <div>
-            <h2 className={styles.title}>{section.title}</h2>
+            {section.title !== undefined && <h2 className={styles.title}>{section.title}</h2>}
             <ul className={styles.list}>
                 {section.items.map((item) => (
                     <li key={item.label}>

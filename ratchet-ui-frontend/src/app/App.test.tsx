@@ -61,7 +61,9 @@ describe("the app", () => {
         app("/c/1/topics");
 
         const nav = await screen.findByRole("navigation", { name: "Main" });
-        expect(within(nav).getByRole("heading", { name: "Cluster" })).toBeInTheDocument();
+        expect(
+            within(nav).getByRole("heading", { name: "Cluster management" }),
+        ).toBeInTheDocument();
         expect(within(nav).getByRole("link", { name: "Topics" })).toHaveAttribute(
             "aria-current",
             "page",
@@ -74,14 +76,14 @@ describe("the app", () => {
         ).toBeInTheDocument();
     });
 
-    it("leaves the cluster section out elsewhere, and Admin out for a non-admin", async () => {
+    it("leaves the cluster section out until a cluster is chosen, and Admin out for a non-admin", async () => {
         signedIn(session());
 
         app("/clusters");
 
         const nav = await screen.findByRole("navigation", { name: "Main" });
         expect(within(nav).getByRole("link", { name: "Clusters" })).toBeInTheDocument();
-        expect(within(nav).queryByRole("heading", { name: "Cluster" })).toBeNull();
+        expect(within(nav).queryByRole("heading", { name: "Cluster management" })).toBeNull();
         expect(within(nav).queryByRole("heading", { name: "Admin" })).toBeNull();
     });
 
