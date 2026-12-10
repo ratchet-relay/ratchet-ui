@@ -72,13 +72,13 @@ export type ClusterMode = "uploaded" | "issued";
 export type ClusterState = "active" | "pending";
 
 /**
- * A node's `health` and the cluster's `worst`: the SDK's `HealthState` by its constant's name.
- * `UNKNOWN`: the answering node has no recent report from that node.
+ * A node's `health`, its own health's `state` and the cluster's `worst`: the SDK's `HealthState`.
+ * `unknown`: the answering node has no recent report from that node.
  */
-export type HealthState = "OK" | "DEGRADED" | "UNHEALTHY" | "UNKNOWN";
+export type HealthState = "ok" | "degraded" | "unhealthy" | "unknown";
 
-/** Why a node is not OK (`reasons` of a node's health): the SDK's `HealthReason` by name. */
-export type HealthReason = "EXTENSION_MISSING" | "APPLY_STOPPED";
+/** Why a node is not OK (`reasons` of a node's health): the SDK's `HealthReason`. */
+export type HealthReason = "extensionMissing" | "applyStopped";
 
 /** `/me`'s `can.acls` and an ACL table's `view`: all rules, those a topic admin covers, or own. */
 export type AclView = "all" | "scoped" | "own";

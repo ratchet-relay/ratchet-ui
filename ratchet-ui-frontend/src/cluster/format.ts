@@ -4,20 +4,20 @@ import type { ClusterDetail } from "../clusters/queries";
 import type { NodeInfo } from "./queries";
 
 const HEALTH: Record<HealthState, { name: string; tone: BadgeTone }> = {
-    OK: { name: "OK", tone: "success" },
-    DEGRADED: { name: "Degraded", tone: "warning" },
-    UNHEALTHY: { name: "Unhealthy", tone: "danger" },
-    UNKNOWN: { name: "Unknown", tone: "neutral" },
+    ok: { name: "OK", tone: "success" },
+    degraded: { name: "Degraded", tone: "warning" },
+    unhealthy: { name: "Unhealthy", tone: "danger" },
+    unknown: { name: "Unknown", tone: "neutral" },
 };
 
 /** A health state for people, and its badge's tone; a state this UI does not know is Unknown. */
 export function healthOf(state: string): { name: string; tone: BadgeTone } {
-    return state in HEALTH ? HEALTH[state as HealthState] : HEALTH.UNKNOWN;
+    return state in HEALTH ? HEALTH[state as HealthState] : HEALTH.unknown;
 }
 
 const REASONS: Record<HealthReason, string> = {
-    EXTENSION_MISSING: "An extension a topic enables is not loaded on this node.",
-    APPLY_STOPPED: "The node stopped applying for an extension.",
+    extensionMissing: "An extension a topic enables is not loaded on this node.",
+    applyStopped: "The node stopped applying for an extension.",
 };
 
 /** Why a node is not OK, as a sentence; a reason this UI does not know by its name. */

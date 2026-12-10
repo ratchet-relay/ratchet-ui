@@ -1,4 +1,5 @@
 import { Link } from "react-router";
+import type { HealthState } from "../api/values";
 import { moment } from "../account/dates";
 import { Badge } from "../components/Badge/Badge";
 import { Card } from "../components/Card/Card";
@@ -72,7 +73,7 @@ export function Overview() {
 /** The worst node's state, and how many nodes are OK: "Degraded · 4 of 5 nodes OK". */
 function HealthLine({ health }: { health: ClusterHealth }) {
     const worst = healthOf(health.worst);
-    const ok = health.nodes.filter((n) => n.health === "OK").length;
+    const ok = health.nodes.filter((n) => (n.health as HealthState) === "ok").length;
     return (
         <span className={styles.inline}>
             <Badge tone={worst.tone}>{worst.name}</Badge>

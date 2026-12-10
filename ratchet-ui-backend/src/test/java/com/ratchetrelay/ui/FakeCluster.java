@@ -232,10 +232,10 @@ public final class FakeCluster
   @Override
   public synchronized ClusterHealthStatus health(RatchetClient client) {
     maybeFail("health");
-    String worst = "OK";
+    String worst = "ok";
 
     for (Node n : nodes) {
-      if (!n.health().state().equals("OK")) {
+      if (!n.health().state().equals("ok")) {
         worst = n.health().state();
       }
     }
@@ -499,7 +499,7 @@ public final class FakeCluster
         Node.builder(id, address)
             .readOnly(readOnly)
             .voting(waitForVoter)
-            .health(new NodeHealthStatus("OK", List.of(), 0))
+            .health(new NodeHealthStatus("ok", List.of(), 0))
             .build();
     List<Node> next = new ArrayList<>(nodes);
     next.add(added);

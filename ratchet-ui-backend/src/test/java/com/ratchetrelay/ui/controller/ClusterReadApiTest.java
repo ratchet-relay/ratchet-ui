@@ -84,12 +84,12 @@ public class ClusterReadApiTest {
       assertTrue(nodes.get(1).get("readOnly").asBoolean());
 
       JsonNode health = expect(200, ui.get(path + "/health")).json();
-      assertEquals("DEGRADED", health.get("worst").asString());
-      assertEquals("DEGRADED", health.get("nodes").get(1).get("health").asString());
+      assertEquals("degraded", health.get("worst").asString());
+      assertEquals("degraded", health.get("nodes").get(1).get("health").asString());
 
       JsonNode one = expect(200, ui.get(path + "/nodes/2/health")).json();
-      assertEquals("DEGRADED", one.get("state").asString());
-      assertEquals("EXTENSION_MISSING", one.get("reasons").get(0).asString());
+      assertEquals("degraded", one.get("state").asString());
+      assertEquals("extensionMissing", one.get("reasons").get(0).asString());
       reason(404, "notFound", ui.get(path + "/nodes/9/health"));
 
       JsonNode group = expect(200, ui.get(path + "/groups")).json().get("groups").get(0);
@@ -278,15 +278,15 @@ public class ClusterReadApiTest {
             Node.builder(1, "n1.example:7443")
                 .voting(true)
                 .answering(true)
-                .health(new NodeHealthStatus("OK", List.of(), 0))
+                .health(new NodeHealthStatus("ok", List.of(), 0))
                 .healthReportAge(Duration.ofMillis(1200))
                 .build(),
             Node.builder(2, "n2.example:7443")
                 .readOnly(true)
-                .health(new NodeHealthStatus("DEGRADED", List.of("EXTENSION_MISSING"), 0))
+                .health(new NodeHealthStatus("degraded", List.of("extensionMissing"), 0))
                 .build()),
         Map.of(
-            "n2.example:7443", new NodeHealthStatus("DEGRADED", List.of("EXTENSION_MISSING"), 0)));
+            "n2.example:7443", new NodeHealthStatus("degraded", List.of("extensionMissing"), 0)));
     fake.groups(
         List.of(
             DataGroup.builder("default")

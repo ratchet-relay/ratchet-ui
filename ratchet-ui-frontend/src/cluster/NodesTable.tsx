@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import type { HealthState } from "../api/values";
 import { Badge } from "../components/Badge/Badge";
 import { Button } from "../components/Button/Button";
 import { Dialog } from "../components/Dialog/Dialog";
@@ -107,7 +108,7 @@ function HealthCell({ node, onWhy }: { node: NodeInfo; onWhy: (node: NodeInfo) =
     return (
         <span className={styles.inline}>
             <Badge tone={health.tone}>{health.name}</Badge>
-            {node.health !== "OK" && (
+            {(node.health as HealthState) !== "ok" && (
                 <Button
                     variant="ghost"
                     small

@@ -19,7 +19,7 @@ function node(id: number, change: Partial<NodeInfo> = {}): NodeInfo {
         voting: true,
         readOnly: false,
         answering: true,
-        health: "OK",
+        health: "ok",
         healthReportAgeMs: 2000,
         ...change,
     };
@@ -45,8 +45,8 @@ function group(name: string, change: Partial<Group> = {}): Group {
     };
 }
 
-const NODES = [node(1), node(2), node(3, { health: "DEGRADED", healthReportAgeMs: 12000 })];
-const HEALTH: ClusterHealth = { worst: "DEGRADED", nodes: NODES };
+const NODES = [node(1), node(2), node(3, { health: "degraded", healthReportAgeMs: 12000 })];
+const HEALTH: ClusterHealth = { worst: "degraded", nodes: NODES };
 
 /**
  * prod-eu, connected, answering `/me` with `answer` (with `refreshed` when asked to read them
@@ -251,8 +251,8 @@ describe("the infrastructure pages", () => {
             http.get("/api/clusters/1/nodes", () => HttpResponse.json({ nodes: NODES })),
             http.get("/api/clusters/1/nodes/3/health", () =>
                 HttpResponse.json({
-                    state: "DEGRADED",
-                    reasons: ["EXTENSION_MISSING"],
+                    state: "degraded",
+                    reasons: ["extensionMissing"],
                     unknownReasonBits: 0,
                 }),
             ),
