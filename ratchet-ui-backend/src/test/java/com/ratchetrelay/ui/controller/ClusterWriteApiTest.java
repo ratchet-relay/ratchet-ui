@@ -89,6 +89,7 @@ public class ClusterWriteApiTest {
       reason(400, "invalid", ui.post(path, "{\"name\":\"x\",\"partitions\":0}"));
       reason(400, "invalid", ui.post(path, "{\"name\":\"x\",\"retentionMs\":0}"));
       reason(400, "invalid", ui.post(path, "{\"name\":\"x\",\"encryption\":\"maybe\"}"));
+      reason(400, "invalid", ui.post(path, "{\"name\":\"x\",\"encryption\":\"ON\"}"));
       reason(400, "invalid", ui.post(path, "{\"name\":\" \"}"));
       reason(400, "invalid", ui.post(path, "{\"name\":\"x\",\"extensions\":[\"a\",\"a\"]}"));
       assertEquals(calls, fake.calls().size(), "refused before any call");
@@ -99,10 +100,11 @@ public class ClusterWriteApiTest {
       fake.removedOnAlter(5);
       JsonNode dry = expect(200, ui.patch(path + "/orders.eu?dryRun=true", shorter)).json();
       assertTrue(dry.get("dryRun").asBoolean());
-      assertEquals("RETENTION", dry.get("reductions").get(0).asString());
+      assertEquals("retention", dry.get("reductions").get(0).asString());
       assertEquals(3600000, dry.get("new").get("retentionMs").asLong());
       assertEquals(604800000, dry.get("old").get("retentionMs").asLong());
       assertEquals(5, dry.get("removedMessages").asLong());
+      assertTrue(dry.get("measured").asBoolean());
       assertFalse(fake.calls().contains("alter"));
       assertEquals(rows, auditCount(ui, id), "a dry run is not audited");
 
@@ -116,7 +118,7 @@ public class ClusterWriteApiTest {
       assertEquals(calls, fake.calls().size(), "no gateway write, not even a preview");
 
       JsonNode guard = reason(409, "confirmReduction", ui.patch(path + "/orders.eu", shorter));
-      assertEquals("RETENTION", guard.get("impact").get("reductions").get(0).asString());
+      assertEquals("retention", guard.get("impact").get("reductions").get(0).asString());
       assertEquals(5, guard.get("impact").get("removedMessages").asLong());
       assertFalse(fake.calls().contains("alter"), "nothing changed");
       assertEquals(rows, auditCount(ui, id), "the guard is not audited");
@@ -190,13 +192,18 @@ public class ClusterWriteApiTest {
       // Drop: a dry run needs no confirm; a drop does.
       JsonNode dropDry = expect(200, ui.delete(path + "/misc?dryRun=true")).json();
       assertTrue(dropDry.get("dryRun").asBoolean());
+      assertTrue(dropDry.get("measured").asBoolean());
       rows = auditCount(ui, id);
       reason(400, "invalid", ui.delete(path + "/misc"));
       reason(400, "invalid", ui.delete(path + "/misc?confirm=orders.eu"));
       assertFalse(fake.calls().contains("drop"));
       assertEquals(rows, auditCount(ui, id));
+      fake.unmeasured(true);
       JsonNode dropped = expect(200, ui.delete(path + "/misc?confirm=misc")).json();
       assertFalse(dropped.get("dryRun").asBoolean());
+      assertFalse(dropped.get("measured").asBoolean(), "served away from the topic's group");
+      assertEquals(0, dropped.get("messageCount").asLong());
+      assertTrue(details(lastAudit(ui, id)).contains("\"measured\":\"false\""));
       assertEquals(404, ui.get(path + "/misc").status());
       row = lastAudit(ui, id);
       assertEquals("topic.drop", row.get("action"));
@@ -308,17 +315,17 @@ public class ClusterWriteApiTest {
       RunningUi.Reply first = ui.post(path, "{\"value\":\"" + SECRET_VALUE + "\"}");
       replies.add(first);
       JsonNode published = expect(201, first).json();
-      assertEquals("PUBLISHED", published.get("result").asString());
+      assertEquals("published", published.get("result").asString());
       String messageId = published.get("messageId").asString();
       assertEquals(SECRET_VALUE, fake.lastPublishedValue());
       RunningUi.Reply again =
           ui.post(path, "{\"id\":\"" + messageId + "\",\"value\":\"" + SECRET_VALUE + "\"}");
       replies.add(again);
-      assertEquals("PUBLISHED", expect(201, again).json().get("result").asString());
+      assertEquals("published", expect(201, again).json().get("result").asString());
       assertEquals(List.of(messageId), fake.published("orders.eu"), "stored once");
       Map<String, Object> row = lastAudit(ui, id);
       assertEquals("message.publish", row.get("action"));
-      assertTrue(details(row).contains("\"result\":\"PUBLISHED\""));
+      assertTrue(details(row).contains("\"result\":\"published\""));
       assertTrue(details(row).contains("\"message-id\":\"" + messageId + "\""));
       int valueBytes = SECRET_VALUE.getBytes(StandardCharsets.UTF_8).length;
       assertTrue(details(row).contains("\"value-bytes\":\"" + valueBytes + "\""));
@@ -411,7 +418,7 @@ public class ClusterWriteApiTest {
       Map<String, Object> row = lastAudit(ui, id);
       assertEquals("node.add", row.get("action"));
       assertEquals("n3.example:7443", row.get("target"));
-      assertTrue(details(row).contains("\"wait-for\":\"MEMBER\""));
+      assertTrue(details(row).contains("\"wait-for\":\"member\""));
       assertTrue(details(row).contains("\"node-id\":\"3\""));
 
       int calls = fake.calls().size();
@@ -420,10 +427,12 @@ public class ClusterWriteApiTest {
       reason(
           400, "invalid", ui.post(path + "/nodes", "{\"address\":\"n4:1\",\"waitFor\":\"never\"}"));
       reason(
+          400, "invalid", ui.post(path + "/nodes", "{\"address\":\"n4:1\",\"waitFor\":\"VOTER\"}"));
+      reason(
           400,
           "invalid",
           ui.post(
-              path + "/nodes", "{\"address\":\"n4:1\",\"readOnly\":true,\"waitFor\":\"VOTER\"}"));
+              path + "/nodes", "{\"address\":\"n4:1\",\"readOnly\":true,\"waitFor\":\"voter\"}"));
       assertEquals(calls, fake.calls().size());
       expect(201, ui.post(path + "/nodes", "{\"address\":\"[::1]:7443\",\"waitFor\":\"voter\"}"));
 

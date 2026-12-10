@@ -77,7 +77,7 @@ public interface ClusterNodeService {
    * @param clusterId the cluster
    * @param address the node's address, {@code host:port} as in its certificate
    * @param readOnly true for a member that never votes
-   * @param waitFor {@code MEMBER} (the default when null) or {@code VOTER}
+   * @param waitFor {@code member} (the default when null) or {@code voter}
    * @return the new member, or pending
    * @throws RefusedException INVALID for an address not {@code host:port}, an unknown waitFor, or a
    *     read-only node waited for as a voter

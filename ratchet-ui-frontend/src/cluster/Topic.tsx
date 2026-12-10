@@ -1,14 +1,16 @@
 import { useState } from "react";
-import { useParams } from "react-router";
+import { useNavigate, useParams } from "react-router";
 import { ApiProblem } from "../api/problem";
 import { Badge } from "../components/Badge/Badge";
-import { ButtonLink } from "../components/Button/Button";
+import { Button, ButtonLink } from "../components/Button/Button";
 import { Card } from "../components/Card/Card";
 import { EmptyState } from "../components/EmptyState/EmptyState";
 import { KeyValue } from "../components/KeyValue/KeyValue";
 import { AclTable } from "./AclTable";
 import styles from "./cluster.module.css";
 import { useClusterView } from "./ClusterFrame";
+import { DropTopic } from "./DropTopic";
+import { ExtensionsDialog } from "./ExtensionsDialog";
 import { count, retention, size } from "./format";
 import { SampleMessage } from "./SampleMessage";
 import { PageHead } from "./PageHead";
@@ -22,16 +24,20 @@ import {
 } from "./queries";
 import { Reading } from "./Reading";
 import { Refresh } from "./Refresh";
-import { mayListTopics, NO_ACLS, NO_TOPICS, viewOf } from "./rights";
+import { mayAdminister, mayListTopics, NO_ACLS, NO_TOPICS, viewOf } from "./rights";
+import { SettingsForm } from "./SettingsForm";
 
 /**
- * One topic (the canvas's Topic, its changes left for F6): its details and settings, what the
- * user's certificate may do on it, a sample message where the certificate may consume it, and the
- * ACL records that cover it.
+ * One topic (the canvas's Topic): its details and settings, what the user's certificate may do on
+ * it, a sample message where the certificate may consume it, and the ACL records that cover it. An
+ * admin of the topic changes its settings and extensions here, and drops it from the Danger zone.
  */
 export function Topic() {
     const { cluster, me } = useClusterView();
+    const navigate = useNavigate();
     const name = useParams().name ?? "";
+    const [editing, setEditing] = useState(false);
+    const [dropping, setDropping] = useState(false);
     const topicsPath = `/c/${String(cluster.id)}/topics`;
     const allowed = mayListTopics(me);
     const topic = useTopic(cluster.id, name, allowed);
@@ -44,6 +50,9 @@ export function Topic() {
     const ran = allowed
         ? [topic, ...(consumes ? [sample] : []), ...(read === undefined ? [] : [acls])]
         : [];
+    const reload = () => {
+        void topic.refetch();
+    };
     const head = (
         <PageHead
             title={name}
@@ -82,8 +91,21 @@ export function Topic() {
                 {(t) => (
                     <>
                         <div className={styles.columns}>
-                            <Details topic={t} />
-                            <TopicSettings topic={t} />
+                            <Details
+                                topic={t}
+                                onChangeExtensions={
+                                    mayAdminister(me, t)
+                                        ? () => {
+                                              setEditing(true);
+                                          }
+                                        : undefined
+                                }
+                            />
+                            {mayAdminister(me, t) ? (
+                                <SettingsForm key={t.settingsVersion} topic={t} onReload={reload} />
+                            ) : (
+                                <TopicSettings topic={t} />
+                            )}
                         </div>
                         <YourRights topic={t} me={me} />
                         <SampleMessage
@@ -108,16 +130,80 @@ export function Topic() {
                                 />
                             )}
                         </Reading>
+                        {mayAdminister(me, t) && (
+                            <DangerZone
+                                topic={t}
+                                onDrop={() => {
+                                    setDropping(true);
+                                }}
+                            />
+                        )}
+                        <ExtensionsDialog
+                            topic={t}
+                            open={editing}
+                            onOpenChange={setEditing}
+                            onReload={reload}
+                        />
                     </>
                 )}
             </Reading>
+            <DropTopic
+                name={dropping ? name : null}
+                onClose={() => {
+                    setDropping(false);
+                }}
+                onDropped={() => {
+                    void navigate(topicsPath);
+                }}
+            />
         </div>
+    );
+}
+
+interface DangerZoneProps {
+    topic: TopicInfo;
+    onDrop: () => void;
+}
+
+/** The topic's drop, apart from everything else on the page. */
+function DangerZone({ topic, onDrop }: DangerZoneProps) {
+    return (
+        <Card title="Danger zone">
+            <div className={styles.stack}>
+                <p className={styles.muted}>
+                    Removes the topic, its {count(topic.messageCount)} messages and its cursors. You
+                    see everything it removes before you confirm.
+                </p>
+                <div>
+                    <Button variant="dangerOutline" onClick={onDrop}>
+                        Drop this topic
+                    </Button>
+                </div>
+            </div>
+        </Card>
     );
 }
 
 const ACL_TITLE = "ACL records for this topic";
 
-function Details({ topic }: { topic: TopicInfo }) {
+interface DetailsProps {
+    topic: TopicInfo;
+    /** Opens the extensions dialog; without it, no Change button. */
+    onChangeExtensions: (() => void) | undefined;
+}
+
+function Details({ topic, onChangeExtensions }: DetailsProps) {
+    const shown =
+        onChangeExtensions === undefined ? (
+            extensions(topic)
+        ) : (
+            <span className={styles.inline}>
+                {extensions(topic)}
+                <Button small variant="ghost" onClick={onChangeExtensions}>
+                    Change
+                </Button>
+            </span>
+        );
     return (
         <Card title="Details">
             <KeyValue
@@ -127,7 +213,7 @@ function Details({ topic }: { topic: TopicInfo }) {
                     ["Partitions", count(topic.partitions)],
                     ["Messages", count(topic.messageCount)],
                     ["Encryption", topic.encrypted ? "Encrypted at rest" : "Not encrypted"],
-                    ["Extensions", extensions(topic)],
+                    ["Extensions", shown],
                 ]}
             />
         </Card>

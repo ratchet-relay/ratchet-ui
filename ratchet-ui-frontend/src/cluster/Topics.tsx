@@ -1,47 +1,82 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
+import { Button } from "../components/Button/Button";
+import { MenuItem, MenuLink, MenuSeparator, RowMenu } from "../components/Menu/Menu";
 import { SelectField } from "../components/SelectField/SelectField";
 import { Table, type Column } from "../components/Table/Table";
 import { TextField } from "../components/TextField/TextField";
 import styles from "./cluster.module.css";
 import { useClusterView } from "./ClusterFrame";
+import { CreateTopic } from "./CreateTopic";
+import { DropTopic } from "./DropTopic";
 import { count, retention, size } from "./format";
 import { PageHead } from "./PageHead";
 import { useTopics, type Topic } from "./queries";
 import { Reading } from "./Reading";
 import { Refresh } from "./Refresh";
-import { mayListTopics, NO_TOPICS } from "./rights";
+import { mayAdminister, mayCreateTopics, mayListTopics, NO_TOPICS } from "./rights";
 
 const TITLE = "Topics you can see";
 
 const ABOUT = "The server lists only topics your certificate may publish, consume or administer.";
 
 /**
- * The topics the certificate may see (the canvas's Topics, create and drop left for F6): one read
- * of the whole list, filtered in the browser by name and by group (`?group=`, which the Groups
- * page links to).
+ * The topics the certificate may see (the canvas's Topics): one read of the whole list, filtered in
+ * the browser by name and by group (`?group=`, which the Groups page links to). Create topic for an
+ * admin on `*` or of any topic pattern; a row's menu drops a topic its admin may drop.
  */
 export function Topics() {
     const { cluster, me } = useClusterView();
     const allowed = mayListTopics(me);
     const topics = useTopics(cluster.id, allowed);
+    const [creating, setCreating] = useState(false);
+    const [dropping, setDropping] = useState<string | null>(null);
+    const actions = (
+        <>
+            <Refresh queries={allowed ? [topics] : []} />
+            {mayCreateTopics(me) && (
+                <Button
+                    variant="primary"
+                    small
+                    onClick={() => {
+                        setCreating(true);
+                    }}
+                >
+                    Create topic
+                </Button>
+            )}
+        </>
+    );
     return (
         <div className={styles.page}>
-            <PageHead title="Topics" actions={<Refresh queries={allowed ? [topics] : []} />} />
+            <PageHead title="Topics" actions={actions} />
             <Reading
                 query={topics}
                 allowed={allowed}
                 loading="Loading topics"
                 withheld={<TopicsTable topics={[]} description={ABOUT} empty={NO_TOPICS} />}
             >
-                {(t) => <Filtered topics={t.topics} />}
+                {(t) => <Filtered topics={t.topics} onDrop={setDropping} />}
             </Reading>
+            <CreateTopic open={creating} onOpenChange={setCreating} />
+            <DropTopic
+                name={dropping}
+                onClose={() => {
+                    setDropping(null);
+                }}
+            />
         </div>
     );
 }
 
+interface FilteredProps {
+    topics: readonly Topic[];
+    /** Opens the drop dialog for a topic. */
+    onDrop: (name: string) => void;
+}
+
 /** The list under its two filters. */
-function Filtered({ topics }: { topics: readonly Topic[] }) {
+function Filtered({ topics, onDrop }: FilteredProps) {
     const [params, setParams] = useSearchParams();
     const [name, setName] = useState("");
     const group = params.get("group") ?? "";
@@ -81,6 +116,7 @@ function Filtered({ topics }: { topics: readonly Topic[] }) {
             </div>
             <TopicsTable
                 topics={shown}
+                onDrop={onDrop}
                 description={`${counted} ${ABOUT}`}
                 empty={
                     filtered
@@ -96,16 +132,38 @@ interface TopicsTableProps {
     topics: readonly Topic[];
     description: string;
     empty: string;
+    /** Opens the drop dialog; without it the rows have no menu. */
+    onDrop?: (name: string) => void;
 }
 
-function TopicsTable({ topics, description, empty }: TopicsTableProps) {
-    const { cluster } = useClusterView();
+function TopicsTable({ topics, description, empty, onDrop }: TopicsTableProps) {
+    const { cluster, me } = useClusterView();
+    const base = `/c/${String(cluster.id)}/topics/`;
+    const menu = (t: Topic) => (
+        <RowMenu name={t.name}>
+            <MenuLink to={base + encodeURIComponent(t.name)}>Open</MenuLink>
+            {onDrop !== undefined && mayAdminister(me, t) && (
+                <>
+                    <MenuSeparator />
+                    <MenuItem
+                        danger
+                        onSelect={() => {
+                            onDrop(t.name);
+                        }}
+                    >
+                        Drop topic
+                    </MenuItem>
+                </>
+            )}
+        </RowMenu>
+    );
     return (
         <Table
             title={TITLE}
             description={description}
-            columns={columns(`/c/${String(cluster.id)}/topics/`)}
+            columns={columns(base)}
             rows={topics}
+            rowMenu={menu}
             rowKey={(t) => t.name}
             sort={{ column: "name", direction: "ascending" }}
             empty={empty}

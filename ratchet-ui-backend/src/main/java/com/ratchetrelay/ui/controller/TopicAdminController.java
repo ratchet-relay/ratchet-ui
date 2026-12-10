@@ -18,6 +18,7 @@ import com.ratchetrelay.ui.model.topic.TopicSpec;
 import com.ratchetrelay.ui.security.SessionUser;
 import com.ratchetrelay.ui.service.RightsService;
 import com.ratchetrelay.ui.service.TopicService;
+import com.ratchetrelay.ui.support.ApiNames;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -26,7 +27,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Duration;
 import java.util.List;
-import java.util.Locale;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -62,7 +62,9 @@ public class TopicAdminController {
   @PostMapping("/api/clusters/{id}/topics")
   @Operation(
       summary = "Create a topic",
-      description = "Retention in milliseconds: none for the server's default, -1 for forever.")
+      description =
+          "Retention in milliseconds: none for the server's default, -1 for forever. "
+              + "`encryption` is `serverDefault` (when left out), `on` or `off`.")
   @ApiResponse(
       responseCode = "201",
       description = "Created: the topic, with `can`.",
@@ -107,7 +109,9 @@ public class TopicAdminController {
       summary = "Alter a topic",
       description =
           "`?dryRun=true` previews the impact. A change that removes data needs "
-              + "`confirmReductions`; without it, 409 `confirmReduction` with the `impact`.")
+              + "`confirmReductions`; without it, 409 `confirmReduction` with the `impact`. "
+              + "`changed` and `reductions` name `retention`, `maxMessageBytes` and "
+              + "`segmentBytes`. `measured` false: the removed counts are unknown.")
   @ApiResponse(responseCode = "200", description = "Altered, or the preview of a dry run.")
   @ApiResponse(responseCode = "400", description = "`invalid`: no `settingsVersion`, or a setting.")
   @ApiResponse(responseCode = "404", description = "`notFound`: no such cluster or topic.")
@@ -151,7 +155,7 @@ public class TopicAdminController {
       summary = "Drop a topic",
       description =
           "Deletes every message: `?confirm=` names the topic again. `?dryRun=true` "
-              + "previews the impact.")
+              + "previews the impact. `measured` false: the counts are unknown.")
   @ApiResponse(responseCode = "200", description = "Dropped, or the preview of a dry run.")
   @ApiResponse(responseCode = "400", description = "`invalid`: `confirm` does not name the topic.")
   @ApiResponse(responseCode = "404", description = "`notFound`: no such cluster or topic.")
@@ -178,7 +182,8 @@ public class TopicAdminController {
         d.stagedTransactions(),
         d.preparedTransactions(),
         d.droppedGroup().orElse(null),
-        d.droppedGroupBytes());
+        d.droppedGroupBytes(),
+        d.measured());
   }
 
   @PutMapping("/api/clusters/{id}/topics/{name}/extensions")
@@ -231,11 +236,13 @@ public class TopicAdminController {
       return TopicSpec.Encryption.SERVER_DEFAULT;
     }
 
-    try {
-      return TopicSpec.Encryption.valueOf(value.toUpperCase(Locale.ROOT));
-    } catch (IllegalArgumentException e) {
-      throw invalid("encryption is SERVER_DEFAULT, ON or OFF");
+    for (TopicSpec.Encryption e : TopicSpec.Encryption.values()) {
+      if (ApiNames.of(e).equals(value)) {
+        return e;
+      }
     }
+
+    throw invalid("encryption is serverDefault, on or off");
   }
 
   private static RefusedException invalid(String message) {

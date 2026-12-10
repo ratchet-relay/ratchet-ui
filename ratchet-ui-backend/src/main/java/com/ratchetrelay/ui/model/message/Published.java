@@ -10,7 +10,7 @@ public final class Published {
 
   /**
    * @param messageId the message's id (a UUID)
-   * @param result {@code PUBLISHED}, or {@code DUPLICATE} when the transaction already held the id
+   * @param result {@code published}, or {@code duplicate} when the transaction already held the id
    */
   public Published(String messageId, String result) {
     this.messageId = Objects.requireNonNull(messageId, "messageId");
@@ -25,7 +25,7 @@ public final class Published {
   }
 
   /**
-   * @return {@code PUBLISHED}, or {@code DUPLICATE} when the transaction already held the id
+   * @return {@code published}, or {@code duplicate} when the transaction already held the id
    */
   public String result() {
     return result;

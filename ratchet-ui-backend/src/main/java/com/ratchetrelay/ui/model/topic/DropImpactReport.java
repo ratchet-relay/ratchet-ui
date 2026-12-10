@@ -3,7 +3,10 @@ package com.ratchetrelay.ui.model.topic;
 import java.util.Objects;
 import java.util.Optional;
 
-/** What dropping a topic removes, or removed: the answer of a dry run and of the drop. */
+/**
+ * What dropping a topic removes, or removed: the answer of a dry run and of the drop. When the drop
+ * was not measured, the counts are 0 meaning unknown.
+ */
 public final class DropImpactReport {
 
   private final long topicId;
@@ -17,6 +20,7 @@ public final class DropImpactReport {
   private final long preparedTransactions;
   private final String droppedGroup;
   private final long droppedGroupBytes;
+  private final boolean measured;
 
   private DropImpactReport(Builder b) {
     this.topicId = b.topicId;
@@ -30,6 +34,7 @@ public final class DropImpactReport {
     this.preparedTransactions = b.preparedTransactions;
     this.droppedGroup = b.droppedGroup;
     this.droppedGroupBytes = b.droppedGroupBytes;
+    this.measured = b.measured;
   }
 
   /**
@@ -117,6 +122,14 @@ public final class DropImpactReport {
     return droppedGroupBytes;
   }
 
+  /**
+   * @return false when the node that served the drop does not run the topic's group: the counts are
+   *     then 0 meaning unknown; always true for a preview
+   */
+  public boolean measured() {
+    return measured;
+  }
+
   @Override
   public boolean equals(Object o) {
     return o instanceof DropImpactReport d
@@ -130,7 +143,8 @@ public final class DropImpactReport {
         && d.stagedTransactions == stagedTransactions
         && d.preparedTransactions == preparedTransactions
         && Objects.equals(d.droppedGroup, droppedGroup)
-        && d.droppedGroupBytes == droppedGroupBytes;
+        && d.droppedGroupBytes == droppedGroupBytes
+        && d.measured == measured;
   }
 
   @Override
@@ -157,6 +171,7 @@ public final class DropImpactReport {
     private long preparedTransactions;
     private String droppedGroup;
     private long droppedGroupBytes;
+    private boolean measured = true;
 
     private Builder(long topicId) {
       this.topicId = topicId;
@@ -235,6 +250,15 @@ public final class DropImpactReport {
     public Builder droppedGroup(String group, long groupBytes) {
       this.droppedGroup = group;
       this.droppedGroupBytes = groupBytes;
+      return this;
+    }
+
+    /**
+     * @param value false when the counts are 0 meaning unknown
+     * @return this builder
+     */
+    public Builder measured(boolean value) {
+      this.measured = value;
       return this;
     }
 

@@ -21,7 +21,6 @@ import com.ratchetrelay.ui.repository.NodeRepository;
 import com.ratchetrelay.ui.service.ClusterNodeService;
 import java.time.Duration;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Supplier;
@@ -37,8 +36,8 @@ public final class ClusterNodeServiceImpl implements ClusterNodeService {
   private static final Pattern ADDRESS =
       Pattern.compile("(\\[[0-9A-Fa-f:.]+]|[^\\s:\\[\\]/]+):([0-9]{1,5})");
 
-  private static final String MEMBER = "MEMBER";
-  private static final String VOTER = "VOTER";
+  private static final String MEMBER = "member";
+  private static final String VOTER = "voter";
 
   private final ClusterCalls calls;
   private final ClusterWrites writes;
@@ -107,14 +106,14 @@ public final class ClusterNodeServiceImpl implements ClusterNodeService {
       throw invalid("an address is host:port, such as n4.example:7443 or [::1]:7443");
     }
 
-    String until = waitFor == null ? MEMBER : waitFor.toUpperCase(Locale.ROOT);
+    String until = waitFor == null ? MEMBER : waitFor;
 
     if (!until.equals(MEMBER) && !until.equals(VOTER)) {
-      throw invalid("waitFor is MEMBER or VOTER");
+      throw invalid("waitFor is member or voter");
     }
 
     if (readOnly && until.equals(VOTER)) {
-      throw invalid("a read-only node never votes: wait for MEMBER");
+      throw invalid("a read-only node never votes: wait for member");
     }
 
     return writes.write(

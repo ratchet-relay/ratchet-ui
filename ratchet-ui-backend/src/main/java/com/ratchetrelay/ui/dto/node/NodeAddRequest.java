@@ -7,7 +7,7 @@ import org.jspecify.annotations.Nullable;
  *
  * @param address host:port, as in its certificate
  * @param readOnly true for a member that never votes
- * @param waitFor MEMBER (the default) or VOTER
+ * @param waitFor member (the default) or voter
  */
 public record NodeAddRequest(
     String address, @Nullable Boolean readOnly, @Nullable String waitFor) {}

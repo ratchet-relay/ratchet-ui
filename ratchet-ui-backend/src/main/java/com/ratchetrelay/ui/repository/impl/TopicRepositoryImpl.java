@@ -23,6 +23,7 @@ import com.ratchetrelay.ui.model.topic.TopicEdit;
 import com.ratchetrelay.ui.model.topic.TopicSample;
 import com.ratchetrelay.ui.model.topic.TopicSpec;
 import com.ratchetrelay.ui.repository.TopicRepository;
+import com.ratchetrelay.ui.support.ApiNames;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -178,6 +179,7 @@ public final class TopicRepositoryImpl implements TopicRepository {
         .maxMessageBytes(a.oldMaxMessageBytes(), a.newMaxMessageBytes())
         .segmentBytes(a.oldSegmentBytes(), a.newSegmentBytes())
         .removed(a.removedFiles(), a.removedBytes(), a.removedMessages())
+        .measured(a.isMeasured())
         .build();
   }
 
@@ -191,6 +193,7 @@ public final class TopicRepositoryImpl implements TopicRepository {
         .cursors(d.cursors())
         .transactions(d.stagedTransactions(), d.preparedTransactions())
         .droppedGroup(d.deletedGroup().orElse(null), d.deletedGroupBytes())
+        .measured(d.isMeasured())
         .build();
   }
 
@@ -204,7 +207,7 @@ public final class TopicRepositoryImpl implements TopicRepository {
 
     for (TopicSetting s : TopicSetting.values()) {
       if (settings.contains(s)) {
-        out.add(s.name());
+        out.add(ApiNames.of(s));
       }
     }
 

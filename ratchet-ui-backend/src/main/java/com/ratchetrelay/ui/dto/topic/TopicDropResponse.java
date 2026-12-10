@@ -3,7 +3,8 @@ package com.ratchetrelay.ui.dto.topic;
 import org.jspecify.annotations.Nullable;
 
 /**
- * What a drop removes or removed.
+ * What a drop removes or removed. A drop that was not measured ({@code measured} false) counts 0
+ * meaning unknown.
  *
  * @param dryRun whether nothing changed
  * @param partitions how many partitions
@@ -16,6 +17,8 @@ import org.jspecify.annotations.Nullable;
  * @param preparedTransactions prepared transactions holding its messages
  * @param droppedGroup the data group dropped with it, null for none
  * @param droppedGroupBytes that group's transaction log bytes
+ * @param measured false when the node that served the drop does not run the topic's group, so the
+ *     counts are unknown; always true for a dry run
  */
 public record TopicDropResponse(
     boolean dryRun,
@@ -28,4 +31,5 @@ public record TopicDropResponse(
     long stagedTransactions,
     long preparedTransactions,
     @Nullable String droppedGroup,
-    long droppedGroupBytes) {}
+    long droppedGroupBytes,
+    boolean measured) {}

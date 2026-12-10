@@ -8,7 +8,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * What a settings change does or did, as JSON: the answer of {@code PATCH /topics/{name}}, and the
  * {@code impact} of a 409 {@code confirmReduction}. Retention in milliseconds: null for the
- * server's default, -1 for forever.
+ * server's default, -1 for forever. Settings are named {@code retention}, {@code maxMessageBytes}
+ * and {@code segmentBytes}.
  *
  * @param dryRun whether nothing changed
  * @param settingsVersion the settings' version after the change
@@ -19,6 +20,8 @@ import org.jspecify.annotations.Nullable;
  * @param removedFiles segment files deleted
  * @param removedBytes bytes deleted
  * @param removedMessages messages deleted
+ * @param measured false when the node that served the change does not run the topic's group, so the
+ *     removed counts are 0 meaning unknown; always true for a dry run
  */
 public record TopicAlterResponse(
     boolean dryRun,
@@ -29,7 +32,8 @@ public record TopicAlterResponse(
     @JsonProperty("new") Settings updated,
     long removedFiles,
     long removedBytes,
-    long removedMessages) {
+    long removedMessages,
+    boolean measured) {
 
   /**
    * A topic's settings that a change touches.
@@ -61,6 +65,7 @@ public record TopicAlterResponse(
             impact.newSegmentBytes()),
         impact.removedFiles(),
         impact.removedBytes(),
-        impact.removedMessages());
+        impact.removedMessages(),
+        impact.measured());
   }
 }

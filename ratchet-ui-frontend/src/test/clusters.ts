@@ -1,7 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import type { InstallMode } from "../api/values";
-import type { Me } from "../cluster/queries";
+import type { Me, Topic } from "../cluster/queries";
 import type { Certificate, ClusterDetail, ClusterItem, Issuer } from "../clusters/queries";
 import type { Session } from "../session/boot";
 import { session } from "./fixtures";
@@ -235,4 +235,27 @@ export function rowOf(scope: ReturnType<typeof card>, text: string) {
     }
 
     return within(found);
+}
+
+/** A day in milliseconds. */
+export const DAY = 24 * 60 * 60 * 1000;
+
+/** A topic as the cluster lists it, its admin able to do everything; override what a test needs. */
+export function topic(name: string, change: Partial<Topic> = {}): Topic {
+    return {
+        name,
+        id: 1042,
+        group: "default",
+        partitions: 12,
+        maxMessageBytes: 1024 * 1024,
+        segmentBytes: 64 * 1024 * 1024,
+        retentionMs: 7 * DAY,
+        messageCount: 18402331,
+        encrypted: false,
+        settingsVersion: 14,
+        extensionVersion: 3,
+        extensions: ["protobuf"],
+        can: { admin: true, publish: true, consume: true },
+        ...change,
+    };
 }

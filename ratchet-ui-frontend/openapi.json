@@ -4044,7 +4044,7 @@
         "tags" : [ "Topics" ]
       },
       "post" : {
-        "description" : "Retention in milliseconds: none for the server's default, -1 for forever.",
+        "description" : "Retention in milliseconds: none for the server's default, -1 for forever. `encryption` is `serverDefault` (when left out), `on` or `off`.",
         "operationId" : "create_1",
         "parameters" : [ {
           "in" : "path",
@@ -4173,7 +4173,7 @@
     },
     "/api/clusters/{id}/topics/{name}" : {
       "delete" : {
-        "description" : "Deletes every message: `?confirm=` names the topic again. `?dryRun=true` previews the impact.",
+        "description" : "Deletes every message: `?confirm=` names the topic again. `?dryRun=true` previews the impact. `measured` false: the counts are unknown.",
         "operationId" : "drop",
         "parameters" : [ {
           "in" : "path",
@@ -4425,7 +4425,7 @@
         "tags" : [ "Topics" ]
       },
       "patch" : {
-        "description" : "`?dryRun=true` previews the impact. A change that removes data needs `confirmReductions`; without it, 409 `confirmReduction` with the `impact`.",
+        "description" : "`?dryRun=true` previews the impact. A change that removes data needs `confirmReductions`; without it, 409 `confirmReduction` with the `impact`. `changed` and `reductions` name `retention`, `maxMessageBytes` and `segmentBytes`. `measured` false: the removed counts are unknown.",
         "operationId" : "alter",
         "parameters" : [ {
           "in" : "path",
@@ -9330,6 +9330,9 @@
           "dryRun" : {
             "type" : "boolean"
           },
+          "measured" : {
+            "type" : "boolean"
+          },
           "new" : {
             "$ref" : "#/components/schemas/Settings"
           },
@@ -9359,7 +9362,7 @@
             "format" : "int64"
           }
         },
-        "required" : [ "changed", "dryRun", "new", "old", "reductions", "removedBytes", "removedFiles", "removedMessages", "settingsVersion" ]
+        "required" : [ "changed", "dryRun", "measured", "new", "old", "reductions", "removedBytes", "removedFiles", "removedMessages", "settingsVersion" ]
       },
       "TopicCanResponse" : {
         "type" : "object",
@@ -9445,6 +9448,9 @@
           "dryRun" : {
             "type" : "boolean"
           },
+          "measured" : {
+            "type" : "boolean"
+          },
           "messageCount" : {
             "type" : "integer",
             "format" : "int64"
@@ -9462,7 +9468,7 @@
             "format" : "int64"
           }
         },
-        "required" : [ "aclRules", "activeConsumers", "bytes", "cursors", "droppedGroupBytes", "dryRun", "messageCount", "partitions", "preparedTransactions", "stagedTransactions" ]
+        "required" : [ "aclRules", "activeConsumers", "bytes", "cursors", "droppedGroupBytes", "dryRun", "measured", "messageCount", "partitions", "preparedTransactions", "stagedTransactions" ]
       },
       "TopicExtensionRequest" : {
         "type" : "object",

@@ -11,7 +11,7 @@ import org.jspecify.annotations.Nullable;
  * @param maxMessageBytes the largest message
  * @param segmentBytes the segment size
  * @param retentionMs -1 for forever, else 1 or more
- * @param encryption SERVER_DEFAULT, ON or OFF
+ * @param encryption serverDefault, on or off
  * @param group an existing data group
  * @param createGroup a new data group (not with group)
  * @param extensions extensions to enable

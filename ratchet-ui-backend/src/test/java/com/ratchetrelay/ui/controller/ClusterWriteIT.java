@@ -83,12 +83,12 @@ public class ClusterWriteIT {
       String shorter = "{\"settingsVersion\":" + version + ",\"retentionMs\":3600000}";
       JsonNode dry = expect(200, ui.patch(path + "/orders.eu?dryRun=true", shorter)).json();
       assertTrue(dry.get("dryRun").asBoolean());
-      assertEquals("RETENTION", dry.get("changed").get(0).asString());
+      assertEquals("retention", dry.get("changed").get(0).asString());
       assertEquals(
           version,
           expect(200, ui.get(path + "/orders.eu")).json().get("settingsVersion").asLong(),
           "a dry run changes nothing");
-      assertEquals("RETENTION", dry.get("reductions").get(0).asString(), dry.toString());
+      assertEquals("retention", dry.get("reductions").get(0).asString(), dry.toString());
       JsonNode guard = ui.patch(path + "/orders.eu", shorter).json();
       assertEquals("confirmReduction", guard.get("reason").asString(), guard.toString());
       assertEquals(dry.get("reductions"), guard.get("impact").get("reductions"));
@@ -181,11 +181,11 @@ public class ClusterWriteIT {
       String body = "{\"id\":\"" + messageId + "\",\"value\":\"" + VALUE + "\"}";
 
       RunningUi.Reply first = ui.post(path + "/topics/orders.eu/messages", body);
-      assertEquals("PUBLISHED", expect(201, first).json().get("result").asString());
+      assertEquals("published", expect(201, first).json().get("result").asString());
       assertEquals(messageId, first.json().get("messageId").asString());
       // An id committed before is dropped at the commit, without a word: the count stays.
       RunningUi.Reply again = ui.post(path + "/topics/orders.eu/messages", body);
-      assertEquals("PUBLISHED", expect(201, again).json().get("result").asString());
+      assertEquals("published", expect(201, again).json().get("result").asString());
       JsonNode sample = expect(200, ui.get(path + "/topics/orders.eu/sample")).json();
       assertEquals(VALUE, sample.get("text").asString());
       assertEquals(messageId, sample.get("messageId").asString());

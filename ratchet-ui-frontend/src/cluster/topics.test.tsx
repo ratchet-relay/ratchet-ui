@@ -2,31 +2,27 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
-import { card, connected, findCard, noRights, PRINCIPAL, rights, rowOf } from "../test/clusters";
+import {
+    card,
+    connected,
+    DAY,
+    findCard,
+    noRights,
+    PRINCIPAL,
+    rights,
+    rowOf,
+    topic,
+} from "../test/clusters";
 import { problem, server } from "../test/server";
 import { renderApp } from "../test/setupApp";
 import type { AclTable, Me, Topic, TopicSample } from "./queries";
 
-const DAY = 24 * 60 * 60 * 1000;
-
-function topic(name: string, change: Partial<Topic> = {}): Topic {
-    return {
-        name,
-        id: 1042,
-        group: "default",
-        partitions: 12,
-        maxMessageBytes: 1024 * 1024,
-        segmentBytes: 64 * 1024 * 1024,
-        retentionMs: 7 * DAY,
-        messageCount: 18402331,
-        encrypted: false,
-        settingsVersion: 14,
-        extensionVersion: 3,
-        extensions: ["protobuf"],
-        can: { admin: true, publish: true, consume: true },
-        ...change,
-    };
-}
+const SETTINGS = {
+    maxFrameBytes: 4 * 1024 * 1024,
+    maxGroups: 64,
+    maxInflightAppends: 1024,
+    minVoters: 3,
+};
 
 const TOPICS = [
     topic("orders.eu.created"),
@@ -93,6 +89,7 @@ function oneTopic(me: Me, found: Topic, last: () => Response) {
     connected(me);
     const calls = { sample: [] as string[] };
     server.use(
+        http.get("/api/clusters/1/settings", () => HttpResponse.json(SETTINGS)),
         http.get("/api/clusters/1/topics/orders.eu.created", () => HttpResponse.json(found)),
         http.get("/api/clusters/1/topics/orders.eu.created/acls", () =>
             HttpResponse.json(table({ rules: table().rules.slice(0, 2) })),
@@ -206,10 +203,16 @@ describe("a topic", () => {
         expect(details.getByText("1042")).toBeVisible();
         expect(details.getByText("Not encrypted")).toBeVisible();
         expect(details.getByText("protobuf · v3")).toBeVisible();
+        // The admin's settings form starts from the topic's values.
         const settings = card("Settings");
-        expect(settings.getByText("1 MB")).toBeVisible();
-        expect(settings.getByText("7 days")).toBeVisible();
-        expect(settings.getByText("64 MB")).toBeVisible();
+        expect(settings.getByLabelText("Max message size")).toHaveValue("1");
+        expect(settings.getByLabelText("Max message size unit")).toHaveValue("MB");
+        expect(settings.getByLabelText("Keep messages for")).toHaveValue("7");
+        expect(settings.getByLabelText("Retention unit")).toHaveValue("days");
+        expect(settings.getByLabelText("Segment size")).toHaveValue("64");
+        expect(
+            await settings.findByText("Up to the cluster's max frame size, 4 MB."),
+        ).toBeVisible();
         expect(card("Your rights").getByText("consume")).toBeVisible();
 
         const last = await findCard("Sample message");

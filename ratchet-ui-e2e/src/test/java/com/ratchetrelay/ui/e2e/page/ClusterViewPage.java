@@ -5,8 +5,8 @@ import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
 
 /**
- * A cluster's own pages under {@code /c/:id} (Overview, Nodes, Groups, Cluster settings) and the
- * sidebar's Your access box. Everything by role and label.
+ * A cluster's own pages under {@code /c/:id} (Overview, Nodes, Groups, Cluster settings, Topics and
+ * a topic), their dialogs, and the sidebar's Your access box. Everything by role and label.
  */
 public final class ClusterViewPage {
 
@@ -54,5 +54,40 @@ public final class ClusterViewPage {
   public Locator heading(String name) {
     return page.getByRole(
         AriaRole.HEADING, new Page.GetByRoleOptions().setName(name).setExact(true).setLevel(1));
+  }
+
+  /**
+   * @param name the button's name, such as {@code Create topic}
+   * @return that button on the page
+   */
+  public Locator button(String name) {
+    return page.getByRole(
+        AriaRole.BUTTON, new Page.GetByRoleOptions().setName(name).setExact(true));
+  }
+
+  /**
+   * @param title a form dialog's title, such as {@code Create topic}
+   * @return that dialog
+   */
+  public Locator dialog(String title) {
+    return page.getByRole(
+        AriaRole.DIALOG, new Page.GetByRoleOptions().setName(title).setExact(true));
+  }
+
+  /**
+   * @param title a confirm dialog's question, such as {@code Drop orders.eu.returns?}
+   * @return that dialog
+   */
+  public Locator confirm(String title) {
+    return page.getByRole(
+        AriaRole.ALERTDIALOG, new Page.GetByRoleOptions().setName(title).setExact(true));
+  }
+
+  /**
+   * @param text a text shown exactly, such as a toast's title or line
+   * @return it
+   */
+  public Locator text(String text) {
+    return page.getByText(text, new Page.GetByTextOptions().setExact(true));
   }
 }

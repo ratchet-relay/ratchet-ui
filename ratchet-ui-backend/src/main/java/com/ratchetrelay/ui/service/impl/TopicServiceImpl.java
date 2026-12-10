@@ -328,7 +328,8 @@ public final class TopicServiceImpl implements TopicService {
         .put("segment-bytes-new", done.newSegmentBytes())
         .put("removed-files", done.removedFiles())
         .put("removed-bytes", done.removedBytes())
-        .put("removed-messages", done.removedMessages());
+        .put("removed-messages", done.removedMessages())
+        .put("measured", done.measured());
   }
 
   private static void putDropImpact(AuditDetails details, DropImpactReport d) {
@@ -342,6 +343,7 @@ public final class TopicServiceImpl implements TopicService {
         .put("cursors", d.cursors())
         .put("staged-transactions", d.stagedTransactions())
         .put("prepared-transactions", d.preparedTransactions())
-        .put("dropped-group", d.droppedGroup().orElse(null));
+        .put("dropped-group", d.droppedGroup().orElse(null))
+        .put("measured", d.measured());
   }
 }
