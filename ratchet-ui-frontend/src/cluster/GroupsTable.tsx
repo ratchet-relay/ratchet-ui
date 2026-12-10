@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
+import { Link } from "react-router";
 import { Badge } from "../components/Badge/Badge";
 import { Table, type Column } from "../components/Table/Table";
 import styles from "./cluster.module.css";
+import { useClusterView } from "./ClusterFrame";
 import { count, nodeName, size } from "./format";
 import type { Group, NodeInfo } from "./queries";
 
@@ -25,12 +27,13 @@ export function GroupsTable({
     nodes,
     empty,
 }: GroupsTableProps) {
+    const { cluster } = useClusterView();
     return (
         <Table
             title={title}
             description={description}
             actions={actions}
-            columns={columns(nodes)}
+            columns={columns(nodes, `/c/${String(cluster.id)}/topics`)}
             rows={groups}
             rowKey={(g) => g.name}
             empty={empty}
@@ -38,7 +41,8 @@ export function GroupsTable({
     );
 }
 
-function columns(nodes: readonly NodeInfo[]): Column<Group>[] {
+/** The columns; a group's topic count opens Topics filtered to the group (under `topics`). */
+function columns(nodes: readonly NodeInfo[], topics: string): Column<Group>[] {
     const names = (ids: readonly number[]) => <NodeNames ids={ids} nodes={nodes} />;
     return [
         {
@@ -65,7 +69,17 @@ function columns(nodes: readonly NodeInfo[]): Column<Group>[] {
             header: "Topics",
             numeric: true,
             sortValue: (g) => g.topicCount,
-            cell: (g) => count(g.topicCount),
+            cell: (g) =>
+                g.topicCount === 0 ? (
+                    "0"
+                ) : (
+                    <Link
+                        to={`${topics}?${new URLSearchParams({ group: g.name }).toString()}`}
+                        aria-label={`Topics in ${g.name}`}
+                    >
+                        {count(g.topicCount)}
+                    </Link>
+                ),
         },
         {
             key: "log",

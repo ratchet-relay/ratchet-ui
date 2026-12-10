@@ -21,6 +21,24 @@ export type Group = components["schemas"]["GroupResponse"];
 /** The cluster-wide settings. */
 export type ClusterSettings = components["schemas"]["ClusterSettingListResponse"];
 
+/** One topic, with what the user's rules allow on it (`can`). */
+export type Topic = components["schemas"]["TopicResponse"];
+
+/** A look at a topic's last message. */
+export type TopicSample = components["schemas"]["TopicSampleResponse"];
+
+/** The ACL rules the user may see, the table's version and which view they have. */
+export type AclTable = components["schemas"]["AclTableResponse"];
+
+/** One ACL rule. */
+export type AclRule = components["schemas"]["AclRuleResponse"];
+
+/** How much of a message the Last message card asks for first: the server's default, 64 KB. */
+export const SAMPLE_BYTES = 64 * 1024;
+
+/** The most a sample may ask for: 1 MB. */
+export const MAX_SAMPLE_BYTES = 1024 * 1024;
+
 /**
  * The prefix of a cluster's own reads, each a call to the cluster with the user's certificate
  * (apart from the directory's `["clusters", ...]`, which reads only the UI's store).
@@ -123,6 +141,77 @@ export function useSettings(id: number, enabled: boolean) {
     return useQuery({
         queryKey: [...clusterKey(id), "settings"],
         queryFn: () => read(api.GET("/api/clusters/{id}/settings", { params: { path: { id } } })),
+        enabled,
+    });
+}
+
+/** The topics the user's certificate may see; the cluster filters them. */
+export function useTopics(id: number, enabled: boolean) {
+    return useQuery({
+        queryKey: [...clusterKey(id), "topics"],
+        queryFn: () => read(api.GET("/api/clusters/{id}/topics", { params: { path: { id } } })),
+        enabled,
+    });
+}
+
+/** One topic. */
+export function useTopic(id: number, name: string, enabled: boolean) {
+    return useQuery({
+        queryKey: [...clusterKey(id), "topics", name],
+        queryFn: () =>
+            read(
+                api.GET("/api/clusters/{id}/topics/{name}", {
+                    params: { path: { id, name } },
+                }),
+            ),
+        enabled,
+    });
+}
+
+/**
+ * The topic's last message, at most `budgetBytes` of it; null when the topic holds none (204).
+ *
+ * @param budgetBytes how much to ask for, {@link SAMPLE_BYTES} first
+ * @param enabled false without consume on the topic: nothing is called
+ */
+export function useTopicSample(id: number, name: string, budgetBytes: number, enabled: boolean) {
+    return useQuery({
+        queryKey: [...clusterKey(id), "topics", name, "sample", budgetBytes],
+        queryFn: () => sample(id, name, budgetBytes),
+        enabled,
+    });
+}
+
+async function sample(id: number, name: string, budgetBytes: number): Promise<TopicSample | null> {
+    const call = api.GET("/api/clusters/{id}/topics/{name}/sample", {
+        params: { path: { id, name }, query: { budgetBytes } },
+    });
+
+    if ((await call).response.status === 204) {
+        return null;
+    }
+
+    return read(call);
+}
+
+/** The ACL rules the user may see. */
+export function useAcls(id: number) {
+    return useQuery({
+        queryKey: [...clusterKey(id), "acls"],
+        queryFn: () => read(api.GET("/api/clusters/{id}/acls", { params: { path: { id } } })),
+    });
+}
+
+/** The ACL rules whose topic pattern covers one topic. */
+export function useTopicAcls(id: number, name: string, enabled: boolean) {
+    return useQuery({
+        queryKey: [...clusterKey(id), "topics", name, "acls"],
+        queryFn: () =>
+            read(
+                api.GET("/api/clusters/{id}/topics/{name}/acls", {
+                    params: { path: { id, name } },
+                }),
+            ),
         enabled,
     });
 }

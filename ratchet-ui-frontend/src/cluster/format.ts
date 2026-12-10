@@ -82,3 +82,65 @@ export function isSeed(node: NodeInfo, cluster: ClusterDetail): boolean {
 export function nodeName(id: number, nodes: readonly NodeInfo[]): string {
     return nodes.find((n) => n.id === id)?.address ?? `Node ${String(id)}`;
 }
+
+const SPANS = [
+    [24 * 60 * 60 * 1000, "day"],
+    [60 * 60 * 1000, "hour"],
+    [60 * 1000, "minute"],
+    [1000, "second"],
+] as const;
+
+/**
+ * A topic's retention for people: "Server default" (null), "Forever" (-1), else the largest whole
+ * unit: "7 days", "36 hours", "90 seconds".
+ */
+export function retention(ms: number | null | undefined): string {
+    if (ms === null || ms === undefined) {
+        return "Server default";
+    }
+
+    if (ms < 0) {
+        return "Forever";
+    }
+
+    for (const [span, unit] of SPANS) {
+        if (ms >= span && ms % span === 0) {
+            const n = ms / span;
+            return `${count(n)} ${unit}${n === 1 ? "" : "s"}`;
+        }
+    }
+
+    return `${count(ms)} ms`;
+}
+
+/** The bytes of a base64 value. */
+export function fromBase64(value: string): Uint8Array<ArrayBuffer> {
+    const text = atob(value);
+    const bytes = new Uint8Array(text.length);
+
+    for (let i = 0; i < text.length; i++) {
+        bytes[i] = text.charCodeAt(i);
+    }
+
+    return bytes;
+}
+
+/**
+ * Bytes as a hex dump, 16 a line: the offset, the bytes in two groups of eight, and the printable
+ * ASCII ones ("." for the rest), as `hexdump -C` prints them.
+ */
+export function hexDump(bytes: Uint8Array): string {
+    const lines: string[] = [];
+
+    for (let at = 0; at < bytes.length; at += 16) {
+        const line = [...bytes.subarray(at, at + 16)];
+        const hex = line.map((b) => b.toString(16).padStart(2, "0"));
+        const left = hex.slice(0, 8).join(" ").padEnd(23);
+        const right = hex.slice(8).join(" ").padEnd(23);
+        const text = line.map((b) => (b >= 0x20 && b < 0x7f ? String.fromCharCode(b) : "."));
+        const offset = at.toString(16).padStart(8, "0");
+        lines.push(`${offset}  ${left}  ${right}  |${text.join("")}|`);
+    }
+
+    return lines.join("\n");
+}
