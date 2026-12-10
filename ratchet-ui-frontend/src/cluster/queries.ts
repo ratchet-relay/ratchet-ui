@@ -24,7 +24,7 @@ export type ClusterSettings = components["schemas"]["ClusterSettingListResponse"
 /** One topic, with what the user's rules allow on it (`can`). */
 export type Topic = components["schemas"]["TopicResponse"];
 
-/** A look at a topic's last message. */
+/** A look at one message of a topic, as the server picks it (not always the newest). */
 export type TopicSample = components["schemas"]["TopicSampleResponse"];
 
 /** The ACL rules the user may see, the table's version and which view they have. */
@@ -33,7 +33,7 @@ export type AclTable = components["schemas"]["AclTableResponse"];
 /** One ACL rule. */
 export type AclRule = components["schemas"]["AclRuleResponse"];
 
-/** How much of a message the Last message card asks for first: the server's default, 64 KB. */
+/** How much of a message the Sample message card asks for first: the server's default, 64 KB. */
 export const SAMPLE_BYTES = 64 * 1024;
 
 /** The most a sample may ask for: 1 MB. */
@@ -169,7 +169,7 @@ export function useTopic(id: number, name: string, enabled: boolean) {
 }
 
 /**
- * The topic's last message, at most `budgetBytes` of it; null when the topic holds none (204).
+ * One message of the topic, as the server picks it, at most `budgetBytes` of it; null when the topic holds none (204).
  *
  * @param budgetBytes how much to ask for, {@link SAMPLE_BYTES} first
  * @param enabled false without consume on the topic: nothing is called
