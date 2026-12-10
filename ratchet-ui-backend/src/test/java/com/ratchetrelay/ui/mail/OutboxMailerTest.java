@@ -76,11 +76,12 @@ public class OutboxMailerTest {
     MailMessage m =
         MailTexts.passwordReset("https://ui.example.com", 3, "a@example.com", "TOKEN123");
     assertFalse(m.toString().contains("TOKEN123"));
-    assertTrue(m.text().contains("https://ui.example.com/reset-password#token=TOKEN123"), m.text());
+    assertTrue(
+        m.text().contains("https://ui.example.com/#/reset-password?token=TOKEN123"), m.text());
     assertTrue(
         MailTexts.confirmEmail("https://ui.example.com", 3, "a@example.com", "T")
             .text()
-            .contains("https://ui.example.com/confirm-email#token=T"));
+            .contains("https://ui.example.com/#/confirm-email?token=T"));
     assertTrue(
         MailTexts.smtpCheck("https://ui.example.com", "a@example.com", "12345678")
             .text()

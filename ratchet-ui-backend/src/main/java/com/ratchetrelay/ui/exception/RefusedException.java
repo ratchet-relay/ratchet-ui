@@ -45,6 +45,8 @@ public final class RefusedException extends RuntimeException {
     EMAIL_TAKEN,
     /** Mail is off, so this is not available (409). */
     NOT_AVAILABLE,
+    /** No e-mail address of the user waits for its confirmation link (409). */
+    NOTHING_TO_CONFIRM,
     /** A link's token is unknown, used or expired: one answer for all three (400). */
     TOKEN_INVALID,
     /** The mail check code is wrong (400). */

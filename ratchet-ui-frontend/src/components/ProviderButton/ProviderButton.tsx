@@ -7,12 +7,14 @@ interface ProviderButtonProps {
     href: string;
     name: string;
     logo: Logo | null;
+    /** Runs before the browser leaves. */
+    onClick?: () => void;
 }
 
 /** "Sign in with ...": the provider's logo at the left, the label centered. */
-export function ProviderButton({ href, name, logo }: ProviderButtonProps) {
+export function ProviderButton({ href, name, logo, onClick }: ProviderButtonProps) {
     return (
-        <a className={styles.button} href={href}>
+        <a className={styles.button} href={href} onClick={onClick}>
             {logo !== null && (
                 <span className={styles.logo}>
                     <ProviderLogo logo={logo} />

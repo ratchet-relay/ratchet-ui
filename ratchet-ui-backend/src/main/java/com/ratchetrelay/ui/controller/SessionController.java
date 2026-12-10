@@ -31,6 +31,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -139,8 +140,8 @@ public class SessionController {
   /**
    * A local user asks for another e-mail address: 202 with the address waiting; a link goes to it,
    * and the confirmed address stays until it is used. 401 {@code wrongCredentials}, 429 {@code
-   * limited} (the sign-in limits), 409 {@code notAvailable} (mail off), {@code noLocalAccount},
-   * {@code emailTaken}, 400 {@code invalid}.
+   * limited} (the sign-in limits, or five confirmation links a day), 409 {@code notAvailable} (mail
+   * off), {@code noLocalAccount}, {@code emailTaken}, 400 {@code invalid}.
    */
   @PutMapping("/email")
   @Operation(
@@ -155,7 +156,9 @@ public class SessionController {
   @ApiResponse(
       responseCode = "409",
       description = "`notAvailable` (mail off), `noLocalAccount`, `emailTaken`.")
-  @ApiResponse(responseCode = "429", description = "`limited`: the sign-in limits.")
+  @ApiResponse(
+      responseCode = "429",
+      description = "`limited`: the sign-in limits; five confirmation links a day.")
   ResponseEntity<?> changeEmail(
       @RequestBody EmailChangeRequest body,
       Authentication authentication,
@@ -170,6 +173,35 @@ public class SessionController {
         addresses.change(
             user.get().id(), body.email(), body.currentPassword(), request.getRemoteAddr());
     return ResponseEntity.accepted().body(new PendingEmailResponse(pending));
+  }
+
+  /**
+   * Sends the confirmation link again to the address that waits (a change asked for, or a local
+   * account's unconfirmed sign-in address): 202 with that address; the old link stops working. 409
+   * {@code nothingToConfirm}, {@code notAvailable} (mail off); 429 {@code limited} (once a minute,
+   * five links a day).
+   */
+  @PostMapping("/email/resend")
+  @Operation(
+      summary = "Send the confirmation link again",
+      description = "To the address waiting for its link; the link sent before stops working.")
+  @ApiResponse(
+      responseCode = "202",
+      description = "The address the link went to.",
+      content = @Content(schema = @Schema(implementation = PendingEmailResponse.class)))
+  @ApiResponse(responseCode = "409", description = "`nothingToConfirm`, `notAvailable` (mail off).")
+  @ApiResponse(
+      responseCode = "429",
+      description = "`limited`: once a minute, five links a day (address changes count).")
+  ResponseEntity<?> resendEmail(Authentication authentication) {
+    Optional<SessionUser> user = SessionUser.of(authentication);
+
+    if (user.isEmpty()) {
+      return notSignedIn();
+    }
+
+    return ResponseEntity.accepted()
+        .body(new PendingEmailResponse(addresses.resend(user.get().id())));
   }
 
   private static ResponseEntity<ProblemDetail> notSignedIn() {

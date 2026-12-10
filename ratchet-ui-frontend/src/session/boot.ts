@@ -2,6 +2,7 @@ import { api, read } from "../api/client";
 import { ApiProblem } from "../api/problem";
 import type { components } from "../api/schema.gen";
 import type { Blocked, InstallMode } from "../api/values";
+import { nextOf } from "./next";
 
 export type Session = components["schemas"]["SessionResponse"];
 
@@ -86,7 +87,10 @@ const SIGNED_OUT_PATHS = [
     "/confirm-email",
 ];
 
-/** The page of a session that may do only one thing (F3 fills it). */
+/** The pages a mail links to: anyone may open them, signed in or not, limited or not. */
+const LINK_PATHS = ["/reset-password", "/confirm-email"];
+
+/** The page of a session that may do only one thing. */
 export const LIMITED_PATH = "/limited";
 
 /**
@@ -95,8 +99,14 @@ export const LIMITED_PATH = "/limited";
  * @param boot where the app stands
  * @param path the path after `#`, such as `/c/1/topics`
  * @param search its query, with the `?`, or empty
+ * @param kept where a provider sign-in was to go (`next.ts`), or null
  */
-export function target(boot: Boot, path: string, search = ""): string | null {
+export function target(
+    boot: Boot,
+    path: string,
+    search = "",
+    kept: string | null = null,
+): string | null {
     switch (boot.kind) {
         case "blocked":
             return null;
@@ -107,13 +117,26 @@ export function target(boot: Boot, path: string, search = ""): string | null {
         case "signedOut":
             return SIGNED_OUT_PATHS.includes(path) ? null : signIn(path, search);
         case "signedIn":
-            return signedIn(boot.session, path);
+            return signedIn(boot.session, path, search, kept);
     }
 }
 
-function signedIn(session: Session, path: string): string | null {
+function signedIn(session: Session, path: string, search: string, kept: string | null) {
+    if (LINK_PATHS.includes(path)) {
+        return null;
+    }
+
     if (limited(session)) {
         return path === LIMITED_PATH ? null : LIMITED_PATH;
+    }
+
+    if (path === "/sign-in") {
+        const next = nextOf(search);
+        return next !== null && shows(session, next) ? next : "/";
+    }
+
+    if (path === "/" && kept !== null && shows(session, kept)) {
+        return kept;
     }
 
     const elsewhere =
@@ -125,12 +148,20 @@ function signedIn(session: Session, path: string): string | null {
 }
 
 /**
- * Whether the session may only clear one thing first: a password an admin set, or an account
- * waiting for approval. (An address to confirm limits a session too, but `GET /api/session` does
- * not say so yet: F3.)
+ * Whether the session may only clear one thing first: an address to confirm, a password an admin
+ * set, or an account waiting for approval.
  */
 export function limited(session: Session): boolean {
-    return session.mustChangePassword || session.state === "pending";
+    return session.mustConfirmEmail || session.mustChangePassword || session.state === "pending";
+}
+
+/**
+ * Whether a session goes on to a path (with its query) as it is: one it would send elsewhere, such
+ * as setup or sign-in, is no place to go on to, nor the start page itself.
+ */
+function shows(session: Session, next: string): boolean {
+    const path = next.split("?")[0] ?? next;
+    return path !== "/" && signedIn(session, path, "", null) === null;
 }
 
 function signIn(path: string, search: string): string {

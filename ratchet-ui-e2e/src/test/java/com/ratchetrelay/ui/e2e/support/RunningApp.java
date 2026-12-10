@@ -17,6 +17,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.SecureRandom;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayDeque;
@@ -59,6 +63,7 @@ public final class RunningApp implements BeforeAllCallback, AfterAllCallback {
   private Process process;
   private Thread killer;
   private String baseUrl;
+  private String databaseUrl;
 
   @Override
   public void beforeAll(ExtensionContext context) {
@@ -68,7 +73,8 @@ public final class RunningApp implements BeforeAllCallback, AfterAllCallback {
     Path configFile = E2eFiles.logs().resolve(name + ".yml");
     writeConfigFile(configFile, port, baseUrl);
     ProcessBuilder builder = new ProcessBuilder(command()).redirectErrorStream(true);
-    environment(builder.environment(), configFile);
+    databaseUrl = TestPostgres.newDatabase();
+    environment(builder.environment(), configFile, databaseUrl);
     process = start(builder);
     killer = new Thread(process::destroyForcibly, "kill-" + name);
     Runtime.getRuntime().addShutdownHook(killer);
@@ -116,6 +122,29 @@ public final class RunningApp implements BeforeAllCallback, AfterAllCallback {
     }
   }
 
+  /**
+   * Runs one SQL statement on the application's database, for what no screen or endpoint can do in
+   * a test: approving a registration needs a UI admin, which only a cluster's certificate proves.
+   *
+   * @param sql the statement, with {@code ?} for each parameter
+   * @param params the parameters
+   * @return the rows changed
+   */
+  public int update(String sql, Object... params) {
+    try (Connection c =
+            DriverManager.getConnection(
+                databaseUrl, TestPostgres.username(), TestPostgres.password());
+        PreparedStatement statement = c.prepareStatement(sql)) {
+      for (int i = 0; i < params.length; i++) {
+        statement.setObject(i + 1, params[i]);
+      }
+
+      return statement.executeUpdate();
+    } catch (SQLException e) {
+      throw new IllegalStateException("cannot run " + sql, e);
+    }
+  }
+
   private static List<String> command() {
     String java =
         ProcessHandle.current()
@@ -150,11 +179,11 @@ public final class RunningApp implements BeforeAllCallback, AfterAllCallback {
   }
 
   /** Only what the tests set: nothing of the caller's own installation leaks in. */
-  private static void environment(Map<String, String> env, Path configFile) {
+  private static void environment(Map<String, String> env, Path configFile, String databaseUrl) {
     env.keySet().removeIf(k -> k.startsWith("RATCHET_UI_") || k.startsWith("SPRING_"));
     env.put("SPRING_CONFIG_ADDITIONAL_LOCATION", "file:" + configFile.toAbsolutePath());
     env.put("RATCHET_UI_PLAIN_HTTP", "true");
-    env.put("RATCHET_UI_DB_URL", TestPostgres.newDatabase());
+    env.put("RATCHET_UI_DB_URL", databaseUrl);
     env.put("RATCHET_UI_DB_USERNAME", TestPostgres.username());
     env.put("RATCHET_UI_DB_PASSWORD", TestPostgres.password());
     env.put("RATCHET_UI_MASTER_KEY", masterKey());

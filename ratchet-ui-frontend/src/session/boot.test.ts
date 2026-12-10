@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { ApiProblem } from "../api/problem";
 import { session } from "../test/fixtures";
 import { problem, server } from "../test/server";
-import { type Boot, fetchBoot, target } from "./boot";
+import { type Boot, fetchBoot, type Session, target } from "./boot";
 
 function backend(mode: string, recovery: object | null, signedIn: object | null): void {
     server.use(
@@ -149,5 +149,50 @@ describe("target", () => {
         const search = path === "/c/1/topics" ? "?q=x" : "";
 
         expect(target(boot, path, search)).toBe(expected);
+    });
+});
+
+describe("target after signing in", () => {
+    function signedInAs(change: Partial<Session> = {}): Boot {
+        return {
+            kind: "signedIn",
+            session: session(change),
+            recoveryAccount: false,
+            firstCluster: false,
+        };
+    }
+
+    it("goes on to next from sign-in", () => {
+        expect(target(signedInAs(), "/sign-in", "?next=%2Fc%2F1%2Ftopics%3Fq%3Dx")).toBe(
+            "/c/1/topics?q=x",
+        );
+    });
+
+    it("takes no next that leaves the app", () => {
+        expect(target(signedInAs(), "/sign-in", "?next=%2F%2Fevil.example")).toBe("/");
+        expect(target(signedInAs(), "/sign-in", "?next=https%3A%2F%2Fevil.example")).toBe("/");
+    });
+
+    it("goes on only to a page the session shows", () => {
+        expect(target(signedInAs(), "/sign-in", "?next=%2Fsetup%2Ftoken%3Fagain%3D1")).toBe("/");
+        expect(target(signedInAs(), "/sign-in", "?next=%2Flimited")).toBe("/");
+        expect(target(signedInAs(), "/", "", "/setup/token?again=1")).toBeNull();
+        expect(target(signedInAs(), "/", "", "/")).toBeNull();
+    });
+
+    it("goes where a provider sign-in was to go, from the start page only", () => {
+        expect(target(signedInAs(), "/", "", "/clusters")).toBe("/clusters");
+        expect(target(signedInAs(), "/clusters", "", "/c/1/topics")).toBeNull();
+    });
+
+    it("limits a session whose address waits for its link", () => {
+        expect(target(signedInAs({ mustConfirmEmail: true }), "/", "")).toBe("/limited");
+        expect(target(signedInAs({ mustConfirmEmail: true }), "/limited", "")).toBeNull();
+    });
+
+    it.each(["/confirm-email", "/reset-password"])("lets anyone open %s", (path) => {
+        expect(target({ kind: "signedOut" }, path, "?token=t")).toBeNull();
+        expect(target(signedInAs(), path, "?token=t")).toBeNull();
+        expect(target(signedInAs({ mustConfirmEmail: true }), path, "?token=t")).toBeNull();
     });
 });

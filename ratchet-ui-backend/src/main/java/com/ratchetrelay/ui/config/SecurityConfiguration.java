@@ -295,6 +295,7 @@ public class SecurityConfiguration {
     rules.requestMatchers(POST, OPEN_AUTH_POSTS).permitAll();
     rules.requestMatchers(GET, "/api/session/audit").hasAuthority(USER);
     rules.requestMatchers(PUT, "/api/session/email").hasAnyAuthority(USER, EMAIL_CONFIRM);
+    rules.requestMatchers(POST, "/api/session/email/resend").hasAnyAuthority(USER, EMAIL_CONFIRM);
     rules.requestMatchers(UNLOCK_PATHS).hasAuthority(USER);
     rules.requestMatchers("/api/session", "/api/session/**").authenticated();
     rules.requestMatchers(GET, "/api/recovery").permitAll();

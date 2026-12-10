@@ -21,12 +21,14 @@ import org.springframework.security.core.Authentication;
  * The signed-in user, as {@code GET /api/session} shows it: who, in which state, through which
  * methods. {@code setup}: the session also holds the setup authority (the wizard's first account).
  * {@code mustChangePassword}: an admin set the password; only {@code PUT /api/session/password}
- * (and this, and sign-out) until it is changed. {@code admin}: a UI admin ({@code /api/admin}).
- * {@code localEmail}: the address the local account signs in with, confirmed or not; null without a
- * local account. {@code pendingEmail}: a local account's address waiting for its confirmation link
- * ({@code email} is the confirmed one). {@code canAddCluster}: the user may add a cluster: a UI
- * admin, or the first account while the first cluster waits (R8). {@code unlock}: whether this
- * session holds the user's data key, and what the user can unlock with (U3a).
+ * (and this, and sign-out) until it is changed. {@code mustConfirmEmail}: a local account whose
+ * address must be confirmed first; only the address routes (and this, and sign-out) until the link
+ * is used. {@code admin}: a UI admin ({@code /api/admin}). {@code localEmail}: the address the
+ * local account signs in with, confirmed or not; null without a local account. {@code
+ * pendingEmail}: a local account's address waiting for its confirmation link ({@code email} is the
+ * confirmed one). {@code canAddCluster}: the user may add a cluster: a UI admin, or the first
+ * account while the first cluster waits (R8). {@code unlock}: whether this session holds the user's
+ * data key, and what the user can unlock with (U3a).
  */
 public record SessionResponse(
     long id,
@@ -38,6 +40,7 @@ public record SessionResponse(
     List<SessionLoginMethodResponse> methods,
     boolean setup,
     boolean mustChangePassword,
+    boolean mustConfirmEmail,
     boolean admin,
     boolean canAddCluster,
     @Nullable String pendingEmail,
@@ -66,6 +69,7 @@ public record SessionResponse(
         methods(account, loginMethods),
         Sessions.hasSetup(authentication),
         mustChange,
+        Sessions.mustConfirmEmail(authentication),
         admin,
         canAddCluster,
         pendingEmail,

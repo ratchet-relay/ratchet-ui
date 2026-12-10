@@ -3,6 +3,8 @@ import { useEffect, useRef, useState, type SyntheticEvent } from "react";
 import { Navigate, useNavigate } from "react-router";
 import { api, read } from "../../api/client";
 import { ApiProblem } from "../../api/problem";
+import { looksLikeEmail, PASSWORD_HELP, passwordProblem } from "../../auth/password";
+import { useSignInResult } from "../../auth/signInResult";
 import type { ProviderLogo as Logo } from "../../api/values";
 import { Button } from "../../components/Button/Button";
 import { Notice } from "../../components/Notice/Notice";
@@ -16,18 +18,6 @@ import { WizardStep } from "../WizardStep";
 import styles from "./steps.module.css";
 
 const NEXT = "/setup/registration";
-const MAX_PASSWORD_BYTES = 72;
-/** The backend's password rule: 8 to 64 characters, no whitespace, a-z, A-Z, a digit, a symbol. */
-const PASSWORD = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^a-zA-Z0-9\s])\S{8,64}$/;
-
-/** Why a provider sign-in that came back refused was refused, by the backend's reason. */
-const REFUSED: Record<string, string> = {
-    domain: "Your email address's domain is not among the allowed domains.",
-    emailNotVerified:
-        "The provider did not confirm your email address, and the allowed domains need it.",
-    disabled: "That account is disabled.",
-    methodOff: "That sign-in method is off.",
-};
 
 /** The local account form as typed. */
 interface Account {
@@ -47,50 +37,11 @@ function problemOf(a: Account): string | null {
         return "Fill in the email and both passwords.";
     }
 
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+    if (!looksLikeEmail(email)) {
         return "That email address does not look right.";
     }
 
-    if (!PASSWORD.test(a.password)) {
-        return "The password needs 8 to 64 characters with no spaces, including a lower case letter, an upper case letter, a digit and a symbol.";
-    }
-
-    if (new TextEncoder().encode(a.password).length > MAX_PASSWORD_BYTES) {
-        return `The password is too long: at most ${String(MAX_PASSWORD_BYTES)} bytes.`;
-    }
-
-    if (a.password !== a.again) {
-        return "The passwords do not match.";
-    }
-
-    return null;
-}
-
-/**
- * What a provider sign-in left in the address when it came back refused or failed (`?signin=`),
- * read once and then taken out of the address.
- */
-function useSignInResult(): string | null {
-    const [result] = useState(() => {
-        const query = new URLSearchParams(window.location.search);
-        const signin = query.get("signin");
-
-        if (signin === null) {
-            return null;
-        }
-
-        const reason = query.get("reason") ?? "";
-        return signin === "refused"
-            ? (REFUSED[reason] ?? "The sign-in was refused.")
-            : "The sign-in did not complete. Try again, or check the provider's settings.";
-    });
-    useEffect(() => {
-        if (result !== null) {
-            const url = window.location.pathname + window.location.hash;
-            window.history.replaceState(window.history.state, "", url);
-        }
-    }, [result]);
-    return result;
+    return passwordProblem(a.password, a.again);
 }
 
 /**
@@ -263,7 +214,7 @@ export function FirstAccount() {
                                     label="Password"
                                     type="password"
                                     autoComplete="new-password"
-                                    help="8 to 64 characters: upper and lower case letters, a digit and a symbol."
+                                    help={PASSWORD_HELP}
                                     {...field("password")}
                                 />
                                 <TextField
