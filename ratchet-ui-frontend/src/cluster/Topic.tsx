@@ -10,7 +10,7 @@ import { AclTable } from "./AclTable";
 import styles from "./cluster.module.css";
 import { useClusterView } from "./ClusterFrame";
 import { count, retention, size } from "./format";
-import { LastMessage } from "./LastMessage";
+import { SampleMessage } from "./SampleMessage";
 import { PageHead } from "./PageHead";
 import {
     SAMPLE_BYTES,
@@ -26,7 +26,7 @@ import { mayListTopics, NO_ACLS, NO_TOPICS, viewOf } from "./rights";
 
 /**
  * One topic (the canvas's Topic, its changes left for F6): its details and settings, what the
- * user's certificate may do on it, its last message where the certificate may consume it, and the
+ * user's certificate may do on it, a sample message where the certificate may consume it, and the
  * ACL records that cover it.
  */
 export function Topic() {
@@ -86,7 +86,7 @@ export function Topic() {
                             <TopicSettings topic={t} />
                         </div>
                         <YourRights topic={t} me={me} />
-                        <LastMessage
+                        <SampleMessage
                             topic={t}
                             sample={sample}
                             allowed={consumes}

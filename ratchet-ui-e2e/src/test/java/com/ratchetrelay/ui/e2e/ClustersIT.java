@@ -35,11 +35,11 @@ import org.junit.jupiter.api.extension.RegisterExtension;
  * Clusters in uploaded mode against a real server ({@link LocalRrd}) with three topics, after setup
  * through Finish: the first account adds the first cluster with its certificate, which proves admin
  * on {@code *} and makes it a UI admin, and reads its overview, nodes, settings, every topic, a
- * topic's last message and every ACL record; a second user finds it in the directory, connects with
- * their own certificate ({@link LocalRrd#PEER_ID}, no rights), finds the cluster's pages empty with
- * a quiet line each, is granted admin on {@code orders.*} and sees only those topics and the scoped
- * ACL view, then replaces the certificate with one that may only publish to one topic, and sees
- * that topic without its last message.
+ * topic's sample message and every ACL record; a second user finds it in the directory, connects
+ * with their own certificate ({@link LocalRrd#PEER_ID}, no rights), finds the cluster's pages empty
+ * with a quiet line each, is granted admin on {@code orders.*} and sees only those topics and the
+ * scoped ACL view, then replaces the certificate with one that may only publish to one topic, and
+ * sees that topic without its sample message.
  */
 class ClustersIT {
 
@@ -50,7 +50,7 @@ class ClustersIT {
   private static final String ORDER = "{\"orderId\": \"EU-20391\", \"total\": 129.90}";
   private static final String PUBLISHER_ID = "spiffe://example.org/sdk/publisher";
   private static final String TOPICS = "Topics you can see";
-  private static final String LAST = "Last message";
+  private static final String LAST = "Sample message";
 
   @RegisterExtension static final RunningApp APP = new RunningApp();
 
@@ -212,7 +212,7 @@ class ClustersIT {
 
   /**
    * The certificate that may only publish to {@code orders.eu.created} sees that one topic, and its
-   * page says the last message stays hidden, with nothing read.
+   * page says the sample message stays hidden, with nothing read.
    */
   private static void readsAsPublisher(ClusterViewPage view) {
     assertThat(view.access("prod")).containsText(PUBLISHER_ID);

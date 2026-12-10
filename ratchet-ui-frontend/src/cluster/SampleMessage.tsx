@@ -14,11 +14,13 @@ import { Reading } from "./Reading";
 /** How much of the value the Hex view shows. */
 const HEX_BYTES = 64;
 
-const TITLE = "Last message";
+const TITLE = "Sample message";
+
+const WHICH = "One message the topic holds, as the server picks it: not always the newest.";
 
 const WITHHELD = "Your certificate cannot consume this topic, so its messages stay hidden.";
 
-interface LastMessageProps {
+interface SampleMessageProps {
     topic: Topic;
     /** The sample read; disabled when {@link allowed} is false. */
     sample: UseQueryResult<TopicSample | null>;
@@ -31,11 +33,12 @@ interface LastMessageProps {
 }
 
 /**
- * The topic's last message, where the certificate may consume it: when and where it was
- * committed, and its value as text when it is plain UTF-8, else as hex, with Download for the whole
- * value. Read when the page opens and on Load again.
+ * One message of the topic, where the certificate may consume it: the one the server's sample read
+ * gives, not always the newest. When and where it was committed, and its value as text when it is
+ * plain UTF-8, else as hex, with Download for the whole value. Read when the page opens and on Load
+ * again.
  */
-export function LastMessage({ topic, sample, allowed, budget, onLoadMore }: LastMessageProps) {
+export function SampleMessage({ topic, sample, allowed, budget, onLoadMore }: SampleMessageProps) {
     const withheld = (
         <Card title={TITLE}>
             <p className={styles.muted}>{WITHHELD}</p>
@@ -45,11 +48,15 @@ export function LastMessage({ topic, sample, allowed, budget, onLoadMore }: Last
         <Reading
             query={sample}
             allowed={allowed}
-            loading="Loading the last message"
+            loading="Loading a sample message"
             withheld={withheld}
         >
             {(s) => (
-                <Card title={TITLE} actions={<Actions topic={topic} sample={sample} message={s} />}>
+                <Card
+                    title={TITLE}
+                    description={s === null ? undefined : WHICH}
+                    actions={<Actions topic={topic} sample={sample} message={s} />}
+                >
                     {s === null ? (
                         <p className={styles.muted}>No messages yet.</p>
                     ) : (

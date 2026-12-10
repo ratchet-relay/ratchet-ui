@@ -88,7 +88,7 @@ function publishOnly(): Me {
     };
 }
 
-/** prod-eu with one topic, `orders.eu.created`, its rules and its last message as given. */
+/** prod-eu with one topic, `orders.eu.created`, its rules and its sample message as given. */
 function oneTopic(me: Me, found: Topic, last: () => Response) {
     connected(me);
     const calls = { sample: [] as string[] };
@@ -196,7 +196,7 @@ describe("the topics", () => {
 });
 
 describe("a topic", () => {
-    it("shows its details, the user's rights, its last message as text and its ACL records", async () => {
+    it("shows its details, the user's rights, a sample message as text and its ACL records", async () => {
         oneTopic(rights(), topic("orders.eu.created"), () => HttpResponse.json(sample()));
         renderApp("/c/1/topics/orders.eu.created");
         const user = userEvent.setup();
@@ -212,8 +212,9 @@ describe("a topic", () => {
         expect(settings.getByText("64 MB")).toBeVisible();
         expect(card("Your rights").getByText("consume")).toBeVisible();
 
-        const last = await findCard("Last message");
+        const last = await findCard("Sample message");
         expect(await last.findByText("01JEX4R9Q7M2T8K3W5N6P0ZB1C")).toBeVisible();
+        expect(last.getByText(/not always the newest/)).toBeVisible();
         expect(last.getByText(JSON_VALUE)).toBeVisible();
         expect(last.getByRole("button", { name: "Download" })).toBeVisible();
         await user.click(last.getByRole("tab", { name: "Hex" }));
@@ -232,7 +233,7 @@ describe("a topic", () => {
         );
         renderApp("/c/1/topics/orders.eu.created");
 
-        const last = await findCard("Last message");
+        const last = await findCard("Sample message");
         expect(await last.findByText("First 64 of 100 bytes.", { exact: false })).toBeVisible();
         expect(last.queryByRole("tab", { name: "Text" })).toBeNull();
         expect(last.getByRole("tab", { name: "Hex" })).toHaveAttribute("aria-selected", "true");
@@ -248,7 +249,7 @@ describe("a topic", () => {
         renderApp("/c/1/topics/orders.eu.created");
         const user = userEvent.setup();
 
-        const last = await findCard("Last message");
+        const last = await findCard("Sample message");
         expect(await last.findByText("No messages yet.")).toBeVisible();
         await user.click(last.getByRole("button", { name: "Load again" }));
         await screen.findByText("No messages yet.");
@@ -267,7 +268,7 @@ describe("a topic", () => {
         renderApp("/c/1/topics/orders.eu.created");
         const user = userEvent.setup();
 
-        const last = await findCard("Last message");
+        const last = await findCard("Sample message");
         expect(
             await last.findByText("The value is larger than the 64 KB this view loads first."),
         ).toBeVisible();
@@ -278,7 +279,7 @@ describe("a topic", () => {
         expect(calls.sample).toEqual(["65536", "1048576"]);
     });
 
-    it("hides the last message from a certificate that may only publish, and calls nothing for it", async () => {
+    it("hides the sample message from a certificate that may only publish, and calls nothing for it", async () => {
         const calls = oneTopic(
             publishOnly(),
             topic("orders.eu.created", { can: { admin: false, publish: true, consume: false } }),
@@ -286,7 +287,7 @@ describe("a topic", () => {
         );
         renderApp("/c/1/topics/orders.eu.created");
 
-        const last = await findCard("Last message");
+        const last = await findCard("Sample message");
         expect(
             last.getByText(
                 "Your certificate cannot consume this topic, so its messages stay hidden.",
