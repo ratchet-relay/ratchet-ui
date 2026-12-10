@@ -1,6 +1,5 @@
 import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
 import { ApiProblem, NO_ANSWER } from "../api/problem";
-import { setLocked } from "../session/locked";
 
 /** How often a query is tried again after an answer that says to (writes never are). */
 const RETRIES = 3;
@@ -10,18 +9,14 @@ const MODE_REASONS = ["recovery"] as const;
 
 /**
  * What every failed call does, in one place (`f1.md` section 3): a lost session or a changed mode
- * runs boot again, 423 marks the session locked. Everything else is the screen's to show.
+ * runs boot again. Everything else is the screen's to show. (A 423 `locked` never gets here unless
+ * the user canceled the unlock: the API client asks for it, `client.ts`.)
  *
  * @param error what the call threw
  * @param reboot runs boot again (the router revalidates)
  */
 export function onProblem(error: unknown, reboot: () => void): void {
     if (!(error instanceof ApiProblem)) {
-        return;
-    }
-
-    if (error.status === 423 && error.is("locked")) {
-        setLocked(true);
         return;
     }
 

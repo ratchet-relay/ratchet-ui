@@ -1,7 +1,5 @@
-import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ApiProblem, NO_ANSWER } from "../api/problem";
-import { setLocked, useLocked } from "../session/locked";
 import { onProblem, retry, retryDelay } from "./queryClient";
 
 function problem(status: number, reason?: string, retryable?: boolean): ApiProblem {
@@ -24,6 +22,7 @@ describe("onProblem", () => {
     it.each([
         ["a retryable cluster answer", problem(503, "retry", true)],
         ["a denial", problem(403, "denied")],
+        ["locked keys the user did not unlock", problem(423, "locked")],
         ["something not a problem", new Error("x")],
     ])("leaves %s to the screen", (_name, error) => {
         const reboot = vi.fn();
@@ -31,23 +30,6 @@ describe("onProblem", () => {
         onProblem(error, reboot);
 
         expect(reboot).not.toHaveBeenCalled();
-    });
-});
-
-describe("onProblem and a locked session", () => {
-    it("marks the session locked on 423, without running boot again", () => {
-        const reboot = vi.fn();
-        const { result } = renderHook(() => useLocked());
-
-        act(() => {
-            onProblem(problem(423, "locked"), reboot);
-        });
-
-        expect(result.current).toBe(true);
-        expect(reboot).not.toHaveBeenCalled();
-        act(() => {
-            setLocked(false);
-        });
     });
 });
 

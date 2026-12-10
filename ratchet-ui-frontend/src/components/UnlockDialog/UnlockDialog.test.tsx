@@ -10,6 +10,7 @@ function show(props: Partial<Props> = {}) {
     const all: Props = {
         open: true,
         onCancel: () => undefined,
+        waiting: true,
         cluster: "prod-eu",
         passkey: true,
         passphrase: true,
@@ -90,6 +91,20 @@ describe("UnlockDialog", () => {
 
         expect(screen.getByRole("alert")).toHaveTextContent("The browser refused the passkey");
         expect(screen.getByRole("alert")).not.toHaveTextContent("passphrase");
+    });
+
+    it("tells another failure in a notice", () => {
+        show({ failure: { title: "Too many tries", detail: "Wait a few minutes." } });
+
+        expect(screen.getByRole("alert")).toHaveTextContent("Too many triesWait a few minutes.");
+    });
+
+    it("says nothing of a waiting request when none waits", () => {
+        show({ waiting: false });
+
+        expect(screen.getByRole("dialog")).toHaveAccessibleDescription(
+            "Your keys are locked. Unlock to use your clusters.",
+        );
     });
 
     it("cancels by Cancel, the close button or Escape", async () => {

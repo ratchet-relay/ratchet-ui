@@ -8,6 +8,7 @@ import { createQueryClient } from "./app/queryClient";
 import { routes } from "./app/routes";
 import { ToastProvider } from "./components/Toast/Toast";
 import { BOOT_KEY } from "./session/boot";
+import { UnlockPrompt } from "./session/UnlockPrompt";
 import { showTheme, storedTheme } from "./theme/themeChoice";
 import "./styles/tokens.css";
 import "./styles/base.css";
@@ -33,6 +34,7 @@ createRoot(root).render(
         <QueryClientProvider client={queryClient}>
             <ToastProvider>
                 <RouterProvider router={router} />
+                <UnlockPrompt />
             </ToastProvider>
         </QueryClientProvider>
     </StrictMode>,

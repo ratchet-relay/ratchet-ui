@@ -18,6 +18,8 @@ interface UnlockDialogProps {
     open: boolean;
     /** Escape, the close button or Cancel. */
     onCancel: () => void;
+    /** A call waits to run again once unlocked: the text says so. */
+    waiting?: boolean;
     /** The cluster the waiting call was for, named in the text. */
     cluster?: string;
     /** Offer the passkey: the user has one and passkeys are on. */
@@ -31,12 +33,20 @@ interface UnlockDialogProps {
     passkeyProblem?: PasskeyProblem | null;
     /** The passphrase given did not unlock the keys. */
     wrongPassphrase?: boolean;
+    /** Any other failure of the unlock (too many tries, the server), in a notice. */
+    failure?: UnlockFailure | null;
+}
+
+/** Why an unlock failed, in a notice above the methods. */
+export interface UnlockFailure {
+    title: string;
+    detail: string;
 }
 
 /**
- * Asks for an unlock when a call meets locked keys: the passkey, the passphrase, or both with "or"
- * between them, as the user has them. Shows only; F3 opens it on a 423, runs the ceremonies and
- * reruns the call. Focus starts on the passkey, else on the passphrase.
+ * Asks for an unlock: the passkey, the passphrase, or both with "or" between them, as the user has
+ * them. Shows only: `session/UnlockPrompt.tsx` opens it (on a 423, or from the lock button) and runs
+ * the ceremonies. Focus starts on the passkey, else on the passphrase.
  */
 export function UnlockDialog(props: UnlockDialogProps) {
     const { open, onCancel } = props;
@@ -63,6 +73,7 @@ export function UnlockDialog(props: UnlockDialogProps) {
 /** The dialog's inside: mounted while open, so the passphrase starts empty each time. */
 function Content(props: UnlockDialogProps) {
     const { cluster, passkey, passphrase, busy = null, passkeyProblem = null } = props;
+    const { waiting = false, failure = null } = props;
     const formId = useId();
     const [text, setText] = useState("");
     const submit = (event: SyntheticEvent) => {
@@ -84,10 +95,21 @@ function Content(props: UnlockDialogProps) {
             </div>
             <div className={dialog.body}>
                 <Dialog.Description className={dialog.description}>
-                    Your keys are locked. Unlock to keep working
-                    {cluster === undefined ? "" : ` on ${cluster}`}; the request that was waiting
-                    runs once you are unlocked.
+                    {waiting ? (
+                        <>
+                            Your keys are locked. Unlock to keep working
+                            {cluster === undefined ? "" : ` on ${cluster}`}; the request that was
+                            waiting runs once you are unlocked.
+                        </>
+                    ) : (
+                        "Your keys are locked. Unlock to use your clusters."
+                    )}
                 </Dialog.Description>
+                {failure !== null && (
+                    <Notice tone="danger" title={failure.title} live>
+                        {failure.detail}
+                    </Notice>
+                )}
                 {passkey && passkeyProblem !== null && (
                     <PasskeyNotice problem={passkeyProblem} passphrase={passphrase} />
                 )}

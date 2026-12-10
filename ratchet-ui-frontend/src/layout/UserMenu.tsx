@@ -2,6 +2,8 @@ import { Check, ChevronDown } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { useNavigate } from "react-router";
 import type { Session } from "../session/boot";
+import { askUnlock, hasMethod, useLockState } from "../session/lock";
+import { useLockSession } from "../session/useLockSession";
 import { useSignOut } from "../session/useSignOut";
 import { chooseTheme, type ThemeChoice, useThemeChoice } from "../theme/themeChoice";
 import menu from "../components/Menu/Menu.module.css";
@@ -24,6 +26,8 @@ export function UserMenu({ session, firstCluster }: UserMenuProps) {
     const navigate = useNavigate();
     const theme = useThemeChoice();
     const { signOut, failed } = useSignOut();
+    const { locked, methods } = useLockState();
+    const { lock } = useLockSession();
 
     return (
         <>
@@ -56,13 +60,27 @@ export function UserMenu({ session, firstCluster }: UserMenuProps) {
                         >
                             Account
                         </DropdownMenu.Item>
-                        {/* Locking needs the unlock dialog to come back from: both come with F3. */}
-                        <DropdownMenu.Item className={menu.item} disabled>
-                            <span>
-                                Lock session
-                                <span className={menu.note}>Comes with F3</span>
-                            </span>
-                        </DropdownMenu.Item>
+                        {hasMethod(methods) && (
+                            <DropdownMenu.Item
+                                className={menu.item}
+                                onSelect={() => {
+                                    if (locked) {
+                                        void askUnlock();
+                                    } else {
+                                        lock();
+                                    }
+                                }}
+                            >
+                                <span>
+                                    {locked ? "Unlock session" : "Lock session"}
+                                    <span className={menu.note}>
+                                        {locked
+                                            ? "Your clusters wait until you do"
+                                            : "Locks your keys; signing in stays"}
+                                    </span>
+                                </span>
+                            </DropdownMenu.Item>
+                        )}
                         <DropdownMenu.Separator className={menu.separator} />
                         <DropdownMenu.Label className={menu.label}>Theme</DropdownMenu.Label>
                         <DropdownMenu.RadioGroup
