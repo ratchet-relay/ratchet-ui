@@ -6,10 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import com.microsoft.playwright.APIResponse;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
-import com.ratchetrelay.client.RatchetClient;
-import com.ratchetrelay.client.admin.AclAction;
-import com.ratchetrelay.client.admin.AclChange;
-import com.ratchetrelay.client.admin.Acls;
 import com.ratchetrelay.test.LocalRrd;
 import com.ratchetrelay.ui.FakeOidcProvider;
 import com.ratchetrelay.ui.TestMail;
@@ -19,6 +15,7 @@ import com.ratchetrelay.ui.e2e.page.LockPage;
 import com.ratchetrelay.ui.e2e.support.ApiSetup;
 import com.ratchetrelay.ui.e2e.support.AppApi;
 import com.ratchetrelay.ui.e2e.support.Chromium;
+import com.ratchetrelay.ui.e2e.support.Operator;
 import com.ratchetrelay.ui.e2e.support.RunningApp;
 import java.util.Map;
 import org.junit.jupiter.api.AfterAll;
@@ -56,7 +53,7 @@ class ClustersIT {
     mail = TestMail.start();
     idp = FakeOidcProvider.start();
     rrd = LocalRrd.start();
-    grantAdmin(LocalRrd.CLIENT_ID);
+    Operator.grantAdmin(rrd, LocalRrd.CLIENT_ID);
   }
 
   @AfterAll
@@ -153,15 +150,6 @@ class ClustersIT {
     Map<String, Object> passphrase = Map.of("passphrase", SECOND_PASSPHRASE);
     expect(204, AppApi.put(page, "/api/session/passphrase", passphrase));
     signOut(page);
-  }
-
-  /** Grants admin on {@code *} to a principal, as the server's bootstrap admin. */
-  private static void grantAdmin(String principal) {
-    try (RatchetClient admin =
-        RatchetClient.builder().node(rrd.address().toString()).tls(rrd.clientTls()).build()) {
-      Acls acls = admin.admin().acls();
-      acls.change(AclChange.from(acls.list()).grant(principal, "*", AclAction.values()));
-    }
   }
 
   private static void expect(int status, APIResponse answer) {

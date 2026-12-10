@@ -1,0 +1,124 @@
+import { http, HttpResponse } from "msw";
+import type { InstallMode } from "../api/values";
+import type { Certificate, ClusterDetail, ClusterItem, Issuer } from "../clusters/queries";
+import type { Session } from "../session/boot";
+import { problem, server } from "./server";
+
+/** A PEM certificate as the pages check one: only its markers count. */
+export const CA = "-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n";
+
+/** A PEM private key as the pages check one. */
+export const KEY = "-----BEGIN PRIVATE KEY-----\nMIIE\n-----END PRIVATE KEY-----\n";
+
+/** A PEM file to upload. */
+export function pem(text: string, name: string) {
+    return new File([text], name, { type: "application/x-pem-file" });
+}
+
+/** A cluster of the list: uploaded, active, the user with no certificate there. */
+export function item(id: number, name: string, change: Partial<ClusterItem> = {}): ClusterItem {
+    return {
+        id,
+        name,
+        mode: "uploaded",
+        state: "active",
+        trustDomain: "corp.example",
+        addedBy: "Ana Ruiz",
+        addedAt: "2026-11-02T10:00:00Z",
+        issuer: null,
+        certificate: null,
+        ...change,
+    };
+}
+
+/** A cluster as the UI stores it: uploaded and active. */
+export function detail(
+    id: number,
+    name: string,
+    change: Partial<ClusterDetail> = {},
+): ClusterDetail {
+    return {
+        id,
+        name,
+        mode: "uploaded",
+        state: "active",
+        issuer: null,
+        nodes: ["10.1.4.11:7480"],
+        serverCa: CA,
+        serverIdentity: "spiffe://corp.example/node/*",
+        addressMap: [],
+        createdBy: 1,
+        createdAt: "2026-11-02T10:00:00Z",
+        updatedAt: "2026-11-03T10:00:00Z",
+        ...change,
+    };
+}
+
+/** The user's certificate for a cluster: uploaded, valid for long, not admin there. */
+export function certificate(change: Partial<Certificate> = {}): Certificate {
+    return {
+        spiffeId: "spiffe://corp.example/user/ada",
+        subject: "CN=ada",
+        issuer: "CN=corp-users-ca",
+        serialNumber: "5A:1F",
+        fingerprintSha256: "9C:21",
+        keyAlgorithm: "EC P-256",
+        notBefore: "2025-12-01T00:00:00Z",
+        notAfter: "2099-03-14T00:00:00Z",
+        chainLength: 2,
+        adminAll: false,
+        enrolled: false,
+        uploadedAt: "2025-12-01T10:00:00Z",
+        rightsCheckedAt: null,
+        ...change,
+    };
+}
+
+/** What the fake backend holds; a test changes it as its calls would. */
+export interface Backend {
+    user: Session;
+    mode: InstallMode;
+    clusters: ClusterItem[];
+    details: Record<number, ClusterDetail>;
+    certificates: Record<number, Certificate>;
+    issuers: Record<number, Issuer>;
+    keyStores: string[];
+}
+
+/** The backend after setup, signed in as `user`, with the clusters it lists. */
+export function backend(user: Session, clusters: ClusterItem[] = [], mode: InstallMode = "done") {
+    const state: Backend = {
+        user,
+        mode,
+        clusters,
+        details: {},
+        certificates: {},
+        issuers: {},
+        keyStores: ["database"],
+    };
+    server.use(
+        http.get("/api/setup", () =>
+            HttpResponse.json({ mode: state.mode, steps: [], next: null }),
+        ),
+        http.get("/api/recovery", () => HttpResponse.json({ running: false })),
+        http.get("/api/session", () => HttpResponse.json(state.user)),
+        http.get("/api/clusters", () => HttpResponse.json(state.clusters)),
+        http.get("/api/clusters/issuer-key-stores", () =>
+            HttpResponse.json({ keyStores: state.keyStores }),
+        ),
+        http.get("/api/clusters/:id", ({ params }) => found(state.details, params.id)),
+        http.get("/api/clusters/:id/certificate", ({ params }) =>
+            found(state.certificates, params.id),
+        ),
+        http.get("/api/clusters/:id/issuer", ({ params }) => found(state.issuers, params.id)),
+    );
+    return state;
+}
+
+/** The entry of an id, or the backend's 404. */
+function found<T extends object>(entries: Record<number, T>, id: unknown) {
+    const entry = entries[Number(id)];
+    return entry === undefined
+        ? problem({ status: 404, title: "Not Found", reason: "notFound" })
+        : HttpResponse.json(entry);
+}
