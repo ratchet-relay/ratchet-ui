@@ -25,6 +25,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -145,6 +146,16 @@ public class UnlockController {
             prf(body.prf()),
             request.getRemoteAddr());
     return ResponseEntity.status(HttpStatus.CREATED).body(PasskeyResponse.of(p));
+  }
+
+  /** Renames a passkey: its label only, so the session need not be unlocked. */
+  @PatchMapping("/passkeys/{id}")
+  @Operation(summary = "Rename a passkey", description = "Its label only; no unlock is needed.")
+  @ApiResponse(responseCode = "200", description = "The passkey, renamed.")
+  @ApiResponse(responseCode = "400", description = "`invalid`: the label.")
+  @ApiResponse(responseCode = "404", description = "`notFound`.")
+  PasskeyResponse renamePasskey(@PathVariable long id, @RequestBody PasskeyLabelRequest body) {
+    return PasskeyResponse.of(methods.renamePasskey(userId(), id, body.label()));
   }
 
   /** Deletes a passkey. */

@@ -52,6 +52,9 @@ export type SmtpSecurity = "starttls" | "tls" | "none";
 /** `GET /api/session` `state`, and a user's state elsewhere: `UserState`. */
 export type UserState = "pending" | "active" | "disabled";
 
+/** An audit event's `outcome`: `AuditOutcome`. */
+export type AuditOutcome = "ok" | "denied" | "failed" | "pending";
+
 /** A banner's `kind`: `BannerKind`. */
 export type BannerKind = "issuerExpiring" | "issuerExpired" | "recoveryRun";
 

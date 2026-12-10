@@ -5770,6 +5770,63 @@
         },
         "summary" : "Delete a passkey",
         "tags" : [ "Unlock methods" ]
+      },
+      "patch" : {
+        "description" : "Its label only; no unlock is needed.",
+        "operationId" : "renamePasskey",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PasskeyLabelRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PasskeyResponse"
+                }
+              }
+            },
+            "description" : "The passkey, renamed."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "`invalid`: the label."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "`notFound`."
+          }
+        },
+        "summary" : "Rename a passkey",
+        "tags" : [ "Unlock methods" ]
       }
     },
     "/api/session/passkeys/{id}/prf" : {

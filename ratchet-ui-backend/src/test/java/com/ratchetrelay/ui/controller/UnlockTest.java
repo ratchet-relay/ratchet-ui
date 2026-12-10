@@ -133,12 +133,34 @@ public class UnlockTest {
       assertFalse(phone.get("unlocks").asBoolean());
       assertEquals(2, expect(200, b.get("/api/session/passkeys")).json().size());
       assertEquals(1, b.get("/api/session").json().get("unlock").get("passkeys").asInt());
-      expect(204, b.delete("/api/session/passkeys/" + phone.get("id").asLong()));
+
+      // A rename changes the label only, locked or not; an unknown passkey is not found.
+      String phonePath = "/api/session/passkeys/" + phone.get("id").asLong();
+      expect(204, b.post("/api/session/lock", ""));
+      JsonNode renamed = expect(200, b.patch(phonePath, "{\"label\": \"  My phone  \"}")).json();
+      assertEquals("My phone", renamed.get("label").asString());
+      assertFalse(renamed.get("unlocks").asBoolean());
+      String blank = "{\"label\": \"   \"}";
+      String tooLong = "{\"label\": \"" + "x".repeat(101) + "\"}";
+      assertEquals(
+          "invalid", expect(400, b.patch(phonePath, blank)).json().get("reason").asString());
+      assertEquals(
+          "invalid", expect(400, b.patch(phonePath, tooLong)).json().get("reason").asString());
+      String unknown = "/api/session/passkeys/999999";
+      assertEquals(
+          "notFound",
+          expect(404, b.patch(unknown, "{\"label\": \"x\"}")).json().get("reason").asString());
+      expect(200, PasskeyFlows.unlock(b, key));
+      expect(204, b.delete(phonePath));
       assertEquals(404, b.delete("/api/session/passkeys/" + phone.get("id").asLong()).status());
       assertEquals(1, expect(200, b.get("/api/session/passkeys")).json().size());
 
       AuditService audit = ui.bean(AuditService.class);
       assertEquals(2, audit.find(AuditQuery.builder().action("passkey.register").build()).size());
+      List<AuditEvent> renames = audit.find(AuditQuery.builder().action("passkey.rename").build());
+      assertEquals(1, renames.size());
+      assertEquals("phone", renames.get(0).details().get("old-label"));
+      assertEquals("My phone", renames.get(0).details().get("label"));
       AuditQuery setOk =
           AuditQuery.builder().action("passphrase.set").outcome(AuditOutcome.OK).build();
       assertEquals(1, audit.find(setOk).size());
@@ -147,7 +169,10 @@ public class UnlockTest {
       assertEquals(1, audit.find(setFailed).size(), "the password: audited; too short: not");
       AuditQuery unlockOk =
           AuditQuery.builder().action("session.unlock").outcome(AuditOutcome.OK).build();
-      assertEquals(3, audit.find(unlockOk).size());
+      assertEquals(
+          4,
+          audit.find(unlockOk).size(),
+          "passphrase, passkey, passkey after a wrong PRF, after the rename");
       AuditQuery unlockFailed =
           AuditQuery.builder().action("session.unlock").outcome(AuditOutcome.FAILED).build();
       List<AuditEvent> failed = audit.find(unlockFailed);

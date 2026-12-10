@@ -1,5 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type { RouteObject } from "react-router";
+import { Account } from "../account/Account";
 import { ConfirmEmail } from "../auth/ConfirmEmail";
 import { ForgotPassword } from "../auth/ForgotPassword";
 import { Limited } from "../auth/Limited";
@@ -72,7 +73,8 @@ const BARE_ROUTES: RouteObject[] = [
 /** The signed-in app's pages (`f1.md` section 2). */
 const SHELL_ROUTES: RouteObject[] = [
     { index: true, element: <Home /> },
-    later("account", "Account", "F3"),
+    { path: "account", element: <Account /> },
+    { path: "account/:tab", element: <Account /> },
     { path: "clusters", element: <Clusters /> },
     later("clusters/add", "Add cluster", "F4"),
     later("clusters/:id", "Cluster", "F4"),

@@ -50,6 +50,7 @@ public final class UnlockMethodServiceImpl implements UnlockMethodService {
 
   private static final String PASSKEY_REGISTER = "passkey.register";
   private static final String PASSKEY_DELETE = "passkey.delete";
+  private static final String PASSKEY_RENAME = "passkey.rename";
   private static final String PASSPHRASE_SET = "passphrase.set";
   private static final String PASSPHRASE_DELETE = "passphrase.delete";
   private static final String UNLOCK = "session.unlock";
@@ -156,13 +157,7 @@ public final class UnlockMethodServiceImpl implements UnlockMethodService {
 
   @Override
   public PasskeyCeremony enrollOptions(long userId, String sessionId, String label) {
-    String l = label == null ? "" : label.strip();
-
-    if (l.isEmpty() || l.length() > LABEL_MAX) {
-      throw new RefusedException(
-          RefusedException.Reason.INVALID, "a label of 1 to 100 characters is needed");
-    }
-
+    String l = label(label);
     requireUnlockedIfHasMethod(userId, sessionId);
     AppUser user = users.find(userId).orElseThrow();
     String name = users.localEmail(userId).or(user::email).orElse(user.displayName());
@@ -244,6 +239,52 @@ public final class UnlockMethodServiceImpl implements UnlockMethodService {
     } finally {
       KeyWrap.wipe(prf);
     }
+  }
+
+  @Override
+  public Passkey renamePasskey(long userId, long id, String label) {
+    String l = label(label);
+    Passkey current =
+        methods.passkeys(userId).stream()
+            .filter(p -> p.id() == id)
+            .findFirst()
+            .orElseThrow(() -> noPasskey(id));
+    AuditEvent renamed =
+        AuditEvent.builder(PASSKEY_RENAME, AuditOutcome.OK)
+            .userId(userId)
+            .target(Long.toString(id))
+            .detail("old-label", current.label())
+            .detail("label", l)
+            .build();
+    database.inTransaction(() -> {
+      if (!methods.relabelPasskey(id, userId, l)) {
+        throw noPasskey(id);
+      }
+
+      audit.record(renamed);
+      return null;
+    });
+    return methods.passkey(id).orElseThrow(() -> noPasskey(id));
+  }
+
+  /**
+   * A passkey's label as given: stripped, 1 to 100 characters.
+   *
+   * @throws RefusedException INVALID otherwise
+   */
+  private static String label(String label) {
+    String l = label == null ? "" : label.strip();
+
+    if (l.isEmpty() || l.length() > LABEL_MAX) {
+      throw new RefusedException(
+          RefusedException.Reason.INVALID, "a label of 1 to 100 characters is needed");
+    }
+
+    return l;
+  }
+
+  private static RefusedException noPasskey(long id) {
+    return new RefusedException(RefusedException.Reason.NOT_FOUND, "no passkey " + id);
   }
 
   @Override
