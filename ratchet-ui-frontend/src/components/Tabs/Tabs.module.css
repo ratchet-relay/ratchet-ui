@@ -40,3 +40,8 @@
     flex-direction: column;
     gap: var(--space-4);
 }
+
+/* Radix keeps the other tabs' panels in the page, empty and hidden: `display` above would show them. */
+.panel[hidden] {
+    display: none;
+}

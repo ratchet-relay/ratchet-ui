@@ -160,6 +160,18 @@ public final class UnlockMethodRepositoryImpl implements UnlockMethodRepository 
   }
 
   @Override
+  public boolean relabelPasskey(long id, long userId, String label) {
+    return database
+            .jdbc()
+            .sql("UPDATE passkey SET label = :label WHERE id = :id AND user_id = :user")
+            .param("label", label)
+            .param("id", id)
+            .param("user", userId)
+            .update()
+        == 1;
+  }
+
+  @Override
   public boolean deletePasskey(long id, long userId) {
     return database
             .jdbc()

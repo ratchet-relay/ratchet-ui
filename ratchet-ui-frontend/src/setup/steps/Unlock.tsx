@@ -9,13 +9,9 @@ import { Notice } from "../../components/Notice/Notice";
 import { Spinner } from "../../components/Spinner/Spinner";
 import { TextField } from "../../components/TextField/TextField";
 import { useReboot } from "../../session/useBoot";
-import {
-    create,
-    failureOf,
-    get,
-    isBrowserRefusal,
-    type OptionsJson,
-} from "../../webauthn/webauthn";
+import { passphraseProblem } from "../../session/passphrase";
+import { enrollPasskey } from "../../session/passkeys";
+import { failureOf, isBrowserRefusal } from "../../webauthn/webauthn";
 import { PasskeyWarning } from "../PasskeyWarning";
 import { SESSION_KEY } from "../queries";
 import { needsToken, TOKEN_AGAIN } from "../setupSession";
@@ -25,45 +21,12 @@ import styles from "./steps.module.css";
 
 /** The label of the passkey added here; the account page lists it. */
 const PASSKEY_LABEL = "Added during setup";
-const MIN_PASSPHRASE = 12;
-const MAX_PASSPHRASE = 200;
 /** Where Finish setup lands the first account. */
 const LANDING = "/clusters";
 
-/**
- * Adds a passkey in the backend's two ceremonies: the browser makes it, then uses it once so its
- * PRF output wraps the data key. Answers whether it unlocks (an authenticator without PRF gives a
- * passkey that only signs in).
- */
+/** Adds a passkey; answers whether it unlocks. */
 async function addPasskey(): Promise<boolean> {
-    const options = await read(
-        api.POST("/api/session/passkeys/options", { body: { label: PASSKEY_LABEL } }),
-    );
-    const made = await create(options.publicKey as OptionsJson);
-    const registered = await read(
-        api.POST("/api/session/passkeys", { body: { credential: made.credential, prf: null } }),
-    );
-    const used = await get(registered.publicKey as OptionsJson);
-    const passkey = await read(
-        api.POST("/api/session/passkeys/{id}/prf", {
-            params: { path: { id: registered.id } },
-            body: { credential: used.credential, prf: used.prf },
-        }),
-    );
-    return passkey.unlocks;
-}
-
-/** Why a passphrase cannot be set as typed, or null. */
-function passphraseProblem(passphrase: string, again: string): string | null {
-    if (passphrase.length < MIN_PASSPHRASE) {
-        return `The passphrase needs at least ${MIN_PASSPHRASE} characters.`;
-    }
-
-    if (passphrase.length > MAX_PASSPHRASE) {
-        return `The passphrase has at most ${MAX_PASSPHRASE} characters.`;
-    }
-
-    return passphrase === again ? null : "The two passphrases do not match.";
+    return (await enrollPasskey(PASSKEY_LABEL)).unlocks;
 }
 
 /**

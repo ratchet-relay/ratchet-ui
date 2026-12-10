@@ -84,6 +84,16 @@ public interface UnlockMethodRepository {
   boolean makeReady(long id, String wrappedKey);
 
   /**
+   * Changes the label of a user's passkey.
+   *
+   * @param id the passkey
+   * @param userId its user
+   * @param label the new label
+   * @return false when the user has no such passkey
+   */
+  boolean relabelPasskey(long id, long userId, String label);
+
+  /**
    * Deletes a user's passkey.
    *
    * @param id the passkey

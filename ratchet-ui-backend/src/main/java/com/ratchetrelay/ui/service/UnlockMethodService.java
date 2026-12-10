@@ -78,6 +78,18 @@ public interface UnlockMethodService {
       String client);
 
   /**
+   * Renames a passkey: its label only, so no unlock is needed.
+   *
+   * @param userId the user
+   * @param id the passkey
+   * @param label the new label, 1 to 100 characters once stripped
+   * @return the passkey
+   * @throws com.ratchetrelay.ui.exception.RefusedException INVALID for the label, NOT_FOUND when
+   *     the user has no such passkey
+   */
+  Passkey renamePasskey(long userId, long id, String label);
+
+  /**
    * Deletes a passkey.
    *
    * @param userId the user
