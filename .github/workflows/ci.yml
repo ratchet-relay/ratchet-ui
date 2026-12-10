@@ -190,6 +190,9 @@ jobs:
           java-version: 25
           cache: maven
 
+      - name: Fetch from Google's mirror of Maven Central
+        run: install -D -m 0644 .github/maven-settings.xml ~/.m2/settings.xml
+
       - name: Restore the npm download cache
         uses: actions/cache@v4
         with:
@@ -234,6 +237,9 @@ jobs:
         with:
           distribution: temurin
           java-version: 25
+
+      - name: Fetch from Google's mirror of Maven Central
+        run: install -D -m 0644 .github/maven-settings.xml ~/.m2/settings.xml
 
       - name: Restore the Maven repository
         id: maven
@@ -322,6 +328,9 @@ jobs:
         with:
           distribution: temurin
           java-version: 25
+
+      - name: Fetch from Google's mirror of Maven Central
+        run: install -D -m 0644 .github/maven-settings.xml ~/.m2/settings.xml
 
       - name: Restore the Maven repository
         id: maven

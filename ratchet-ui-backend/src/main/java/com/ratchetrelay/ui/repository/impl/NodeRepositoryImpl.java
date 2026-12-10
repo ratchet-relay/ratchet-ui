@@ -33,7 +33,7 @@ public final class NodeRepositoryImpl implements NodeRepository {
 
   @Override
   public List<Node> nodes(RatchetClient client) {
-    return nodes(client.cluster().listNodes());
+    return nodes(client.cluster().nodes().list());
   }
 
   @Override
@@ -44,14 +44,14 @@ public final class NodeRepositoryImpl implements NodeRepository {
 
   @Override
   public NodeHealthStatus nodeHealth(RatchetClient client, String address) {
-    return health(client.cluster().health(NodeAddress.parse(address)));
+    return health(client.cluster().nodes().health(NodeAddress.parse(address)));
   }
 
   @Override
   public List<DataGroup> groups(RatchetClient client) {
     List<DataGroup> out = new ArrayList<>();
 
-    for (DataGroupInfo g : client.cluster().listGroups()) {
+    for (DataGroupInfo g : client.cluster().groups().list()) {
       out.add(
           DataGroup.builder(g.name())
               .clusterGroup(g.isClusterGroup())
@@ -75,7 +75,7 @@ public final class NodeRepositoryImpl implements NodeRepository {
 
   @Override
   public ClusterSettingValues settings(RatchetClient client) {
-    ClusterSettings s = client.cluster().getSettings();
+    ClusterSettings s = client.cluster().settings().get();
     return new ClusterSettingValues(
         s.maxFrameBytes(), s.maxInflightAppends(), s.minVoters(), s.maxGroups());
   }
@@ -144,7 +144,7 @@ public final class NodeRepositoryImpl implements NodeRepository {
           case MIN_VOTERS -> s.setMinVoters(asInt(value), wait);
           case MAX_GROUPS -> s.setMaxGroups(asInt(value), wait);
         };
-    return result.restartRequired();
+    return result.isRestartRequired();
   }
 
   private static int asInt(long value) {

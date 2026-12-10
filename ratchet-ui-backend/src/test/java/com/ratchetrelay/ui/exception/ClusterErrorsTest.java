@@ -82,6 +82,7 @@ public class ClusterErrorsTest {
           ErrorCode.NOT_CAUGHT_UP,
           ErrorCode.MEMBER_IS_LEADER,
           ErrorCode.FORMING,
+          ErrorCode.FOUNDED,
           ErrorCode.TOO_MANY_CONNECTIONS
         }) {
       m.put(c, Reason.RETRY);
