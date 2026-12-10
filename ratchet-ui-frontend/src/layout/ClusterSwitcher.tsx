@@ -1,6 +1,6 @@
 import { ChevronDown, Server } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
-import { useNavigate, useParams } from "react-router";
+import { useNavigate } from "react-router";
 import { day } from "../account/dates";
 import { useClusters, type ClusterItem } from "../clusters/queries";
 import { accessOf, mine } from "../clusters/status";
@@ -11,6 +11,8 @@ interface ClusterSwitcherProps {
     /** No cluster exists yet: nothing to switch to. */
     firstCluster: boolean;
     canAddCluster: boolean;
+    /** The chosen cluster (`useSelectedCluster`), or null. */
+    selected: number | null;
 }
 
 /**
@@ -19,7 +21,7 @@ interface ClusterSwitcherProps {
  * and, for those who may, Connect to a new cluster. No health: it would need each cluster called with the
  * user's certificate (`f1.md` section 16, point 1).
  */
-export function ClusterSwitcher({ firstCluster, canAddCluster }: ClusterSwitcherProps) {
+export function ClusterSwitcher({ firstCluster, canAddCluster, selected }: ClusterSwitcherProps) {
     if (firstCluster) {
         return (
             <div className={styles.switcher}>
@@ -28,15 +30,20 @@ export function ClusterSwitcher({ firstCluster, canAddCluster }: ClusterSwitcher
         );
     }
 
-    return <Switcher canAddCluster={canAddCluster} />;
+    return <Switcher canAddCluster={canAddCluster} selected={selected} />;
 }
 
-function Switcher({ canAddCluster }: { canAddCluster: boolean }) {
+function Switcher({
+    canAddCluster,
+    selected,
+}: {
+    canAddCluster: boolean;
+    selected: number | null;
+}) {
     const navigate = useNavigate();
     const clusters = useClusters();
-    const current = Number(useParams().clusterId);
     const own = mine(clusters.data ?? []).sort((a, b) => a.name.localeCompare(b.name));
-    const here = own.find((c) => c.id === current) ?? null;
+    const here = own.find((c) => c.id === selected) ?? null;
     return (
         <DropdownMenu.Root>
             <DropdownMenu.Trigger className={`${styles.switcher} ${styles.button}`}>
