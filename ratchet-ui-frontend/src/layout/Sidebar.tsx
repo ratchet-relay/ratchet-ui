@@ -1,5 +1,5 @@
 import { ChevronRight } from "lucide-react";
-import { matchPath, NavLink, useLocation, useParams } from "react-router";
+import { matchPath, NavLink, useLocation } from "react-router";
 import { ProductMark } from "../components/ProductMark/ProductMark";
 import type { Session } from "../session/boot";
 import { ClusterSwitcher } from "./ClusterSwitcher";
@@ -12,6 +12,7 @@ import {
     type NavSection,
     UI_SECTION,
 } from "./navigation";
+import { useSelectedCluster } from "./selectedCluster";
 import styles from "./Sidebar.module.css";
 import { YourAccess } from "./YourAccess";
 
@@ -22,23 +23,28 @@ interface SidebarProps {
 }
 
 /**
- * The signed-in app's sidebar: the product, the cluster switcher, the navigation and, in a cluster,
- * the user's access there. Entries the user can never use are left out, not disabled.
+ * The signed-in app's sidebar: the product, the cluster switcher, the navigation (Clusters first,
+ * untitled; then, once a cluster is chosen, its pages; then Admin) and the user's access in the
+ * chosen cluster. Account is in the user menu, not here. The chosen cluster stays chosen on the
+ * pages outside it (Clusters, Account, Admin). Entries the user can never use are left out, not
+ * disabled.
  */
 export function Sidebar({ session, firstCluster }: SidebarProps) {
-    const { clusterId } = useParams();
+    const selected = useSelectedCluster(session.id);
     return (
         <aside className={styles.sidebar}>
             <ProductMark place="shell" />
-            <ClusterSwitcher firstCluster={firstCluster} canAddCluster={session.canAddCluster} />
+            <ClusterSwitcher
+                firstCluster={firstCluster}
+                canAddCluster={session.canAddCluster}
+                selected={selected}
+            />
             <nav className={styles.nav} aria-label="Main">
-                {clusterId !== undefined && <Section section={clusterSection(clusterId)} />}
                 <Section section={UI_SECTION} />
+                {selected !== null && <Section section={clusterSection(String(selected))} />}
                 {session.admin && <Section section={ADMIN_SECTION} />}
             </nav>
-            {clusterId !== undefined && Number.isSafeInteger(Number(clusterId)) && (
-                <YourAccess clusterId={Number(clusterId)} />
-            )}
+            {selected !== null && <YourAccess clusterId={selected} />}
         </aside>
     );
 }
@@ -46,7 +52,7 @@ export function Sidebar({ session, firstCluster }: SidebarProps) {
 function Section({ section }: { section: NavSection }) {
     return (
         <div>
-            <h2 className={styles.title}>{section.title}</h2>
+            {section.title !== undefined && <h2 className={styles.title}>{section.title}</h2>}
             <ul className={styles.list}>
                 {section.items.map((item) => (
                     <li key={item.label}>

@@ -9,14 +9,15 @@ import { ErrorState } from "../components/ErrorState/ErrorState";
 import { PageLoader, SectionLoader } from "../components/Loader/Loader";
 import { Notice } from "../components/Notice/Notice";
 import { Table, type Column } from "../components/Table/Table";
+import { storedCluster } from "../layout/selectedCluster";
 import { useBoot } from "../session/useBoot";
 import styles from "./clusters.module.css";
 import { useClusters, type ClusterItem } from "./queries";
 import { accessOf, isIssued, mine, modeName } from "./status";
 
 /**
- * The signed-in app's first page: the overview of the user's first usable cluster by name, else the
- * Clusters page.
+ * The signed-in app's first page: the overview of the cluster the user last opened while it is
+ * usable, else of their first usable cluster by name, else the Clusters page.
  */
 export function Home() {
     const boot = useBoot();
@@ -25,19 +26,22 @@ export function Home() {
         return <Navigate to="/clusters" replace />;
     }
 
-    return <FirstUsable />;
+    return <FirstUsable userId={boot.kind === "signedIn" ? boot.session.id : null} />;
 }
 
-function FirstUsable() {
+/** The overview of the cluster the user last opened, if still usable, else the first by name. */
+function FirstUsable({ userId }: { userId: number | null }) {
     const clusters = useClusters();
 
     if (clusters.isPending) {
         return <PageLoader />;
     }
 
-    const first = mine(clusters.data ?? [])
+    const usable = mine(clusters.data ?? [])
         .filter((c) => accessOf(c).kind === "connected")
-        .sort((a, b) => a.name.localeCompare(b.name))[0];
+        .sort((a, b) => a.name.localeCompare(b.name));
+    const last = userId === null ? null : storedCluster(userId);
+    const first = usable.find((c) => c.id === last) ?? usable[0];
     return <Navigate to={first === undefined ? "/clusters" : `/c/${String(first.id)}`} replace />;
 }
 

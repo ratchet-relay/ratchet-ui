@@ -14,9 +14,9 @@ export interface NavGroup {
 
 export type NavItem = NavEntry | NavGroup;
 
-/** A titled part of the sidebar. */
+/** A part of the sidebar, under its title when it has one. */
 export interface NavSection {
-    title: string;
+    title?: string;
     items: NavItem[];
 }
 
@@ -28,7 +28,7 @@ export function isGroup(item: NavItem): item is NavGroup {
 export function clusterSection(clusterId: string): NavSection {
     const base = `/c/${encodeURIComponent(clusterId)}`;
     return {
-        title: "Cluster",
+        title: "Cluster management",
         items: [
             { label: "Overview", to: base, end: true },
             { label: "Topics", to: `${base}/topics` },
@@ -46,13 +46,12 @@ export function clusterSection(clusterId: string): NavSection {
     };
 }
 
-/** The section every signed-in user sees. */
+/**
+ * The link every signed-in user sees, first and without a title: the cluster directory. The
+ * user's own account is in the user menu at the end of the top bar.
+ */
 export const UI_SECTION: NavSection = {
-    title: "This UI",
-    items: [
-        { label: "Clusters", to: "/clusters" },
-        { label: "Account", to: "/account" },
-    ],
+    items: [{ label: "Clusters", to: "/clusters" }],
 };
 
 /** The Admin section, for UI admins only. */
