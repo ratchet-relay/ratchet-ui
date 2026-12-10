@@ -1,11 +1,8 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronDown } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
-import { useState } from "react";
 import { useNavigate } from "react-router";
-import { api, done } from "../api/client";
 import type { Session } from "../session/boot";
-import { useReboot } from "../session/useBoot";
+import { useSignOut } from "../session/useSignOut";
 import { chooseTheme, type ThemeChoice, useThemeChoice } from "../theme/themeChoice";
 import menu from "../components/Menu/Menu.module.css";
 import styles from "./UserMenu.module.css";
@@ -25,22 +22,8 @@ const THEMES: readonly { value: ThemeChoice; label: string; note?: string }[] = 
 /** The user's menu at the end of the top bar: the account, locking, the theme, sign-out. */
 export function UserMenu({ session, firstCluster }: UserMenuProps) {
     const navigate = useNavigate();
-    const queryClient = useQueryClient();
-    const reboot = useReboot();
     const theme = useThemeChoice();
-    const [failed, setFailed] = useState(false);
-
-    async function signOut(): Promise<void> {
-        try {
-            await done(api.POST("/api/session/logout"));
-        } catch {
-            setFailed(true);
-            return;
-        }
-
-        queryClient.clear();
-        await reboot();
-    }
+    const { signOut, failed } = useSignOut();
 
     return (
         <>

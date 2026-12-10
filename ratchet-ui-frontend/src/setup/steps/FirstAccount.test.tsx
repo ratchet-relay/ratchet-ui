@@ -28,6 +28,7 @@ function session() {
         methods: [],
         setup: true,
         mustChangePassword: false,
+        mustConfirmEmail: false,
         admin: false,
         canAddCluster: false,
         pendingEmail: null,

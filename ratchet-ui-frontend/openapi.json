@@ -5538,10 +5538,50 @@
                 }
               }
             },
-            "description" : "`limited`: the sign-in limits."
+            "description" : "`limited`: the sign-in limits; five confirmation links a day."
           }
         },
         "summary" : "Ask for another e-mail address (local accounts)",
+        "tags" : [ "Session" ]
+      }
+    },
+    "/api/session/email/resend" : {
+      "post" : {
+        "description" : "To the address waiting for its link; the link sent before stops working.",
+        "operationId" : "resendEmail",
+        "responses" : {
+          "202" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PendingEmailResponse"
+                }
+              }
+            },
+            "description" : "The address the link went to."
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "`nothingToConfirm`, `notAvailable` (mail off)."
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "`limited`: once a minute, five links a day (address changes count)."
+          }
+        },
+        "summary" : "Send the confirmation link again",
         "tags" : [ "Session" ]
       }
     },
@@ -8845,6 +8885,9 @@
           "mustChangePassword" : {
             "type" : "boolean"
           },
+          "mustConfirmEmail" : {
+            "type" : "boolean"
+          },
           "name" : {
             "type" : "string"
           },
@@ -8861,7 +8904,7 @@
             "$ref" : "#/components/schemas/SessionUnlockResponse"
           }
         },
-        "required" : [ "admin", "canAddCluster", "emailVerified", "id", "methods", "mustChangePassword", "name", "setup", "state", "unlock" ]
+        "required" : [ "admin", "canAddCluster", "emailVerified", "id", "methods", "mustChangePassword", "mustConfirmEmail", "name", "setup", "state", "unlock" ]
       },
       "SessionUnlockResponse" : {
         "type" : "object",

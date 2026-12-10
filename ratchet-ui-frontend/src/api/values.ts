@@ -118,6 +118,7 @@ export const REASONS = [
     "notAdmin",
     "notAvailable",
     "notFound",
+    "nothingToConfirm",
     "notRecovering",
     "notSignedIn",
     "notYetValid",

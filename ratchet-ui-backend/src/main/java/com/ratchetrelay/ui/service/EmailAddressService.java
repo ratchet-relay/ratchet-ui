@@ -43,10 +43,23 @@ public interface EmailAddressService {
    * @param client the client address
    * @return the address waiting, stored form
    * @throws com.ratchetrelay.ui.exception.RefusedException NOT_AVAILABLE, NO_LOCAL_ACCOUNT,
-   *     INVALID, EMAIL_TAKEN
+   *     INVALID, EMAIL_TAKEN, LIMITED (five confirmation links a day, as {@link #resend})
    * @throws SignInRefusedException WRONG_CREDENTIALS, LIMITED
    */
   String change(long userId, String email, String currentPassword, String client);
+
+  /**
+   * Sends the confirmation link again, with a new token (the old link stops working), to the
+   * address that waits: the one asked for in a change while its link is valid, else the local
+   * account's sign-in address while it is not confirmed. At most once a minute, and five links a
+   * day, per user (the registration's link and address changes count too).
+   *
+   * @param userId the user
+   * @return the address the link went to, stored form
+   * @throws com.ratchetrelay.ui.exception.RefusedException NOT_AVAILABLE, NOTHING_TO_CONFIRM,
+   *     LIMITED
+   */
+  String resend(long userId);
 
   /**
    * Uses a confirmation link: the address goes on the account, confirmed. A notice goes to the

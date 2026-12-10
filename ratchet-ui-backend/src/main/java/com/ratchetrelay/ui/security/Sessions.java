@@ -36,6 +36,17 @@ public final class Sessions {
   }
 
   /**
+   * Whether an authentication must confirm its e-mail address first: it holds {@link
+   * Authorities#EMAIL_CONFIRM}, which {@link #authorities} gives alone.
+   *
+   * @param authentication the authentication, or null
+   * @return true for a session limited to confirming its address
+   */
+  public static boolean mustConfirmEmail(Authentication authentication) {
+    return has(authentication, Authorities.EMAIL_CONFIRM);
+  }
+
+  /**
    * Whether an authentication holds an authority.
    *
    * @param authentication the authentication, or null

@@ -154,7 +154,7 @@ public class MailTest {
       MimeMessage confirm = mail.last(2, "root@example.com");
       assertEquals("Confirm your e-mail address for Ratchet UI", TestMail.subject(confirm));
       assertTrue(
-          TestMail.text(confirm).contains(ui.baseUrl() + "/confirm-email#token="),
+          TestMail.text(confirm).contains(ui.baseUrl() + "/#/confirm-email?token="),
           TestMail.text(confirm));
       String token = TestMail.token(confirm);
       assertEquals(
@@ -272,7 +272,7 @@ public class MailTest {
           TestMail.text(first).contains("account that signs in with this address"),
           TestMail.text(first));
       assertTrue(
-          TestMail.text(first).contains(ui.baseUrl() + "/reset-password#token="),
+          TestMail.text(first).contains(ui.baseUrl() + "/#/reset-password?token="),
           TestMail.text(first));
       String t1 = TestMail.token(first);
 
@@ -664,6 +664,69 @@ public class MailTest {
               .get("email")
               .asString());
     }
+  }
+
+  /**
+   * A session whose address must be confirmed says so, and asks for its link again: a new token
+   * (the old link stops working), at most once a minute and five links a day, the registration's
+   * included; nothing to send once the address is confirmed.
+   */
+  @Test
+  void aSessionThatMustConfirmSaysSoAndGetsItsLinkAgain() {
+    try (RunningUi ui = SignInFixture.start(temp.resolve("data"), github)) {
+      SignInFixture.setupThroughRecovery(ui, idp, github, "open", List.of());
+      mailBeforeTheFirstAccount(ui);
+      expect(201, ui.post("/api/setup/first-account", account("root@example.com")));
+      confirmLink(ui, 2, "root@example.com");
+      SignInFixture.finishSetup(ui);
+      assertFalse(ui.get("/api/session").json().get("mustConfirmEmail").asBoolean());
+
+      RunningUi.Browser dana = ui.freshClient();
+      long id =
+          expect(201, dana.post("/api/auth/register", account("dana@example.com")))
+              .json()
+              .get("id")
+              .asLong();
+      String first = TestMail.token(mail.last(3, "dana@example.com"));
+      assertTrue(dana.get("/api/session").json().get("mustConfirmEmail").asBoolean());
+      assertEquals(403, dana.get("/api/clusters").status(), "only the address routes");
+      assertEquals("limited", reason(dana.post("/api/session/email/resend", "")), "a minute");
+
+      linksSentEarlier(ui, id, Duration.ofMinutes(2));
+      JsonNode sent = expect(202, dana.post("/api/session/email/resend", "")).json();
+      assertEquals("dana@example.com", sent.get("pendingEmail").asString());
+      mail.last(4, "dana@example.com");
+      assertEquals("limited", reason(dana.post("/api/session/email/resend", "")), "a minute");
+
+      for (int n = 5; n <= 7; n++) {
+        linksSentEarlier(ui, id, Duration.ofMinutes(2));
+        expect(202, dana.post("/api/session/email/resend", ""));
+        mail.last(n, "dana@example.com");
+      }
+
+      linksSentEarlier(ui, id, Duration.ofMinutes(2));
+      assertEquals("limited", reason(dana.post("/api/session/email/resend", "")), "five a day");
+      linksSentEarlier(ui, id, Duration.ofDays(1));
+      expect(202, dana.post("/api/session/email/resend", ""));
+      String latest = TestMail.token(mail.last(8, "dana@example.com"));
+      assertEquals(
+          "tokenInvalid", reason(ui.freshClient().post("/api/auth/email/confirm", token(first))));
+      expect(204, ui.freshClient().post("/api/auth/email/confirm", token(latest)));
+
+      assertFalse(dana.get("/api/session").json().get("mustConfirmEmail").asBoolean());
+      assertEquals("nothingToConfirm", reason(dana.post("/api/session/email/resend", "")));
+      assertEquals(401, ui.freshClient().post("/api/session/email/resend", "").status());
+    }
+  }
+
+  /** Moves a user's sent confirmation links back in time, as the link limits count them. */
+  private static void linksSentEarlier(RunningUi ui, long id, Duration by) {
+    String sql =
+        """
+        UPDATE audit_event SET occurred_at = occurred_at - :by
+        WHERE user_id = :id AND action = 'user.email-confirm-sent'\
+        """;
+    ui.bean(Database.class).jdbc().sql(sql).param("by", by.toMillis()).param("id", id).update();
   }
 
   /**

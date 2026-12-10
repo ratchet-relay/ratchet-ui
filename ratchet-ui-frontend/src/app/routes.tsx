@@ -1,5 +1,11 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type { RouteObject } from "react-router";
+import { ConfirmEmail } from "../auth/ConfirmEmail";
+import { ForgotPassword } from "../auth/ForgotPassword";
+import { Limited } from "../auth/Limited";
+import { Register } from "../auth/Register";
+import { ResetPassword } from "../auth/ResetPassword";
+import { SignIn } from "../auth/SignIn";
 import { BarePage } from "../layout/BarePage";
 import { Shell } from "../layout/Shell";
 import { BootError } from "../routes/BootError";
@@ -52,12 +58,12 @@ const DEV_ROUTES: RouteObject[] = import.meta.env.DEV
 /** The pages outside the app: recovery, sign-in and a limited session's page. */
 const BARE_ROUTES: RouteObject[] = [
     later("recovery", "Recovery", "F8"),
-    later("sign-in", "Sign in", "F3"),
-    later("register", "Register", "F3"),
-    later("forgot-password", "Forgot password", "F3"),
-    later("reset-password", "Reset password", "F3"),
-    later("confirm-email", "Confirm e-mail address", "F3"),
-    later(LIMITED_PATH.slice(1), "Account", "F3"),
+    { path: "sign-in", element: <SignIn /> },
+    { path: "register", element: <Register /> },
+    { path: "forgot-password", element: <ForgotPassword /> },
+    { path: "reset-password", element: <ResetPassword /> },
+    { path: "confirm-email", element: <ConfirmEmail /> },
+    { path: LIMITED_PATH.slice(1), element: <Limited /> },
 ];
 
 /** The signed-in app's pages (`f1.md` section 2). */

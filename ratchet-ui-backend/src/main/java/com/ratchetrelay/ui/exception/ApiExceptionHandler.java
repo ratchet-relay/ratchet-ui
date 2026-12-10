@@ -89,6 +89,7 @@ public class ApiExceptionHandler {
               NO_LOCAL_ACCOUNT,
               EMAIL_TAKEN,
               NOT_AVAILABLE,
+              NOTHING_TO_CONFIRM,
               NO_UNLOCK_METHOD,
               LAST_UNLOCK_METHOD,
               NO_CERTIFICATE ->

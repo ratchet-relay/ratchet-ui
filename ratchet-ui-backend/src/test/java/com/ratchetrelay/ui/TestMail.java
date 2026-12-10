@@ -36,7 +36,7 @@ public final class TestMail implements AutoCloseable {
 
   private static final String STORE_PASSWORD = "changeit";
   private static final Pattern CODE = Pattern.compile("\\b(\\d{4}-\\d{4})\\b");
-  private static final Pattern TOKEN = Pattern.compile("#token=([A-Za-z0-9_-]+)");
+  private static final Pattern TOKEN = Pattern.compile("[?]token=([A-Za-z0-9_-]+)");
   private static Path keystore;
   private static SSLSocketFactory trusting;
 

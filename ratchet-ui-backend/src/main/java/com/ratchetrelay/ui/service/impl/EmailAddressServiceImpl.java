@@ -7,6 +7,7 @@ import com.ratchetrelay.ui.mail.MailTexts;
 import com.ratchetrelay.ui.mail.Mailer;
 import com.ratchetrelay.ui.model.audit.AuditEvent;
 import com.ratchetrelay.ui.model.audit.AuditOutcome;
+import com.ratchetrelay.ui.model.audit.AuditQuery;
 import com.ratchetrelay.ui.model.setup.PublicUrl;
 import com.ratchetrelay.ui.model.user.AllowedDomains;
 import com.ratchetrelay.ui.model.user.AppUser;
@@ -36,6 +37,10 @@ public final class EmailAddressServiceImpl implements EmailAddressService {
 
   private static final Duration LIFETIME = Duration.ofHours(MailTexts.CONFIRM_HOURS);
   private static final String CHANGE = "user.email-change";
+  private static final String CONFIRM_SENT = "user.email-confirm-sent";
+
+  /** Confirmation links a user may have sent in a day, the registration's first one included. */
+  private static final int LINKS_A_DAY = 5;
 
   /** How long a local account whose address is not confirmed is kept unused. */
   private static final Duration UNCONFIRMED_KEPT = Duration.ofDays(7);
@@ -128,8 +133,71 @@ public final class EmailAddressServiceImpl implements EmailAddressService {
     }
 
     requireFree(address, userId);
+    requireLinkAllowed(userId, false);
     sendConfirmation(userId, address);
     return address;
+  }
+
+  @Override
+  public String resend(long userId) {
+    if (!mailer.isOn()) {
+      throw new RefusedException(RefusedException.Reason.NOT_AVAILABLE, "mail is off");
+    }
+
+    String address = waiting(userId).orElseThrow(() -> nothingToConfirm());
+    requireLinkAllowed(userId, true);
+    sendConfirmation(userId, address);
+    return address;
+  }
+
+  /**
+   * Refuses a confirmation link past {@link #LINKS_A_DAY} in 24 hours, or, for the same link again,
+   * within a minute of the last: so a stranger's address given at registration or in a change
+   * cannot be flooded. Counted from the audit log, which every instance shares.
+   */
+  private void requireLinkAllowed(long userId, boolean again) {
+    Instant now = clock.instant();
+    AuditQuery query =
+        AuditQuery.builder()
+            .userId(userId)
+            .action(CONFIRM_SENT)
+            .from(now.minus(Duration.ofDays(1)))
+            .limit(LINKS_A_DAY)
+            .build();
+    List<AuditEvent> sent = audit.find(query);
+    Instant minuteAgo = now.minus(Duration.ofMinutes(1));
+    boolean recent =
+        again && !sent.isEmpty() && sent.get(0).at().filter(minuteAgo::isBefore).isPresent();
+
+    if (recent) {
+      throw new RefusedException(
+          RefusedException.Reason.LIMITED, "a link went out less than a minute ago; wait a minute");
+    }
+
+    if (sent.size() >= LINKS_A_DAY) {
+      throw new RefusedException(
+          RefusedException.Reason.LIMITED,
+          "five links went out in the last 24 hours; use the latest one, or wait");
+    }
+  }
+
+  /** The address that waits for its link: a change asked for, else an unconfirmed sign-in one. */
+  private Optional<String> waiting(long userId) {
+    Optional<String> asked = pending(userId);
+
+    if (asked.isPresent()) {
+      return asked;
+    }
+
+    AppUser user = users.find(userId).orElseThrow();
+    return users
+        .localEmail(userId)
+        .filter(local -> !user.emailVerified() || user.email().filter(local::equals).isEmpty());
+  }
+
+  private static RefusedException nothingToConfirm() {
+    return new RefusedException(
+        RefusedException.Reason.NOTHING_TO_CONFIRM, "no address of yours waits for its link");
   }
 
   @Override
@@ -254,7 +322,7 @@ public final class EmailAddressServiceImpl implements EmailAddressService {
     tokens.replace(
         userId, EmailTokenPurpose.CONFIRM, LinkTokens.hash(token), email, now, now.plus(LIFETIME));
     audit.record(
-        AuditEvent.builder("user.email-confirm-sent", AuditOutcome.OK)
+        AuditEvent.builder(CONFIRM_SENT, AuditOutcome.OK)
             .userId(userId)
             .target(Long.toString(userId))
             .detail("email-domain", AllowedDomains.domainOf(email).orElse(null))

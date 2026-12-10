@@ -3,8 +3,9 @@ package com.ratchetrelay.ui.mail;
 import com.ratchetrelay.ui.model.mail.MailMessage;
 
 /**
- * The mails' words: plain text, English. Each names the UI's public URL. Links carry their token in
- * the fragment ({@code #token=}), which a browser never sends to a server.
+ * The mails' words: plain text, English. Each names the UI's public URL. Links open the app's page
+ * by its hash route ({@code /#/reset-password?token=}): the token is in the fragment, which a
+ * browser never sends to a server.
  */
 public final class MailTexts {
 
@@ -42,7 +43,7 @@ public final class MailTexts {
             + RESET_MINUTES
             + " minutes. It works once.\n\n"
             + publicUrl
-            + "/reset-password#token="
+            + "/#/reset-password?token="
             + token
             + "\n\n"
             + "If you did not ask for this, ignore this mail: your password stays as it is.\n");
@@ -90,7 +91,7 @@ public final class MailTexts {
             + CONFIRM_HOURS
             + " hours:\n\n"
             + publicUrl
-            + "/confirm-email#token="
+            + "/#/confirm-email?token="
             + token
             + "\n\n"
             + "If this was not you, someone may have registered with your address. To take the"
