@@ -160,10 +160,10 @@ export function Unlock() {
                         </div>
                     </div>
                     <Passphrase set={unlock.passphrase} onSet={refresh} />
-                    <Notice tone="info" title="Next: add the first cluster">
+                    <Notice tone="info" title="Next: connect to the first cluster">
                         <p>
                             Until you do, other users can sign in but can do nothing here, and only
-                            you can add a cluster.
+                            you can connect a cluster.
                         </p>
                     </Notice>
                 </>

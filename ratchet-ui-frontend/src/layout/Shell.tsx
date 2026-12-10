@@ -31,12 +31,12 @@ export function Shell() {
                             tone="warning"
                             action={
                                 <ButtonLink to="/clusters/add" small>
-                                    Add cluster
+                                    Connect to a new cluster
                                 </ButtonLink>
                             }
                         >
-                            <strong>Setup is not finished:</strong> add the first cluster. Until
-                            then, no one else can use Ratchet UI.
+                            <strong>Setup is not finished:</strong> connect to the first cluster.
+                            Until then, no one else can use Ratchet UI.
                         </Banner>
                     )}
                 </div>

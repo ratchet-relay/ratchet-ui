@@ -90,7 +90,7 @@ function WholeListSpecimen() {
                 actions={
                     <Button small>
                         <Plus aria-hidden="true" />
-                        Add cluster
+                        Connect to a new cluster
                     </Button>
                 }
                 columns={CLUSTER_COLUMNS}

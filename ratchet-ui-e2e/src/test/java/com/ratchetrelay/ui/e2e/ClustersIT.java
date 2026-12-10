@@ -76,16 +76,16 @@ class ClustersIT {
     ClustersPage clusters = new ClustersPage(page);
 
     signIn(page, ApiSetup.FIRST, ApiSetup.PASSWORD, ApiSetup.PASSPHRASE);
-    assertThat(page.getByText("Add your first cluster")).isVisible();
+    assertThat(page.getByText("Connect to your first cluster")).isVisible();
     clusters.open("/clusters/add");
     clusters.fill("Name", "prod");
     clusters.fill("Node address", rrd.address().toString());
     clusters.upload("Server CA (PEM)", rrd.file("client/server-ca.crt"));
     clusters.upload("Certificate (PEM)", rrd.file("client/client.crt"));
     clusters.upload("Private key (PKCS#8 PEM)", rrd.file("client/client.key"));
-    clusters.button("Add cluster").click();
+    clusters.button("Connect").click();
 
-    assertThat(clusters.text("prod is added. You are now an admin of Ratchet UI.")).isVisible();
+    assertThat(clusters.text("Connected to prod. You are now an admin of Ratchet UI.")).isVisible();
     assertThat(clusters.heading("prod")).isVisible();
     assertThat(clusters.button("Edit")).isVisible();
     signOut(page);
@@ -93,12 +93,12 @@ class ClustersIT {
     signIn(page, SECOND, SECOND_PASSWORD, SECOND_PASSPHRASE);
     clusters.open("/clusters");
     assertThat(clusters.row("prod")).containsText("Not connected");
-    clusters.link("Connect to prod").click();
+    clusters.link("Add your certificate for prod").click();
     clusters.upload("Certificate (PEM)", rrd.file("client/peer.crt"));
     clusters.upload("Private key (PKCS#8 PEM)", rrd.file("client/peer.key"));
-    clusters.button("Connect").click();
+    clusters.button("Add certificate").click();
 
-    assertThat(clusters.text("Connected to prod")).isVisible();
+    assertThat(clusters.text("Certificate added")).isVisible();
     assertThat(clusters.text(LocalRrd.PEER_ID)).isVisible();
     assertThat(clusters.link("Open prod")).isVisible();
     clusters.tab("About").click();

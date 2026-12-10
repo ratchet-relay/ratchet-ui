@@ -16,7 +16,7 @@ interface ClusterSwitcherProps {
 /**
  * The cluster switcher at the top of the sidebar: the cluster being worked in, and a menu of the
  * user's own clusters (those they have a certificate for, expired ones marked), then All clusters
- * and, for those who may, Add cluster. No health: it would need each cluster called with the
+ * and, for those who may, Connect to a new cluster. No health: it would need each cluster called with the
  * user's certificate (`f1.md` section 16, point 1).
  */
 export function ClusterSwitcher({ firstCluster, canAddCluster }: ClusterSwitcherProps) {
@@ -93,7 +93,7 @@ function Switcher({ canAddCluster }: { canAddCluster: boolean }) {
                                 void navigate("/clusters/add");
                             }}
                         >
-                            Add cluster
+                            Connect to a new cluster
                         </DropdownMenu.Item>
                     )}
                 </DropdownMenu.Content>

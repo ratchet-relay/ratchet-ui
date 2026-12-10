@@ -137,21 +137,23 @@ describe("the clusters directory", () => {
         ).toHaveAttribute("href", "/clusters/2/certificate");
         expect(row("payments-eu").getByText("pay.corp.example")).toBeVisible();
         expect(
-            row("payments-eu").getByRole("link", { name: "Connect to payments-eu" }),
+            row("payments-eu").getByRole("link", { name: "Add your certificate for payments-eu" }),
         ).toHaveAttribute("href", "/clusters/3/certificate");
         expect(row("research").getByRole("link", { name: "Enroll on research" })).toBeVisible();
         expect(row("analytics-dr").getByText("Being set up by Ana Ruiz")).toBeVisible();
         expect(row("analytics-dr").getByText("Pending")).toBeVisible();
-        expect(screen.queryByText("Connect to a cluster to start")).toBeNull();
-        expect(screen.queryByRole("link", { name: "Add cluster" })).toBeNull();
+        expect(screen.queryByText("Add your certificate for a cluster to start")).toBeNull();
+        expect(screen.queryByRole("link", { name: "Connect to a new cluster" })).toBeNull();
     });
 
     it("tells a user with no certificate yet how to start, and an admin may add", async () => {
         backend(session({ canAddCluster: true }), [item(1, "prod-eu")]);
         renderApp("/clusters");
 
-        expect(await screen.findByText("Connect to a cluster to start")).toBeVisible();
-        expect(screen.getByRole("link", { name: "Add cluster" })).toHaveAttribute(
+        expect(
+            await screen.findByText("Add your certificate for a cluster to start"),
+        ).toBeVisible();
+        expect(screen.getByRole("link", { name: "Connect to a new cluster" })).toHaveAttribute(
             "href",
             "/clusters/add",
         );
@@ -312,9 +314,9 @@ describe("your certificate", () => {
         renderApp("/clusters/3/certificate");
 
         expect(
-            await screen.findByRole("heading", { name: "Connect to payments-eu" }),
+            await screen.findByRole("heading", { name: "Add your certificate for payments-eu" }),
         ).toBeVisible();
-        await user.click(screen.getByRole("button", { name: "Connect" }));
+        await user.click(screen.getByRole("button", { name: "Add certificate" }));
         expect(screen.getByText("Give the certificate.")).toBeVisible();
 
         await user.upload(screen.getByLabelText("Certificate (PEM)"), pem(CA, "ada.pem"));
@@ -327,9 +329,9 @@ describe("your certificate", () => {
         ).toBeVisible();
 
         await user.upload(screen.getByLabelText("Private key (PKCS#8 PEM)"), pem(KEY, "ada.key"));
-        await user.click(screen.getByRole("button", { name: "Connect" }));
+        await user.click(screen.getByRole("button", { name: "Add certificate" }));
 
-        expect(await screen.findByText("Connected to payments-eu")).toBeVisible();
+        expect(await screen.findByText("Certificate added")).toBeVisible();
         expect(sent).toEqual({ format: "pem", certificate: CA, privateKey: KEY });
         expect(await screen.findByText("spiffe://corp.example/user/ada")).toBeVisible();
         expect(screen.getByRole("link", { name: "Open payments-eu" })).toHaveAttribute(
@@ -364,7 +366,7 @@ describe("your certificate", () => {
         );
         expect(await screen.findByText("Certificate removed")).toBeVisible();
         expect(
-            await screen.findByRole("heading", { name: "Connect to payments-eu" }),
+            await screen.findByRole("heading", { name: "Add your certificate for payments-eu" }),
         ).toBeVisible();
     });
 });
@@ -397,10 +399,10 @@ describe("adding a cluster", () => {
         await user.type(screen.getByLabelText("To 1"), "ratchet-1.internal:7480");
         await user.upload(screen.getByLabelText("Certificate (PEM)"), pem(CA, "ada.pem"));
         await user.upload(screen.getByLabelText("Private key (PKCS#8 PEM)"), pem(KEY, "ada.key"));
-        await user.click(screen.getByRole("button", { name: "Add cluster" }));
+        await user.click(screen.getByRole("button", { name: "Connect" }));
 
         expect(
-            await screen.findByText("prod-eu is added. You are now an admin of Ratchet UI."),
+            await screen.findByText("Connected to prod-eu. You are now an admin of Ratchet UI."),
         ).toBeVisible();
         expect(router.state.location.pathname).toBe("/clusters/1");
         expect(sent).toEqual({
@@ -431,7 +433,7 @@ describe("adding a cluster", () => {
             new File([new Uint8Array([1, 2, 3])], "ada.p12"),
         );
         await user.type(screen.getByLabelText("Bundle password"), "secret");
-        await user.click(screen.getByRole("button", { name: "Add cluster" }));
+        await user.click(screen.getByRole("button", { name: "Connect" }));
 
         expect(
             await screen.findByText(
@@ -446,7 +448,7 @@ describe("adding a cluster", () => {
             detail: "cannot connect to 10.1.4.11:7480",
         });
         await user.type(screen.getByLabelText("Name"), "-2");
-        await user.click(screen.getByRole("button", { name: "Add cluster" }));
+        await user.click(screen.getByRole("button", { name: "Connect" }));
         expect(await screen.findByText("cannot connect to 10.1.4.11:7480")).toBeVisible();
     });
 

@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
+import { Link } from "react-router";
 import { day, moment } from "../account/dates";
 import { api, done, read } from "../api/client";
 import { Button, ButtonLink } from "../components/Button/Button";
@@ -18,6 +19,7 @@ import {
 } from "./CertificateFields";
 import styles from "./clusters.module.css";
 import { DangerZone } from "./DangerZone";
+import { fromBase64Url, KeyRefused, signerOf, toBase64Url } from "./enroll";
 import { Failed } from "./Failed";
 import { CLUSTERS_KEY, type Certificate, type ClusterDetail } from "./queries";
 import { isIssued, trustDomainOf } from "./status";
@@ -29,8 +31,9 @@ interface YourCertificateProps {
 }
 
 /**
- * The user's certificate for a cluster. With none, Connect: upload one (an issued cluster enrolls
- * instead, F4b). With one, what it is, Replace and Remove; an expired one says so first.
+ * The user's certificate for a cluster. With none, add one: upload it, or enroll on an issued
+ * cluster. With one, what it is, Replace (upload or enroll again) and Remove; an expired one says
+ * so first.
  */
 export function YourCertificate({ cluster, certificate }: YourCertificateProps) {
     // The time the page opened: an expiry while it stays open shows at the next visit.
@@ -38,10 +41,7 @@ export function YourCertificate({ cluster, certificate }: YourCertificateProps) 
 
     if (certificate === null) {
         return isIssued(cluster.mode) ? (
-            <Notice tone="info" title="This cluster issues certificates">
-                You enroll with your own certificate and key, and the UI issues short-lived
-                certificates from it. Enrolling comes with F4b.
-            </Notice>
+            <Enroll cluster={cluster} replacing={false} />
         ) : (
             <Upload cluster={cluster} replacing={false} />
         );
@@ -70,7 +70,11 @@ export function YourCertificate({ cluster, certificate }: YourCertificateProps) 
             >
                 <KeyValue rows={rows(certificate)} />
             </Card>
-            {!isIssued(cluster.mode) && <Upload cluster={cluster} replacing />}
+            {isIssued(cluster.mode) ? (
+                <Enroll cluster={cluster} replacing />
+            ) : (
+                <Upload cluster={cluster} replacing />
+            )}
             <RemoveZone cluster={cluster} />
         </div>
     );
@@ -119,13 +123,13 @@ function Upload({ cluster, replacing }: UploadProps) {
             await reboot();
             await queryClient.invalidateQueries({ queryKey: CLUSTERS_KEY });
             setFiles(NO_FILES);
-            toast.success(replacing ? "Certificate replaced" : `Connected to ${cluster.name}`);
+            toast.success(replacing ? "Certificate replaced" : "Certificate added");
         },
     });
     const domain = trustDomainOf(cluster.serverIdentity);
     return (
         <Card
-            title={replacing ? "Replace it" : `Connect to ${cluster.name}`}
+            title={replacing ? "Replace it" : `Add your certificate for ${cluster.name}`}
             description={
                 replacing ? undefined : (
                     <>
@@ -163,10 +167,128 @@ function Upload({ cluster, replacing }: UploadProps) {
                         }
                     }}
                 >
-                    {replacing ? "Upload and check" : "Connect"}
+                    {replacing ? "Upload and check" : "Add certificate"}
                 </Button>
                 <span className={styles.muted}>
                     The UI checks the key matches and reads your rights on {cluster.name}.
+                </span>
+            </div>
+        </Card>
+    );
+}
+
+/**
+ * Enrolls on an issued cluster (`u5.md` section 3.1): the user's own certificate goes to the
+ * backend, and their key signs the backend's challenge here and is never sent. The UI then issues
+ * them session certificates under its intermediate CA. On a pending cluster, the creator's
+ * enrollment that proves admin on `*` makes it active.
+ */
+function Enroll({ cluster, replacing }: UploadProps) {
+    const queryClient = useQueryClient();
+    const reboot = useReboot();
+    const toast = useToast();
+    const [files, setFiles] = useState<CertificateFiles>(NO_FILES);
+    const [wrong, setWrong] = useState<string | null>(null);
+    const pending = cluster.state === "pending";
+    const enroll = useMutation({
+        mutationFn: async ({ certificate, key }: { certificate: File; key: File }) => {
+            // The key opens before a challenge is asked for: one this browser cannot use stops here.
+            const signer = await signerOf(await key.text());
+            const path = { id: cluster.id };
+            const challenge = await read(
+                api.POST("/api/clusters/{id}/certificate/challenge", { params: { path } }),
+            );
+
+            if (!challenge.algorithms.includes(signer.algorithm)) {
+                throw new KeyRefused(`${cluster.name} takes no ${signer.algorithm} signature.`);
+            }
+
+            const signature = await signer.sign(fromBase64Url(challenge.challenge));
+            const body = {
+                format: "enrollment",
+                challengeId: challenge.challengeId,
+                certificate: await certificate.text(),
+                signature: toBase64Url(signature),
+            };
+            return read(api.PUT("/api/clusters/{id}/certificate", { params: { path }, body }));
+        },
+        onSuccess: async () => {
+            // A proof of admin on * may make the user a UI admin, and activate a pending cluster.
+            await reboot();
+            await queryClient.invalidateQueries({ queryKey: CLUSTERS_KEY });
+            setFiles(NO_FILES);
+            toast.success(
+                pending
+                    ? `${cluster.name} is active`
+                    : replacing
+                      ? "Enrolled again"
+                      : `Enrolled on ${cluster.name}`,
+            );
+        },
+    });
+    const domain = trustDomainOf(cluster.serverIdentity);
+    const ready = cluster.issuer?.ready ?? false;
+    return (
+        <Card
+            title={replacing ? "Enroll again" : "Enroll"}
+            description={
+                replacing ? (
+                    "With a new certificate, or the same one once it is renewed."
+                ) : (
+                    <>
+                        Give your certificate from your company's CA for <code>{domain}</code>, and
+                        its key. Your key signs in this browser and is never sent.
+                        {pending &&
+                            ` The UI then reaches ${cluster.name} for the first time and checks you are admin on * there.`}
+                    </>
+                )
+            }
+        >
+            {!ready && (
+                <Notice tone="warning" title="No intermediate CA in force">
+                    Enrolling needs the intermediate CA's signed chain, uploaded on{" "}
+                    <Link to={`/clusters/${String(cluster.id)}/issuer`}>Intermediate CA</Link>.
+                </Notice>
+            )}
+            <CertificateFields
+                value={files}
+                onChange={(value) => {
+                    setFiles(value);
+                    setWrong(null);
+                    enroll.reset();
+                }}
+                enrolling
+                disabled={enroll.isPending}
+            />
+            {wrong !== null && (
+                <Notice tone="danger" live>
+                    {wrong}
+                </Notice>
+            )}
+            {enroll.error instanceof KeyRefused ? (
+                <Notice tone="danger" title="This key cannot sign here" live>
+                    {enroll.error.message}
+                </Notice>
+            ) : (
+                enroll.isError && <Failed error={enroll.error} />
+            )}
+            <div className={styles.actions}>
+                <Button
+                    variant="primary"
+                    busy={enroll.isPending}
+                    onClick={() => {
+                        const found = missingFile(files);
+                        setWrong(found);
+
+                        if (found === null && files.certificate !== null && files.key !== null) {
+                            enroll.mutate({ certificate: files.certificate, key: files.key });
+                        }
+                    }}
+                >
+                    {replacing ? "Enroll again" : "Enroll"}
+                </Button>
+                <span className={styles.muted}>
+                    The UI checks your certificate and reads your rights on {cluster.name}.
                 </span>
             </div>
         </Card>

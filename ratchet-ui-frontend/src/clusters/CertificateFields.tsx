@@ -59,6 +59,8 @@ export async function certificateRequest(files: CertificateFiles): Promise<Certi
 interface CertificateFieldsProps {
     value: CertificateFiles;
     onChange: (value: CertificateFiles) => void;
+    /** To enroll: PEM only (WebCrypto opens no PKCS#12), and the key stays in the browser. */
+    enrolling?: boolean;
     disabled?: boolean;
 }
 
@@ -66,25 +68,32 @@ interface CertificateFieldsProps {
  * The user's certificate and key for a cluster: a PEM certificate and its key, or one PKCS#12
  * bundle with its password. The files are checked here before anything is sent.
  */
-export function CertificateFields({ value, onChange, disabled = false }: CertificateFieldsProps) {
+export function CertificateFields({
+    value,
+    onChange,
+    enrolling = false,
+    disabled = false,
+}: CertificateFieldsProps) {
     const set = (change: Partial<CertificateFiles>) => {
         onChange({ ...value, ...change });
     };
     return (
         <div className={styles.fields}>
-            <RadioGroup
-                label="Format"
-                options={[
-                    { value: "pem", label: "PEM certificate and key" },
-                    { value: "pkcs12", label: "PKCS#12 bundle" },
-                ]}
-                value={value.format}
-                onValueChange={(format) => {
-                    set({ format: format === "pkcs12" ? "pkcs12" : "pem" });
-                }}
-                disabled={disabled}
-            />
-            {value.format === "pem" ? (
+            {!enrolling && (
+                <RadioGroup
+                    label="Format"
+                    options={[
+                        { value: "pem", label: "PEM certificate and key" },
+                        { value: "pkcs12", label: "PKCS#12 bundle" },
+                    ]}
+                    value={value.format}
+                    onValueChange={(format) => {
+                        set({ format: format === "pkcs12" ? "pkcs12" : "pem" });
+                    }}
+                    disabled={disabled}
+                />
+            )}
+            {enrolling || value.format === "pem" ? (
                 <div className={styles.pair}>
                     <FileDrop
                         label="Certificate (PEM)"
@@ -100,6 +109,7 @@ export function CertificateFields({ value, onChange, disabled = false }: Certifi
                     />
                     <FileDrop
                         label="Private key (PKCS#8 PEM)"
+                        help={enrolling ? "Stays in this browser." : undefined}
                         accept=".key,.pem"
                         maxBytes={MAX_UPLOAD_BYTES}
                         check={async (file) => keyProblem(await file.text())}
