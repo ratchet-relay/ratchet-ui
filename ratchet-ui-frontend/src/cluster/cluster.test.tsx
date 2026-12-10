@@ -2,15 +2,27 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
-import { backend, detail, item, noRights, PRINCIPAL, rights } from "../test/clusters";
+import {
+    backend,
+    CA,
+    card,
+    certificate,
+    CONNECTED,
+    connected,
+    detail,
+    findCard,
+    item,
+    KEY,
+    noRights,
+    pem,
+    PRINCIPAL,
+    rights,
+    rowOf,
+} from "../test/clusters";
 import { session } from "../test/fixtures";
 import { problem, server } from "../test/server";
 import { renderApp } from "../test/setupApp";
-import type { ClusterHealth, Group, Me, NodeInfo } from "./queries";
-
-const CONNECTED = {
-    certificate: { spiffeId: PRINCIPAL, notAfter: "2027-03-14T12:00:00Z", expired: false },
-};
+import type { ClusterHealth, Group, NodeInfo } from "./queries";
 
 function node(id: number, change: Partial<NodeInfo> = {}): NodeInfo {
     return {
@@ -47,49 +59,6 @@ function group(name: string, change: Partial<Group> = {}): Group {
 
 const NODES = [node(1), node(2), node(3, { health: "degraded", healthReportAgeMs: 12000 })];
 const HEALTH: ClusterHealth = { worst: "degraded", nodes: NODES };
-
-/**
- * prod-eu, connected, answering `/me` with `answer` (with `refreshed` when asked to read them
- * again); counts the `/me` calls.
- */
-function connected(answer: Me, refreshed: Me = answer) {
-    const user = session();
-    const state = backend(user, [item(1, "prod-eu", CONNECTED)]);
-    state.details[1] = detail(1, "prod-eu", { nodes: ["10.0.4.11:7480"] });
-    const calls = { me: 0, refreshed: 0 };
-    server.use(
-        http.get("/api/clusters/1/me", ({ request }) => {
-            calls.me += 1;
-
-            if (new URL(request.url).searchParams.get("refresh") === "true") {
-                calls.refreshed += 1;
-                return HttpResponse.json(refreshed);
-            }
-
-            return HttpResponse.json(answer);
-        }),
-    );
-    return calls;
-}
-
-function card(name: string) {
-    return within(screen.getByRole("region", { name }));
-}
-
-async function findCard(name: string) {
-    return within(await screen.findByRole("region", { name }));
-}
-
-/** The table row holding `text`. */
-function rowOf(scope: ReturnType<typeof card>, text: string) {
-    const found = scope.getByText(text).closest("tr");
-
-    if (found === null) {
-        throw new Error(`no row for ${text}`);
-    }
-
-    return within(found);
-}
 
 describe("a cluster's overview", () => {
     it("shows an admin the health, the nodes, the groups and their own rights", async () => {
@@ -351,5 +320,41 @@ describe("the first page", () => {
 
         expect(await screen.findByRole("heading", { name: "Overview" })).toBeVisible();
         expect(router.state.location.pathname).toBe("/c/1");
+    });
+});
+
+describe("a replaced certificate", () => {
+    it("reads the rights again with the new certificate", async () => {
+        const state = backend(session(), [item(1, "prod-eu", CONNECTED)]);
+        state.details[1] = detail(1, "prod-eu");
+        state.certificates[1] = certificate({ spiffeId: PRINCIPAL });
+        let answer = noRights();
+        let calls = 0;
+        server.use(
+            http.get("/api/clusters/1/me", () => {
+                calls += 1;
+                return HttpResponse.json(answer);
+            }),
+            http.get("/api/clusters/1/health", () => HttpResponse.json(HEALTH)),
+            http.get("/api/clusters/1/groups", () => HttpResponse.json({ groups: [] })),
+            http.put("/api/clusters/:id/certificate", () => {
+                answer = rights();
+                return HttpResponse.json({ certificate: state.certificates[1] });
+            }),
+        );
+        const user = userEvent.setup();
+        renderApp("/c/1");
+
+        const access = await findCard("Your access to prod-eu");
+        expect(await access.findByText("Your certificate has no rights here")).toBeVisible();
+        await user.click(access.getByRole("link", { name: "Your certificate" }));
+        await user.upload(await screen.findByLabelText("Certificate (PEM)"), pem(CA, "new.pem"));
+        await user.upload(screen.getByLabelText("Private key (PKCS#8 PEM)"), pem(KEY, "new.key"));
+        await user.click(screen.getByRole("button", { name: "Upload and check" }));
+        expect(await screen.findByText("Certificate replaced")).toBeVisible();
+        await user.click(screen.getByRole("link", { name: "Open prod-eu" }));
+
+        expect(await card("Your access to prod-eu").findByText("Admin on *")).toBeVisible();
+        expect(calls).toBe(2);
     });
 });

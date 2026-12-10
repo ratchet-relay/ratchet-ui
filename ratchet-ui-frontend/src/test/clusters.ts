@@ -1,8 +1,10 @@
+import { screen, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import type { InstallMode } from "../api/values";
 import type { Me } from "../cluster/queries";
 import type { Certificate, ClusterDetail, ClusterItem, Issuer } from "../clusters/queries";
 import type { Session } from "../session/boot";
+import { session } from "./fixtures";
 import { problem, server } from "./server";
 
 /** A PEM certificate as the pages check one: only its markers count. */
@@ -183,4 +185,54 @@ export function noRights(): Me {
             consume: [],
         },
     });
+}
+
+/** A cluster entry's part for a usable certificate of {@link PRINCIPAL}. */
+export const CONNECTED = {
+    certificate: { spiffeId: PRINCIPAL, notAfter: "2027-03-14T12:00:00Z", expired: false },
+};
+
+/**
+ * prod-eu, connected, answering `/me` with `answer` (with `refreshed` when asked to read them
+ * again); counts the `/me` calls.
+ */
+export function connected(answer: Me, refreshed: Me = answer) {
+    const user = session();
+    const state = backend(user, [item(1, "prod-eu", CONNECTED)]);
+    state.details[1] = detail(1, "prod-eu", { nodes: ["10.0.4.11:7480"] });
+    const calls = { me: 0, refreshed: 0 };
+    server.use(
+        http.get("/api/clusters/1/me", ({ request }) => {
+            calls.me += 1;
+
+            if (new URL(request.url).searchParams.get("refresh") === "true") {
+                calls.refreshed += 1;
+                return HttpResponse.json(refreshed);
+            }
+
+            return HttpResponse.json(answer);
+        }),
+    );
+    return calls;
+}
+
+/** The region (a card or a table) named `name`. */
+export function card(name: string) {
+    return within(screen.getByRole("region", { name }));
+}
+
+/** The region named `name`, once it shows. */
+export async function findCard(name: string) {
+    return within(await screen.findByRole("region", { name }));
+}
+
+/** The table row holding `text`. */
+export function rowOf(scope: ReturnType<typeof card>, text: string) {
+    const found = scope.getByText(text).closest("tr");
+
+    if (found === null) {
+        throw new Error(`no row for ${text}`);
+    }
+
+    return within(found);
 }

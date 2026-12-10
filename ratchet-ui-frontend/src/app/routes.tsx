@@ -8,11 +8,14 @@ import { Register } from "../auth/Register";
 import { ResetPassword } from "../auth/ResetPassword";
 import { SignIn } from "../auth/SignIn";
 import { UnlockStep } from "../auth/UnlockStep";
+import { Acls } from "../cluster/Acls";
 import { ClusterFrame } from "../cluster/ClusterFrame";
 import { Groups } from "../cluster/Groups";
 import { Nodes } from "../cluster/Nodes";
 import { Overview } from "../cluster/Overview";
 import { Settings } from "../cluster/Settings";
+import { Topic } from "../cluster/Topic";
+import { Topics } from "../cluster/Topics";
 import { AddCluster } from "../clusters/AddCluster";
 import { ClusterPage } from "../clusters/ClusterPage";
 import { Clusters, Home } from "../clusters/Clusters";
@@ -93,9 +96,9 @@ const SHELL_ROUTES: RouteObject[] = [
             { index: true, element: <Overview /> },
             { path: "nodes", element: <Nodes /> },
             { path: "groups", element: <Groups /> },
-            later("topics", "Topics", "F5"),
-            later("topics/:name", "Topic", "F5"),
-            later("acls", "ACLs", "F5"),
+            { path: "topics", element: <Topics /> },
+            { path: "topics/:name", element: <Topic /> },
+            { path: "acls", element: <Acls /> },
             { path: "settings", element: <Settings /> },
             later("transactions", "Transactions", "F6"),
         ],

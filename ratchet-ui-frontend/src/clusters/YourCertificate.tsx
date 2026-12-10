@@ -1,8 +1,9 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { day, moment } from "../account/dates";
 import { api, done, read } from "../api/client";
+import { clusterKey } from "../cluster/queries";
 import { Button, ButtonLink } from "../components/Button/Button";
 import { Card } from "../components/Card/Card";
 import { ConfirmDialog } from "../components/ConfirmDialog/ConfirmDialog";
@@ -121,7 +122,7 @@ function Upload({ cluster, replacing }: UploadProps) {
         onSuccess: async () => {
             // A proof of admin on * may make the user a UI admin.
             await reboot();
-            await queryClient.invalidateQueries({ queryKey: CLUSTERS_KEY });
+            await certificateChanged(queryClient, cluster.id);
             setFiles(NO_FILES);
             toast.success(replacing ? "Certificate replaced" : "Certificate added");
         },
@@ -215,7 +216,7 @@ function Enroll({ cluster, replacing }: UploadProps) {
         onSuccess: async () => {
             // A proof of admin on * may make the user a UI admin, and activate a pending cluster.
             await reboot();
-            await queryClient.invalidateQueries({ queryKey: CLUSTERS_KEY });
+            await certificateChanged(queryClient, cluster.id);
             setFiles(NO_FILES);
             toast.success(
                 pending
@@ -310,7 +311,7 @@ function RemoveZone({ cluster }: { cluster: ClusterDetail }) {
             ),
         onSuccess: async () => {
             await reboot();
-            await queryClient.invalidateQueries({ queryKey: CLUSTERS_KEY });
+            await certificateChanged(queryClient, cluster.id);
             setAsking(false);
             toast.success("Certificate removed");
         },
@@ -346,4 +347,14 @@ function RemoveZone({ cluster }: { cluster: ClusterDetail }) {
             />
         </>
     );
+}
+
+/**
+ * After the user's certificate for a cluster changed: the directory reads again, and what was read
+ * from the cluster with the old certificate (its rights first) is dropped, so it reads again with
+ * the new one.
+ */
+async function certificateChanged(queryClient: QueryClient, id: number) {
+    queryClient.removeQueries({ queryKey: clusterKey(id) });
+    await queryClient.invalidateQueries({ queryKey: CLUSTERS_KEY });
 }

@@ -1,3 +1,4 @@
+import type { AclView } from "../api/values";
 import type { Me } from "./queries";
 
 /** The cluster-wide reads `/me`'s `can` answers for: monitor or admin on `*` (`u4.md` section 3). */
@@ -18,6 +19,36 @@ export const WITHHELD: Record<ClusterRead, string> = {
     groups: "Your certificate cannot read data groups here.",
     settings: "Your certificate cannot read the cluster settings here.",
 };
+
+/**
+ * Whether to list topics: the cluster shows a certificate only the topics it may publish to,
+ * consume or administer, so with no topic right at all there is nothing to list. Read anyway where
+ * the rights are unknown.
+ */
+export function mayListTopics(me: Me): boolean {
+    const { topicAdmin, publish, consume } = me.can;
+    return !me.rightsKnown || topicAdmin.length + publish.length + consume.length > 0;
+}
+
+/** The quiet line of the topic pages for a certificate with no topic right. */
+export const NO_TOPICS = "Your certificate has no rights on any topic here.";
+
+/** The quiet line where the cluster refused to list the ACL records. */
+export const NO_ACLS = "Your certificate cannot read ACL records here.";
+
+const VIEWS: Record<AclView, { name: string; about: string }> = {
+    all: { name: "All records", about: "Admin on *: every record in the table." },
+    scoped: {
+        name: "Records your topics cover",
+        about: "As a topic admin: the records your topic patterns cover.",
+    },
+    own: { name: "Only your own records", about: "The records that name your certificate." },
+};
+
+/** Which records the user sees (`AclTableResponse.view`), for people; an unknown view as "Own". */
+export function viewOf(view: string): { name: string; about: string } {
+    return view in VIEWS ? VIEWS[view as AclView] : VIEWS.own;
+}
 
 /** The rights in one line, as the access box and the Your rights card say them. */
 export function rightsLine(me: Me): string {
