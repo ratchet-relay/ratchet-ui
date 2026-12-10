@@ -1,14 +1,11 @@
-import { QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
-import { createQueryClient } from "../app/queryClient";
-import { routes } from "../app/routes";
 import type { Session } from "../session/boot";
 import { session } from "../test/fixtures";
 import { problem, server } from "../test/server";
+import { renderApp } from "../test/setupApp";
 
 /** The backend after setup, its session changed by what a test does. */
 function backend(start: Session | null) {
@@ -45,16 +42,7 @@ function backend(start: Session | null) {
     return state;
 }
 
-function app(path: string) {
-    const queryClient = createQueryClient(() => undefined);
-    const router = createMemoryRouter(routes(queryClient), { initialEntries: [path] });
-    render(
-        <QueryClientProvider client={queryClient}>
-            <RouterProvider router={router} />
-        </QueryClientProvider>,
-    );
-    return router;
-}
+const app = renderApp;
 
 const STRONG = "Str0ng!pass";
 

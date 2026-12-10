@@ -19,6 +19,7 @@ import { useToast } from "../components/Toast/Toast";
 import {
     UnlockDialog,
     type PasskeyProblem,
+    type UnlockFailure,
     type UnlockMethod,
 } from "../components/UnlockDialog/UnlockDialog";
 import styles from "./KitPage.module.css";
@@ -372,11 +373,19 @@ function ConfirmSpecimens() {
     );
 }
 
+const TOO_MANY: UnlockFailure = {
+    title: "Too many tries",
+    detail: "Unlocking pauses after five failed tries. Wait a minute, then try again.",
+};
+
 interface UnlockState {
     passkey: boolean;
     passphrase: boolean;
     passkeyProblem: PasskeyProblem | null;
     wrongPassphrase: boolean;
+    /** Opened from the lock button: no call waits. */
+    idle?: boolean;
+    failure?: UnlockFailure;
 }
 
 const UNLOCK_STATES: readonly (readonly [string, UnlockState])[] = [
@@ -402,6 +411,26 @@ const UNLOCK_STATES: readonly (readonly [string, UnlockState])[] = [
     [
         "Wrong passphrase",
         { passkey: true, passphrase: true, passkeyProblem: null, wrongPassphrase: true },
+    ],
+    [
+        "Too many tries",
+        {
+            passkey: false,
+            passphrase: true,
+            passkeyProblem: null,
+            wrongPassphrase: false,
+            failure: TOO_MANY,
+        },
+    ],
+    [
+        "No call waiting",
+        {
+            passkey: true,
+            passphrase: true,
+            passkeyProblem: null,
+            wrongPassphrase: false,
+            idle: true,
+        },
     ],
 ];
 
@@ -435,7 +464,9 @@ function UnlockSpecimens() {
                     setState(null);
                     setBusy(null);
                 }}
+                waiting={state?.idle !== true}
                 cluster="prod-eu"
+                failure={state?.failure ?? null}
                 passkey={state?.passkey ?? false}
                 passphrase={state?.passphrase ?? false}
                 passkeyProblem={state?.passkeyProblem ?? null}

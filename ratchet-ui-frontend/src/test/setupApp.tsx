@@ -5,6 +5,7 @@ import type { SetupStepId, StepState } from "../api/values";
 import { createQueryClient } from "../app/queryClient";
 import { routes } from "../app/routes";
 import { ToastProvider } from "../components/Toast/Toast";
+import { UnlockPrompt } from "../session/UnlockPrompt";
 import type { SetupStatus } from "../setup/screens";
 
 /** The backend's setup steps in order. */
@@ -49,6 +50,7 @@ export function renderApp(path: string) {
         <QueryClientProvider client={queryClient}>
             <ToastProvider>
                 <RouterProvider router={router} />
+                <UnlockPrompt />
             </ToastProvider>
         </QueryClientProvider>,
     );

@@ -13,7 +13,8 @@ import { Clusters, Home } from "../routes/Clusters";
 import { Loading } from "../routes/Loading";
 import { NotFound } from "../routes/NotFound";
 import { Placeholder } from "../routes/Placeholder";
-import { BOOT_KEY, fetchBoot, LIMITED_PATH } from "../session/boot";
+import { BOOT_KEY, fetchBoot, LIMITED_PATH, type Boot } from "../session/boot";
+import { resetLock, takeUnlockState } from "../session/lock";
 import { ROOT_ROUTE } from "../session/useBoot";
 import { Gate } from "./Gate";
 
@@ -93,6 +94,19 @@ const SHELL_ROUTES: RouteObject[] = [
     { path: "*", element: <NotFound /> },
 ];
 
+/** Boot, and the session's lock state taken from its answer (none without a session). */
+async function boot(): Promise<Boot> {
+    const answer = await fetchBoot();
+
+    if (answer.kind === "signedIn") {
+        takeUnlockState(answer.session.unlock);
+    } else {
+        resetLock();
+    }
+
+    return answer;
+}
+
 /**
  * The route tree. The root route's loader is boot (`f1.md` section 3); {@link Gate} then sends each
  * address to where the app's state allows.
@@ -107,7 +121,7 @@ export function routes(queryClient: QueryClient): RouteObject[] {
             loader: () =>
                 queryClient.query({
                     queryKey: BOOT_KEY,
-                    queryFn: fetchBoot,
+                    queryFn: boot,
                     staleTime: Infinity,
                     retry: false,
                 }),

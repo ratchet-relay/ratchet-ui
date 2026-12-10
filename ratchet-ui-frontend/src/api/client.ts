@@ -1,4 +1,5 @@
 import createClient, { type Middleware } from "openapi-fetch";
+import { askUnlock, type UnlockMethods } from "../session/lock";
 import { ApiProblem } from "./problem";
 import type { paths } from "./schema.gen";
 
@@ -14,17 +15,7 @@ const CSRF_HEADER = "X-XSRF-TOKEN";
  */
 const csrfAndNoAnswer: Middleware = {
     onRequest({ request }) {
-        if (request.method === "GET" || request.method === "HEAD") {
-            return undefined;
-        }
-
-        const token = cookie(CSRF_COOKIE);
-
-        if (token !== null) {
-            request.headers.set(CSRF_HEADER, token);
-        }
-
-        return request;
+        return withCsrf(request);
     },
     onError({ error }) {
         return ApiProblem.noAnswer(error);
@@ -40,10 +31,65 @@ export const api = createClient<paths>({
     baseUrl: globalThis.location.origin,
     credentials: "same-origin",
     headers: { Accept: "application/json" },
-    // Looked up at each call, not kept from now, so a test's fake fetch is used.
-    fetch: (request) => globalThis.fetch(request),
+    fetch: send,
 });
 api.use(csrfAndNoAnswer);
+
+/**
+ * Sends a request. When it meets locked keys (423 `locked`), asks the user to unlock (one dialog
+ * for every call waiting) and sends it once more; when the user cancels, gives back the 423, which
+ * the caller shows as any other problem.
+ */
+async function send(request: Request): Promise<Response> {
+    const again = request.clone();
+    // Looked up at each call, not kept from load, so a test's fake fetch is used.
+    const response = await globalThis.fetch(request);
+    const methods = await lockedBy(response);
+
+    if (methods === null || !(await askUnlock(methods, true))) {
+        return response;
+    }
+
+    return globalThis.fetch(withCsrf(again));
+}
+
+/** What a 423 `locked` answer says unlocks the keys; null for any other answer. */
+async function lockedBy(response: Response): Promise<UnlockMethods | null> {
+    if (response.status !== 423) {
+        return null;
+    }
+
+    const body: unknown = await response
+        .clone()
+        .json()
+        .catch(() => null);
+
+    if (body === null || typeof body !== "object" || !("reason" in body)) {
+        return null;
+    }
+
+    if (body.reason !== "locked") {
+        return null;
+    }
+
+    const list = "unlockWith" in body && Array.isArray(body.unlockWith) ? body.unlockWith : [];
+    return { passkey: list.includes("passkey"), passphrase: list.includes("passphrase") };
+}
+
+/** The request with the CSRF token, read from its cookie now (it changes at sign-in). */
+function withCsrf(request: Request): Request {
+    if (request.method === "GET" || request.method === "HEAD") {
+        return request;
+    }
+
+    const token = cookie(CSRF_COOKIE);
+
+    if (token !== null) {
+        request.headers.set(CSRF_HEADER, token);
+    }
+
+    return request;
+}
 
 /** What an `api` call resolves to (the part {@link read} and {@link done} use). */
 interface Answer<T> {

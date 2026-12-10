@@ -23,6 +23,9 @@ public final class ApiSetup {
   /** The first account's password. */
   public static final String PASSWORD = "Long-Enough-Password-1";
 
+  /** The first account's passphrase, which unlocks its keys. */
+  public static final String PASSPHRASE = "a passphrase long enough";
+
   /** The mails setup sends: the mail check code, then the first account's link. */
   public static final int MAILS = 2;
 
@@ -58,7 +61,7 @@ public final class ApiSetup {
     expect(204, AppApi.post(page, "/api/auth/email/confirm", Map.of("token", token)));
     expect(200, AppApi.put(page, "/api/setup/registration", Map.of("mode", "approval")));
     expect(200, AppApi.put(page, "/api/setup/recovery", Map.of("clearAdminsByDefault", false)));
-    Map<String, Object> passphrase = Map.of("passphrase", "a passphrase long enough");
+    Map<String, Object> passphrase = Map.of("passphrase", PASSPHRASE);
     expect(204, AppApi.put(page, "/api/session/passphrase", passphrase));
     expect(200, AppApi.post(page, "/api/setup/finish", Map.of()));
     app.update("UPDATE install SET state = 'DONE' WHERE id = 1");
