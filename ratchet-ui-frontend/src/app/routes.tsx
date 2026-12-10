@@ -6,6 +6,7 @@ import { Limited } from "../auth/Limited";
 import { Register } from "../auth/Register";
 import { ResetPassword } from "../auth/ResetPassword";
 import { SignIn } from "../auth/SignIn";
+import { UnlockStep } from "../auth/UnlockStep";
 import { BarePage } from "../layout/BarePage";
 import { Shell } from "../layout/Shell";
 import { BootError } from "../routes/BootError";
@@ -13,7 +14,7 @@ import { Clusters, Home } from "../routes/Clusters";
 import { Loading } from "../routes/Loading";
 import { NotFound } from "../routes/NotFound";
 import { Placeholder } from "../routes/Placeholder";
-import { BOOT_KEY, fetchBoot, LIMITED_PATH, type Boot } from "../session/boot";
+import { BOOT_KEY, fetchBoot, LIMITED_PATH, UNLOCK_PATH, type Boot } from "../session/boot";
 import { resetLock, takeUnlockState } from "../session/lock";
 import { ROOT_ROUTE } from "../session/useBoot";
 import { Gate } from "./Gate";
@@ -56,7 +57,7 @@ const DEV_ROUTES: RouteObject[] = import.meta.env.DEV
       ]
     : [];
 
-/** The pages outside the app: recovery, sign-in and a limited session's page. */
+/** The pages outside the app: recovery, sign-in, its unlock step and a limited session's page. */
 const BARE_ROUTES: RouteObject[] = [
     later("recovery", "Recovery", "F8"),
     { path: "sign-in", element: <SignIn /> },
@@ -65,6 +66,7 @@ const BARE_ROUTES: RouteObject[] = [
     { path: "reset-password", element: <ResetPassword /> },
     { path: "confirm-email", element: <ConfirmEmail /> },
     { path: LIMITED_PATH.slice(1), element: <Limited /> },
+    { path: UNLOCK_PATH.slice(1), element: <UnlockStep /> },
 ];
 
 /** The signed-in app's pages (`f1.md` section 2). */

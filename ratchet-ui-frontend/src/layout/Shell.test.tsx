@@ -30,25 +30,21 @@ function withPassphrase(unlocked: boolean): Session {
     return session({ unlock: { unlocked, passkeys: 0, passphrase: true } });
 }
 
-const NOTICE = "Your session is locked. Your clusters wait until you unlock it.";
-
 describe("the shell's lock", () => {
-    it("shows a session locked from the start, and unlocks it from the notice", async () => {
+    it("shows a session locked from the start by the top bar, which unlocks it", async () => {
         backend(withPassphrase(false));
         const user = userEvent.setup();
         renderApp("/clusters");
 
-        expect(await screen.findByText(NOTICE)).toBeVisible();
-        expect(screen.getByRole("button", { name: "Unlock session" })).toBeVisible();
-        await user.click(screen.getByRole("button", { name: "Unlock" }));
+        await user.click(await screen.findByRole("button", { name: "Unlock session" }));
         expect(await screen.findByRole("dialog")).toHaveAccessibleDescription(
             "Your keys are locked. Unlock to use your clusters.",
         );
         await user.type(screen.getByLabelText("Passphrase"), "a passphrase{Enter}");
 
         expect(await screen.findByRole("button", { name: "Lock session" })).toBeVisible();
-        expect(screen.queryByText(NOTICE)).toBeNull();
         expect(screen.queryByRole("dialog")).toBeNull();
+        expect(screen.queryByRole("heading", { name: "Unlock your keys" })).toBeNull();
     });
 
     it("locks from the top bar, then unlocks from it", async () => {
@@ -58,9 +54,8 @@ describe("the shell's lock", () => {
 
         await user.click(await screen.findByRole("button", { name: "Lock session" }));
 
-        expect(await screen.findByText(NOTICE)).toBeVisible();
+        await user.click(await screen.findByRole("button", { name: "Unlock session" }));
         expect(locks()).toBe(1);
-        await user.click(screen.getByRole("button", { name: "Unlock session" }));
         expect(await screen.findByRole("dialog", { name: "Unlock your session" })).toBeVisible();
     });
 
@@ -71,7 +66,7 @@ describe("the shell's lock", () => {
 
         await user.click(await screen.findByRole("button", { name: /Ada Admin/ }));
         await user.click(await screen.findByRole("menuitem", { name: /^Lock session/ }));
-        expect(await screen.findByText(NOTICE)).toBeVisible();
+        expect(await screen.findByRole("button", { name: "Unlock session" })).toBeVisible();
         expect(locks()).toBe(1);
         await user.click(screen.getByRole("button", { name: /Ada Admin/ }));
         await user.click(await screen.findByRole("menuitem", { name: /^Unlock session/ }));
@@ -91,7 +86,6 @@ describe("the shell's lock", () => {
         expect(await screen.findByRole("menuitem", { name: "Account" })).toBeVisible();
         expect(screen.queryByRole("menuitem", { name: /Lock session/ })).toBeNull();
         expect(screen.queryByRole("button", { name: /Lock session|Unlock session/ })).toBeNull();
-        expect(screen.queryByText(NOTICE)).toBeNull();
     });
 
     it("tells a lock that failed", async () => {
@@ -107,6 +101,6 @@ describe("the shell's lock", () => {
         await user.click(await screen.findByRole("button", { name: "Lock session" }));
 
         expect(await screen.findByText("The session did not lock")).toBeVisible();
-        expect(screen.queryByText(NOTICE)).toBeNull();
+        expect(screen.getByRole("button", { name: "Lock session" })).toBeVisible();
     });
 });

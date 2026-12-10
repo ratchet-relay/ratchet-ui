@@ -1,6 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { KeyRound } from "lucide-react";
-import { useState, type SyntheticEvent } from "react";
+import { useEffect, useState, type SyntheticEvent } from "react";
 import { Link, useLocation } from "react-router";
 import { api, read } from "../api/client";
 import type { ProviderLogo as Logo } from "../api/values";
@@ -9,6 +9,7 @@ import { Notice } from "../components/Notice/Notice";
 import { ProviderButton } from "../components/ProviderButton/ProviderButton";
 import { TextField } from "../components/TextField/TextField";
 import { keepNext, nextOf } from "../session/next";
+import { expectUnlockStep } from "../session/unlockStep";
 import { useReboot } from "../session/useBoot";
 import { failureOf, get, isBrowserRefusal, type OptionsJson } from "../webauthn/webauthn";
 import styles from "./auth.module.css";
@@ -16,8 +17,14 @@ import { type Methods, WithMethods } from "./Methods";
 import { useSignInResult } from "./signInResult";
 import { say } from "./words";
 
-/** The sign-in page: a passkey, a button per provider, the e-mail and password form. */
+/**
+ * The sign-in page: a passkey, a button per provider, the e-mail and password form. A sign-in made
+ * here ends with the unlock step when its keys are still locked.
+ */
 export function SignIn() {
+    useEffect(() => {
+        expectUnlockStep();
+    }, []);
     return (
         <div className={styles.page}>
             <h1 className={styles.title}>Sign in</h1>

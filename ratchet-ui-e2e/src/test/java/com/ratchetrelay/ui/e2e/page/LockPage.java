@@ -5,7 +5,7 @@ import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
 
 /**
- * The session's lock in the signed-in app: the top bar's lock button, the locked notice, and the
+ * The session's lock: the unlock step that ends a sign-in, the top bar's lock button, and the
  * unlock dialog. Everything by role and label.
  */
 public final class LockPage {
@@ -20,10 +20,26 @@ public final class LockPage {
   }
 
   /**
-   * @return the notice shown while the session is locked
+   * @return the heading of the unlock step that ends a sign-in whose keys are locked
    */
-  public Locator lockedNotice() {
-    return page.getByText("Your session is locked.");
+  public Locator unlockStep() {
+    return page.getByRole(
+        AriaRole.HEADING, new Page.GetByRoleOptions().setName("Unlock your keys"));
+  }
+
+  /**
+   * Unlocks on the unlock step with the passphrase.
+   *
+   * @param passphrase the passphrase
+   */
+  public void unlockStepWithPassphrase(String passphrase) {
+    page.getByLabel("Passphrase", new Page.GetByLabelOptions().setExact(true)).fill(passphrase);
+    button("Unlock with passphrase").click();
+  }
+
+  /** Skips the unlock step: the app opens locked. */
+  public void skipUnlockStep() {
+    button("Skip for now").click();
   }
 
   /**
@@ -38,13 +54,6 @@ public final class LockPage {
    */
   public Locator unlockButton() {
     return button("Unlock session");
-  }
-
-  /**
-   * @return the locked notice's Unlock button
-   */
-  public Locator noticeUnlock() {
-    return button("Unlock");
   }
 
   /**

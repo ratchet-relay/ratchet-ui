@@ -82,6 +82,8 @@ describe("sign-in", () => {
         await user.click(screen.getByRole("button", { name: "Sign in" }));
         expect(await screen.findByRole("heading", { name: "Account" })).toBeInTheDocument();
         expect(router.state.location.pathname).toBe("/account");
+        // Its keys came unlocked: no unlock step is owed.
+        expect(sessionStorage.getItem("ratchet.unlockStep")).toBeNull();
     });
 
     it("offers the provider, keeping next for its return, and the other pages", async () => {
@@ -112,6 +114,84 @@ describe("sign-in", () => {
         expect(await screen.findByRole("heading", { name: "Account" })).toBeInTheDocument();
         expect(router.state.location.pathname).toBe("/account");
         expect(sessionStorage.getItem("ratchet.next")).toBeNull();
+    });
+});
+
+describe("the unlock step", () => {
+    /** A user with a passphrase whose keys are locked, and the backend's unlock. */
+    function lockedUser() {
+        const state = backend(null);
+        const locked = session({ unlock: { unlocked: false, passkeys: 0, passphrase: true } });
+        server.use(
+            http.post("/api/auth/login", () => {
+                state.user = locked;
+                return HttpResponse.json(locked);
+            }),
+            http.post("/api/session/unlock", async ({ request }) => {
+                const body = (await request.json()) as { passphrase: string };
+
+                if (body.passphrase !== "the passphrase") {
+                    return problem({ status: 400, title: "Bad Request", reason: "unlockFailed" });
+                }
+
+                return HttpResponse.json({ ...locked.unlock, unlocked: true });
+            }),
+        );
+    }
+
+    async function signIn(user: ReturnType<typeof userEvent.setup>) {
+        await user.type(await screen.findByLabelText("Email"), "ada@example.com");
+        await user.type(screen.getByLabelText("Password"), STRONG);
+        await user.click(screen.getByRole("button", { name: "Sign in" }));
+    }
+
+    it("comes after a sign-in whose keys are locked, then goes on unlocked", async () => {
+        lockedUser();
+        const user = userEvent.setup();
+        const router = app("/account");
+        await signIn(user);
+
+        expect(await screen.findByRole("heading", { name: "Unlock your keys" })).toBeVisible();
+        expect(router.state.location.pathname).toBe("/unlock");
+        expect(screen.queryByRole("button", { name: "Unlock with a passkey" })).toBeNull();
+        await user.type(screen.getByLabelText("Passphrase"), "wrong{Enter}");
+        expect(await screen.findByText("That passphrase does not unlock your keys.")).toBeVisible();
+
+        await user.clear(screen.getByLabelText("Passphrase"));
+        await user.type(screen.getByLabelText("Passphrase"), "the passphrase{Enter}");
+
+        expect(await screen.findByRole("heading", { name: "Account" })).toBeVisible();
+        expect(router.state.location.pathname).toBe("/account");
+        expect(screen.getByRole("button", { name: "Lock session" })).toBeVisible();
+        expect(sessionStorage.getItem("ratchet.unlockStep")).toBeNull();
+    });
+
+    it("can be skipped: the app opens locked and does not ask again", async () => {
+        lockedUser();
+        const user = userEvent.setup();
+        const router = app("/account");
+        await signIn(user);
+
+        await user.click(await screen.findByRole("button", { name: "Skip for now" }));
+
+        expect(await screen.findByRole("heading", { name: "Account" })).toBeVisible();
+        expect(screen.getByRole("button", { name: "Unlock session" })).toBeVisible();
+        await router.navigate("/clusters");
+        expect(router.state.location.pathname).toBe("/clusters");
+        expect(sessionStorage.getItem("ratchet.unlockStep")).toBeNull();
+    });
+
+    it("comes after a provider sign-in too, before where it was to go", async () => {
+        backend(session({ unlock: { unlocked: false, passkeys: 1, passphrase: true } }));
+        sessionStorage.setItem("ratchet.unlockStep", "1");
+        sessionStorage.setItem("ratchet.next", "/account");
+
+        const router = app("/");
+
+        expect(await screen.findByRole("heading", { name: "Unlock your keys" })).toBeVisible();
+        expect(router.state.location.search).toBe("?next=%2Faccount");
+        expect(screen.getByRole("button", { name: "Unlock with a passkey" })).toBeVisible();
+        expect(screen.getByText("or with your passphrase")).toBeVisible();
     });
 });
 

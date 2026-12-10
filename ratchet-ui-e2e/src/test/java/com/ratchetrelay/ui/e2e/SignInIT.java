@@ -7,6 +7,7 @@ import com.microsoft.playwright.Page;
 import com.ratchetrelay.ui.FakeOidcProvider;
 import com.ratchetrelay.ui.TestMail;
 import com.ratchetrelay.ui.e2e.page.AuthPage;
+import com.ratchetrelay.ui.e2e.page.LockPage;
 import com.ratchetrelay.ui.e2e.support.ApiSetup;
 import com.ratchetrelay.ui.e2e.support.Chromium;
 import com.ratchetrelay.ui.e2e.support.RunningApp;
@@ -126,6 +127,10 @@ class SignInIT {
     auth.follow("Sign in");
     assertThat(auth.heading("Sign in")).isVisible();
     auth.signIn(ApiSetup.FIRST, NEW_PASSWORD);
+    // The first account has a passphrase: its sign-in ends with the unlock step.
+    LockPage lock = new LockPage(page);
+    assertThat(lock.unlockStep()).isVisible();
+    lock.skipUnlockStep();
     assertThat(auth.mainNavigation()).isVisible();
   }
 }

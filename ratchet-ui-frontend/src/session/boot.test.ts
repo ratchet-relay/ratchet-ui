@@ -190,6 +190,39 @@ describe("target after signing in", () => {
         expect(target(signedInAs({ mustConfirmEmail: true }), "/limited", "")).toBeNull();
     });
 
+    describe("the unlock step", () => {
+        const locked = { unlock: { unlocked: false, passkeys: 0, passphrase: true } };
+
+        it("comes first after a sign-in whose keys are locked, then where it was going", () => {
+            const boot = signedInAs(locked);
+
+            expect(target(boot, "/sign-in", "?next=%2Fclusters%3Fq%3Dx", null, true)).toBe(
+                "/unlock?next=%2Fclusters%3Fq%3Dx",
+            );
+            expect(target(boot, "/", "", "/c/1/topics", true)).toBe(
+                "/unlock?next=%2Fc%2F1%2Ftopics",
+            );
+            expect(target(boot, "/clusters", "", null, true)).toBe("/unlock?next=%2Fclusters");
+            expect(target(boot, "/sign-in", "", null, true)).toBe("/unlock");
+            expect(target(boot, "/unlock", "?next=%2Fclusters", null, true)).toBeNull();
+        });
+
+        it("is not owed once done or skipped, nor to keys unlocked or no way to unlock", () => {
+            expect(target(signedInAs(locked), "/clusters", "", null, false)).toBeNull();
+            expect(target(signedInAs(locked), "/unlock", "", null, false)).toBeNull();
+            expect(target(signedInAs(), "/unlock", "", null, false)).toBe("/");
+            expect(target(signedInAs(), "/clusters", "", null, true)).toBeNull();
+            const none = { unlock: { unlocked: false, passkeys: 0, passphrase: false } };
+            expect(target(signedInAs(none), "/clusters", "", null, true)).toBeNull();
+        });
+
+        it("waits until a limited session is cleared", () => {
+            const boot = signedInAs({ ...locked, mustChangePassword: true });
+
+            expect(target(boot, "/clusters", "", null, true)).toBe("/limited");
+        });
+    });
+
     it.each(["/confirm-email", "/reset-password"])("lets anyone open %s", (path) => {
         expect(target({ kind: "signedOut" }, path, "?token=t")).toBeNull();
         expect(target(signedInAs(), path, "?token=t")).toBeNull();
