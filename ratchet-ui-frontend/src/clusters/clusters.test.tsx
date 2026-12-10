@@ -2,105 +2,10 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
-import type { InstallMode } from "../api/values";
-import type { Session } from "../session/boot";
+import { backend, CA, certificate, detail, item, KEY, pem } from "../test/clusters";
 import { session } from "../test/fixtures";
 import { problem, server } from "../test/server";
 import { renderApp } from "../test/setupApp";
-import type { Certificate, ClusterDetail, ClusterItem } from "./queries";
-
-const CA = "-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n";
-const KEY = "-----BEGIN PRIVATE KEY-----\nMIIE\n-----END PRIVATE KEY-----\n";
-
-function pem(text: string, name: string) {
-    return new File([text], name, { type: "application/x-pem-file" });
-}
-
-function item(id: number, name: string, change: Partial<ClusterItem> = {}): ClusterItem {
-    return {
-        id,
-        name,
-        mode: "uploaded",
-        state: "active",
-        trustDomain: "corp.example",
-        addedBy: "Ana Ruiz",
-        addedAt: "2026-11-02T10:00:00Z",
-        issuer: null,
-        certificate: null,
-        ...change,
-    };
-}
-
-function detail(id: number, name: string, change: Partial<ClusterDetail> = {}): ClusterDetail {
-    return {
-        id,
-        name,
-        mode: "uploaded",
-        state: "active",
-        issuer: null,
-        nodes: ["10.1.4.11:7480"],
-        serverCa: CA,
-        serverIdentity: "spiffe://corp.example/node/*",
-        addressMap: [],
-        createdBy: 1,
-        createdAt: "2026-11-02T10:00:00Z",
-        updatedAt: "2026-11-03T10:00:00Z",
-        ...change,
-    };
-}
-
-function certificate(change: Partial<Certificate> = {}): Certificate {
-    return {
-        spiffeId: "spiffe://corp.example/user/ada",
-        subject: "CN=ada",
-        issuer: "CN=corp-users-ca",
-        serialNumber: "5A:1F",
-        fingerprintSha256: "9C:21",
-        keyAlgorithm: "EC P-256",
-        notBefore: "2025-12-01T00:00:00Z",
-        notAfter: "2099-03-14T00:00:00Z",
-        chainLength: 2,
-        adminAll: false,
-        enrolled: false,
-        uploadedAt: "2025-12-01T10:00:00Z",
-        rightsCheckedAt: null,
-        ...change,
-    };
-}
-
-interface Backend {
-    user: Session;
-    mode: InstallMode;
-    clusters: ClusterItem[];
-    details: Record<number, ClusterDetail>;
-    certificates: Record<number, Certificate>;
-}
-
-/** The backend after setup, signed in as `user`, with the clusters it lists. */
-function backend(user: Session, clusters: ClusterItem[] = [], mode: InstallMode = "done") {
-    const state: Backend = { user, mode, clusters, details: {}, certificates: {} };
-    server.use(
-        http.get("/api/setup", () =>
-            HttpResponse.json({ mode: state.mode, steps: [], next: null }),
-        ),
-        http.get("/api/recovery", () => HttpResponse.json({ running: false })),
-        http.get("/api/session", () => HttpResponse.json(state.user)),
-        http.get("/api/clusters", () => HttpResponse.json(state.clusters)),
-        http.get("/api/clusters/:id", ({ params }) => {
-            const found = state.details[Number(params.id)];
-            return found === undefined
-                ? problem({ status: 404, title: "Not Found", reason: "notFound" })
-                : HttpResponse.json(found);
-        }),
-        http.get("/api/clusters/:id/certificate", ({ params }) => {
-            const found = state.certificates[Number(params.id)];
-            return found === undefined
-                ? problem({ status: 404, title: "Not Found", reason: "notFound" })
-                : HttpResponse.json(found);
-        }),
-    );
-    return state;
-}
 
 function row(name: string) {
     const cell = screen.getByRole("link", { name });

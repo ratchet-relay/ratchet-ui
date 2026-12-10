@@ -4,6 +4,7 @@ import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
 import java.nio.file.Path;
+import java.util.regex.Pattern;
 
 /**
  * The clusters directory, a cluster's page and its tabs, Connect to a new cluster, and the cluster
@@ -76,6 +77,14 @@ public final class ClustersPage {
   }
 
   /**
+   * @param name a radio button's label
+   * @return the radio button
+   */
+  public Locator radio(String name) {
+    return page.getByRole(AriaRole.RADIO, new Page.GetByRoleOptions().setName(name).setExact(true));
+  }
+
+  /**
    * @param name a tab's name
    * @return the tab
    */
@@ -97,6 +106,31 @@ public final class ClustersPage {
    */
   public Locator text(String text) {
     return page.getByText(text, new Page.GetByTextOptions().setExact(true));
+  }
+
+  /**
+   * @param name a card's title, such as {@code Certificate signing request}
+   * @return its heading
+   */
+  public Locator section(String name) {
+    return page.getByRole(
+        AriaRole.HEADING, new Page.GetByRoleOptions().setName(name).setExact(true));
+  }
+
+  /**
+   * @param name a section of the sidebar, such as {@code Admin}
+   * @return its heading
+   */
+  public Locator navigationSection(String name) {
+    return page.getByRole(AriaRole.COMPLEMENTARY)
+        .getByRole(AriaRole.HEADING, new Locator.GetByRoleOptions().setName(name).setExact(true));
+  }
+
+  /**
+   * @return the command Intermediate CA shows to sign the waiting key's CSR
+   */
+  public Locator signingCommand() {
+    return page.getByText(Pattern.compile("^rr_certgen intermediate "));
   }
 
   /**
