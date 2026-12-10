@@ -71,6 +71,9 @@ export type ClusterMode = "uploaded" | "issued";
 /** A cluster's `state`: `ClusterState`. `pending`: an issued cluster its creator has not finished. */
 export type ClusterState = "active" | "pending";
 
+/** Where an intermediate CA's key is kept (`IssuerKeyStore`). */
+export type IssuerKeyStore = "database" | "pkcs11";
+
 /** A setting's `source`: `SettingSource`. */
 export type SettingSource = "builtIn" | "property" | "admin";
 

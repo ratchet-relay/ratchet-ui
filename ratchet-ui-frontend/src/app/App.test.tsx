@@ -98,11 +98,11 @@ describe("the app", () => {
         const router = app("/");
 
         expect(
-            await screen.findByRole("heading", { name: "Add your first cluster" }),
+            await screen.findByRole("heading", { name: "Connect to your first cluster" }),
         ).toBeInTheDocument();
         expect(router.state.location.pathname).toBe("/clusters");
         expect(screen.getByRole("status")).toHaveTextContent("Setup is not finished");
-        expect(screen.getAllByRole("link", { name: "Add cluster" })).toHaveLength(2);
+        expect(screen.getAllByRole("link", { name: "Connect to a new cluster" })).toHaveLength(2);
         expect(screen.getByText("No clusters yet")).toBeInTheDocument();
         expect(screen.getByText("First account")).toBeInTheDocument();
     });
@@ -113,7 +113,7 @@ describe("the app", () => {
         app("/clusters");
 
         expect(await screen.findByRole("heading", { name: "No clusters yet" })).toBeInTheDocument();
-        expect(screen.queryByRole("link", { name: "Add cluster" })).toBeNull();
+        expect(screen.queryByRole("link", { name: "Connect to a new cluster" })).toBeNull();
         expect(screen.queryByRole("status")).toBeNull();
         expect(screen.getByText("Member")).toBeInTheDocument();
     });

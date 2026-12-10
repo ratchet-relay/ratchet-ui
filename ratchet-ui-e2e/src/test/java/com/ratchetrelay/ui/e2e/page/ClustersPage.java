@@ -6,8 +6,8 @@ import com.microsoft.playwright.options.AriaRole;
 import java.nio.file.Path;
 
 /**
- * The clusters directory, a cluster's page and its tabs, Add cluster, and the cluster switcher.
- * Everything by role and label.
+ * The clusters directory, a cluster's page and its tabs, Connect to a new cluster, and the cluster
+ * switcher. Everything by role and label.
  */
 public final class ClustersPage {
 

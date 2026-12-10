@@ -15,6 +15,9 @@ export type Certificate = components["schemas"]["CertificateResponse"];
 /** A cluster's address mapping: an advertised address, and the one the UI dials. */
 export type AddressMapping = components["schemas"]["AddressMappingRequest"];
 
+/** The intermediate CA of an issued cluster: the active one, and a key waiting for its chain. */
+export type Issuer = components["schemas"]["IssuerResponse"];
+
 /** The prefix of every cluster query: invalidating it refreshes the list and every cluster. */
 export const CLUSTERS_KEY = ["clusters"] as const;
 
@@ -51,5 +54,22 @@ export function useCertificate(id: number) {
                 throw e;
             }
         },
+    });
+}
+
+/** The intermediate CA of an issued cluster. */
+export function useIssuer(id: number) {
+    return useQuery({
+        queryKey: [...CLUSTERS_KEY, id, "issuer"],
+        queryFn: () => read(api.GET("/api/clusters/{id}/issuer", { params: { path: { id } } })),
+    });
+}
+
+/** Where this UI may keep a new intermediate CA's key: the database, and a PKCS#11 token if set. */
+export function useKeyStores() {
+    return useQuery({
+        queryKey: ["issuer-key-stores"],
+        queryFn: () => read(api.GET("/api/clusters/issuer-key-stores")),
+        staleTime: Infinity,
     });
 }

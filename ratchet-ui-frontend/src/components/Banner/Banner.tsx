@@ -12,7 +12,7 @@ const ICONS: Record<BannerTone, LucideIcon> = {
 
 interface BannerProps {
     tone: BannerTone;
-    /** A button or link at the end, such as Add cluster. */
+    /** A button or link at the end, such as Connect to a new cluster. */
     action?: ReactNode;
     children: ReactNode;
 }

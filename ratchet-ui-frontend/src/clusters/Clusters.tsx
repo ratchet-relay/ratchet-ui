@@ -35,7 +35,7 @@ export function Clusters() {
     const add = canAdd ? (
         <ButtonLink to="/clusters/add" variant="primary">
             <Plus aria-hidden="true" />
-            Add cluster
+            Connect to a new cluster
         </ButtonLink>
     ) : undefined;
     return (
@@ -61,7 +61,7 @@ function FirstCluster({ canAdd, add }: FirstClusterProps) {
         <EmptyState
             size="page"
             icon={Server}
-            title="Add your first cluster"
+            title="Connect to your first cluster"
             text="A certificate with admin on * there makes you an admin of Ratchet UI."
             action={add}
         />
@@ -70,12 +70,12 @@ function FirstCluster({ canAdd, add }: FirstClusterProps) {
             size="page"
             icon={Server}
             title="No clusters yet"
-            text="The person who set up Ratchet UI adds the first one. Until then there is nothing to do here."
+            text="The person who set up Ratchet UI connects the first one. Until then there is nothing to do here."
         />
     );
 }
 
-/** Every cluster the user may see, as a table, with Add cluster for those who may. */
+/** Every cluster the user may see, as a table, with Connect to a new cluster for those who may. */
 function Directory({ add }: { add: ReactNode }) {
     const clusters = useClusters();
 
@@ -110,7 +110,7 @@ function Directory({ add }: { add: ReactNode }) {
     return (
         <>
             {mine(rows).length === 0 && (
-                <Notice tone="info" title="Connect to a cluster to start">
+                <Notice tone="info" title="Add your certificate for a cluster to start">
                     Upload your certificate for one, or enroll on a cluster where the UI issues
                     certificates. Until then you see only this directory.
                 </Notice>
@@ -197,7 +197,7 @@ function YourStatus({ cluster }: { cluster: ClusterItem }) {
             );
         case "notConnected": {
             const issued = isIssued(cluster.mode);
-            const verb = issued ? "Enroll" : "Connect";
+            const verb = issued ? "Enroll" : "Add your certificate";
             return (
                 <span className={styles.status}>
                     <span className={styles.muted}>Not connected</span>
@@ -205,7 +205,9 @@ function YourStatus({ cluster }: { cluster: ClusterItem }) {
                         to={certificate}
                         small
                         aria-label={
-                            issued ? `Enroll on ${cluster.name}` : `Connect to ${cluster.name}`
+                            issued
+                                ? `Enroll on ${cluster.name}`
+                                : `Add your certificate for ${cluster.name}`
                         }
                     >
                         {verb}

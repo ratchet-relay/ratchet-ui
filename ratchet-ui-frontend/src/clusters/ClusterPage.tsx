@@ -2,6 +2,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { ApiProblem } from "../api/problem";
 import { Badge } from "../components/Badge/Badge";
 import { ErrorState } from "../components/ErrorState/ErrorState";
+import { Notice } from "../components/Notice/Notice";
 import { PageLoader } from "../components/Loader/Loader";
 import { Tabs, type Tab } from "../components/Tabs/Tabs";
 import { NotFound } from "../routes/NotFound";
@@ -102,7 +103,11 @@ function Cluster({ id, tab }: { id: number; tab: ClusterTab }) {
     ];
 
     if (showIssuer) {
-        tabs.push({ value: "issuer", label: "Intermediate CA", content: <Issuer /> });
+        tabs.push({
+            value: "issuer",
+            label: "Intermediate CA",
+            content: <Issuer cluster={c} manages={manages} />,
+        });
     }
 
     return (
@@ -117,6 +122,15 @@ function Cluster({ id, tab }: { id: number; tab: ClusterTab }) {
                     {pending && <Badge tone="warning">Pending</Badge>}
                 </div>
             </div>
+            {creator && (
+                <Notice tone="warning" title={`${c.name} is pending`}>
+                    {c.issuer?.ready
+                        ? "It stays pending until you enroll on Your certificate"
+                        : "It stays pending until you upload the intermediate CA's signed chain, then enroll on Your certificate"}{" "}
+                    with a certificate that is admin on * there. Only you, who added it, can finish
+                    it.
+                </Notice>
+            )}
             <Tabs
                 label={c.name}
                 value={tab}

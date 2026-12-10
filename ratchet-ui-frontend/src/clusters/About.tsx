@@ -10,6 +10,7 @@ import { ConfirmDialog } from "../components/ConfirmDialog/ConfirmDialog";
 import { FormDialog } from "../components/FormDialog/FormDialog";
 import { KeyValue } from "../components/KeyValue/KeyValue";
 import { Notice } from "../components/Notice/Notice";
+import { TextField } from "../components/TextField/TextField";
 import { useToast } from "../components/Toast/Toast";
 import { useReboot } from "../session/useBoot";
 import styles from "./clusters.module.css";
@@ -23,7 +24,7 @@ import {
 import { DangerZone } from "./DangerZone";
 import { Failed } from "./Failed";
 import { CLUSTERS_KEY, useClusters, type ClusterDetail } from "./queries";
-import { modeName, trustDomainOf } from "./status";
+import { isIssued, modeName, trustDomainOf } from "./status";
 
 interface AboutProps {
     cluster: ClusterDetail;
@@ -63,7 +64,11 @@ export function About({ cluster, manages }: AboutProps) {
             {manages && (
                 <DangerZone
                     title="Remove this cluster"
-                    text={`Removes ${cluster.name} from the UI for everyone, with every user's certificate for it. The cluster itself keeps running.`}
+                    text={
+                        isIssued(cluster.mode)
+                            ? `Removes ${cluster.name} from the UI for everyone, with its intermediate CA's key and every enrollment. The cluster itself keeps running.`
+                            : `Removes ${cluster.name} from the UI for everyone, with every user's certificate for it. The cluster itself keeps running.`
+                    }
                     action={
                         <Button
                             variant="dangerOutline"
@@ -133,15 +138,33 @@ interface DialogProps {
     onClose: () => void;
 }
 
-/** Changes how the UI reaches the cluster; the backend connects with it before it saves. */
+/**
+ * Changes how the UI reaches the cluster; the backend connects with it before it saves. A pending
+ * cluster is saved with no connection, and its trust domain may change until its chain is signed.
+ */
 function EditCluster({ cluster, onClose }: DialogProps) {
     const queryClient = useQueryClient();
     const toast = useToast();
     const [connection, setConnection] = useState<Connection>(() => connectionOf(cluster));
+    const stored = trustDomainOf(cluster.serverIdentity);
+    const [domain, setDomain] = useState(stored);
     const [wrong, setWrong] = useState<string | null>(null);
+    const pending = cluster.state === "pending";
+    const domainOpen = pending && !(cluster.issuer?.ready ?? false);
     const save = useMutation({
         mutationFn: async () => {
             const body = { ...(await connectionRequest(connection)), mode: cluster.mode };
+            const trustDomain = domain.trim();
+
+            // A new trust domain brings its server identity, unless the user gave another one.
+            if (domainOpen && trustDomain !== stored) {
+                body.trustDomain = trustDomain;
+
+                if (body.serverIdentity === cluster.serverIdentity) {
+                    body.serverIdentity = null;
+                }
+            }
+
             return read(
                 api.PUT("/api/clusters/{id}", { params: { path: { id: cluster.id } }, body }),
             );
@@ -162,7 +185,11 @@ function EditCluster({ cluster, onClose }: DialogProps) {
                 }
             }}
             title={`Edit ${cluster.name}`}
-            description="The UI connects with the new details before it saves them."
+            description={
+                pending
+                    ? "Saved without a connection check. The key, the CSR and an uploaded chain are kept; the next enroll uses these details."
+                    : "The UI connects with the new details before it saves them."
+            }
             submitLabel="Save"
             busy={save.isPending}
             onSubmit={() => {
@@ -185,6 +212,18 @@ function EditCluster({ cluster, onClose }: DialogProps) {
                 }
                 disabled={save.isPending}
             />
+            {domainOpen && (
+                <TextField
+                    label="Trust domain"
+                    help="Changing it changes the signing command and the CSR file names."
+                    value={domain}
+                    onChange={(event) => {
+                        setDomain(event.target.value);
+                        save.reset();
+                    }}
+                    disabled={save.isPending}
+                />
+            )}
             {wrong !== null && (
                 <Notice tone="danger" live>
                     {wrong}

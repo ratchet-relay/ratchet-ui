@@ -93,7 +93,7 @@ class SetupWizardIT {
     assertThat(page.getByRole(AriaRole.HEADING, new Page.GetByRoleOptions().setName("Clusters")))
         .isVisible();
     // The first account lands in the shell with no cluster yet: asked to add the first one.
-    assertThat(heading(page, "Add your first cluster")).isVisible();
+    assertThat(heading(page, "Connect to your first cluster")).isVisible();
     assertThat(page.getByRole(AriaRole.STATUS)).containsText("Setup is not finished");
     assertThat(page.getByText("No clusters yet")).isVisible();
   }
