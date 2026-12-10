@@ -1,7 +1,6 @@
 import { Outlet } from "react-router";
 import { Banner } from "../components/Banner/Banner";
-import { Button, ButtonLink } from "../components/Button/Button";
-import { askUnlock, useLocked } from "../session/lock";
+import { ButtonLink } from "../components/Button/Button";
 import { useBoot } from "../session/useBoot";
 import styles from "./Shell.module.css";
 import { Sidebar } from "./Sidebar";
@@ -10,7 +9,6 @@ import { TopBar } from "./TopBar";
 /** The signed-in app's frame: the sidebar; then the banners, the top bar and the page. */
 export function Shell() {
     const boot = useBoot();
-    const locked = useLocked();
 
     if (boot.kind !== "signedIn") {
         return null;
@@ -39,18 +37,6 @@ export function Shell() {
                         >
                             <strong>Setup is not finished:</strong> add the first cluster. Until
                             then, no one else can use Ratchet UI.
-                        </Banner>
-                    )}
-                    {locked && (
-                        <Banner
-                            tone="info"
-                            action={
-                                <Button small onClick={() => void askUnlock()}>
-                                    Unlock
-                                </Button>
-                            }
-                        >
-                            Your session is locked. Your clusters wait until you unlock it.
                         </Banner>
                     )}
                 </div>

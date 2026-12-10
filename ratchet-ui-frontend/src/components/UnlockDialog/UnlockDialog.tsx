@@ -171,14 +171,14 @@ function Content(props: UnlockDialogProps) {
     );
 }
 
-interface PasskeyNoticeProps {
+export interface PasskeyNoticeProps {
     problem: PasskeyProblem;
     /** The user has a passphrase to turn to. */
     passphrase: boolean;
 }
 
 /** Why the passkey did not unlock, and the passphrase to use instead when there is one. */
-function PasskeyNotice({ problem, passphrase }: PasskeyNoticeProps) {
+export function PasskeyNotice({ problem, passphrase }: PasskeyNoticeProps) {
     if (problem === "untrustedCertificate") {
         return (
             <Notice tone="danger" title="Passkeys cannot work here" live>

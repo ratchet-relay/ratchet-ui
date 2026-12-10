@@ -25,26 +25,31 @@ import styles from "./steps.module.css";
 
 type LoginMethod = components["schemas"]["LoginMethodResponse"];
 
-const LOCAL = "local";
+/** The login methods turned on and off by a switch: their kind is also their slug. */
+type SwitchedKind = "local" | "passkey";
 
 /** An allowed domain as typed: lower case, a leading `@` dropped. */
 function domain(entry: string): string {
     return entry.toLowerCase().replace(/^@/, "");
 }
 
-/** Turns local accounts on (adding their method the first time) or off. */
-function setLocal(on: boolean, stored: LoginMethod | undefined): Promise<LoginMethod> {
+/** Turns a switched method on (adding it the first time) or off. */
+function setSwitched(
+    kind: SwitchedKind,
+    on: boolean,
+    stored: LoginMethod | undefined,
+): Promise<LoginMethod> {
     if (stored === undefined) {
-        return read(api.POST("/api/setup/login-methods", { body: { kind: LOCAL } }));
+        return read(api.POST("/api/setup/login-methods", { body: { kind } }));
     }
 
-    const params = { path: { slug: LOCAL } };
+    const params = { path: { slug: kind } };
     return read(api.PUT("/api/setup/login-methods/{slug}", { params, body: { enabled: on } }));
 }
 
 /**
- * Step 5: how people sign in. Providers (OIDC or GitHub), local accounts (off until switched on)
- * and the allowed email domains. Nothing is on until the installer chooses.
+ * Step 5: how people sign in. Providers (OIDC or GitHub), local accounts and passkey sign-in (each
+ * off until switched on) and the allowed email domains. Nothing is on until the installer chooses.
  */
 export function Authentication() {
     const navigate = useNavigate();
@@ -61,12 +66,7 @@ export function Authentication() {
         ]);
     }
 
-    const local = methods.data?.find((m) => m.slug === LOCAL);
-    const localOn = local?.enabled === true;
-    const toggle = useMutation({
-        mutationFn: (on: boolean) => setLocal(on, local),
-        onSettled: changed,
-    });
+    const localOn = methods.data?.some((m) => m.slug === "local" && m.enabled) === true;
     const domains = useMutation({
         mutationFn: (allowedDomains: string[]) =>
             read(api.PUT("/api/setup/authentication", { body: { allowedDomains } })),
@@ -74,7 +74,7 @@ export function Authentication() {
             queryClient.setQueryData(AUTHENTICATION_KEY, answer);
         },
     });
-    const errors = [methods.error, settings.error, toggle.error, domains.error];
+    const errors = [methods.error, settings.error, domains.error];
 
     if (errors.some(needsToken)) {
         return <Navigate to={TOKEN_AGAIN} replace />;
@@ -164,26 +164,22 @@ export function Authentication() {
                 </section>
             )}
             {methods.isSuccess && (
-                <div className={styles.box}>
-                    <Switch
-                        label="Local accounts"
-                        description={
-                            local?.preset === true
-                                ? "Set by the config."
-                                : "Email and password in this UI. Keep on so a local admin can still sign in when a provider is down."
-                        }
-                        checked={localOn}
-                        disabled={toggle.isPending || local?.preset === true}
-                        onCheckedChange={(on) => {
-                            toggle.mutate(on);
-                        }}
-                    />
-                    {toggle.isError && (
-                        <Notice tone="danger" title="Local accounts did not change" live>
-                            <p>{toggle.error.message}</p>
-                        </Notice>
-                    )}
-                </div>
+                <MethodSwitch
+                    kind="local"
+                    label="Local accounts"
+                    description="Email and password in this UI. Keep on so a local admin can still sign in when a provider is down."
+                    stored={methods.data.find((m) => m.slug === "local")}
+                    onChanged={changed}
+                />
+            )}
+            {methods.isSuccess && (
+                <MethodSwitch
+                    kind="passkey"
+                    label="Passkey sign-in"
+                    description="A passkey signs in and unlocks the keys in one step. Each user adds theirs."
+                    stored={methods.data.find((m) => m.slug === "passkey")}
+                    onChanged={changed}
+                />
             )}
             <PasskeyWarning />
             {settings.isSuccess && (
@@ -211,5 +207,47 @@ export function Authentication() {
                 }}
             />
         </WizardStep>
+    );
+}
+
+interface MethodSwitchProps {
+    kind: SwitchedKind;
+    label: string;
+    /** What turning it on means; a preset says the config sets it instead. */
+    description: string;
+    /** The stored method; none until first switched on. */
+    stored: LoginMethod | undefined;
+    onChanged: () => Promise<void>;
+}
+
+/** A login method switched on and off: local accounts, passkey sign-in. */
+function MethodSwitch({ kind, label, description, stored, onChanged }: MethodSwitchProps) {
+    const toggle = useMutation({
+        mutationFn: (on: boolean) => setSwitched(kind, on, stored),
+        onSettled: onChanged,
+    });
+    const preset = stored?.preset === true;
+
+    if (needsToken(toggle.error)) {
+        return <Navigate to={TOKEN_AGAIN} replace />;
+    }
+
+    return (
+        <div className={styles.box}>
+            <Switch
+                label={label}
+                description={preset ? "Set by the config." : description}
+                checked={stored?.enabled === true}
+                disabled={toggle.isPending || preset}
+                onCheckedChange={(on) => {
+                    toggle.mutate(on);
+                }}
+            />
+            {toggle.isError && (
+                <Notice tone="danger" title={`${label} did not change`} live>
+                    <p>{toggle.error.message}</p>
+                </Notice>
+            )}
+        </div>
     );
 }

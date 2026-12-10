@@ -13,6 +13,7 @@ import com.ratchetrelay.ui.e2e.support.ApiSetup;
 import com.ratchetrelay.ui.e2e.support.Chromium;
 import com.ratchetrelay.ui.e2e.support.RunningApp;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -21,8 +22,8 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 /**
  * Unlocking the session's keys after setup (done through the API). A password sign-in leaves them
- * locked: the shell says so; a call that meets them locked waits for the unlock dialog and runs
- * again; the top bar locks them.
+ * locked and ends with the unlock step, which unlocks or is skipped; a call that meets them locked
+ * waits for the unlock dialog and runs again; the top bar locks and unlocks them.
  */
 class UnlockIT {
 
@@ -63,9 +64,25 @@ class UnlockIT {
   }
 
   @Test
+  void aSignInEndsByUnlockingTheKeys() {
+    Page page = CHROMIUM.page();
+    AuthPage auth = new AuthPage(page);
+    LockPage lock = new LockPage(page);
+    page.navigate("/#/clusters");
+    auth.signIn(ApiSetup.FIRST, ApiSetup.PASSWORD);
+
+    assertThat(lock.unlockStep()).isVisible();
+    lock.unlockStepWithPassphrase(ApiSetup.PASSPHRASE);
+
+    assertThat(auth.mainNavigation()).isVisible();
+    assertThat(page).hasURL(Pattern.compile(".*/#/clusters$"));
+    assertThat(lock.lockButton()).isVisible();
+  }
+
+  @Test
   void aCallThatMeetsLockedKeysRunsAgainOnceUnlocked() {
     Page page = CHROMIUM.page();
-    LockPage lock = signIn(page);
+    LockPage lock = signInLocked(page);
     // The next GET /api/session (the reload's boot) answers as locked keys do; the rerun goes on.
     AtomicInteger sessions = new AtomicInteger();
     page.route("**/api/session", route -> answerLockedOnce(route, sessions));
@@ -77,39 +94,37 @@ class UnlockIT {
     lock.unlockWithPassphrase(ApiSetup.PASSPHRASE);
     assertThat(lock.dialog()).isHidden();
     assertThat(new AuthPage(page).mainNavigation()).isVisible();
-    assertThat(lock.lockedNotice()).isHidden();
     assertThat(lock.lockButton()).isVisible();
     assertEquals(2, sessions.get());
   }
 
   @Test
-  void theTopBarLocksAndTheNoticeUnlocks() {
+  void theTopBarUnlocksAndLocks() {
     Page page = CHROMIUM.page();
-    LockPage lock = signIn(page);
+    LockPage lock = signInLocked(page);
 
-    lock.noticeUnlock().click();
+    lock.unlockButton().click();
     lock.unlockWithPassphrase(ApiSetup.PASSPHRASE);
-    assertThat(lock.lockedNotice()).isHidden();
     lock.lockButton().click();
 
-    assertThat(lock.lockedNotice()).isVisible();
     assertThat(lock.unlockButton()).isVisible();
-    // The backend locked them too: a new start finds them locked.
+    // The backend locked them too: a new start finds them locked, and asks no unlock step again.
     page.reload();
-    assertThat(lock.lockedNotice()).isVisible();
+    assertThat(lock.unlockButton()).isVisible();
+    assertThat(lock.unlockStep()).isHidden();
     lock.unlockButton().click();
     lock.unlockWithPassphrase(ApiSetup.PASSPHRASE);
     assertThat(lock.lockButton()).isVisible();
   }
 
-  /** Signs the first account in by password: the shell shows its keys locked. */
-  private static LockPage signIn(Page page) {
+  /** Signs the first account in by password and skips the unlock step: the app opens locked. */
+  private static LockPage signInLocked(Page page) {
     AuthPage auth = new AuthPage(page);
     LockPage lock = new LockPage(page);
     page.navigate("/#/sign-in");
     auth.signIn(ApiSetup.FIRST, ApiSetup.PASSWORD);
+    lock.skipUnlockStep();
     assertThat(auth.mainNavigation()).isVisible();
-    assertThat(lock.lockedNotice()).isVisible();
     assertThat(lock.unlockButton()).isVisible();
     return lock;
   }

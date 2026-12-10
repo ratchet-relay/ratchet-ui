@@ -93,6 +93,9 @@ const LINK_PATHS = ["/reset-password", "/confirm-email"];
 /** The page of a session that may do only one thing. */
 export const LIMITED_PATH = "/limited";
 
+/** The last step of a sign-in whose keys are still locked: unlock them, or skip. */
+export const UNLOCK_PATH = "/unlock";
+
 /**
  * Where the app must go from a path, or null to stay.
  *
@@ -100,12 +103,14 @@ export const LIMITED_PATH = "/limited";
  * @param path the path after `#`, such as `/c/1/topics`
  * @param search its query, with the `?`, or empty
  * @param kept where a provider sign-in was to go (`next.ts`), or null
+ * @param unlockStep a sign-in in this tab owes the unlock step (`unlockStep.ts`)
  */
 export function target(
     boot: Boot,
     path: string,
     search = "",
     kept: string | null = null,
+    unlockStep = false,
 ): string | null {
     switch (boot.kind) {
         case "blocked":
@@ -117,11 +122,17 @@ export function target(
         case "signedOut":
             return SIGNED_OUT_PATHS.includes(path) ? null : signIn(path, search);
         case "signedIn":
-            return signedIn(boot.session, path, search, kept);
+            return signedIn(boot.session, path, search, kept, unlockStep);
     }
 }
 
-function signedIn(session: Session, path: string, search: string, kept: string | null) {
+function signedIn(
+    session: Session,
+    path: string,
+    search: string,
+    kept: string | null,
+    unlockStep: boolean,
+) {
     if (LINK_PATHS.includes(path)) {
         return null;
     }
@@ -130,6 +141,20 @@ function signedIn(session: Session, path: string, search: string, kept: string |
         return path === LIMITED_PATH ? null : LIMITED_PATH;
     }
 
+    // The step's page stays while the keys are locked, so leaving it is the page's own move.
+    if (path === UNLOCK_PATH && mustUnlock(session)) {
+        return null;
+    }
+
+    if (unlockStep && mustUnlock(session)) {
+        return unlockThen(appTarget(session, path, search, kept) ?? path + search);
+    }
+
+    return appTarget(session, path, search, kept);
+}
+
+/** Where a session that can use the app goes from a path: elsewhere, or null to stay. */
+function appTarget(session: Session, path: string, search: string, kept: string | null) {
     if (path === "/sign-in") {
         const next = nextOf(search);
         return next !== null && shows(session, next) ? next : "/";
@@ -141,6 +166,7 @@ function signedIn(session: Session, path: string, search: string, kept: string |
 
     const elsewhere =
         path === LIMITED_PATH ||
+        path === UNLOCK_PATH ||
         SIGNED_OUT_PATHS.includes(path) ||
         under(path, "/setup") ||
         under(path, "/recovery");
@@ -155,13 +181,24 @@ export function limited(session: Session): boolean {
     return session.mustConfirmEmail || session.mustChangePassword || session.state === "pending";
 }
 
+/** Whether the session's keys are locked and the user has a way to unlock them. */
+export function mustUnlock(session: Session): boolean {
+    const { unlocked, passkeys, passphrase } = session.unlock;
+    return !unlocked && (passkeys > 0 || passphrase);
+}
+
+/** The unlock step, then on to where the session was going. */
+function unlockThen(to: string): string {
+    return to === "/" ? UNLOCK_PATH : `${UNLOCK_PATH}?next=${encodeURIComponent(to)}`;
+}
+
 /**
  * Whether a session goes on to a path (with its query) as it is: one it would send elsewhere, such
  * as setup or sign-in, is no place to go on to, nor the start page itself.
  */
 function shows(session: Session, next: string): boolean {
     const path = next.split("?")[0] ?? next;
-    return path !== "/" && signedIn(session, path, "", null) === null;
+    return path !== "/" && signedIn(session, path, "", null, false) === null;
 }
 
 function signIn(path: string, search: string): string {

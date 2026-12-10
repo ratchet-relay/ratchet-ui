@@ -84,6 +84,39 @@ describe("the authentication step", () => {
         expect(router.state.location.pathname).toBe("/setup/email");
     });
 
+    it("turns passkey sign-in on, which alone does not let the step go on", async () => {
+        const user = userEvent.setup();
+        server.use(
+            http.post("/api/setup/login-methods", async ({ request }) => {
+                expect(await request.json()).toEqual({ kind: "passkey" });
+                methods = [{ ...local(true), slug: "passkey", kind: "passkey", name: "Passkey" }];
+                return HttpResponse.json(methods[0], { status: 201 });
+            }),
+        );
+        renderApp("/setup/authentication");
+        const passkey = await screen.findByRole("switch", { name: "Passkey sign-in" });
+        expect(passkey).not.toBeChecked();
+
+        await user.click(passkey);
+
+        await expect.poll(() => passkey).toBeChecked();
+        expect(screen.getByRole("switch", { name: "Local accounts" })).not.toBeChecked();
+        expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+    });
+
+    it("shows passkey sign-in set by the config as fixed", async () => {
+        methods = [
+            { ...local(true), slug: "passkey", kind: "passkey", name: "Passkey", preset: true },
+        ];
+        renderApp("/setup/authentication");
+
+        const passkey = await screen.findByRole("switch", { name: "Passkey sign-in" });
+
+        expect(passkey).toBeChecked();
+        expect(passkey).toBeDisabled();
+        expect(passkey).toHaveAccessibleDescription("Set by the config.");
+    });
+
     it("turns local accounts off again, and shows a refusal", async () => {
         const user = userEvent.setup();
         methods = [local(true)];
