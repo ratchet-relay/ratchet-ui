@@ -1,8 +1,7 @@
 package com.ratchetrelay.ui.repository.impl;
 
 import com.ratchetrelay.client.RatchetClient;
-import com.ratchetrelay.client.admin.AlterImpact;
-import com.ratchetrelay.client.admin.DropImpact;
+import com.ratchetrelay.client.admin.DeleteImpact;
 import com.ratchetrelay.client.admin.Encryption;
 import com.ratchetrelay.client.admin.ExtensionChange;
 import com.ratchetrelay.client.admin.ExtensionImpact;
@@ -12,6 +11,7 @@ import com.ratchetrelay.client.admin.TopicChange;
 import com.ratchetrelay.client.admin.TopicInfo;
 import com.ratchetrelay.client.admin.TopicOptions;
 import com.ratchetrelay.client.admin.TopicSetting;
+import com.ratchetrelay.client.admin.UpdateImpact;
 import com.ratchetrelay.client.exception.StaleVersionException;
 import com.ratchetrelay.ui.exception.RefusedException;
 import com.ratchetrelay.ui.model.topic.AlterImpactReport;
@@ -71,7 +71,7 @@ public final class TopicRepositoryImpl implements TopicRepository {
 
     o.encryption(Encryption.valueOf(spec.encryption().name()));
     spec.group().ifPresent(o::group);
-    spec.createGroup().ifPresent(o::createGroup);
+    spec.createGroup().ifPresent(o::newGroup);
 
     if (!spec.extensions().isEmpty()) {
       o.extensions(spec.extensions().toArray(new String[0]));
@@ -82,22 +82,22 @@ public final class TopicRepositoryImpl implements TopicRepository {
 
   @Override
   public AlterImpactReport previewAlter(RatchetClient client, TopicEdit edit) {
-    return view(client.admin().topics().previewAlter(change(client, edit)));
+    return view(client.admin().topics().previewUpdate(change(client, edit)));
   }
 
   @Override
   public AlterImpactReport alter(RatchetClient client, TopicEdit edit) {
-    return view(client.admin().topics().alter(change(client, edit)));
+    return view(client.admin().topics().update(change(client, edit)));
   }
 
   @Override
   public DropImpactReport previewDrop(RatchetClient client, String name) {
-    return view(client.admin().topics().previewDrop(name));
+    return view(client.admin().topics().previewDelete(name));
   }
 
   @Override
   public DropImpactReport drop(RatchetClient client, String name) {
-    return view(client.admin().topics().drop(name));
+    return view(client.admin().topics().delete(name));
   }
 
   @Override
@@ -170,7 +170,7 @@ public final class TopicRepositoryImpl implements TopicRepository {
     return change;
   }
 
-  private static AlterImpactReport view(AlterImpact a) {
+  private static AlterImpactReport view(UpdateImpact a) {
     return AlterImpactReport.builder(a.topicId(), a.settingsVersion())
         .changed(names(a.changed()))
         .reductions(names(a.reductions()))
@@ -181,7 +181,7 @@ public final class TopicRepositoryImpl implements TopicRepository {
         .build();
   }
 
-  private static DropImpactReport view(DropImpact d) {
+  private static DropImpactReport view(DeleteImpact d) {
     return DropImpactReport.builder(d.topicId())
         .partitions(d.partitions())
         .messageCount(d.messageCount())
@@ -190,7 +190,7 @@ public final class TopicRepositoryImpl implements TopicRepository {
         .activeConsumers(d.activeConsumers())
         .cursors(d.cursors())
         .transactions(d.stagedTransactions(), d.preparedTransactions())
-        .droppedGroup(d.droppedGroup().orElse(null), d.droppedGroupBytes())
+        .droppedGroup(d.deletedGroup().orElse(null), d.deletedGroupBytes())
         .build();
   }
 
@@ -226,7 +226,7 @@ public final class TopicRepositoryImpl implements TopicRepository {
             .maxMessageBytes(t.maxMessageBytes())
             .segmentBytes(t.segmentBytes())
             .messageCount(t.messageCount())
-            .encrypted(t.encrypted())
+            .encrypted(t.isEncrypted())
             .settingsVersion(t.settingsVersion())
             .extensionVersion(t.extensionVersion())
             .extensions(t.extensions());
