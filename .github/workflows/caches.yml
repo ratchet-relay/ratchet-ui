@@ -71,6 +71,9 @@ jobs:
           distribution: temurin
           java-version: 25
 
+      - name: Fetch from Google's mirror of Maven Central
+        run: install -D -m 0644 .github/maven-settings.xml ~/.m2/settings.xml
+
       - name: Restore the Maven repository
         id: maven
         uses: actions/cache/restore@v4
