@@ -142,7 +142,7 @@ public class ClusterMembershipIT {
 
       RunningUi.Reply pending =
           retrying(() ->
-              ui.post(path + "/nodes", "{\"address\":\"" + address + "\",\"waitFor\":\"VOTER\"}"));
+              ui.post(path + "/nodes", "{\"address\":\"" + address + "\",\"waitFor\":\"voter\"}"));
       assertEquals(202, pending.status(), pending.body());
       assertEquals("{\"done\":false}", pending.body());
       assertEquals("node.add pending", auditActions(ui, id).getLast());

@@ -25,6 +25,7 @@ import { Spinner } from "../components/Spinner/Spinner";
 import { Switch } from "../components/Switch/Switch";
 import { TextArea } from "../components/TextArea/TextArea";
 import { TextField } from "../components/TextField/TextField";
+import { UnitField } from "../components/UnitField/UnitField";
 import { useToast } from "../components/Toast/Toast";
 import { Tooltip } from "../components/Tooltip/Tooltip";
 import { chooseTheme, useThemeChoice, type ThemeChoice } from "../theme/themeChoice";
@@ -186,6 +187,7 @@ function ButtonSpecimens() {
 
 function FieldSpecimens() {
     const [domains, setDomains] = useState<string[]>(["corp.example"]);
+    const [size, setSize] = useState({ amount: "4", unit: "MB" });
     return (
         <Specimen title="Fields">
             <div className={styles.grid}>
@@ -209,6 +211,23 @@ function FieldSpecimens() {
                     values={domains}
                     onChange={setDomains}
                     placeholder="Add a domain"
+                />
+                <UnitField
+                    label="Max message size"
+                    unitLabel="Max message size unit"
+                    help="Up to the cluster's max frame size, 4 MB."
+                    amount={size.amount}
+                    unit={size.unit}
+                    units={[
+                        ["KB", "KB"],
+                        ["MB", "MB"],
+                    ]}
+                    onAmountChange={(amount) => {
+                        setSize({ ...size, amount });
+                    }}
+                    onUnitChange={(unit) => {
+                        setSize({ ...size, unit });
+                    }}
                 />
             </div>
             <TextArea label="Server CA" placeholder="-----BEGIN CERTIFICATE-----" rows={3} />

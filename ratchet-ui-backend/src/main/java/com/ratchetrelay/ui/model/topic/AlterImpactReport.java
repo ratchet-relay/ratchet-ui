@@ -6,8 +6,9 @@ import java.util.Optional;
 
 /**
  * What a settings change does to a topic, or did: the answer of a dry run and of the change. The
- * settings are named as the SDK names them ({@code RETENTION}, {@code MAX_MESSAGE_BYTES}, {@code
- * SEGMENT_BYTES}). A retention is in milliseconds: empty for the server's default, -1 for forever.
+ * settings are named as the REST API names them ({@code retention}, {@code maxMessageBytes}, {@code
+ * segmentBytes}). A retention is in milliseconds: empty for the server's default, -1 for forever.
+ * When the change was not measured, the removed counts are 0 meaning unknown.
  */
 public final class AlterImpactReport {
 
@@ -27,6 +28,7 @@ public final class AlterImpactReport {
   private final long removedFiles;
   private final long removedBytes;
   private final long removedMessages;
+  private final boolean measured;
 
   private AlterImpactReport(Builder b) {
     this.topicId = b.topicId;
@@ -42,6 +44,7 @@ public final class AlterImpactReport {
     this.removedFiles = b.removedFiles;
     this.removedBytes = b.removedBytes;
     this.removedMessages = b.removedMessages;
+    this.measured = b.measured;
   }
 
   /**
@@ -144,6 +147,14 @@ public final class AlterImpactReport {
     return removedMessages;
   }
 
+  /**
+   * @return false when the node that served the change does not run the topic's group: the removed
+   *     counts are then 0 meaning unknown; always true for a preview
+   */
+  public boolean measured() {
+    return measured;
+  }
+
   @Override
   public boolean equals(Object o) {
     return o instanceof AlterImpactReport a
@@ -159,7 +170,8 @@ public final class AlterImpactReport {
         && a.newSegmentBytes == newSegmentBytes
         && a.removedFiles == removedFiles
         && a.removedBytes == removedBytes
-        && a.removedMessages == removedMessages;
+        && a.removedMessages == removedMessages
+        && a.measured == measured;
   }
 
   @Override
@@ -196,6 +208,7 @@ public final class AlterImpactReport {
     private long removedFiles;
     private long removedBytes;
     private long removedMessages;
+    private boolean measured = true;
 
     private Builder(long topicId, long settingsVersion) {
       this.topicId = topicId;
@@ -263,6 +276,15 @@ public final class AlterImpactReport {
       this.removedFiles = files;
       this.removedBytes = bytes;
       this.removedMessages = messages;
+      return this;
+    }
+
+    /**
+     * @param value false when the removed counts are 0 meaning unknown
+     * @return this builder
+     */
+    public Builder measured(boolean value) {
+      this.measured = value;
       return this;
     }
 

@@ -31,7 +31,7 @@ public interface MessageService {
    * @param id the message's id (a UUID); null or empty for a new random one
    * @param value the value, as the encoding says
    * @param encoding {@value #UTF8} (the default when null) or {@value #BASE64}
-   * @return the id and the server's answer: {@code PUBLISHED} ({@code DUPLICATE} only for an id the
+   * @return the id and the server's answer: {@code published} ({@code duplicate} only for an id the
    *     same transaction already holds, which one message never does). An id committed before is
    *     dropped at the commit without a word: a resend is safe, and stores nothing.
    * @throws RefusedException INVALID for an empty topic, a missing value, an unknown encoding, a

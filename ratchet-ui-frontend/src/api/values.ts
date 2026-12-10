@@ -89,6 +89,21 @@ export type IssuerKeyStore = "database" | "pkcs11";
 /** A setting's `source`: `SettingSource`. */
 export type SettingSource = "builtIn" | "property" | "admin";
 
+/** A new topic's `encryption` (`TopicSpec.Encryption`); left out, the server's default. */
+export type TopicEncryption = "serverDefault" | "on" | "off";
+
+/** A topic setting a change names (`changed`, `reductions`): the SDK's `TopicSetting`. */
+export type TopicSetting = "retention" | "maxMessageBytes" | "segmentBytes";
+
+/** What adding a node waits for (`waitFor`): until it is a member (the default) or votes. */
+export type WaitFor = "member" | "voter";
+
+/**
+ * What a publish answers (`result`): the SDK's `PublishResult`. `duplicate` only for an id the same
+ * transaction already holds.
+ */
+export type PublishResult = "published" | "duplicate";
+
 /**
  * Every problem `reason`: `RefusedException.Reason`, `SignInRefusedException.Reason`,
  * `SetupException.Reason`, `DatabaseOpenException.Reason`, `Blocked` and the literals of `ApiExceptionHandler`, `SetupModeFilter` and

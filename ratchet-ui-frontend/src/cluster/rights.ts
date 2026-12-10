@@ -1,5 +1,5 @@
 import type { AclView } from "../api/values";
-import type { Me } from "./queries";
+import type { Me, Topic } from "./queries";
 
 /** The cluster-wide reads `/me`'s `can` answers for: monitor or admin on `*` (`u4.md` section 3). */
 export type ClusterRead = "nodes" | "health" | "groups" | "settings";
@@ -28,6 +28,19 @@ export const WITHHELD: Record<ClusterRead, string> = {
 export function mayListTopics(me: Me): boolean {
     const { topicAdmin, publish, consume } = me.can;
     return !me.rightsKnown || topicAdmin.length + publish.length + consume.length > 0;
+}
+
+/**
+ * Whether to offer Create topic: admin on `*` or any topic admin pattern (the server checks the
+ * name). Offered where the rights are unknown, and the cluster's answer decides.
+ */
+export function mayCreateTopics(me: Me): boolean {
+    return !me.rightsKnown || me.can.topicAdmin.length > 0;
+}
+
+/** Whether to offer a topic's changes (its settings, extensions and drop): admin on it. */
+export function mayAdminister(me: Me, topic: Topic): boolean {
+    return !me.rightsKnown || topic.can.admin;
 }
 
 /** The quiet line of the topic pages for a certificate with no topic right. */

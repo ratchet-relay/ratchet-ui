@@ -8,6 +8,7 @@ import com.ratchetrelay.client.messaging.Session;
 import com.ratchetrelay.client.messaging.TransactionId;
 import com.ratchetrelay.ui.model.message.Published;
 import com.ratchetrelay.ui.repository.MessageRepository;
+import com.ratchetrelay.ui.support.ApiNames;
 import java.util.UUID;
 
 /** The {@link MessageRepository} over the SDK's {@code Session} and prepared transaction calls. */
@@ -29,7 +30,7 @@ public final class MessageRepositoryImpl implements MessageRepository {
       session.commit();
     }
 
-    return new Published(messageId.toString(), result.name());
+    return new Published(messageId.toString(), ApiNames.of(result));
   }
 
   @Override

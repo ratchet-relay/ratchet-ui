@@ -79,6 +79,7 @@ public final class FakeCluster
   private final List<String> decided = new ArrayList<>();
   private long maxMessageBytes = 1024;
   private long removedOnAlter;
+  private boolean unmeasured;
   private long nextTopicId = 100;
   private String lastPublishedValue;
 
@@ -314,6 +315,14 @@ public final class FakeCluster
   }
 
   /**
+   * @param value true to answer a real drop or alter as the SDK does when the node that served it
+   *     does not run the topic's group: not measured, the counts 0
+   */
+  public synchronized void unmeasured(boolean value) {
+    this.unmeasured = value;
+  }
+
+  /**
    * @return the transactions decided: {@code commit <id>} or {@code rollback <id>}
    */
   public synchronized List<String> decided() {
@@ -430,7 +439,11 @@ public final class FakeCluster
   @Override
   public synchronized DropImpactReport drop(RatchetClient client, String name) {
     write("drop");
-    DropImpactReport d = dropImpact(existing(name));
+    Topic t = existing(name);
+    DropImpactReport d =
+        unmeasured
+            ? DropImpactReport.builder(t.id()).partitions(t.partitions()).measured(false).build()
+            : dropImpact(t);
     topics.remove(name);
     samples.remove(name);
     return d;
@@ -588,12 +601,12 @@ public final class FakeCluster
     List<String> ids = published.computeIfAbsent(topic, k -> new ArrayList<>());
 
     // As the server: a transaction of one message holds no duplicate; an id committed before
-    // is dropped at the commit, and the publish still said PUBLISHED.
+    // is dropped at the commit, and the publish still said published.
     if (!ids.contains(id.toString())) {
       ids.add(id.toString());
     }
 
-    return new Published(id.toString(), "PUBLISHED");
+    return new Published(id.toString(), "published");
   }
 
   @Override
@@ -643,30 +656,30 @@ public final class FakeCluster
 
     if (edit.retainForever() || edit.retention().isPresent()) {
       newMs = edit.retainForever() ? -1L : edit.retention().get().toMillis();
-      changed.add("RETENTION");
+      changed.add("retention");
 
       if (newMs != -1 && (oldMs == null || oldMs == -1 || newMs < oldMs)) {
-        reductions.add("RETENTION");
+        reductions.add("retention");
       }
     }
 
     long newMax = edit.maxMessageBytes().orElse(t.maxMessageBytes());
 
     if (edit.maxMessageBytes().isPresent()) {
-      changed.add("MAX_MESSAGE_BYTES");
+      changed.add("maxMessageBytes");
 
       if (newMax < t.maxMessageBytes()) {
-        reductions.add("MAX_MESSAGE_BYTES");
+        reductions.add("maxMessageBytes");
       }
     }
 
     long newSegment = edit.segmentBytes().orElse(t.segmentBytes());
 
     if (edit.segmentBytes().isPresent()) {
-      changed.add("SEGMENT_BYTES");
+      changed.add("segmentBytes");
     }
 
-    long removed = reductions.contains("RETENTION") ? removedOnAlter : 0;
+    long removed = reductions.contains("retention") ? removedOnAlter : 0;
     return AlterImpactReport.builder(t.id(), t.settingsVersion() + 1)
         .changed(changed)
         .reductions(reductions)

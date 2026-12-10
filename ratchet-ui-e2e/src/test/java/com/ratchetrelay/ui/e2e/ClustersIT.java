@@ -35,11 +35,13 @@ import org.junit.jupiter.api.extension.RegisterExtension;
  * Clusters in uploaded mode against a real server ({@link LocalRrd}) with three topics, after setup
  * through Finish: the first account adds the first cluster with its certificate, which proves admin
  * on {@code *} and makes it a UI admin, and reads its overview, nodes, settings, every topic, a
- * topic's sample message and every ACL record; a second user finds it in the directory, connects
- * with their own certificate ({@link LocalRrd#PEER_ID}, no rights), finds the cluster's pages empty
- * with a quiet line each, is granted admin on {@code orders.*} and sees only those topics and the
- * scoped ACL view, then replaces the certificate with one that may only publish to one topic, and
- * sees that topic without its sample message.
+ * topic's sample message and every ACL record, then creates and drops a topic and shortens a
+ * topic's retention through the remove-data dialog; a second user finds it in the directory,
+ * connects with their own certificate ({@link LocalRrd#PEER_ID}, no rights), finds the cluster's
+ * pages empty with a quiet line each, is granted admin on {@code orders.*}, sees only those topics
+ * and the scoped ACL view, creates a topic under {@code orders.*} and is refused one outside it,
+ * then replaces the certificate with one that may only publish to one topic, and sees that topic
+ * without its sample message or Create topic.
  */
 class ClustersIT {
 
@@ -51,6 +53,7 @@ class ClustersIT {
   private static final String PUBLISHER_ID = "spiffe://example.org/sdk/publisher";
   private static final String TOPICS = "Topics you can see";
   private static final String LAST = "Sample message";
+  private static final String RETURNS = "orders.eu.returns";
 
   @RegisterExtension static final RunningApp APP = new RunningApp();
 
@@ -113,6 +116,7 @@ class ClustersIT {
     assertThat(clusters.heading("prod")).isVisible();
     assertThat(clusters.button("Edit")).isVisible();
     readsAsAdmin(page, clusters);
+    writesAsAdmin(new ClusterViewPage(page));
     signOut(page);
 
     signIn(page, SECOND, SECOND_PASSWORD, SECOND_PASSPHRASE);
@@ -134,6 +138,7 @@ class ClustersIT {
     assertThat(view.access("prod")).containsText(LocalRrd.PEER_ID);
     assertThat(view.access("prod")).containsText("Your certificate has no rights here");
     readsAsTopicAdmin(page, view);
+    createsAsTopicAdmin(view);
     view.access("prod").getByRole(AriaRole.LINK).click();
     clusters.tab("About").click();
     assertThat(clusters.text("What the UI stores. Nothing here needs a certificate.")).isVisible();
@@ -191,6 +196,65 @@ class ClustersIT {
   }
 
   /**
+   * The admin creates {@code orders.eu.returns} and drops it again with its name typed, then has
+   * {@code orders.eu.created}, kept forever, keep messages for one hour: a reduction, which the
+   * remove-data dialog confirms (the one message is younger, so it stays).
+   */
+  private static void writesAsAdmin(ClusterViewPage view) {
+    view.go("Topics");
+    view.button("Create topic").click();
+    view.dialog("Create topic").getByLabel("Name").fill(RETURNS);
+    view.dialog("Create topic").getByRole(AriaRole.BUTTON, name("Create topic")).click();
+    assertThat(view.text(RETURNS + " on prod.")).isVisible();
+    assertThat(view.heading(RETURNS)).isVisible();
+
+    view.button("Drop this topic").click();
+    Locator drop = view.confirm("Drop " + RETURNS + "?");
+    assertThat(drop).containsText("ACL records naming it exactly");
+    drop.getByLabel("Type " + RETURNS + " to confirm").fill(RETURNS);
+    drop.getByRole(AriaRole.BUTTON, name("Drop topic")).click();
+    assertThat(view.text("Topic dropped")).isVisible();
+    assertThat(view.heading("Topics")).isVisible();
+    assertThat(view.section(TOPICS)).containsText("3 topics.");
+
+    view.section(TOPICS).getByRole(AriaRole.LINK, name("orders.eu.created")).click();
+    // The test server keeps messages forever by default.
+    Locator settings = view.section("Settings");
+    assertThat(settings).containsText("Now Forever.");
+    settings
+        .getByLabel("Retention", new Locator.GetByLabelOptions().setExact(true))
+        .selectOption("time");
+    settings.getByLabel("Keep messages for").fill("1");
+    settings.getByLabel("Retention unit").selectOption("hours");
+    settings.getByRole(AriaRole.BUTTON, name("Preview change")).click();
+    assertThat(settings).containsText("Forever → 1 hour");
+    settings.getByRole(AriaRole.BUTTON, name("Apply")).click();
+    view.confirm("Remove data from orders.eu.created?")
+        .getByRole(AriaRole.BUTTON, name("Apply and remove data"))
+        .click();
+    assertThat(view.text("Settings saved")).isVisible();
+    assertThat(settings).containsText("Now 1 hour.");
+  }
+
+  /**
+   * The topic admin of {@code orders.*} creates {@code orders.us.returns}; a name outside the
+   * pattern comes back refused in the dialog.
+   */
+  private static void createsAsTopicAdmin(ClusterViewPage view) {
+    view.go("Topics");
+    view.button("Create topic").click();
+    Locator create = view.dialog("Create topic");
+    assertThat(create).containsText("You can create topics under orders.*");
+    create.getByLabel("Name").fill("payments.refunds");
+    create.getByRole(AriaRole.BUTTON, name("Create topic")).click();
+    assertThat(create).containsText("Your certificate may not do this");
+    create.getByLabel("Name").fill("orders.us.returns");
+    create.getByRole(AriaRole.BUTTON, name("Create topic")).click();
+    assertThat(view.heading("orders.us.returns")).isVisible();
+    view.go("Overview");
+  }
+
+  /**
    * The second user, granted admin on {@code orders.*} while on the cluster's overview, reads their
    * rights again from the access box: Topics lists only the two {@code orders} topics, and ACLs
    * shows the records those topics cover.
@@ -220,6 +284,7 @@ class ClustersIT {
     assertThat(view.access("prod")).containsText("Topics: orders.eu.created");
     view.go("Topics");
     assertThat(view.section(TOPICS)).containsText("1 topic.");
+    assertThat(view.button("Create topic")).isHidden();
     view.section(TOPICS).getByRole(AriaRole.LINK, name("orders.eu.created")).click();
     assertThat(view.heading("orders.eu.created")).isVisible();
     assertThat(view.section("Your rights")).containsText("publish");
