@@ -93,6 +93,15 @@ public final class ClustersPage {
   }
 
   /**
+   * @param name a tab's name
+   * @return the panel the tab shows
+   */
+  public Locator tabPanel(String name) {
+    return page.getByRole(
+        AriaRole.TABPANEL, new Page.GetByRoleOptions().setName(name).setExact(true));
+  }
+
+  /**
    * @param cluster a cluster's name
    * @return its row in the directory
    */
@@ -139,10 +148,8 @@ public final class ClustersPage {
    * @return its menu
    */
   public Locator openSwitcher() {
-    page.getByRole(AriaRole.COMPLEMENTARY)
-        .getByRole(AriaRole.BUTTON)
-        .filter(new Locator.FilterOptions().setHasText("of your clusters"))
-        .click();
+    // Its text is the chosen cluster or "Choose a cluster": it is the sidebar's one menu button.
+    page.getByRole(AriaRole.COMPLEMENTARY).locator("button[aria-haspopup=menu]").click();
     return page.getByRole(AriaRole.MENU);
   }
 

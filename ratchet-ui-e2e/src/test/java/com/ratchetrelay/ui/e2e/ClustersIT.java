@@ -144,7 +144,8 @@ class ClustersIT {
     clusters.upload("Private key (PKCS#8 PEM)", publisher.key());
     clusters.button("Upload and check").click();
     assertThat(clusters.text("Certificate replaced")).isVisible();
-    assertThat(clusters.text(PUBLISHER_ID)).isVisible();
+    // The chosen cluster's access box shows it too.
+    assertThat(clusters.tabPanel("Your certificate")).containsText(PUBLISHER_ID);
 
     Locator menu = clusters.openSwitcher();
     assertThat(menu).containsText("prod");
