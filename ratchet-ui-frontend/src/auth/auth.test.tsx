@@ -349,7 +349,7 @@ describe("a limited session", () => {
         await user.type(screen.getByLabelText("Current password"), "Temp!pass1");
         await user.click(screen.getByRole("button", { name: "Change password" }));
         await screen.findByRole("navigation", { name: "Main" });
-        expect(router.state.location.pathname).toBe("/clusters");
+        await expect.poll(() => router.state.location.pathname).toBe("/clusters");
     });
 
     it("waits for an admin's approval", async () => {

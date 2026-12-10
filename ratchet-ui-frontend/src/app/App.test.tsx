@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Session } from "../session/boot";
+import { item, rights } from "../test/clusters";
 import { session } from "../test/fixtures";
 import { resetThemeChoice, THEME_KEY } from "../theme/themeChoice";
 import { problem, server } from "../test/server";
@@ -42,6 +43,20 @@ describe("the app", () => {
 
     it("shows the cluster section on a cluster's pages, the current one marked", async () => {
         signedIn(session());
+        server.use(
+            http.get("/api/clusters", () =>
+                HttpResponse.json([
+                    item(1, "prod-eu", {
+                        certificate: {
+                            spiffeId: "spiffe://example.org/user/ada",
+                            notAfter: "2027-03-14T12:00:00Z",
+                            expired: false,
+                        },
+                    }),
+                ]),
+            ),
+            http.get("/api/clusters/1/me", () => HttpResponse.json(rights())),
+        );
 
         app("/c/1/topics");
 
@@ -54,7 +69,9 @@ describe("the app", () => {
         expect(within(nav).getByRole("link", { name: "Overview" })).not.toHaveAttribute(
             "aria-current",
         );
-        expect(screen.getByRole("heading", { level: 1, name: "Topics" })).toBeInTheDocument();
+        expect(
+            await screen.findByRole("heading", { level: 1, name: "Topics" }),
+        ).toBeInTheDocument();
     });
 
     it("leaves the cluster section out elsewhere, and Admin out for a non-admin", async () => {

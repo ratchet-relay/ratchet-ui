@@ -6,7 +6,7 @@ import { Badge } from "../components/Badge/Badge";
 import { ButtonLink } from "../components/Button/Button";
 import { EmptyState } from "../components/EmptyState/EmptyState";
 import { ErrorState } from "../components/ErrorState/ErrorState";
-import { SectionLoader } from "../components/Loader/Loader";
+import { PageLoader, SectionLoader } from "../components/Loader/Loader";
 import { Notice } from "../components/Notice/Notice";
 import { Table, type Column } from "../components/Table/Table";
 import { useBoot } from "../session/useBoot";
@@ -14,9 +14,31 @@ import styles from "./clusters.module.css";
 import { useClusters, type ClusterItem } from "./queries";
 import { accessOf, isIssued, mine, modeName } from "./status";
 
-/** The signed-in app's first page: the Clusters page, until F5 gives a cluster an overview. */
+/**
+ * The signed-in app's first page: the overview of the user's first usable cluster by name, else the
+ * Clusters page.
+ */
 export function Home() {
-    return <Navigate to="/clusters" replace />;
+    const boot = useBoot();
+
+    if (boot.kind === "signedIn" && boot.firstCluster) {
+        return <Navigate to="/clusters" replace />;
+    }
+
+    return <FirstUsable />;
+}
+
+function FirstUsable() {
+    const clusters = useClusters();
+
+    if (clusters.isPending) {
+        return <PageLoader />;
+    }
+
+    const first = mine(clusters.data ?? [])
+        .filter((c) => accessOf(c).kind === "connected")
+        .sort((a, b) => a.name.localeCompare(b.name))[0];
+    return <Navigate to={first === undefined ? "/clusters" : `/c/${String(first.id)}`} replace />;
 }
 
 /**

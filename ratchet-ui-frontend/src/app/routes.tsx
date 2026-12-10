@@ -8,6 +8,11 @@ import { Register } from "../auth/Register";
 import { ResetPassword } from "../auth/ResetPassword";
 import { SignIn } from "../auth/SignIn";
 import { UnlockStep } from "../auth/UnlockStep";
+import { ClusterFrame } from "../cluster/ClusterFrame";
+import { Groups } from "../cluster/Groups";
+import { Nodes } from "../cluster/Nodes";
+import { Overview } from "../cluster/Overview";
+import { Settings } from "../cluster/Settings";
 import { AddCluster } from "../clusters/AddCluster";
 import { ClusterPage } from "../clusters/ClusterPage";
 import { Clusters, Home } from "../clusters/Clusters";
@@ -81,14 +86,20 @@ const SHELL_ROUTES: RouteObject[] = [
     { path: "clusters/add", element: <AddCluster /> },
     { path: "clusters/:id", element: <ClusterPage /> },
     { path: "clusters/:id/:tab", element: <ClusterPage /> },
-    later("c/:clusterId", "Overview", "F5"),
-    later("c/:clusterId/nodes", "Nodes", "F5"),
-    later("c/:clusterId/groups", "Groups", "F5"),
-    later("c/:clusterId/topics", "Topics", "F5"),
-    later("c/:clusterId/topics/:name", "Topic", "F5"),
-    later("c/:clusterId/acls", "ACLs", "F5"),
-    later("c/:clusterId/settings", "Cluster settings", "F5"),
-    later("c/:clusterId/transactions", "Transactions", "F6"),
+    {
+        path: "c/:clusterId",
+        element: <ClusterFrame />,
+        children: [
+            { index: true, element: <Overview /> },
+            { path: "nodes", element: <Nodes /> },
+            { path: "groups", element: <Groups /> },
+            later("topics", "Topics", "F5"),
+            later("topics/:name", "Topic", "F5"),
+            later("acls", "ACLs", "F5"),
+            { path: "settings", element: <Settings /> },
+            later("transactions", "Transactions", "F6"),
+        ],
+    },
     later("admin/users", "Users", "F7"),
     later("admin/registrations", "Registrations", "F7"),
     later("admin/login-methods", "Login methods", "F7"),

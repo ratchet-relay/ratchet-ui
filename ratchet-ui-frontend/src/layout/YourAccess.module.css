@@ -1,0 +1,55 @@
+/* The sidebar's Your access box, as the access idea draws it. */
+
+.box {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-bg);
+    font-size: var(--text-sm);
+}
+
+.title {
+    margin: 0 0 var(--space-1);
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+    font-weight: var(--weight-strong);
+    letter-spacing: var(--tracking-caps);
+    text-transform: uppercase;
+}
+
+.principal {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    overflow-wrap: anywhere;
+}
+
+.line,
+.rights {
+    margin: 0;
+}
+
+.rights {
+    font-weight: var(--weight-medium);
+}
+
+.danger {
+    color: var(--color-danger-text);
+}
+
+.asOf {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+}
+
+.link {
+    margin-top: var(--space-1);
+    color: var(--color-accent-text);
+}

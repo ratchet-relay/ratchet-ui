@@ -14,8 +14,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * {@code GET /api/clusters/{id}/me}: the signed-in user's rights on a cluster. Not audited (a
- * view).
+ * {@code GET /api/clusters/{id}/me}: the signed-in user's rights on a cluster, read from it with
+ * the user's certificate (cached per session). Not audited (a view).
  */
 @RestController
 @Tag(name = "Rights", description = "The user's rights on a cluster, from its ACL rules.")
@@ -30,6 +30,9 @@ public class MeController {
   @GetMapping("/api/clusters/{id}/me")
   @Operation(summary = "My rights on a cluster")
   @ApiResponse(responseCode = "200", description = "The principal, rules and what it can do.")
+  @ApiResponse(responseCode = "404", description = "`notFound`: no such cluster.")
+  @ApiResponse(responseCode = "409", description = "`noCertificate`, `certificateExpired`.")
+  @ClusterCallResponses
   MeResponse me(
       @PathVariable long id,
       @RequestParam(defaultValue = "false") boolean refresh,

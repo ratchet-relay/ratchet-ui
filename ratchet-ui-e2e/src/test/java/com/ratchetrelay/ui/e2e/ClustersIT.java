@@ -6,10 +6,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import com.microsoft.playwright.APIResponse;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
+import com.microsoft.playwright.options.AriaRole;
 import com.ratchetrelay.test.LocalRrd;
 import com.ratchetrelay.ui.FakeOidcProvider;
 import com.ratchetrelay.ui.TestMail;
 import com.ratchetrelay.ui.e2e.page.AuthPage;
+import com.ratchetrelay.ui.e2e.page.ClusterViewPage;
 import com.ratchetrelay.ui.e2e.page.ClustersPage;
 import com.ratchetrelay.ui.e2e.page.LockPage;
 import com.ratchetrelay.ui.e2e.support.ApiSetup;
@@ -27,8 +29,9 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 /**
  * Clusters in uploaded mode against a real server ({@link LocalRrd}), after setup through Finish:
  * the first account adds the first cluster with its certificate, which proves admin on {@code *}
- * and makes it a UI admin; a second user finds it in the directory, connects with their own
- * certificate ({@link LocalRrd#PEER_ID}, no rights), then replaces it.
+ * and makes it a UI admin, and reads its overview, nodes and settings; a second user finds it in
+ * the directory, connects with their own certificate ({@link LocalRrd#PEER_ID}, no rights), finds
+ * the cluster's pages empty with a quiet line each, then replaces the certificate.
  */
 class ClustersIT {
 
@@ -85,6 +88,7 @@ class ClustersIT {
     assertThat(clusters.text("Connected to prod. You are now an admin of Ratchet UI.")).isVisible();
     assertThat(clusters.heading("prod")).isVisible();
     assertThat(clusters.button("Edit")).isVisible();
+    readsAsAdmin(page, clusters);
     signOut(page);
 
     signIn(page, SECOND, SECOND_PASSWORD, SECOND_PASSPHRASE);
@@ -97,7 +101,15 @@ class ClustersIT {
 
     assertThat(clusters.text("Certificate added")).isVisible();
     assertThat(clusters.text(LocalRrd.PEER_ID)).isVisible();
-    assertThat(clusters.link("Open prod")).isVisible();
+    clusters.link("Open prod").click();
+    ClusterViewPage view = new ClusterViewPage(page);
+    assertThat(view.heading("Overview")).isVisible();
+    assertThat(view.section("Nodes")).containsText("Your certificate cannot read nodes here.");
+    assertThat(view.section("Groups"))
+        .containsText("Your certificate cannot read data groups here.");
+    assertThat(view.access("prod")).containsText(LocalRrd.PEER_ID);
+    assertThat(view.access("prod")).containsText("Your certificate has no rights here");
+    view.access("prod").getByRole(AriaRole.LINK).click();
     clusters.tab("About").click();
     assertThat(clusters.text("What the UI stores. Nothing here needs a certificate.")).isVisible();
     assertThat(clusters.button("Edit")).isHidden();
@@ -111,6 +123,34 @@ class ClustersIT {
     Locator menu = clusters.openSwitcher();
     assertThat(menu).containsText("prod");
     assertThat(menu).containsText("Valid until");
+  }
+
+  /**
+   * The admin opens the cluster from the switcher: its overview shows the one node with its health,
+   * the default group and the admin's rights; Nodes and Cluster settings read the same cluster.
+   */
+  private static void readsAsAdmin(Page page, ClustersPage clusters) {
+    clusters.open("/clusters");
+    clusters.openSwitcher().getByRole(AriaRole.MENUITEM).filter(prod()).click();
+    ClusterViewPage view = new ClusterViewPage(page);
+
+    assertThat(view.heading("Overview")).isVisible();
+    assertThat(view.section("Nodes")).containsText("1 of 1 nodes OK");
+    assertThat(view.section("Nodes")).containsText(rrd.address().toString());
+    assertThat(view.section("Nodes")).containsText("Seed");
+    assertThat(view.section("Groups")).containsText("default");
+    assertThat(view.section("Your rights")).containsText(LocalRrd.CLIENT_ID);
+    assertThat(view.access("prod")).containsText("Admin on *");
+
+    view.go("Nodes");
+    assertThat(view.heading("Nodes")).isVisible();
+    assertThat(view.section("Members")).containsText("1 voting · 0 read-only");
+    view.go("Cluster settings");
+    assertThat(view.section("Settings")).containsText("Max frame size");
+  }
+
+  private static Locator.FilterOptions prod() {
+    return new Locator.FilterOptions().setHasText("prod");
   }
 
   /** Signs in by password and unlocks at the unlock step. */
