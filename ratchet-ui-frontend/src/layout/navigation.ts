@@ -47,14 +47,11 @@ export function clusterSection(clusterId: string): NavSection {
 }
 
 /**
- * The links every signed-in user sees, first and without a title: the cluster directory and their
- * own account.
+ * The link every signed-in user sees, first and without a title: the cluster directory. The
+ * user's own account is in the user menu at the end of the top bar.
  */
 export const UI_SECTION: NavSection = {
-    items: [
-        { label: "Clusters", to: "/clusters" },
-        { label: "Account", to: "/account" },
-    ],
+    items: [{ label: "Clusters", to: "/clusters" }],
 };
 
 /** The Admin section, for UI admins only. */

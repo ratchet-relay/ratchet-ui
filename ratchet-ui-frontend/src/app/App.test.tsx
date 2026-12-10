@@ -83,6 +83,7 @@ describe("the app", () => {
 
         const nav = await screen.findByRole("navigation", { name: "Main" });
         expect(within(nav).getByRole("link", { name: "Clusters" })).toBeInTheDocument();
+        expect(within(nav).queryByRole("link", { name: "Account" })).toBeNull();
         expect(within(nav).queryByRole("heading", { name: "Cluster management" })).toBeNull();
         expect(within(nav).queryByRole("heading", { name: "Admin" })).toBeNull();
     });
