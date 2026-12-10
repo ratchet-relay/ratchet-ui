@@ -1,0 +1,145 @@
+# Saves CI's caches from main after every push there, so the merge queue finds them: a queue run
+# reads only main's caches, and nothing else runs on main. A new pull request's first run reads
+# them too. Each cache is saved under the key and the paths ci.yml restores it with, in the same
+# container with zstd, so the queue finds it; a cache already there is left as it is.
+#
+# - rrd: rrd, rr_certgen and rr_protobuf of the server commit (the rrd action).
+# - java: the SDK commit's build (the sdk action); the Maven repository and npm's download cache,
+#   filled by the build with no tests (only the test runners' own providers are missing); and
+#   Chromium for e2e.
+#
+# Nothing here tests anything, and a failure blocks nothing: the next queue run is only slower.
+name: Caches
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+# As in ci.yml: a cache is found only under the paths it was saved with.
+env:
+  MAVEN_CACHE: |
+    ~/.m2/repository
+    !~/.m2/repository/com/ratchetrelay
+    ~/.m2/wrapper
+
+jobs:
+  rrd:
+    name: rrd
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container: debian:trixie-slim
+    steps:
+      - name: Install packages
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git zstd
+
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/rrd
+        with:
+          save: true
+
+  java:
+    name: SDK, Maven, npm and Chromium
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container: debian:trixie-slim
+    steps:
+      - name: Install packages
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            openssl ca-certificates curl unzip git libatomic1 zstd
+
+      # As in ci.yml: Maven's JVM takes its home from /etc/passwd, not from $HOME.
+      - name: Point Maven at $HOME
+        run: echo "MAVEN_OPTS=-Duser.home=$HOME" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - name: Restore the Maven repository
+        id: maven
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.MAVEN_CACHE }}
+          key: maven-${{ hashFiles('**/pom.xml') }}
+          restore-keys: maven-
+
+      - uses: ./.github/actions/sdk
+        with:
+          save: true
+
+      - name: Restore the npm download cache
+        id: npm
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.npm
+          key: npm-${{ hashFiles('ratchet-ui-frontend/package-lock.json') }}
+          restore-keys: npm-
+
+      - name: Read the Playwright version
+        id: playwright
+        run: >-
+          echo "version=$(sed -nE 's#.*<playwright.version>(.+)</playwright.version>.*#\1#p' pom.xml)"
+          >> "$GITHUB_OUTPUT"
+
+      - name: Restore the browser
+        id: browser
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ steps.playwright.outputs.version }}
+
+      # The browser alone: its system libraries are installed by e2e, outside the cache.
+      - name: Download Chromium
+        if: steps.browser.outputs.cache-hit != 'true'
+        env:
+          VERSION: ${{ steps.playwright.outputs.version }}
+        run: |
+          for jar in playwright driver driver-bundle; do
+            ./mvnw -B -ntp -q -N dependency:copy \
+              -Dartifact="com.microsoft.playwright:$jar:$VERSION" -DoutputDirectory=target/playwright
+          done
+
+          java -cp 'target/playwright/*' com.microsoft.playwright.CLI install chromium
+
+      - name: Save the browser
+        if: steps.browser.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ steps.browser.outputs.cache-primary-key }}
+
+      # Every module, the format and Checkstyle checks and the frontend's build included, so the
+      # repository holds every plugin and dependency the jobs in ci.yml use.
+      - name: Build with no tests
+        if: steps.maven.outputs.cache-hit != 'true' || steps.npm.outputs.cache-hit != 'true'
+        run: ./mvnw -B -ntp verify -DskipTests -DskipITs
+
+      - name: Save the Maven repository
+        if: steps.maven.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.MAVEN_CACHE }}
+          key: ${{ steps.maven.outputs.cache-primary-key }}
+
+      - name: Save the npm download cache
+        if: steps.npm.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.npm
+          key: ${{ steps.npm.outputs.cache-primary-key }}

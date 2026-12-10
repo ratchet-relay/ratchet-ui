@@ -1,0 +1,48 @@
+name: ratchet-sdk
+description: >-
+  Puts ratchet-sdk and ratchet-test, from the SDK commit in .github/ratchet-sdk.ref, in the local
+  Maven repository: from the cache when a build of that commit is there, otherwise installed from
+  a checkout and, when save is true, saved for later runs. Runs after setup-java and after the
+  Maven cache is restored, so the SDK's build finds its plugins.
+inputs:
+  save:
+    description: >-
+      "true" to save a new build in the cache. "false" in the merge queue, whose caches no later
+      run can read.
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Read the SDK commit
+      id: ref
+      shell: bash
+      run: echo "sha=$(tr -d '[:space:]' < .github/ratchet-sdk.ref)" >> "$GITHUB_OUTPUT"
+
+    - name: Restore a build of this SDK commit
+      id: cache
+      uses: actions/cache/restore@v4
+      with:
+        path: ~/.m2/repository/com/ratchetrelay
+        key: ratchet-sdk-${{ steps.ref.outputs.sha }}
+
+    - name: Check out ratchet-sdk-java
+      if: steps.cache.outputs.cache-hit != 'true'
+      uses: actions/checkout@v4
+      with:
+        repository: ratchet-relay/ratchet-sdk-java
+        ref: ${{ steps.ref.outputs.sha }}
+        path: ratchet-sdk-java
+
+    # Only the modules the UI uses, and what they need.
+    - name: Install ratchet-sdk and ratchet-test
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      working-directory: ratchet-sdk-java
+      run: ./mvnw -B -ntp install -DskipTests -pl ratchet-sdk,ratchet-test -am
+
+    - name: Save the build
+      if: steps.cache.outputs.cache-hit != 'true' && inputs.save == 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: ~/.m2/repository/com/ratchetrelay
+        key: ${{ steps.cache.outputs.cache-primary-key }}
