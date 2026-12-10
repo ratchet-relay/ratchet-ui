@@ -11,9 +11,9 @@ import java.util.Map;
  * Setup through the API, for tests that start after it: local accounts that confirm their address,
  * the provider {@code corp} (OIDC, named "Corp SSO"), mail through the test server, the first
  * account {@link #FIRST} (confirmed), registration by approval, recovery as recommended, a
- * passphrase, then Finish. The cluster step needs a server, so setup is then marked done in the
- * database, as if the first cluster were added. The page ends blank, signed out, with no cookies.
- * It sends {@link #MAILS} mails.
+ * passphrase, then Finish. {@link #run} then marks setup done in the database, as if the first
+ * cluster were added; {@link #runToFirstCluster} leaves the first cluster to add, as after Finish.
+ * The page ends blank, signed out, with no cookies. It sends {@link #MAILS} mails.
  */
 public final class ApiSetup {
 
@@ -35,7 +35,7 @@ public final class ApiSetup {
   private ApiSetup() {}
 
   /**
-   * Runs setup.
+   * Runs setup, and marks it done as if the first cluster were added.
    *
    * @param page a page of a fresh context
    * @param app the application
@@ -43,6 +43,24 @@ public final class ApiSetup {
    * @param idp the provider {@code corp} signs in with
    */
   public static void run(Page page, RunningApp app, TestMail mail, FakeOidcProvider idp) {
+    setUp(page, app, mail, idp, true);
+  }
+
+  /**
+   * Runs setup through Finish: the first account adds the first cluster next.
+   *
+   * @param page a page of a fresh context
+   * @param app the application
+   * @param mail the test mail server
+   * @param idp the provider {@code corp} signs in with
+   */
+  public static void runToFirstCluster(
+      Page page, RunningApp app, TestMail mail, FakeOidcProvider idp) {
+    setUp(page, app, mail, idp, false);
+  }
+
+  private static void setUp(
+      Page page, RunningApp app, TestMail mail, FakeOidcProvider idp, boolean done) {
     idp.client(CLIENT_ID, CLIENT_SECRET);
     // Loading the app sets the CSRF cookie.
     page.navigate("/");
@@ -64,7 +82,11 @@ public final class ApiSetup {
     Map<String, Object> passphrase = Map.of("passphrase", PASSPHRASE);
     expect(204, AppApi.put(page, "/api/session/passphrase", passphrase));
     expect(200, AppApi.post(page, "/api/setup/finish", Map.of()));
-    app.update("UPDATE install SET state = 'DONE' WHERE id = 1");
+
+    if (done) {
+      app.update("UPDATE install SET state = 'DONE' WHERE id = 1");
+    }
+
     expect(204, AppApi.post(page, "/api/session/logout", Map.of()));
     page.context().clearCookies();
     // The app loaded above still holds its setup-mode answer: the test loads it afresh.

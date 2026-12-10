@@ -130,6 +130,7 @@ public class ClusterApiTest {
               .nodes(List.of("127.0.0.1:1"))
               .serverCa(CA)
               .serverIdentity("spiffe://example.org/node/*")
+              .createdBy(root)
               .createdAt(now)
               .updatedAt(now)
               .build();
@@ -142,6 +143,10 @@ public class ClusterApiTest {
       JsonCheck.reason(404, "notFound", ui.delete(path + "/certificate"));
       JsonNodeList list = new JsonNodeList(expect(200, ui.get("/api/clusters")));
       assertEquals("prod", list.first("name"));
+      assertEquals("example.org", list.first("trustDomain"));
+      String rootName = expect(200, ui.get("/api/session")).json().get("name").asString();
+      assertEquals(rootName, list.first("addedBy"));
+      assertEquals(now.toEpochMilli(), Instant.parse(list.first("addedAt")).toEpochMilli());
       assertTrue(list.firstIsNull("certificate"));
       assertEquals(prod.id(), expect(200, ui.get(path)).json().get("id").asLong());
 

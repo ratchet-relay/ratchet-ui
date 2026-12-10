@@ -13,7 +13,7 @@ import { useToast } from "../components/Toast/Toast";
 import type { Session } from "../session/boot";
 import { useReboot } from "../session/useBoot";
 import styles from "./account.module.css";
-import { Card } from "./Card";
+import { Card } from "../components/Card/Card";
 
 /**
  * The Profile tab: the name, the email address and, for a local account, changing it and the

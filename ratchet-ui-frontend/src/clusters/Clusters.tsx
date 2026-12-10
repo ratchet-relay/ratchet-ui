@@ -1,0 +1,230 @@
+import { Plus, Server } from "lucide-react";
+import type { ReactNode } from "react";
+import { Link, Navigate } from "react-router";
+import { day } from "../account/dates";
+import { Badge } from "../components/Badge/Badge";
+import { ButtonLink } from "../components/Button/Button";
+import { EmptyState } from "../components/EmptyState/EmptyState";
+import { ErrorState } from "../components/ErrorState/ErrorState";
+import { SectionLoader } from "../components/Loader/Loader";
+import { Notice } from "../components/Notice/Notice";
+import { Table, type Column } from "../components/Table/Table";
+import { useBoot } from "../session/useBoot";
+import styles from "./clusters.module.css";
+import { useClusters, type ClusterItem } from "./queries";
+import { accessOf, isIssued, mine, modeName } from "./status";
+
+/** The signed-in app's first page: the Clusters page, until F5 gives a cluster an overview. */
+export function Home() {
+    return <Navigate to="/clusters" replace />;
+}
+
+/**
+ * The Clusters page: the directory of every cluster in this UI, read from what the UI stores, with
+ * where the user stands in each (`f1.md` section 16, points 1 to 3). While no cluster exists it
+ * says what comes next: the first account adds one, everyone else waits.
+ */
+export function Clusters() {
+    const boot = useBoot();
+
+    if (boot.kind !== "signedIn") {
+        return null;
+    }
+
+    const canAdd = boot.session.canAddCluster;
+    const add = canAdd ? (
+        <ButtonLink to="/clusters/add" variant="primary">
+            <Plus aria-hidden="true" />
+            Add cluster
+        </ButtonLink>
+    ) : undefined;
+    return (
+        <div className={styles.page}>
+            <h1 className={styles.title}>Clusters</h1>
+            {boot.firstCluster ? (
+                <FirstCluster canAdd={canAdd} add={add} />
+            ) : (
+                <Directory add={add} />
+            )}
+        </div>
+    );
+}
+
+interface FirstClusterProps {
+    canAdd: boolean;
+    add: ReactNode;
+}
+
+/** No cluster yet: the first account adds it; others wait for them. */
+function FirstCluster({ canAdd, add }: FirstClusterProps) {
+    return canAdd ? (
+        <EmptyState
+            size="page"
+            icon={Server}
+            title="Add your first cluster"
+            text="A certificate with admin on * there makes you an admin of Ratchet UI."
+            action={add}
+        />
+    ) : (
+        <EmptyState
+            size="page"
+            icon={Server}
+            title="No clusters yet"
+            text="The person who set up Ratchet UI adds the first one. Until then there is nothing to do here."
+        />
+    );
+}
+
+/** Every cluster the user may see, as a table, with Add cluster for those who may. */
+function Directory({ add }: { add: ReactNode }) {
+    const clusters = useClusters();
+
+    if (clusters.isPending) {
+        return <SectionLoader label="Loading clusters" />;
+    }
+
+    if (clusters.isError) {
+        return (
+            <ErrorState
+                error={clusters.error}
+                onRetry={() => void clusters.refetch()}
+                retrying={clusters.isFetching}
+            />
+        );
+    }
+
+    const rows = clusters.data;
+
+    if (rows.length === 0) {
+        return (
+            <EmptyState
+                size="page"
+                icon={Server}
+                title="No clusters"
+                text="None are in this UI now. A UI admin adds them."
+                action={add}
+            />
+        );
+    }
+
+    return (
+        <>
+            {mine(rows).length === 0 && (
+                <Notice tone="info" title="Connect to a cluster to start">
+                    Upload your certificate for one, or enroll on a cluster where the UI issues
+                    certificates. Until then you see only this directory.
+                </Notice>
+            )}
+            <Table
+                title="All clusters"
+                description="Read from what the UI stores, with your certificate's dates: no cluster is contacted."
+                actions={add}
+                columns={COLUMNS}
+                rows={rows}
+                rowKey={(c) => String(c.id)}
+                sort={{ column: "name", direction: "ascending" }}
+            />
+        </>
+    );
+}
+
+const COLUMNS: readonly Column<ClusterItem>[] = [
+    {
+        key: "name",
+        header: "Name",
+        sortValue: (c) => c.name,
+        cell: (c) => (
+            <span className={styles.nameCell}>
+                <Link to={`/clusters/${String(c.id)}`} className={styles.name}>
+                    {c.name}
+                </Link>
+                {c.state === "pending" && <Badge tone="warning">Pending</Badge>}
+            </span>
+        ),
+    },
+    {
+        key: "mode",
+        header: "Mode",
+        sortValue: (c) => modeName(c.mode),
+        cell: (c) => <Badge tone={isIssued(c.mode) ? "info" : "neutral"}>{modeName(c.mode)}</Badge>,
+    },
+    {
+        key: "trustDomain",
+        header: "Trust domain",
+        sortValue: (c) => c.trustDomain,
+        cell: (c) => <code className={styles.mono}>{c.trustDomain}</code>,
+    },
+    {
+        key: "added",
+        header: "Added",
+        sortValue: (c) => c.addedAt,
+        cell: (c) => (
+            <span className={styles.lines}>
+                {c.addedBy !== null && c.addedBy !== undefined && <span>{c.addedBy}</span>}
+                <span className={styles.muted}>{day(c.addedAt)}</span>
+            </span>
+        ),
+    },
+    { key: "status", header: "Your status", cell: (c) => <YourStatus cluster={c} /> },
+];
+
+/** Where the user stands with a cluster, and the one thing to do about it. */
+function YourStatus({ cluster }: { cluster: ClusterItem }) {
+    const access = accessOf(cluster);
+    const page = `/clusters/${String(cluster.id)}`;
+    const certificate = `${page}/certificate`;
+
+    switch (access.kind) {
+        case "connected":
+            return (
+                <span className={styles.lines}>
+                    <span>Connected</span>
+                    <span className={styles.muted}>Valid until {day(access.notAfter)}</span>
+                </span>
+            );
+        case "expired":
+            return (
+                <span className={styles.status}>
+                    <span className={styles.danger}>Expired {day(access.notAfter)}</span>
+                    <ButtonLink
+                        to={certificate}
+                        small
+                        aria-label={`Replace your certificate for ${cluster.name}`}
+                    >
+                        Replace
+                    </ButtonLink>
+                </span>
+            );
+        case "notConnected": {
+            const issued = isIssued(cluster.mode);
+            const verb = issued ? "Enroll" : "Connect";
+            return (
+                <span className={styles.status}>
+                    <span className={styles.muted}>Not connected</span>
+                    <ButtonLink
+                        to={certificate}
+                        small
+                        aria-label={
+                            issued ? `Enroll on ${cluster.name}` : `Connect to ${cluster.name}`
+                        }
+                    >
+                        {verb}
+                    </ButtonLink>
+                </span>
+            );
+        }
+        case "pending": {
+            const by = cluster.addedBy ?? null;
+            return (
+                <span className={styles.status}>
+                    <span className={styles.muted}>
+                        {by === null ? "Being set up" : `Being set up by ${by}`}
+                    </span>
+                    <ButtonLink to={page} small aria-label={`Open ${cluster.name}`}>
+                        Open
+                    </ButtonLink>
+                </span>
+            );
+        }
+    }
+}

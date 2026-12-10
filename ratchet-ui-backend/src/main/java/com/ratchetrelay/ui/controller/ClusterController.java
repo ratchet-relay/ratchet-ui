@@ -22,6 +22,8 @@ import com.ratchetrelay.ui.service.ClusterService;
 import com.ratchetrelay.ui.service.IssuerService;
 import com.ratchetrelay.ui.service.SetupService;
 import com.ratchetrelay.ui.service.UserCertificateService;
+import com.ratchetrelay.ui.service.UserService;
+import com.ratchetrelay.ui.support.SpiffeIds;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -32,8 +34,10 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -67,6 +71,7 @@ public class ClusterController {
   private final UserCertificateService certificates;
   private final IssuerService issuers;
   private final SetupService setup;
+  private final UserService users;
   private final Clock clock;
 
   ClusterController(
@@ -74,8 +79,10 @@ public class ClusterController {
       UserCertificateService certificates,
       IssuerService issuers,
       SetupService setup,
+      UserService users,
       Clock clock) {
     this.setup = setup;
+    this.users = users;
     this.clusters = clusters;
     this.certificates = certificates;
     this.issuers = issuers;
@@ -86,8 +93,8 @@ public class ClusterController {
   @Operation(
       summary = "The clusters",
       description =
-          "Active ones, with the user's own certificate state; UI admins and the creator "
-              + "also see pending ones.")
+          "Active ones, with the user's own certificate state, the trust domain and who added "
+              + "each; UI admins and the creator also see pending ones.")
   @ApiResponse(responseCode = "200", description = "The clusters.")
   List<ClusterListItemResponse> list() {
     Map<Long, UserCertificate> own = new HashMap<>();
@@ -96,15 +103,19 @@ public class ClusterController {
       own.put(c.clusterId(), c);
     }
 
+    List<Cluster> listed = clusters.list(userId(), admin());
+    Set<Long> creators = new HashSet<>();
+
+    for (Cluster c : listed) {
+      c.createdBy().ifPresent(creators::add);
+    }
+
+    Map<Long, String> names = users.displayNames(creators);
     Instant now = clock.instant();
     List<ClusterListItemResponse> out = new ArrayList<>();
 
-    for (Cluster c : clusters.list(userId(), admin())) {
-      UserCertificate mine = own.get(c.id());
-      CertificateStateResponse certificate = mine == null ? null : certificateState(mine, now);
-      out.add(
-          new ClusterListItemResponse(
-              c.id(), c.name(), c.mode().id(), c.state().id(), issuer(c, now), certificate));
+    for (Cluster c : listed) {
+      out.add(listItem(c, names, own.get(c.id()), now));
     }
 
     return out;
@@ -237,6 +248,22 @@ public class ClusterController {
   ResponseEntity<Void> delete(@PathVariable long id, HttpServletRequest request) {
     clusters.delete(userId(), request.getSession().getId(), admin(), id);
     return ResponseEntity.noContent().build();
+  }
+
+  private ClusterListItemResponse listItem(
+      Cluster c, Map<Long, String> names, UserCertificate mine, Instant now) {
+    String addedBy = c.createdBy().map(names::get).orElse(null);
+    CertificateStateResponse certificate = mine == null ? null : certificateState(mine, now);
+    return new ClusterListItemResponse(
+        c.id(),
+        c.name(),
+        c.mode().id(),
+        c.state().id(),
+        SpiffeIds.trustDomain(c.serverIdentity()),
+        addedBy,
+        c.createdAt(),
+        issuer(c, now),
+        certificate);
   }
 
   private ClusterResponse view(Cluster c) {

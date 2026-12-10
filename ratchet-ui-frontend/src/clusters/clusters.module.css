@@ -1,0 +1,184 @@
+/* As the canvas's Clusters directory and cluster pages: .page-head, .card, .danger-zone. */
+
+.page {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+}
+
+.head {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.crumbs {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+}
+
+.crumbs a {
+    color: inherit;
+}
+
+.titleRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.title {
+    margin: 0;
+    font-size: var(--text-xl);
+    font-weight: var(--weight-strong);
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+}
+
+.stack {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+}
+
+.muted {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+}
+
+.danger {
+    color: var(--color-danger);
+    font-size: var(--text-sm);
+}
+
+.mono {
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+}
+
+/* A table cell. */
+
+.nameCell {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.name {
+    color: var(--color-text);
+    font-weight: var(--weight-strong);
+}
+
+.name:hover {
+    color: var(--color-accent-hover);
+}
+
+.lines {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-hair);
+}
+
+.status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+}
+
+/* Forms. */
+
+.fields {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+/* Two fields side by side where there is room. */
+.pair {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+    gap: var(--space-4);
+    align-items: start;
+}
+
+.rows {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.nodeRow {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: var(--space-2);
+    align-items: end;
+}
+
+.mapRow {
+    display: grid;
+    grid-template-columns: 1fr 1fr auto;
+    gap: var(--space-2);
+    align-items: end;
+}
+
+.fieldset {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.legend {
+    padding: 0;
+    font-size: var(--text-sm);
+    font-weight: var(--weight-medium);
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.footer {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-3);
+}
+
+/* The danger zone: one destructive action, apart from the rest. */
+
+.dangerZone {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.dangerTitle {
+    margin: 0;
+    color: var(--color-danger);
+    font-size: var(--text-lg);
+    font-weight: var(--weight-strong);
+}
+
+.dangerRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    padding: var(--space-4) var(--space-5);
+    border: 1px solid var(--color-danger);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface-raised);
+}

@@ -13,6 +13,7 @@ function backend(start: Session | null) {
     server.use(
         http.get("/api/setup", () => HttpResponse.json({ mode: "done", steps: [], next: null })),
         http.get("/api/recovery", () => HttpResponse.json({ running: false })),
+        http.get("/api/clusters", () => HttpResponse.json([])),
         http.get("/api/session", () =>
             state.user === null
                 ? problem({ status: 401, title: "Unauthorized", reason: "notSignedIn" })
@@ -348,7 +349,7 @@ describe("a limited session", () => {
         await user.type(screen.getByLabelText("Current password"), "Temp!pass1");
         await user.click(screen.getByRole("button", { name: "Change password" }));
         await screen.findByRole("navigation", { name: "Main" });
-        expect(router.state.location.pathname).toBe("/");
+        expect(router.state.location.pathname).toBe("/clusters");
     });
 
     it("waits for an admin's approval", async () => {

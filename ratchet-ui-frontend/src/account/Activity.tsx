@@ -9,7 +9,7 @@ import { ErrorState } from "../components/ErrorState/ErrorState";
 import { SectionLoader } from "../components/Loader/Loader";
 import { Table, type Column } from "../components/Table/Table";
 import styles from "./account.module.css";
-import { Card } from "./Card";
+import { Card } from "../components/Card/Card";
 import { moment } from "./dates";
 
 type AuditEvent = components["schemas"]["AuditEventResponse"];

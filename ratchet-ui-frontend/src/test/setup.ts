@@ -9,6 +9,12 @@ Element.prototype.scrollIntoView = () => undefined;
 // Nor pointer capture, which Radix's toasts ask about when one is clicked (for a swipe).
 Element.prototype.hasPointerCapture = () => false;
 Element.prototype.releasePointerCapture = () => undefined;
+// Nor ResizeObserver, which Radix's radio buttons use inside a form (to size their hidden input).
+globalThis.ResizeObserver = class {
+    observe = () => undefined;
+    unobserve = () => undefined;
+    disconnect = () => undefined;
+};
 
 // Every test's calls go to msw; one nobody answers fails the test.
 beforeAll(() => {

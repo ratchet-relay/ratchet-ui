@@ -1486,7 +1486,7 @@
     },
     "/api/clusters" : {
       "get" : {
-        "description" : "Active ones, with the user's own certificate state; UI admins and the creator also see pending ones.",
+        "description" : "Active ones, with the user's own certificate state, the trust domain and who added each; UI admins and the creator also see pending ones.",
         "operationId" : "list",
         "responses" : {
           "200" : {
@@ -7563,6 +7563,13 @@
       "ClusterListItemResponse" : {
         "type" : "object",
         "properties" : {
+          "addedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "addedBy" : {
+            "type" : [ "string", "null" ]
+          },
           "certificate" : {
             "oneOf" : [ {
               "$ref" : "#/components/schemas/CertificateStateResponse"
@@ -7589,9 +7596,12 @@
           },
           "state" : {
             "type" : "string"
+          },
+          "trustDomain" : {
+            "type" : "string"
           }
         },
-        "required" : [ "id", "mode", "name", "state" ]
+        "required" : [ "addedAt", "id", "mode", "name", "state", "trustDomain" ]
       },
       "ClusterRequest" : {
         "type" : "object",

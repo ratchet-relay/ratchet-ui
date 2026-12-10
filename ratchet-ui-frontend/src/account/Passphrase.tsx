@@ -14,7 +14,7 @@ import type { Session } from "../session/boot";
 import { PASSPHRASE_HELP, passphraseProblem } from "../session/passphrase";
 import { useReboot } from "../session/useBoot";
 import styles from "./account.module.css";
-import { Card } from "./Card";
+import { Card } from "../components/Card/Card";
 
 /** What the passphrase card is doing. */
 type Doing = "none" | "set" | "remove";

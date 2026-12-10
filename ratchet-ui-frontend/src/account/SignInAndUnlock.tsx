@@ -2,7 +2,7 @@ import { Badge } from "../components/Badge/Badge";
 import { KeyValue } from "../components/KeyValue/KeyValue";
 import type { Session } from "../session/boot";
 import styles from "./account.module.css";
-import { Card } from "./Card";
+import { Card } from "../components/Card/Card";
 import { Passkeys } from "./Passkeys";
 import { Passphrase } from "./Passphrase";
 
