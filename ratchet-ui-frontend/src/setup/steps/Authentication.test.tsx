@@ -68,6 +68,20 @@ describe("the authentication step", () => {
                 methods = [local(true)];
                 return HttpResponse.json(methods[0], { status: 201 });
             }),
+            // The email step it goes on to, with no mail settings yet.
+            http.get("/api/setup/smtp", () =>
+                HttpResponse.json({
+                    enabled: null,
+                    host: null,
+                    port: null,
+                    security: null,
+                    from: null,
+                    userName: null,
+                    passwordSet: false,
+                    pendingTo: null,
+                    preset: false,
+                }),
+            ),
         );
         const router = renderApp("/setup/authentication");
 
@@ -82,6 +96,7 @@ describe("the authentication step", () => {
         await expect.poll(() => local_).toBeChecked();
         await user.click(screen.getByRole("button", { name: "Continue" }));
         expect(router.state.location.pathname).toBe("/setup/email");
+        expect(await screen.findByRole("heading", { name: "Email" })).toBeVisible();
     });
 
     it("turns passkey sign-in on, which alone does not let the step go on", async () => {

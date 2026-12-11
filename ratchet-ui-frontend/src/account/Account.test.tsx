@@ -8,13 +8,14 @@ import { session } from "../test/fixtures";
 import { problem, server } from "../test/server";
 import { renderApp } from "../test/setupApp";
 
-/** The backend after setup, signed in as `state.user`, with its passkeys. */
+/** The backend after setup, signed in as `state.user`, with its passkeys and no clusters. */
 function backend(user: Session, passkeys: Passkey[] = []) {
     const state = { user, passkeys };
     server.use(
         http.get("/api/setup", () => HttpResponse.json({ mode: "done", steps: [], next: null })),
         http.get("/api/recovery", () => HttpResponse.json({ running: false })),
         http.get("/api/session", () => HttpResponse.json(state.user)),
+        http.get("/api/clusters", () => HttpResponse.json([])),
         http.get("/api/session/passkeys", () => HttpResponse.json(state.passkeys)),
     );
     return state;

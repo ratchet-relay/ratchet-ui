@@ -80,6 +80,18 @@ describe("the email step", () => {
                 confirmed = true;
                 return HttpResponse.json({ ...SMTP, enabled: true });
             }),
+            // The first account step it goes on to, with local accounts only.
+            http.get("/api/auth/methods", () =>
+                HttpResponse.json({
+                    methods: [],
+                    localSignIn: true,
+                    localRegistration: false,
+                    passwordReset: true,
+                    passkeySignIn: false,
+                    emailRequired: true,
+                    registration: null,
+                }),
+            ),
         );
         const router = renderApp("/setup/email");
 
@@ -102,6 +114,7 @@ describe("the email step", () => {
         ).toBeVisible();
         await user.click(screen.getByRole("button", { name: "Continue" }));
         expect(router.state.location.pathname).toBe("/setup/first-account");
+        expect(await screen.findByRole("heading", { name: "First account" })).toBeVisible();
     });
 
     it("shows the mail server's reply when it refuses", async () => {

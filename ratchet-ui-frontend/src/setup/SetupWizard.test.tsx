@@ -138,6 +138,28 @@ describe("the setup wizard", () => {
                 done = 2;
                 return HttpResponse.json(status());
             }),
+            // The authentication step it goes on to.
+            http.get("/api/setup/environment", () =>
+                HttpResponse.json({
+                    configFile: "/etc/ratchet-ui/ratchet-ui.yml",
+                    publicUrl: "https://ratchet.corp.example",
+                    port: 8443,
+                    https: true,
+                    certificate: null,
+                    database: null,
+                    masterKeyId: "3fa94c1e0b7d22a1",
+                }),
+            ),
+            http.get("/api/setup/login-methods", () => HttpResponse.json([])),
+            http.get("/api/setup/authentication", () =>
+                HttpResponse.json({
+                    allowedDomains: [],
+                    localEmailVerification: false,
+                    localAccounts: false,
+                    sources: { allowedDomains: "builtIn", localEmailVerification: "builtIn" },
+                    defaults: { allowedDomains: [], localEmailVerification: false },
+                }),
+            ),
         );
         const router = renderApp("/setup/master-key");
 

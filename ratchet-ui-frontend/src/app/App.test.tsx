@@ -9,11 +9,27 @@ import { resetThemeChoice, THEME_KEY } from "../theme/themeChoice";
 import { problem, server } from "../test/server";
 import { renderApp } from "../test/setupApp";
 
-/** The backend after setup (or, in mode `cluster`, before the first cluster): this session, or none. */
+/** The sign-in page's methods: local accounts only. */
+const METHODS = {
+    methods: [],
+    localSignIn: true,
+    localRegistration: false,
+    passwordReset: false,
+    passkeySignIn: false,
+    emailRequired: true,
+    registration: null,
+};
+
+/**
+ * The backend after setup (or, in mode `cluster`, before the first cluster): this session, or
+ * none (with the sign-in page's methods), and no clusters.
+ */
 function signedIn(user: Session | null, mode: "done" | "cluster" = "done"): void {
     server.use(
         http.get("/api/setup", () => HttpResponse.json({ mode, steps: [], next: null })),
         http.get("/api/recovery", () => HttpResponse.json({ running: false })),
+        http.get("/api/clusters", () => HttpResponse.json([])),
+        http.get("/api/auth/methods", () => HttpResponse.json(METHODS)),
         http.get("/api/session", () =>
             user === null
                 ? problem({ status: 401, title: "Unauthorized", reason: "notSignedIn" })
@@ -56,6 +72,7 @@ describe("the app", () => {
                 ]),
             ),
             http.get("/api/clusters/1/me", () => HttpResponse.json(rights())),
+            http.get("/api/clusters/1/topics", () => HttpResponse.json({ topics: [] })),
         );
 
         app("/c/1/topics");
@@ -178,6 +195,8 @@ describe("the app", () => {
                 current = null;
                 return new HttpResponse(null, { status: 204 });
             }),
+            http.get("/api/clusters", () => HttpResponse.json([])),
+            http.get("/api/auth/methods", () => HttpResponse.json(METHODS)),
         );
         const user = userEvent.setup();
         app("/clusters");

@@ -132,6 +132,10 @@ describe("the first account step", () => {
                 made = true;
                 return HttpResponse.json(setupStatus(5), { status: 201 });
             }),
+            // The registration step it goes on to.
+            http.get("/api/setup/registration", () =>
+                HttpResponse.json({ mode: null, source: "builtIn", default: null }),
+            ),
         );
         const router = renderApp("/setup/first-account");
 
@@ -143,6 +147,7 @@ describe("the first account step", () => {
         expect(screen.queryByRole("button", { name: "Create account" })).toBeNull();
         await user.click(screen.getByRole("button", { name: "Continue" }));
         expect(router.state.location.pathname).toBe("/setup/registration");
+        expect(await screen.findByRole("heading", { name: "Registration" })).toBeVisible();
     });
 
     it("says why a provider sign-in came back refused", async () => {

@@ -568,6 +568,7 @@ describe("the infrastructure pages", () => {
     it("turns a denial into the quiet line and reads the rights again when they changed", async () => {
         const calls = connected(rights());
         server.use(
+            http.get("/api/clusters/1/nodes", () => HttpResponse.json({ nodes: NODES })),
             http.get("/api/clusters/1/groups", () =>
                 problem({
                     status: 403,
@@ -589,6 +590,19 @@ describe("the infrastructure pages", () => {
     it("lists the groups and shows the one chosen: its details, its nodes and its topics", async () => {
         connected(rights());
         clusterReads();
+        // The topic a row opens.
+        server.use(
+            http.get("/api/clusters/1/topics/orders.eu.created", () =>
+                HttpResponse.json(topic("orders.eu.created", { group: "telemetry" })),
+            ),
+            http.get("/api/clusters/1/topics/orders.eu.created/acls", () =>
+                HttpResponse.json({ version: 87, view: "all", rules: [] }),
+            ),
+            http.get(
+                "/api/clusters/1/topics/orders.eu.created/sample",
+                () => new HttpResponse(null, { status: 204 }),
+            ),
+        );
         const user = userEvent.setup();
         const router = renderApp("/c/1/groups?state=degraded");
 
@@ -621,6 +635,7 @@ describe("the infrastructure pages", () => {
         rowOf(topics, "orders.eu.created").getByText("orders.eu.created").closest("tr")?.focus();
         await user.keyboard("{Enter}");
         expect(router.state.location.pathname).toBe("/c/1/topics/orders.eu.created");
+        expect(await screen.findByRole("heading", { name: "orders.eu.created" })).toBeVisible();
     });
 
     it("says Not known for what a node that does not run a group cannot tell of it", async () => {
@@ -709,7 +724,12 @@ describe("the first page", () => {
             item(3, "payments-eu"),
         ]);
         state.details[1] = detail(1, "prod-eu");
-        server.use(http.get("/api/clusters/1/me", () => HttpResponse.json(noRights())));
+        server.use(
+            http.get("/api/clusters/1/me", () => HttpResponse.json(noRights())),
+            http.get("/api/clusters/1/acls", () =>
+                HttpResponse.json({ version: 87, view: "own", rules: [] }),
+            ),
+        );
         const router = renderApp("/");
 
         expect(await screen.findByRole("heading", { name: "Overview" })).toBeVisible();
@@ -731,6 +751,19 @@ describe("a replaced certificate", () => {
             }),
             http.get("/api/clusters/1/health", () => HttpResponse.json(HEALTH)),
             http.get("/api/clusters/1/groups", () => HttpResponse.json({ groups: [] })),
+            // The overview's reads, every certificate's (its own ACL records) and then an admin's.
+            http.get("/api/clusters/1/acls", () =>
+                HttpResponse.json({ version: 87, view: "own", rules: [] }),
+            ),
+            http.get("/api/clusters/1/topics", () => HttpResponse.json({ topics: [] })),
+            http.get("/api/clusters/1/settings", () =>
+                HttpResponse.json({
+                    maxFrameBytes: 4 * 1024 * 1024,
+                    maxInflightAppends: 1024,
+                    minVoters: 2,
+                    maxGroups: 16,
+                }),
+            ),
             http.put("/api/clusters/:id/certificate", () => {
                 answer = rights();
                 return HttpResponse.json({ certificate: state.certificates[1] });
