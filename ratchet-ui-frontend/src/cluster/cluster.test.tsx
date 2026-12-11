@@ -173,12 +173,13 @@ describe("a cluster's overview", () => {
             leaders.getByRole("link", { name: "10.0.4.13:7480 Degraded Leads default" }),
         ).toHaveAttribute("href", "/c/1/nodes?node=3");
         expect(leaders.getByRole("link", { name: "10.0.4.11:7480 Leads audit" })).toBeVisible();
-        // Each group's log and the messages in the topics the user sees.
+        // The messages in the topics the user sees, by group; audit has none of them.
         const data = card("Data by group");
         expect(
-            data.getByRole("link", { name: "default 640 MB · 4,000 messages · 33%" }),
+            data.getByRole("link", { name: /^default 4,000 messages · 1 topic · 97%/ }),
         ).toHaveAttribute("href", "/c/1/groups?group=default");
-        expect(data.getByRole("link", { name: "audit 640 MB · 0 messages · 33%" })).toBeVisible();
+        expect(data.getByRole("link", { name: /^telemetry 120 messages · 1 topic/ })).toBeVisible();
+        expect(data.queryByText("audit")).toBeNull();
         expect(
             await resources.findByRole("link", { name: "Topics That your certificate can see 2" }),
         ).toHaveAttribute("href", "/c/1/topics");
@@ -233,11 +234,11 @@ describe("a cluster's overview", () => {
         expect(rows.getAllByRole("listitem").map((li) => li.textContent)).toEqual([
             "10.0.4.11:7480 Leads default, telemetry and audit",
         ]);
-        // The cluster group's log is not data.
+        // No topic is in the cluster group.
         const groups = card("Data by group")
             .getAllByRole("listitem")
             .map((li) => li.textContent);
-        expect(groups).toHaveLength(3);
+        expect(groups).toHaveLength(2);
         expect(groups.some((text) => text.startsWith("cluster"))).toBe(false);
     });
 
@@ -268,7 +269,8 @@ describe("a cluster's overview", () => {
         const left = "1 data group is left out: the node that answered does not run it.";
         expect(await leaders.findByText(left)).toBeVisible();
         expect(leaders.queryByText("No leader")).toBeNull();
-        expect(card("Data by group").getByText(left)).toBeVisible();
+        // Data by group counts topics, which every node lists: nothing is left out there.
+        expect(card("Data by group").queryByText(left)).toBeNull();
         const attention = within(screen.getByRole("region", { name: /^Needs attention/ }));
         expect(attention.queryByText(/no leader/)).toBeNull();
         expect(
@@ -277,6 +279,43 @@ describe("a cluster's overview", () => {
                 { exact: false },
             ),
         ).toBeVisible();
+    });
+
+    it("splits the visible topics' messages by group, saying where a 0 may not stand", async () => {
+        connected(rights());
+        clusterReads();
+        // audit runs on nodes 1 and 2 only: a node 3 that answered would list its topics with 0.
+        server.use(
+            http.get("/api/clusters/1/topics", () =>
+                HttpResponse.json({
+                    topics: [
+                        topic("payments.ledger", { group: "default", messageCount: 4000 }),
+                        topic("audit.log", { group: "audit", messageCount: 0 }),
+                        topic("audit.trail", { group: "audit", messageCount: 12 }),
+                        topic("telemetry.raw", { group: "telemetry", messageCount: 0 }),
+                    ],
+                }),
+            ),
+            http.get("/api/clusters/1/groups", () =>
+                HttpResponse.json({
+                    groups: [
+                        group("default", { default: true }),
+                        group("audit", { members: [1, 2] }),
+                        group("telemetry", { members: [1, 2] }),
+                    ],
+                }),
+            ),
+        );
+        renderApp("/c/1");
+
+        const data = await findCard("Data by group");
+        expect(
+            await data.findByRole("link", { name: /^default 4,000 messages · 1 topic/ }),
+        ).toBeVisible();
+        expect(
+            data.getByRole("link", { name: /^audit at least 12 messages · 2 topics/ }),
+        ).toBeVisible();
+        expect(data.getByRole("link", { name: /^telemetry not counted · 1 topic/ })).toBeVisible();
     });
 
     it("marks a cluster group with no leader in red", async () => {
@@ -316,9 +355,7 @@ describe("a cluster's overview", () => {
         expect(
             card("Leadership").getByText("Your certificate cannot read the cluster's health here."),
         ).toBeVisible();
-        expect(
-            card("Data by group").getByText("Your certificate cannot read data groups here."),
-        ).toBeVisible();
+        expect(card("Data by group").getByText(NO_TOPICS_LINE)).toBeVisible();
         expect(screen.queryByRole("button", { name: "Create topic" })).toBeNull();
         expect(
             card("Your access to prod-eu").getByText("Your certificate has no rights here"),
@@ -606,7 +643,12 @@ describe("the infrastructure pages", () => {
 
         const list = await findCard("Groups");
         await list.findByText("archive");
-        // Leader, voters, learners, log size and state.
+        expect(list.getByRole("button", { name: "Log reserved" })).toBeVisible();
+        expect(rowOf(list, "default").getByText("640 MB")).toHaveAttribute(
+            "title",
+            "The space the group's transaction log files reserve on the answering node: whole files of txlog_file_bytes each, not the data the group holds.",
+        );
+        // Leader, voters, learners, log reserved and state.
         expect(rowOf(list, "archive").getAllByText("Not known")).toHaveLength(5);
         await user.click(list.getByRole("radio", { name: "Select archive" }));
         const panel = await findCard("Group archive");
@@ -616,7 +658,7 @@ describe("the infrastructure pages", () => {
         const nodes = await findCard("Nodes");
         expect(
             nodes.getByText(
-                "The node that answered does not run this group: its leader, members, log size and state are known only from a node that does.",
+                "The node that answered does not run this group: its leader, members, log files and state are known only from a node that does.",
             ),
         ).toBeVisible();
     });

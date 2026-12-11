@@ -7,8 +7,8 @@ import styles from "./cluster.module.css";
 import { useClusterView } from "./ClusterFrame";
 import { countKnown, hosted, NOT_HOSTED } from "./attention";
 import { DetailPanel } from "./DetailPanel";
-import { count, healthOf, nodeName, size } from "./format";
-import { GroupState, placement } from "./GroupsTable";
+import { count, healthOf, nodeName } from "./format";
+import { GroupState, LogReserved, placement } from "./GroupsTable";
 import { PAGE_SIZE } from "./NodesTable";
 import { nodePath, topicPath } from "./paths";
 import { useTopics, type Group, type NodeInfo, type Topic } from "./queries";
@@ -89,7 +89,7 @@ function Details({ group, nodes }: GroupProps) {
                 ["State", <GroupState group={group} />],
                 ["Leader", <Leader group={group} nodes={nodes} />],
                 ["Topics", count(group.topicCount)],
-                ["Log size", hosted(group) ? size(group.txlogBytes) : <NotKnown />],
+                ["Log reserved", hosted(group) ? <LogReserved group={group} /> : <NotKnown />],
                 ["Placement", placement(group)],
             ]}
         />
