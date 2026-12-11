@@ -75,7 +75,9 @@ public class AdminTest {
       idp.nextUser(FakeOidcProvider.User.of("dan", "dan@example.com", true));
       assertEquals("/", dan.signIn("corp"));
       long danId = dan.get("/api/session").json().get("id").asLong();
-      assertEquals(403, carol.get("/api/session/audit").status(), "pending: only its own session");
+      RunningUi.Reply pendingAudit = carol.get("/api/session/audit");
+      assertEquals(403, pendingAudit.status(), "pending: only its own session");
+      assertEquals("notAllowed", pendingAudit.json().get("reason").asString());
 
       JsonNode pending = expect(200, ui.get("/api/admin/registrations")).json();
       assertEquals(2, pending.size());
@@ -84,10 +86,10 @@ public class AdminTest {
       assertEquals("carol@example.com", pending.get(0).get("email").asString());
       assertEquals("corp", pending.get(0).get("methods").get(0).get("slug").asString());
       assertTrue(pending.get(0).get("approvedBy").isNull());
-      assertEquals(
-          403,
-          ui.postWithoutCsrf("/api/admin/registrations/" + carolId + "/approve", "").status(),
-          "CSRF");
+      RunningUi.Reply noToken =
+          ui.postWithoutCsrf("/api/admin/registrations/" + carolId + "/approve", "");
+      assertEquals(403, noToken.status(), "CSRF");
+      assertEquals("csrfToken", noToken.json().get("reason").asString());
 
       // Approve: the user's next request has USER.
       JsonNode approved =

@@ -364,6 +364,22 @@ describe("adding a cluster", () => {
         await user.type(screen.getByLabelText("Name"), "-2");
         await user.click(screen.getByRole("button", { name: "Connect" }));
         expect(await screen.findByText("cannot connect to 10.1.4.11:7480")).toBeVisible();
+
+        // No longer a UI admin since the page loaded: a refusal, not "Could not reach".
+        answer = problem({
+            status: 403,
+            title: "Forbidden",
+            reason: "notAllowed",
+            detail: "this session may not do this",
+        });
+        await user.click(screen.getByRole("button", { name: "Connect" }));
+        expect(await screen.findByText("You're not allowed to do this")).toBeVisible();
+        expect(
+            screen.getByText(
+                "Your session may not do this. Reload the page to see what you may do now.",
+            ),
+        ).toBeVisible();
+        expect(screen.queryByText("Could not reach Ratchet UI")).toBeNull();
     });
 
     it("is not there for a user who may not add clusters", async () => {

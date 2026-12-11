@@ -94,7 +94,7 @@ public class ApiExceptionHandler {
               LAST_UNLOCK_METHOD,
               NO_CERTIFICATE ->
               HttpStatus.CONFLICT;
-          case NOT_ADMIN -> HttpStatus.FORBIDDEN;
+          case NOT_ADMIN, NOT_ALLOWED, CSRF_TOKEN -> HttpStatus.FORBIDDEN;
           case TLS_REFUSED -> HttpStatus.UNPROCESSABLE_CONTENT;
           case CONNECTION_FAILED -> HttpStatus.BAD_GATEWAY;
           case TIMEOUT -> HttpStatus.GATEWAY_TIMEOUT;

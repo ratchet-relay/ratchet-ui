@@ -56,6 +56,7 @@ import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 
 /**
@@ -220,11 +221,24 @@ public class SecurityConfiguration {
         Problems.reason(RefusedException.Reason.NOT_SIGNED_IN));
   }
 
-  /** The session may not do this, or the request lacks its CSRF token. */
+  /** The request lacks its CSRF token or carries a wrong one, or the session may not do this. */
   private static void notAllowed(
       HttpServletRequest request, HttpServletResponse response, AccessDeniedException e)
       throws IOException {
-    Problems.write(response, HttpStatus.FORBIDDEN, "not allowed, or the CSRF token is missing");
+    if (e instanceof CsrfException) {
+      Problems.write(
+          response,
+          HttpStatus.FORBIDDEN,
+          "the CSRF token is missing or does not match the session",
+          Problems.reason(RefusedException.Reason.CSRF_TOKEN));
+      return;
+    }
+
+    Problems.write(
+        response,
+        HttpStatus.FORBIDDEN,
+        "this session may not do this",
+        Problems.reason(RefusedException.Reason.NOT_ALLOWED));
   }
 
   private static void signedOut(AuditService audit, Authentication authentication) {

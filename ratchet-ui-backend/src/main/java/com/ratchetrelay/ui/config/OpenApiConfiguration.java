@@ -66,7 +66,8 @@ public class OpenApiConfiguration {
                 with a `reason` in lower camel case. \
                 Sessions use a cookie; every call but GET sends the CSRF token from the \
                 XSRF-TOKEN cookie in the X-XSRF-TOKEN header. Any endpoint may also answer 401 \
-                `notSignedIn`, 403 (not allowed), 503 with no reason (setup mode) and 503 \
+                `notSignedIn`, 403 `notAllowed` (a route rule) or `csrfToken` (the CSRF token is \
+                missing or wrong), 503 with no reason (setup mode) and 503 \
                 `recovery` (recovery mode); only answers particular to an endpoint are listed \
                 with it.\
                 """)
