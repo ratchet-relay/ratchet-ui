@@ -7,7 +7,7 @@ import { Badge, type BadgeTone } from "../components/Badge/Badge";
 import { Button } from "../components/Button/Button";
 import { Card } from "../components/Card/Card";
 import { describeFailure } from "../components/ErrorState/failure";
-import type { Read } from "./attention";
+import { hosted, NOT_KNOWN, type Read } from "./attention";
 import styles from "./cluster.module.css";
 import { useClusterView } from "./ClusterFrame";
 import { CreateTopic } from "./CreateTopic";
@@ -105,7 +105,12 @@ export function Overview() {
             <NeedsAttention base={base} reads={reads} />
             <div className={styles.columns}>
                 <Leadership base={base} nodes={reads.nodes} groups={reads.groups} />
-                <DataByGroup base={base} groups={reads.groups} topics={reads.topics} />
+                <DataByGroup
+                    base={base}
+                    nodes={reads.nodes}
+                    groups={reads.groups}
+                    topics={reads.topics}
+                />
             </div>
             <CreateTopic open={creating} onOpenChange={setCreating} />
         </div>
@@ -147,8 +152,19 @@ function healthStats(base: string, q: OverviewReads, me: Me): StatProps[] {
         return trouble(notOk, h.nodes.length, tone);
     };
     const data = (g: { groups: Group[] }) => {
-        const groups = g.groups.filter((x) => !x.cluster);
+        const groups = g.groups.filter((x) => !x.cluster && hosted(x));
+
+        if (groups.length === 0 && g.groups.some((x) => !x.cluster)) {
+            return { text: NOT_KNOWN };
+        }
+
         return trouble(groups.filter((x) => x.degraded).length, groups.length, "warning");
+    };
+    const lacking = (g: { groups: Group[] }) => {
+        const n = g.groups.filter((x) => !x.cluster && !hosted(x)).length;
+        return n === 0
+            ? undefined
+            : `${count(n)} not known: the node that answered does not run ${n === 1 ? "it" : "them"}`;
     };
     const cluster = q.groups.data?.groups.find((x) => x.cluster);
     return [
@@ -172,6 +188,7 @@ function healthStats(base: string, q: OverviewReads, me: Me): StatProps[] {
             q.groups,
             mayRead(me, "groups"),
             data,
+            lacking,
         ),
     ];
 }
@@ -183,6 +200,10 @@ function healthStats(base: string, q: OverviewReads, me: Me): StatProps[] {
 function clusterState(group: Group | undefined): Value {
     if (group === undefined) {
         return { text: "Not listed" };
+    }
+
+    if (!hosted(group)) {
+        return { text: NOT_KNOWN };
     }
 
     if (group.leader === null || group.leader === undefined) {

@@ -241,6 +241,44 @@ describe("a cluster's overview", () => {
         expect(groups.some((text) => text.startsWith("cluster"))).toBe(false);
     });
 
+    it("leaves out the data groups the answering node does not run, and says so", async () => {
+        connected(rights());
+        clusterReads();
+        // From a node that does not run it, a group comes with no leader, members or log.
+        const archive = group("archive", {
+            hostedByAnsweringNode: false,
+            leader: null,
+            voters: [],
+            members: [],
+            txlogBytes: 0,
+        });
+        server.use(
+            http.get("/api/clusters/1/groups", () =>
+                HttpResponse.json({ groups: [group("default", { default: true }), archive] }),
+            ),
+        );
+        renderApp("/c/1");
+
+        const health = await findCard("Health");
+        expect(
+            await health.findByText("1 not known: the node that answered does not run it"),
+        ).toBeVisible();
+        expect(health.getByText("0 of 1")).toBeVisible();
+        const leaders = card("Leadership");
+        const left = "1 data group is left out: the node that answered does not run it.";
+        expect(await leaders.findByText(left)).toBeVisible();
+        expect(leaders.queryByText("No leader")).toBeNull();
+        expect(card("Data by group").getByText(left)).toBeVisible();
+        const attention = within(screen.getByRole("region", { name: /^Needs attention/ }));
+        expect(attention.queryByText(/no leader/)).toBeNull();
+        expect(
+            attention.getByText(
+                "Leaders and voters of 1 group: the node that answered does not run it.",
+                { exact: false },
+            ),
+        ).toBeVisible();
+    });
+
     it("marks a cluster group with no leader in red", async () => {
         connected(rights());
         clusterReads();
@@ -541,6 +579,41 @@ describe("the infrastructure pages", () => {
         rowOf(topics, "orders.eu.created").getByText("orders.eu.created").closest("tr")?.focus();
         await user.keyboard("{Enter}");
         expect(router.state.location.pathname).toBe("/c/1/topics/orders.eu.created");
+    });
+
+    it("says Not known for what a node that does not run a group cannot tell of it", async () => {
+        connected(rights());
+        clusterReads();
+        const archive = group("archive", {
+            hostedByAnsweringNode: false,
+            leader: null,
+            voters: [],
+            members: [],
+            txlogBytes: 0,
+        });
+        server.use(
+            http.get("/api/clusters/1/groups", () =>
+                HttpResponse.json({ groups: [...GROUPS, archive] }),
+            ),
+        );
+        const user = userEvent.setup();
+        renderApp("/c/1/groups");
+
+        const list = await findCard("Groups");
+        await list.findByText("archive");
+        // Leader, voters, learners, log size and state.
+        expect(rowOf(list, "archive").getAllByText("Not known")).toHaveLength(5);
+        await user.click(list.getByRole("radio", { name: "Select archive" }));
+        const panel = await findCard("Group archive");
+        // State, leader and log size.
+        expect(panel.getAllByText("Not known")).toHaveLength(3);
+        await user.click(panel.getByRole("tab", { name: "Nodes" }));
+        const nodes = await findCard("Nodes");
+        expect(
+            nodes.getByText(
+                "The node that answered does not run this group: its leader, members, log size and state are known only from a node that does.",
+            ),
+        ).toBeVisible();
     });
 
     it("says when the cluster lists no group by the chosen name", async () => {

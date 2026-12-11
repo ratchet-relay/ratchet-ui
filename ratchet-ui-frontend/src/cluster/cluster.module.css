@@ -262,3 +262,10 @@ a.stat:hover .statLabel {
     clip-path: inset(50%);
     white-space: nowrap;
 }
+
+/* A value the page cannot be sure of ("0?", "Not known"): why shows on hover. */
+.unsure {
+    color: var(--color-text-muted);
+    text-decoration: underline dotted;
+    cursor: help;
+}

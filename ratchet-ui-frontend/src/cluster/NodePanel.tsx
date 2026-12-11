@@ -5,6 +5,7 @@ import { KeyValue } from "../components/KeyValue/KeyValue";
 import { Table, type Column } from "../components/Table/Table";
 import { useCluster } from "../clusters/queries";
 import styles from "./cluster.module.css";
+import { hosted, plural } from "./attention";
 import { useClusterView } from "./ClusterFrame";
 import { DetailPanel } from "./DetailPanel";
 import { healthOf, isSeed, nodeName, reportAge } from "./format";
@@ -100,7 +101,7 @@ function NodeGroups({ node }: { node: NodeInfo }) {
     const table = (rows: readonly Group[], empty: string) => (
         <Table
             title="Groups"
-            description="The data groups this node belongs to."
+            description={belongsTo(rows)}
             columns={groupColumns(node, nodes)}
             rows={rows.filter((g) => roleIn(g, node.id) !== null)}
             rowKey={(g) => g.name}
@@ -120,6 +121,19 @@ function NodeGroups({ node }: { node: NodeInfo }) {
             {(g) => table(g.groups, "The node is in no data group.")}
         </Reading>
     );
+}
+
+/** The tab's description, saying which groups could not be placed: their members are not known. */
+function belongsTo(groups: readonly Group[]): string {
+    const lacking = groups.filter((g) => !hosted(g)).length;
+    const about = "The data groups this node belongs to.";
+
+    if (lacking === 0) {
+        return about;
+    }
+
+    const them = plural(lacking, "group is", "groups are");
+    return `${about} ${them} left out: the node that answered does not run ${lacking === 1 ? "it" : "them"}, so ${lacking === 1 ? "its" : "their"} members are not known.`;
 }
 
 function groupColumns(node: NodeInfo, nodes: readonly NodeInfo[]): Column<Group>[] {

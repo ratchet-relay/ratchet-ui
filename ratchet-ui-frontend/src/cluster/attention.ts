@@ -78,15 +78,61 @@ function data<T>(read: Read<T>): T | undefined {
     return "data" in read ? read.data : undefined;
 }
 
+/**
+ * Whether the node that answered runs the group. Only then are its leader, members, log size and
+ * state known: from any other node they come empty, 0 and not degraded (SDK `DataGroupInfo`).
+ */
+export function hosted(g: Group): boolean {
+    return g.hostedByAnsweringNode;
+}
+
+/** The quiet word for a group value the answering node does not know. */
+export const NOT_KNOWN = "Not known";
+
+/** Why a group value is not known, for a hover or a line under a card. */
+export const NOT_HOSTED =
+    "The node that answered does not run this group: its leader, members, log size and state are known only from a node that does.";
+
+/** What the topic checks and filters read besides the topics; a missing read is undefined. */
+export interface TopicReads {
+    /** The rules of the whole ACL table (view `all`), for the records check. */
+    rules?: readonly AclRule[] | undefined;
+    groups?: readonly Group[] | undefined;
+    nodes?: readonly NodeInfo[] | undefined;
+}
+
+/**
+ * Whether a topic's message count stands. A node that does not run the topic's group lists it
+ * with 0 (SDK `TopicInfo.messageCount`), and the list does not say which node answered. So a count
+ * above 0 stands; a 0 only when the group runs on every node, as a node running it lists it.
+ */
+export function countKnown(t: Topic, reads: TopicReads): boolean {
+    if (t.messageCount > 0) {
+        return true;
+    }
+
+    const group = reads.groups?.find((g) => g.name === t.group);
+    const nodes = reads.nodes;
+
+    if (group === undefined || nodes === undefined || nodes.length === 0 || !hosted(group)) {
+        return false;
+    }
+
+    return nodes.every((n) => group.members.includes(n.id));
+}
+
+/** Why a 0 may not be the topic's count, for a hover. */
+export function zeroWhy(t: Topic): string {
+    return `Read from one node: 0, or the node that answered does not run ${t.group}.`;
+}
+
 /** Whether a topic passes a topic filter; one whose read is missing passes none. */
-export function topicPasses(
-    check: TopicCheck,
-    t: Topic,
-    rules: readonly AclRule[] | undefined,
-): boolean {
+export function topicPasses(check: TopicCheck, t: Topic, reads: TopicReads): boolean {
+    const rules = reads.rules;
+
     switch (check) {
         case "empty":
-            return t.messageCount === 0;
+            return t.messageCount === 0 && countKnown(t, reads);
         case "forever":
             return t.retentionMs !== null && t.retentionMs !== undefined && t.retentionMs < 0;
         case "noRecords":
@@ -136,7 +182,9 @@ export function attention(base: string, reads: Reads): Attention {
     }
 
     if (nodes !== undefined && groups !== undefined) {
-        found.push(...leaderFindings(base, nodes, groups), ...voterFindings(base, nodes, groups));
+        const known = groups.filter(hosted);
+        found.push(...leaderFindings(base, nodes, known), ...voterFindings(base, nodes, known));
+        unhosted(result, groups);
     }
 
     if (groups !== undefined && settings !== undefined) {
@@ -144,7 +192,9 @@ export function attention(base: string, reads: Reads): Attention {
     }
 
     if (topics !== undefined) {
-        found.push(...topicFindings(base, topics, acls));
+        const rules = acls?.view === "all" ? acls.rules : undefined;
+        found.push(...topicFindings(base, topics, { rules, groups, nodes }));
+        unsureZeros(result, topics, { groups, nodes });
     }
 
     if (acls !== undefined) {
@@ -188,6 +238,28 @@ function note(result: Attention, reads: Reads) {
     if (acls !== undefined && acls.view !== "all" && "data" in reads.topics) {
         result.notChecked.push(
             "Topics without records, and records that match no topic: they need the whole ACL table (admin on *).",
+        );
+    }
+}
+
+/** The groups whose leaders and voters could not be checked, because the answering node lacks them. */
+function unhosted(result: Attention, groups: readonly Group[]) {
+    const n = groups.filter((g) => !hosted(g)).length;
+
+    if (n > 0) {
+        result.notChecked.push(
+            `Leaders and voters of ${plural(n, "group", "groups")}: the node that answered does not run ${n === 1 ? "it" : "them"}.`,
+        );
+    }
+}
+
+/** The topics left out of the empty check: a 0 that may come from a node not running the group. */
+function unsureZeros(result: Attention, topics: readonly Topic[], reads: TopicReads) {
+    const n = topics.filter((t) => !countKnown(t, reads)).length;
+
+    if (n > 0) {
+        result.notChecked.push(
+            `Empty topics: ${plural(n, "topic reads", "topics read")} as 0 from a node that may not run ${n === 1 ? "its group" : "their groups"}.`,
         );
     }
 }
@@ -343,23 +415,18 @@ function limitFindings(
     ];
 }
 
-function topicFindings(
-    base: string,
-    topics: readonly Topic[],
-    acls: AclTable | undefined,
-): Finding[] {
+function topicFindings(base: string, topics: readonly Topic[], reads: TopicReads): Finding[] {
     const found: Finding[] = [];
-    const rules = acls?.view === "all" ? acls.rules : undefined;
-    const pick = (check: TopicCheck) => topics.filter((t) => topicPasses(check, t, rules));
+    const rules = reads.rules;
+    const pick = (check: TopicCheck) => topics.filter((t) => topicPasses(check, t, reads));
     const to = (check: TopicCheck) => `${base}/topics?check=${check}`;
     const forever = pick("forever");
 
     if (forever.length > 0) {
-        const held = forever.reduce((sum, t) => sum + t.messageCount, 0);
         found.push({
             key: "forever",
             level: "info",
-            text: `${plural(forever.length, "topic keeps", "topics keep")} messages forever (${plural(held, "message", "messages")} so far)`,
+            text: `${plural(forever.length, "topic keeps", "topics keep")} messages forever${held(forever, reads)}`,
             to: to("forever"),
             place: "Topics",
         });
@@ -393,6 +460,21 @@ function topicFindings(
     }
 
     return found;
+}
+
+/**
+ * " (7 messages so far)", " (at least 7 messages so far)" where a topic's 0 may not stand, or
+ * nothing when no count stands at all.
+ */
+function held(topics: readonly Topic[], reads: TopicReads): string {
+    const sum = topics.reduce((total, t) => total + t.messageCount, 0);
+    const sure = topics.every((t) => countKnown(t, reads));
+
+    if (sure) {
+        return ` (${plural(sum, "message", "messages")} so far)`;
+    }
+
+    return sum === 0 ? "" : ` (at least ${plural(sum, "message", "messages")} so far)`;
 }
 
 function aclFindings(
