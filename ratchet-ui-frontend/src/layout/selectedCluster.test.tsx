@@ -31,7 +31,7 @@ describe("the chosen cluster", () => {
         await user.click(navigation().getByRole("link", { name: "Clusters" }));
 
         expect(router.state.location.pathname).toBe("/clusters");
-        expect(await screen.findByRole("button", { name: /prod-eu/ })).toBeVisible();
+        expect(await screen.findByRole("button", { name: /^prod-eu/ })).toBeVisible();
         expect(navigation().getByRole("link", { name: "Topics" })).toHaveAttribute(
             "href",
             "/c/1/topics",
@@ -73,7 +73,7 @@ describe("the chosen cluster", () => {
         expect(await screen.findByText(/You're not connected to payments-eu/)).toBeVisible();
         await user.click(navigation().getByRole("link", { name: "Clusters" }));
 
-        expect(await screen.findByRole("button", { name: /prod-eu/ })).toBeVisible();
+        expect(await screen.findByRole("button", { name: /^prod-eu/ })).toBeVisible();
         expect(navigation().getByRole("link", { name: "Topics" })).toHaveAttribute(
             "href",
             "/c/1/topics",

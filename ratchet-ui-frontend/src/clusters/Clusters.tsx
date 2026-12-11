@@ -1,12 +1,13 @@
 import { Plus, Server } from "lucide-react";
 import type { ReactNode } from "react";
-import { Link, Navigate } from "react-router";
+import { Navigate } from "react-router";
 import { day } from "../account/dates";
 import { Badge } from "../components/Badge/Badge";
 import { ButtonLink } from "../components/Button/Button";
 import { EmptyState } from "../components/EmptyState/EmptyState";
 import { ErrorState } from "../components/ErrorState/ErrorState";
 import { PageLoader, SectionLoader } from "../components/Loader/Loader";
+import { MenuLink, RowMenu } from "../components/Menu/Menu";
 import { Notice } from "../components/Notice/Notice";
 import { Table, type Column } from "../components/Table/Table";
 import { storedCluster } from "../layout/selectedCluster";
@@ -148,6 +149,7 @@ function Directory({ add }: { add: ReactNode }) {
                 columns={COLUMNS}
                 rows={rows}
                 rowKey={(c) => String(c.id)}
+                rowMenu={(c) => <ClusterMenu cluster={c} />}
                 sort={{ column: "name", direction: "ascending" }}
             />
         </>
@@ -161,9 +163,7 @@ const COLUMNS: readonly Column<ClusterItem>[] = [
         sortValue: (c) => c.name,
         cell: (c) => (
             <span className={styles.nameCell}>
-                <Link to={`/clusters/${String(c.id)}`} className={styles.name}>
-                    {c.name}
-                </Link>
+                <span className={styles.name}>{c.name}</span>
                 {c.state === "pending" && <Badge tone="warning">Pending</Badge>}
             </span>
         ),
@@ -193,6 +193,42 @@ const COLUMNS: readonly Column<ClusterItem>[] = [
     },
     { key: "status", header: "Your status", cell: (c) => <YourStatus cluster={c} /> },
 ];
+
+/**
+ * Where a cluster's row leads: its overview while the user's certificate there is usable, the
+ * cluster's own page (About, with Edit for its admins), and their certificate for it, named by
+ * what there is to do.
+ */
+function ClusterMenu({ cluster }: { cluster: ClusterItem }) {
+    const page = `/clusters/${String(cluster.id)}`;
+    const certificate = certificateItem(cluster);
+    return (
+        <RowMenu name={cluster.name}>
+            {accessOf(cluster).kind === "connected" && (
+                <MenuLink to={`/c/${String(cluster.id)}`}>Open overview</MenuLink>
+            )}
+            <MenuLink to={page}>Cluster details</MenuLink>
+            {certificate !== null && <MenuLink to={`${page}/certificate`}>{certificate}</MenuLink>}
+        </RowMenu>
+    );
+}
+
+/**
+ * The certificate item's name: what the user has, or what to do to get one; none while the cluster
+ * is being set up.
+ */
+function certificateItem(cluster: ClusterItem): string | null {
+    switch (accessOf(cluster).kind) {
+        case "connected":
+            return "Your certificate";
+        case "pending":
+            return null;
+        case "expired":
+            return "Replace your certificate";
+        case "notConnected":
+            return isIssued(cluster.mode) ? "Enroll" : "Add your certificate";
+    }
+}
 
 /** Where the user stands with a cluster, and the one thing to do about it. */
 function YourStatus({ cluster }: { cluster: ClusterItem }) {
@@ -244,13 +280,8 @@ function YourStatus({ cluster }: { cluster: ClusterItem }) {
         case "pending": {
             const by = cluster.addedBy ?? null;
             return (
-                <span className={styles.status}>
-                    <span className={styles.muted}>
-                        {by === null ? "Being set up" : `Being set up by ${by}`}
-                    </span>
-                    <ButtonLink to={page} small aria-label={`Open ${cluster.name}`}>
-                        Open
-                    </ButtonLink>
+                <span className={styles.muted}>
+                    {by === null ? "Being set up" : `Being set up by ${by}`}
                 </span>
             );
         }

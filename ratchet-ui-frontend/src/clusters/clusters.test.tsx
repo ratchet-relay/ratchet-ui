@@ -8,7 +8,7 @@ import { problem, server } from "../test/server";
 import { renderApp } from "../test/setupApp";
 
 function row(name: string) {
-    const cell = screen.getByRole("link", { name });
+    const cell = screen.getByText(name, { selector: "td *" });
     const found = cell.closest("tr");
 
     if (found === null) {
@@ -33,7 +33,9 @@ describe("the clusters directory", () => {
         ]);
         renderApp("/clusters");
 
-        expect(await screen.findByRole("link", { name: "prod-eu" })).toBeVisible();
+        expect(await screen.findByText("prod-eu", { selector: "td *" })).toBeVisible();
+        // The name is plain text: the row's menu leads to its pages.
+        expect(screen.queryByRole("link", { name: "prod-eu" })).toBeNull();
         expect(row("prod-eu").getByText("Valid until Mar 14, 2027")).toBeVisible();
         expect(row("prod-eu").getByText("Uploaded")).toBeVisible();
         expect(row("staging").getByText("Expired Dec 1, 2026")).toBeVisible();
@@ -47,8 +49,81 @@ describe("the clusters directory", () => {
         expect(row("research").getByRole("link", { name: "Enroll on research" })).toBeVisible();
         expect(row("analytics-dr").getByText("Being set up by Ana Ruiz")).toBeVisible();
         expect(row("analytics-dr").getByText("Pending")).toBeVisible();
+        expect(row("analytics-dr").queryByRole("link")).toBeNull();
         expect(screen.queryByText("Add your certificate for a cluster to start")).toBeNull();
         expect(screen.queryByRole("link", { name: "Connect to a new cluster" })).toBeNull();
+    });
+
+    it.each([
+        {
+            state: "connected",
+            change: {
+                certificate: { spiffeId: "s", notAfter: "2099-03-14T12:00:00Z", expired: false },
+            },
+            items: [
+                ["Open overview", "/c/1"],
+                ["Cluster details", "/clusters/1"],
+                ["Your certificate", "/clusters/1/certificate"],
+            ],
+        },
+        {
+            state: "expired",
+            change: {
+                certificate: { spiffeId: "s", notAfter: "2026-12-01T12:00:00Z", expired: true },
+            },
+            items: [
+                ["Cluster details", "/clusters/1"],
+                ["Replace your certificate", "/clusters/1/certificate"],
+            ],
+        },
+        {
+            state: "not connected, uploaded",
+            change: {},
+            items: [
+                ["Cluster details", "/clusters/1"],
+                ["Add your certificate", "/clusters/1/certificate"],
+            ],
+        },
+        {
+            state: "not connected, issued",
+            change: { mode: "issued" as const },
+            items: [
+                ["Cluster details", "/clusters/1"],
+                ["Enroll", "/clusters/1/certificate"],
+            ],
+        },
+        {
+            state: "pending",
+            change: { mode: "issued" as const, state: "pending" as const },
+            items: [["Cluster details", "/clusters/1"]],
+        },
+    ])("gives a $state cluster's row a menu of where it leads", async ({ change, items }) => {
+        backend(session(), [item(1, "prod-eu", change)]);
+        const user = userEvent.setup();
+        renderApp("/clusters");
+
+        await user.click(await screen.findByRole("button", { name: "Actions for prod-eu" }));
+        const menu = within(screen.getByRole("menu"));
+        expect(menu.getAllByRole("menuitem").map((i) => i.textContent)).toEqual(
+            items.map(([name]) => name),
+        );
+
+        for (const [name, href] of items) {
+            expect(menu.getByRole("menuitem", { name })).toHaveAttribute("href", href);
+        }
+    });
+
+    it("opens a cluster's page from its row's menu", async () => {
+        const state = backend(session(), [item(3, "payments-eu")]);
+        state.details[3] = detail(3, "payments-eu");
+        const user = userEvent.setup();
+        const router = renderApp("/clusters");
+
+        await user.click(await screen.findByRole("button", { name: "Actions for payments-eu" }));
+        await user.click(screen.getByRole("menuitem", { name: "Cluster details" }));
+
+        expect(await screen.findByRole("heading", { name: "payments-eu", level: 1 })).toBeVisible();
+        expect(router.state.location.pathname).toBe("/clusters/3");
     });
 
     it("tells a user with no certificate yet how to start, and an admin may add", async () => {
