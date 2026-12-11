@@ -95,6 +95,8 @@ beforeEach(() => {
         ),
         http.get("/api/session", () => HttpResponse.json(session())),
         http.get("/api/recovery", () => HttpResponse.json({ running: false })),
+        // The Clusters page the step finishes on, before the first cluster.
+        http.get("/api/clusters", () => HttpResponse.json([])),
     );
 });
 

@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
-import { backend, CONNECTED, connected, detail, item, noRights } from "../test/clusters";
+import { backend, CONNECTED, connected, detail, item, noRights, rights } from "../test/clusters";
 import { session } from "../test/fixtures";
 import { server } from "../test/server";
 import { renderApp } from "../test/setupApp";
@@ -65,6 +65,8 @@ describe("the chosen cluster", () => {
     it("is kept when the user opens a cluster that is not one of theirs", async () => {
         window.localStorage.setItem(KEY, "1");
         backend(session(), [item(1, "prod-eu", CONNECTED), item(2, "payments-eu")]);
+        // The rights behind the chosen cluster's menu.
+        server.use(http.get("/api/clusters/1/me", () => HttpResponse.json(rights())));
         const user = userEvent.setup();
         renderApp("/c/2");
 
@@ -86,7 +88,12 @@ describe("the chosen cluster", () => {
             item(3, "staging", CONNECTED),
         ]);
         state.details[3] = detail(3, "staging");
-        server.use(http.get("/api/clusters/3/me", () => HttpResponse.json(noRights())));
+        server.use(
+            http.get("/api/clusters/3/me", () => HttpResponse.json(noRights())),
+            http.get("/api/clusters/3/acls", () =>
+                HttpResponse.json({ version: 87, view: "own", rules: [] }),
+            ),
+        );
         const router = renderApp("/");
 
         expect(await screen.findByRole("heading", { name: "Overview" })).toBeVisible();

@@ -7,13 +7,14 @@ import { session } from "../test/fixtures";
 import { problem, server } from "../test/server";
 import { renderApp } from "../test/setupApp";
 
-/** The backend after setup, signed in as this user; locking and unlocking work. */
+/** The backend after setup, signed in as this user, with no clusters; locking and unlocking work. */
 function backend(user: Session): { locks: () => number } {
     let locks = 0;
     server.use(
         http.get("/api/setup", () => HttpResponse.json({ mode: "done", steps: [], next: null })),
         http.get("/api/recovery", () => HttpResponse.json({ running: false })),
         http.get("/api/session", () => HttpResponse.json(user)),
+        http.get("/api/clusters", () => HttpResponse.json([])),
         http.post("/api/session/lock", () => {
             locks++;
             return new HttpResponse(null, { status: 204 });

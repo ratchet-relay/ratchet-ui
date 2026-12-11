@@ -2,7 +2,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
-import { backend, CA, certificate, detail, item, KEY, pem } from "../test/clusters";
+import { backend, CA, certificate, detail, item, KEY, noRights, pem } from "../test/clusters";
 import { session } from "../test/fixtures";
 import { problem, server } from "../test/server";
 import { renderApp } from "../test/setupApp";
@@ -65,7 +65,7 @@ describe("the clusters directory", () => {
     });
 
     it("lists only the user's own clusters in the switcher, the expired one marked", async () => {
-        backend(session(), [
+        const state = backend(session(), [
             item(1, "prod-eu", {
                 certificate: { spiffeId: "s", notAfter: "2027-03-14T12:00:00Z", expired: false },
             }),
@@ -74,6 +74,14 @@ describe("the clusters directory", () => {
             }),
             item(3, "payments-eu"),
         ]);
+        // The overview the switcher opens.
+        state.details[1] = detail(1, "prod-eu");
+        server.use(
+            http.get("/api/clusters/1/me", () => HttpResponse.json(noRights())),
+            http.get("/api/clusters/1/acls", () =>
+                HttpResponse.json({ version: 87, view: "own", rules: [] }),
+            ),
+        );
         const user = userEvent.setup();
         const router = renderApp("/clusters");
 
@@ -85,6 +93,7 @@ describe("the clusters directory", () => {
 
         await user.click(within(menu).getByRole("menuitem", { name: /prod-eu/ }));
         expect(router.state.location.pathname).toBe("/c/1");
+        expect(await screen.findByRole("heading", { name: "Overview" })).toBeVisible();
     });
 });
 
