@@ -1,4 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { useCallback } from "react";
 import { useRevalidator, useRouteLoaderData } from "react-router";
 import { BOOT_KEY, type Boot } from "./boot";
 
@@ -16,12 +17,15 @@ export function useBoot(): Boot {
     return boot;
 }
 
-/** Runs boot again: forgets its answer and reloads the root route. */
+/**
+ * Runs boot again: forgets its answer and reloads the root route. The function stays the same
+ * across renders (React Router's `revalidate` does), so an effect may depend on it.
+ */
 export function useReboot(): () => Promise<void> {
     const queryClient = useQueryClient();
-    const revalidator = useRevalidator();
-    return async () => {
+    const { revalidate } = useRevalidator();
+    return useCallback(async () => {
         queryClient.removeQueries({ queryKey: BOOT_KEY });
-        await revalidator.revalidate();
-    };
+        await revalidate();
+    }, [queryClient, revalidate]);
 }

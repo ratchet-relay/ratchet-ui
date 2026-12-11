@@ -20,6 +20,7 @@ import {
     rowOf,
     topic,
 } from "../test/clusters";
+import { selectedClusterKey } from "../layout/selectedCluster";
 import { session } from "../test/fixtures";
 import { problem, server } from "../test/server";
 import { renderApp } from "../test/setupApp";
@@ -371,6 +372,14 @@ describe("a cluster's overview", () => {
     it("reads the rights again from the access box", async () => {
         const calls = connected(noRights(), rights({ admin: false }));
         clusterReads();
+        // Every certificate may list the ACL records: read again with the new rights.
+        let acls = 0;
+        server.use(
+            http.get("/api/clusters/1/acls", () => {
+                acls += 1;
+                return HttpResponse.json({ version: 87, view: "own", rules: [] });
+            }),
+        );
         renderApp("/c/1");
         const user = userEvent.setup();
 
@@ -388,6 +397,48 @@ describe("a cluster's overview", () => {
         ).toBeVisible();
         expect(calls.refreshed).toBe(1);
         expect(calls.me).toBe(2);
+        await expect.poll(() => acls).toBe(2);
+    });
+
+    it("reads again what the new rights decide: Edit on the cluster's page, and adding clusters", async () => {
+        connected(noRights());
+        // The backend stores admin on * when the refresh reads it.
+        let admin = false;
+        const reads = { session: 0, certificate: 0 };
+        server.use(
+            http.get("/api/clusters/1/me", ({ request }) => {
+                if (new URL(request.url).searchParams.get("refresh") === "true") {
+                    admin = true;
+                }
+
+                return HttpResponse.json(admin ? rights() : noRights());
+            }),
+            http.get("/api/session", () => {
+                reads.session += 1;
+                return HttpResponse.json(session({ admin, canAddCluster: admin }));
+            }),
+            http.get("/api/clusters/1/certificate", () => {
+                reads.certificate += 1;
+                return HttpResponse.json(certificate({ spiffeId: PRINCIPAL, adminAll: admin }));
+            }),
+        );
+        // The access box stands on the cluster last opened.
+        window.localStorage.setItem(selectedClusterKey(7), "1");
+        const user = userEvent.setup();
+        renderApp("/clusters/1");
+
+        expect(await screen.findByRole("heading", { name: "prod-eu", level: 1 })).toBeVisible();
+        const access = await findCard("Your access to prod-eu");
+        await access.findByText("Your certificate has no rights here");
+        expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+        await user.click(access.getByRole("button", { name: "Read your rights again" }));
+
+        expect(await screen.findByRole("button", { name: "Edit" })).toBeVisible();
+        expect(reads.certificate).toBe(2);
+        await expect.poll(() => reads.session).toBe(2);
+        const main = within(screen.getByRole("navigation", { name: "Main" }));
+        await user.click(main.getByRole("link", { name: "Clusters" }));
+        expect(await screen.findByRole("link", { name: "Connect to a new cluster" })).toBeVisible();
     });
 });
 
@@ -580,7 +631,16 @@ describe("the infrastructure pages", () => {
 
     it("turns a denial into the quiet line and reads the rights again when they changed", async () => {
         const calls = connected(rights());
+        const reads = { session: 0, clusters: 0 };
         server.use(
+            http.get("/api/session", () => {
+                reads.session += 1;
+                return HttpResponse.json(session());
+            }),
+            http.get("/api/clusters", () => {
+                reads.clusters += 1;
+                return HttpResponse.json([item(1, "prod-eu", CONNECTED)]);
+            }),
             http.get("/api/clusters/1/nodes", () => HttpResponse.json({ nodes: NODES })),
             http.get("/api/clusters/1/groups", () =>
                 problem({
@@ -598,6 +658,9 @@ describe("the infrastructure pages", () => {
         ).toBeVisible();
         await screen.findByRole("heading", { name: "Groups", level: 1 });
         await expect.poll(() => calls.me).toBe(2);
+        // What the stored rights decide is read again: the directory and the session.
+        await expect.poll(() => reads.clusters).toBe(2);
+        await expect.poll(() => reads.session).toBe(2);
     });
 
     it("lists the groups and shows the one chosen: its details, its nodes and its topics", async () => {
