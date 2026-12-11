@@ -9,7 +9,7 @@ import { hosted, plural } from "./attention";
 import { useClusterView } from "./ClusterFrame";
 import { DetailPanel } from "./DetailPanel";
 import { healthOf, isSeed, nodeName, reportAge } from "./format";
-import { GroupState } from "./GroupsTable";
+import { GroupState, OpenHere } from "./GroupsTable";
 import { HealthReport } from "./NodeHealthReport";
 import { PAGE_SIZE } from "./NodesTable";
 import { groupPath } from "./paths";
@@ -144,6 +144,12 @@ function groupColumns(node: NodeInfo, nodes: readonly NodeInfo[]): Column<Group>
             header: "Role here",
             sortValue: (g) => roleIn(g, node.id) ?? "",
             cell: (g) => roleIn(g, node.id),
+        },
+        {
+            key: "open",
+            header: "Group here",
+            sortValue: (g) => (g.membersNotOpen.includes(node.id) ? 0 : 1),
+            cell: (g) => <OpenHere group={g} id={node.id} />,
         },
         {
             key: "leader",

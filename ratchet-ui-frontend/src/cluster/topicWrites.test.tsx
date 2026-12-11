@@ -22,6 +22,7 @@ function group(name: string, change: Partial<Group> = {}): Group {
         leader: 1,
         voters: [1],
         learners: [],
+        membersNotOpen: [],
         members: [1],
         tagFilters: [],
         topicCount: 2,

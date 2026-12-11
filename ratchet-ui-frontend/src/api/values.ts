@@ -78,7 +78,7 @@ export type ClusterState = "active" | "pending";
 export type HealthState = "ok" | "degraded" | "unhealthy" | "unknown";
 
 /** Why a node is not OK (`reasons` of a node's health): the SDK's `HealthReason`. */
-export type HealthReason = "extensionMissing" | "applyStopped";
+export type HealthReason = "extensionMissing" | "applyStopped" | "groupNotOpen";
 
 /** `/me`'s `can.acls` and an ACL table's `view`: all rules, those a topic admin covers, or own. */
 export type AclView = "all" | "scoped" | "own";

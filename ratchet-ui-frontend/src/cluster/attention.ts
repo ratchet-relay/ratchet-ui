@@ -1,5 +1,5 @@
 import type { HealthState } from "../api/values";
-import { count } from "./format";
+import { count, nodeName } from "./format";
 import type { AclRule, AclTable, ClusterSettings, Group, NodeInfo, Topic } from "./queries";
 
 /**
@@ -311,6 +311,12 @@ function leaderFindings(
         found.push({ key: "weakLeader", level: "warning", text, to, place: "Groups" });
     }
 
+    const notOpen = notOpenFinding(nodes, groups);
+
+    if (notOpen !== null) {
+        found.push({ key: "notOpen", level: "warning", text: notOpen, to, place: "Groups" });
+    }
+
     const heavy = imbalance(nodes, groups);
 
     if (heavy !== null) {
@@ -342,6 +348,26 @@ function imbalance(nodes: readonly NodeInfo[], groups: readonly Group[]): string
     }
 
     return `${top.n.address} leads ${count(top.led)} of ${count(led.length)} data groups; an even share is ${count(even)}`;
+}
+
+/**
+ * The groups some members reported as not open on them (closed, lost or held out): one group by
+ * name and nodes, more by number; null when none.
+ */
+function notOpenFinding(nodes: readonly NodeInfo[], groups: readonly Group[]): string | null {
+    const closed = groups.filter((g) => g.membersNotOpen.length > 0);
+    const first = closed[0];
+
+    if (first === undefined) {
+        return null;
+    }
+
+    if (closed.length > 1) {
+        return `${count(closed.length)} groups are not open on some of their members`;
+    }
+
+    const names = first.membersNotOpen.map((id) => nodeName(id, nodes)).join(", ");
+    return `${first.name} is not open on ${names}`;
 }
 
 function voterFindings(

@@ -14,6 +14,7 @@ public final class DataGroup {
   private final List<Integer> members;
   private final List<Integer> voters;
   private final List<Integer> learners;
+  private final List<Integer> membersNotOpen;
   private final long topicCount;
   private final long txlogBytes;
   private final String zoneFilter;
@@ -30,6 +31,7 @@ public final class DataGroup {
     this.members = List.copyOf(b.members);
     this.voters = List.copyOf(b.voters);
     this.learners = List.copyOf(b.learners);
+    this.membersNotOpen = List.copyOf(b.membersNotOpen);
     this.topicCount = b.topicCount;
     this.txlogBytes = b.txlogBytes;
     this.zoneFilter = b.zoneFilter;
@@ -97,6 +99,17 @@ public final class DataGroup {
   }
 
   /**
+   * The members that reported the group as not open on them (closed, lost or held out), so they do
+   * not serve it.
+   *
+   * @return their node ids, in the order of {@link #members()}; empty when every member has it open
+   *     or the answering node does not host it
+   */
+  public List<Integer> membersNotOpen() {
+    return membersNotOpen;
+  }
+
+  /**
    * @return how many topics it holds
    */
   public long topicCount() {
@@ -125,7 +138,9 @@ public final class DataGroup {
   }
 
   /**
-   * @return whether it has fewer members than it wants
+   * @return whether it is degraded: a voter is unhealthy, has no recent report or reported the
+   *     group as not open, or no leader is known; set when the answering node hosts the group or is
+   *     a voter of it
    */
   public boolean degraded() {
     return degraded;
@@ -155,6 +170,7 @@ public final class DataGroup {
         && g.members.equals(members)
         && g.voters.equals(voters)
         && g.learners.equals(learners)
+        && g.membersNotOpen.equals(membersNotOpen)
         && g.topicCount == topicCount
         && g.txlogBytes == txlogBytes
         && Objects.equals(g.zoneFilter, zoneFilter)
@@ -184,6 +200,7 @@ public final class DataGroup {
     private List<Integer> members = List.of();
     private List<Integer> voters = List.of();
     private List<Integer> learners = List.of();
+    private List<Integer> membersNotOpen = List.of();
     private long topicCount;
     private long txlogBytes;
     private String zoneFilter;
@@ -247,6 +264,15 @@ public final class DataGroup {
      */
     public Builder learners(List<Integer> value) {
       this.learners = value;
+      return this;
+    }
+
+    /**
+     * @param value the node ids of the members that reported it as not open
+     * @return this builder
+     */
+    public Builder membersNotOpen(List<Integer> value) {
+      this.membersNotOpen = value;
       return this;
     }
 

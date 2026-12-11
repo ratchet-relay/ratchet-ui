@@ -8,7 +8,7 @@ import { useClusterView } from "./ClusterFrame";
 import { countKnown, hosted, NOT_HOSTED } from "./attention";
 import { DetailPanel } from "./DetailPanel";
 import { count, healthOf, nodeName } from "./format";
-import { GroupState, LogReserved, placement } from "./GroupsTable";
+import { GroupState, LogReserved, OpenHere, placement } from "./GroupsTable";
 import { PAGE_SIZE } from "./NodesTable";
 import { nodePath, topicPath } from "./paths";
 import { useTopics, type Group, type NodeInfo, type Topic } from "./queries";
@@ -160,6 +160,12 @@ function Members({ group, nodes }: GroupProps) {
             header: "Role here",
             sortValue: (m) => ROLES.indexOf(m.role),
             cell: (m) => m.role,
+        },
+        {
+            key: "open",
+            header: "Group here",
+            sortValue: (m) => (group.membersNotOpen.includes(m.id) ? 0 : 1),
+            cell: (m) => <OpenHere group={group} id={m.id} />,
         },
         {
             key: "health",

@@ -168,13 +168,19 @@ public final class ClusterErrors {
           MIN_VOTERS_FLOOR,
           MIN_VOTERS_ABOVE,
           NOT_VOTER,
-          NO_CANDIDATE,
           CONFIRM_REQUIRED,
           CURSOR_BEHIND_RETENTION,
           SELF_NOT_IN_LIST,
           FOUND_MISMATCH ->
           refused(Reason.CONFLICT, CONFLICT_TEXT, false, name);
-      case NO_LEADER, BUSY, NOT_ACCEPTING, NOT_CAUGHT_UP, FORMING, FOUNDED, TOO_MANY_CONNECTIONS ->
+      case NO_LEADER,
+          BUSY,
+          NOT_ACCEPTING,
+          NOT_CAUGHT_UP,
+          FORMING,
+          FOUNDED,
+          NO_CANDIDATE,
+          TOO_MANY_CONNECTIONS ->
           refused(Reason.RETRY, RETRY_TEXT, true, name);
       case MEMBER_IS_LEADER ->
           refused(

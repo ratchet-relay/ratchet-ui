@@ -97,6 +97,7 @@ public class ClusterReadApiTest {
       assertFalse(group.get("cluster").asBoolean());
       assertEquals(1, group.get("leader").asInt());
       assertEquals(2, group.get("members").size());
+      assertEquals(2, group.get("membersNotOpen").get(0).asInt());
       assertTrue(group.get("zoneFilter").isNull());
 
       JsonNode settings = expect(200, ui.get(path + "/settings")).json();
@@ -295,6 +296,7 @@ public class ClusterReadApiTest {
                 .members(List.of(1, 2))
                 .voters(List.of(1))
                 .learners(List.of(2))
+                .membersNotOpen(List.of(2))
                 .topicCount(3)
                 .build()));
     fake.settings(new ClusterSettingValues(1048576, 64, 3, 16));

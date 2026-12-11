@@ -7980,6 +7980,13 @@
               "format" : "int32"
             }
           },
+          "membersNotOpen" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          },
           "name" : {
             "type" : "string"
           },
@@ -8011,7 +8018,7 @@
             "type" : [ "string", "null" ]
           }
         },
-        "required" : [ "cluster", "default", "degraded", "hostedByAnsweringNode", "learners", "members", "name", "tagFilters", "topicCount", "transferRunning", "txlogBytes", "voters" ]
+        "required" : [ "cluster", "default", "degraded", "hostedByAnsweringNode", "learners", "members", "membersNotOpen", "name", "tagFilters", "topicCount", "transferRunning", "txlogBytes", "voters" ]
       },
       "IssuerAnchorResponse" : {
         "type" : "object",

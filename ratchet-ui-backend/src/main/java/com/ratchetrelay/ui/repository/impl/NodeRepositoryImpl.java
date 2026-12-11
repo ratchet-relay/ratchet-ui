@@ -60,6 +60,7 @@ public final class NodeRepositoryImpl implements NodeRepository {
               .members(ids(g.members()))
               .voters(ids(g.voters()))
               .learners(ids(g.learners()))
+              .membersNotOpen(ids(g.membersNotOpen()))
               .topicCount(g.topicCount())
               .txlogBytes(g.txlogBytes())
               .zoneFilter(g.zoneFilter().orElse(null))

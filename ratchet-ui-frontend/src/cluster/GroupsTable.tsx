@@ -163,6 +163,14 @@ export function GroupState({ group }: { group: Group }) {
     );
 }
 
+/**
+ * Whether the group is open on one of its members: Not open when the member reported its copy
+ * closed, lost or held out (`membersNotOpen`), so it does not serve the group.
+ */
+export function OpenHere({ group, id }: { group: Group; id: number }) {
+    return group.membersNotOpen.includes(id) ? <Badge tone="warning">Not open</Badge> : "Open";
+}
+
 /** Degraded, OK, or "Not known" where the answering node does not run the group. */
 function StateBadge({ group }: { group: Group }) {
     if (!hosted(group)) {

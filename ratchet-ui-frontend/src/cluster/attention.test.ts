@@ -26,6 +26,7 @@ function group(name: string, change: Partial<Group> = {}): Group {
         leader: 1,
         voters: [1, 2, 3],
         learners: [],
+        membersNotOpen: [],
         members: [1, 2, 3],
         tagFilters: [],
         topicCount: 1,
@@ -128,6 +129,27 @@ describe("what needs attention", () => {
             "weakLeader",
             "votersDown",
         ]);
+    });
+
+    it("names the nodes a group is not open on, or counts the groups when more than one", () => {
+        const one = reads({
+            groups: { data: [group("a", { membersNotOpen: [2, 3] }), group("b", { leader: 2 })] },
+        });
+        const found = attention("/c/1", one).findings.find((f) => f.key === "notOpen");
+        expect(found?.text).toBe("a is not open on 10.0.4.12:7480, 10.0.4.13:7480");
+        expect(found?.to).toBe("/c/1/groups");
+
+        const two = reads({
+            groups: {
+                data: [
+                    group("a", { membersNotOpen: [2] }),
+                    group("b", { leader: 2, membersNotOpen: [3] }),
+                ],
+            },
+        });
+        expect(attention("/c/1", two).findings.find((f) => f.key === "notOpen")?.text).toBe(
+            "2 groups are not open on some of their members",
+        );
     });
 
     it("warns of a group with too few voters, or a cluster with too few voting nodes", () => {
