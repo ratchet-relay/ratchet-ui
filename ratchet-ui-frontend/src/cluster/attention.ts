@@ -79,7 +79,7 @@ function data<T>(read: Read<T>): T | undefined {
 }
 
 /**
- * Whether the node that answered runs the group. Only then are its leader, members, log size and
+ * Whether the node that answered runs the group. Only then are its leader, members, log files and
  * state known: from any other node they come empty, 0 and not degraded (SDK `DataGroupInfo`).
  */
 export function hosted(g: Group): boolean {
@@ -91,7 +91,7 @@ export const NOT_KNOWN = "Not known";
 
 /** Why a group value is not known, for a hover or a line under a card. */
 export const NOT_HOSTED =
-    "The node that answered does not run this group: its leader, members, log size and state are known only from a node that does.";
+    "The node that answered does not run this group: its leader, members, log files and state are known only from a node that does.";
 
 /** What the topic checks and filters read besides the topics; a missing read is undefined. */
 export interface TopicReads {

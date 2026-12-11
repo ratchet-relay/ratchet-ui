@@ -43,7 +43,7 @@ export function GroupsTable(props: GroupsTableProps) {
 }
 
 /**
- * The columns, every one sorting. Leader, voters, learners and log size are "Not known" for a group
+ * The columns, every one sorting. Leader, voters, learners and log reserved are "Not known" for a group
  * the answering node does not run, and sort below every known value.
  */
 function groupColumns(nodes: readonly NodeInfo[]): Column<Group>[] {
@@ -93,10 +93,10 @@ function groupColumns(nodes: readonly NodeInfo[]): Column<Group>[] {
         },
         {
             key: "log",
-            header: "Log size",
+            header: "Log reserved",
             numeric: true,
             sortValue: (g) => unknownLast(g, g.txlogBytes),
-            cell: (g) => known(g, size(g.txlogBytes)),
+            cell: (g) => known(g, <LogReserved group={g} />),
         },
         { key: "placement", header: "Placement", sortValue: placement, cell: placement },
         {
@@ -174,4 +174,13 @@ function StateBadge({ group }: { group: Group }) {
     ) : (
         <Badge tone="success">OK</Badge>
     );
+}
+
+/** Why the log figure is not the group's data, for a hover. */
+export const LOG_RESERVED =
+    "The space the group's transaction log files reserve on the answering node: whole files of txlog_file_bytes each, not the data the group holds.";
+
+/** The group's log reserved, with what it is on hover. */
+export function LogReserved({ group }: { group: Group }) {
+    return <span title={LOG_RESERVED}>{size(group.txlogBytes)}</span>;
 }

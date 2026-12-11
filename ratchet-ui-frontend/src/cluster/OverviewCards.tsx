@@ -14,7 +14,7 @@ import {
     type TopicReads,
 } from "./attention";
 import styles from "./cluster.module.css";
-import { count, healthOf, size } from "./format";
+import { count, healthOf } from "./format";
 import { groupPath, nodePath } from "./paths";
 import type { Group, NodeInfo, Topic } from "./queries";
 import { Shares, type Part } from "./Shares";
@@ -296,96 +296,127 @@ interface DataByGroupProps {
 }
 
 /**
- * Where the data is: one whole split by data group's log size (the cluster group left out), with each group's size and the messages
- * in its topics the user can see. An empty cluster, or one group holding it all, is a sentence.
+ * Where the messages are: the messages of the topics the user can see, one whole split by data
+ * group. Counted from the topic list (a group's log size is the space its log files reserve, not
+ * its data); a 0 that may come from a node not running the group makes its group "at least". No
+ * topics, no messages, or one group holding them all is a sentence.
  */
 export function DataByGroup(props: DataByGroupProps) {
     return (
-        <Card title="Data by group">
+        <Card title="Data by group" description="Messages in the topics your certificate can see.">
             <DataBody {...props} />
         </Card>
     );
 }
 
+/** A group's messages in the visible topics, its topic count, and whether every count stands. */
+interface Tally {
+    group: string;
+    messages: number;
+    topics: number;
+    sure: boolean;
+}
+
 function DataBody({ base, nodes, groups, topics }: DataByGroupProps) {
-    const missing = why(groups);
+    const missing = why(topics);
 
     if (missing !== null) {
         return <p className={styles.muted}>{missing}</p>;
     }
 
-    if (groups === undefined || !("data" in groups) || topics === undefined) {
-        return <p className={styles.muted}>Loading data groups…</p>;
+    // The groups and nodes tell whether a 0 stands; wait for them unless they are withheld.
+    if (
+        topics === undefined ||
+        !("data" in topics) ||
+        groups === undefined ||
+        nodes === undefined
+    ) {
+        return <p className={styles.muted}>Loading topics…</p>;
     }
 
-    const all = groups.data.filter((g) => !g.cluster && hosted(g));
-    const lacking = left(groups.data);
-    const lackingLine = lacking === null ? null : <p className={styles.muted}>{lacking}</p>;
+    const reads = { groups: data(groups), nodes: data(nodes) };
+    const tallies = tally(topics.data, reads);
 
-    if (all.length === 0) {
-        return lackingLine ?? <p className={styles.muted}>The cluster has no data groups.</p>;
+    if (tallies.length === 0) {
+        return <p className={styles.muted}>No topics you can see yet.</p>;
     }
 
-    const visible = "data" in topics ? topics.data : undefined;
-    const counts = visible === undefined ? null : `Message counts need topic rights.`;
-    const total = all.reduce((sum, g) => sum + g.txlogBytes, 0);
+    const total = tallies.reduce((sum, t) => sum + t.messages, 0);
 
     if (total === 0) {
         return (
-            <>
-                <p className={styles.muted}>No data yet: every data group's log is empty.</p>
-                {lackingLine}
-            </>
+            <p className={styles.muted}>
+                {tallies.every((t) => t.sure)
+                    ? "No messages yet in the topics you can see."
+                    : "No messages counted: some topics read as 0 from a node that may not run their group."}
+            </p>
         );
     }
 
-    const holders = all.filter((g) => g.txlogBytes > 0);
-    const only = holders.length === 1 ? holders[0] : undefined;
-    const where = {
-        groups: groups.data,
-        nodes: nodes !== undefined && "data" in nodes ? nodes.data : undefined,
-    };
-    const figures = (g: Group) => groupFigures(g, visible, where);
+    const holders = tallies.filter((t) => t.messages > 0);
+    const only = holders.length === 1 && tallies.length === 1 ? holders[0] : undefined;
 
     if (only !== undefined) {
         return (
-            <>
-                <p>
-                    All data is in <Link to={groupPath(base, only.name)}>{only.name}</Link>:{" "}
-                    {figures(only)}.
-                </p>
-                {visible === undefined && <p className={styles.muted}>{counts}</p>}
-                {lackingLine}
-            </>
+            <p>
+                All are in <Link to={groupPath(base, only.group)}>{only.group}</Link>:{" "}
+                {figures(only)}.
+            </p>
         );
     }
 
-    const parts: Part[] = all.map((g) => ({
-        key: g.name,
-        name: g.name,
-        amount: g.txlogBytes,
-        figures: figures(g),
-        to: groupPath(base, g.name),
+    const parts: Part[] = tallies.map((t) => ({
+        key: t.group,
+        name: t.group,
+        amount: t.messages,
+        figures: figures(t),
+        to: groupPath(base, t.group),
     }));
     return (
-        <>
-            <Shares label="Log size by group" parts={parts} figures={size} />
-            {visible === undefined && <p className={styles.muted}>{counts}</p>}
-            {lackingLine}
-        </>
+        <Shares
+            label="Messages by group"
+            parts={parts}
+            figures={(n) => plural(n, "message", "messages")}
+        />
     );
 }
 
-/** "1.8 GB · 18,402 messages", "at least" where a topic's 0 may not stand, or the size alone. */
-function groupFigures(g: Group, topics: readonly Topic[] | undefined, reads: TopicReads): string {
-    if (topics === undefined) {
-        return size(g.txlogBytes);
+/** The visible topics' messages per group, in group name order. */
+function tally(topics: readonly Topic[], reads: TopicReads): Tally[] {
+    const byGroup = new Map<string, Tally>();
+
+    for (const t of topics) {
+        const was = byGroup.get(t.group) ?? { group: t.group, messages: 0, topics: 0, sure: true };
+        byGroup.set(t.group, {
+            group: t.group,
+            messages: was.messages + t.messageCount,
+            topics: was.topics + 1,
+            sure: was.sure && countKnown(t, reads),
+        });
     }
 
-    const own = topics.filter((t) => t.group === g.name);
-    const messages = own.reduce((sum, t) => sum + t.messageCount, 0);
-    const sure = own.every((t) => countKnown(t, reads));
-    return `${size(g.txlogBytes)} · ${sure ? "" : "at least "}${plural(messages, "message", "messages")}`;
+    return [...byGroup.values()].sort((a, b) => a.group.localeCompare(b.group));
+}
+
+/**
+ * "18,402 messages · 3 topics"; "at least" where a topic's 0 may not stand, "not counted" where no
+ * count stands at all.
+ */
+function figures(t: Tally): string {
+    const topics = plural(t.topics, "topic", "topics");
+
+    if (t.sure) {
+        return `${plural(t.messages, "message", "messages")} · ${topics}`;
+    }
+
+    return t.messages === 0
+        ? `not counted · ${topics}`
+        : `at least ${plural(t.messages, "message", "messages")} · ${topics}`;
+}
+
+/** A read's data, or undefined where it is withheld or failed. */
+function data<T>(read: Read<T>): T | undefined {
+    return "data" in read ? read.data : undefined;
 }
 
 /** The line saying which data groups a card left out, or null when none: their figures are not known. */
