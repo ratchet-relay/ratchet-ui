@@ -163,7 +163,7 @@ describe("the topics", () => {
 
         // No record but admin on * names telemetry.edge.raw or inventory.snapshots.
         await user.selectOptions(screen.getByLabelText("Show"), "noRecords");
-        expect(list.getByText("2 of 4 topics.", { exact: false })).toBeVisible();
+        expect(await list.findByText("2 of 4 topics.", { exact: false })).toBeVisible();
         expect(list.getByText("telemetry.edge.raw")).toBeVisible();
         expect(list.getByText("inventory.snapshots")).toBeVisible();
     });
