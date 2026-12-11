@@ -20,7 +20,7 @@ public final class ClusterViewPage {
   }
 
   /**
-   * @param name a table's or a card's title, such as {@code Nodes} or {@code Your rights}
+   * @param name a table's or a card's title, such as {@code Nodes} or {@code Details}
    * @return that section
    */
   public Locator section(String name) {

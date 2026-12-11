@@ -219,9 +219,9 @@ class ClustersIT {
     view.go("Topics");
     assertThat(view.section(TOPICS)).containsText("3 topics.");
     assertThat(view.section(TOPICS)).containsText("payments.ledger");
-    view.section(TOPICS).getByRole(AriaRole.LINK, name("orders.eu.created")).click();
+    view.section(TOPICS).getByRole(AriaRole.ROW).filter(hasText("orders.eu.created")).click();
     assertThat(view.heading("orders.eu.created")).isVisible();
-    assertThat(view.section("Your rights")).containsText("consume");
+    assertThat(view.section("Details")).containsText("consume");
     assertThat(view.section(LAST)).containsText(ORDER);
     assertThat(view.section("ACL records for this topic")).containsText(LocalRrd.CLIENT_ID);
     view.go("ACLs");
@@ -251,7 +251,7 @@ class ClustersIT {
     assertThat(view.heading("Topics")).isVisible();
     assertThat(view.section(TOPICS)).containsText("3 topics.");
 
-    view.section(TOPICS).getByRole(AriaRole.LINK, name("orders.eu.created")).click();
+    view.section(TOPICS).getByRole(AriaRole.ROW).filter(hasText("orders.eu.created")).click();
     // The test server keeps messages forever by default.
     Locator settings = view.section("Settings");
     assertThat(settings).containsText("Now Forever.");
@@ -319,9 +319,9 @@ class ClustersIT {
     view.go("Topics");
     assertThat(view.section(TOPICS)).containsText("1 topic.");
     assertThat(view.button("Create topic")).isHidden();
-    view.section(TOPICS).getByRole(AriaRole.LINK, name("orders.eu.created")).click();
+    view.section(TOPICS).getByRole(AriaRole.ROW).filter(hasText("orders.eu.created")).click();
     assertThat(view.heading("orders.eu.created")).isVisible();
-    assertThat(view.section("Your rights")).containsText("publish");
+    assertThat(view.section("Details")).containsText("publish");
     assertThat(view.section(LAST))
         .containsText("Your certificate cannot consume this topic, so its messages stay hidden.");
     assertThat(view.section(LAST)).not().containsText(ORDER);

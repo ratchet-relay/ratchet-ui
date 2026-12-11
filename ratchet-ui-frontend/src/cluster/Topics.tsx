@@ -1,22 +1,22 @@
 import { useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { Button } from "../components/Button/Button";
-import { MenuItem, MenuLink, MenuSeparator, RowMenu } from "../components/Menu/Menu";
 import { SelectField } from "../components/SelectField/SelectField";
 import { Table, type Column } from "../components/Table/Table";
 import { TextField } from "../components/TextField/TextField";
 import styles from "./cluster.module.css";
 import { useClusterView } from "./ClusterFrame";
 import { CreateTopic } from "./CreateTopic";
-import { DropTopic } from "./DropTopic";
 import { count, retention, size } from "./format";
+import { PAGE_SIZE } from "./NodesTable";
 import { PageHead } from "./PageHead";
 import { countKnown, topicPasses, type TopicCheck, type TopicReads } from "./attention";
 import { MessageCount, useGroupReads } from "./Unsure";
 import { useAcls, useTopics, type Topic } from "./queries";
 import { Reading } from "./Reading";
 import { Refresh } from "./Refresh";
-import { mayAdminister, mayCreateTopics, mayListTopics, NO_TOPICS } from "./rights";
+import { topicPath } from "./paths";
+import { mayCreateTopics, mayListTopics, NO_TOPICS } from "./rights";
 
 const TITLE = "Topics you can see";
 
@@ -26,14 +26,13 @@ const ABOUT = "The server lists only topics your certificate may publish, consum
  * The topics the certificate may see (the canvas's Topics): one read of the whole list, filtered in
  * the browser by name, by group (`?group=`, which the Groups page links to) and by what the
  * Overview's Needs attention card found (`?check=`). Create topic for an admin on `*` or of any
- * topic pattern; a row's menu drops a topic its admin may drop.
+ * topic pattern. A row opens its topic, where its admin may drop it.
  */
 export function Topics() {
     const { cluster, me } = useClusterView();
     const allowed = mayListTopics(me);
     const topics = useTopics(cluster.id, allowed);
     const [creating, setCreating] = useState(false);
-    const [dropping, setDropping] = useState<string | null>(null);
     const actions = (
         <>
             <Refresh queries={allowed ? [topics] : []} />
@@ -61,23 +60,11 @@ export function Topics() {
                     <TopicsTable topics={[]} reads={{}} description={ABOUT} empty={NO_TOPICS} />
                 }
             >
-                {(t) => <Filtered topics={t.topics} onDrop={setDropping} />}
+                {(t) => <Filtered topics={t.topics} />}
             </Reading>
             <CreateTopic open={creating} onOpenChange={setCreating} />
-            <DropTopic
-                name={dropping}
-                onClose={() => {
-                    setDropping(null);
-                }}
-            />
         </div>
     );
-}
-
-interface FilteredProps {
-    topics: readonly Topic[];
-    /** Opens the drop dialog for a topic. */
-    onDrop: (name: string) => void;
 }
 
 /** The Show filter's choices: what the Overview's Needs attention card links to. */
@@ -88,7 +75,7 @@ const CHECKS: readonly (readonly [TopicCheck, string])[] = [
 ];
 
 /** The list under its three filters. */
-function Filtered({ topics, onDrop }: FilteredProps) {
+function Filtered({ topics }: { topics: readonly Topic[] }) {
     const reads = useTopicReads();
     const [params, setParams] = useSearchParams();
     const [name, setName] = useState("");
@@ -153,7 +140,6 @@ function Filtered({ topics, onDrop }: FilteredProps) {
             <TopicsTable
                 topics={shown}
                 reads={reads}
-                onDrop={onDrop}
                 description={`${counted} ${ABOUT}`}
                 empty={
                     filtered
@@ -193,56 +179,34 @@ interface TopicsTableProps {
     reads: TopicReads;
     description: string;
     empty: string;
-    /** Opens the drop dialog; without it the rows have no menu. */
-    onDrop?: (name: string) => void;
 }
 
-function TopicsTable({ topics, reads, description, empty, onDrop }: TopicsTableProps) {
-    const { cluster, me } = useClusterView();
-    const base = `/c/${String(cluster.id)}/topics/`;
-    const menu = (t: Topic) => (
-        <RowMenu name={t.name}>
-            <MenuLink to={base + encodeURIComponent(t.name)}>Open</MenuLink>
-            {onDrop !== undefined && mayAdminister(me, t) && (
-                <>
-                    <MenuSeparator />
-                    <MenuItem
-                        danger
-                        onSelect={() => {
-                            onDrop(t.name);
-                        }}
-                    >
-                        Drop topic
-                    </MenuItem>
-                </>
-            )}
-        </RowMenu>
-    );
+/** The topics, each row opening its topic. */
+function TopicsTable({ topics, reads, description, empty }: TopicsTableProps) {
+    const { cluster } = useClusterView();
+    const navigate = useNavigate();
     return (
         <Table
             title={TITLE}
             description={description}
-            columns={columns(base, reads)}
+            columns={columns(reads)}
             rows={topics}
-            rowMenu={menu}
             rowKey={(t) => t.name}
+            onRowClick={(t) => void navigate(topicPath(`/c/${String(cluster.id)}`, t.name))}
             sort={{ column: "name", direction: "ascending" }}
+            pageSize={PAGE_SIZE}
             empty={empty}
         />
     );
 }
 
-function columns(base: string, reads: TopicReads): Column<Topic>[] {
+function columns(reads: TopicReads): Column<Topic>[] {
     return [
         {
             key: "name",
             header: "Name",
             sortValue: (t) => t.name,
-            cell: (t) => (
-                <Link className={styles.mono} to={base + encodeURIComponent(t.name)}>
-                    {t.name}
-                </Link>
-            ),
+            cell: (t) => <span className={styles.mono}>{t.name}</span>,
         },
         { key: "group", header: "Group", sortValue: (t) => t.group, cell: (t) => t.group },
         {

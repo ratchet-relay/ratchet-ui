@@ -63,7 +63,7 @@ export function viewOf(view: string): { name: string; about: string } {
     return view in VIEWS ? VIEWS[view as AclView] : VIEWS.own;
 }
 
-/** The rights in one line, as the access box and the Your rights card say them. */
+/** The rights in one line, as the sidebar's access box says them. */
 export function rightsLine(me: Me): string {
     if (!me.rightsKnown) {
         return "Rights unknown: this cluster does not list them";

@@ -30,8 +30,8 @@ import { SettingsForm } from "./SettingsForm";
 import { MessageCount, useGroupReads } from "./Unsure";
 
 /**
- * One topic (the canvas's Topic): its details and settings, what the user's certificate may do on
- * it, a sample message where the certificate may consume it, and the ACL records that cover it. An
+ * One topic (the canvas's Topic): its details (with what the user's certificate may do on it) and
+ * settings, a sample message where the certificate may consume it, and the ACL records that cover it. An
  * admin of the topic changes its settings and extensions here, and drops it from the Danger zone.
  */
 export function Topic() {
@@ -96,6 +96,7 @@ export function Topic() {
                         <div className={styles.columns}>
                             <Details
                                 topic={t}
+                                me={me}
                                 known={countKnown(t, where)}
                                 onChangeExtensions={
                                     mayAdminister(me, t)
@@ -111,7 +112,6 @@ export function Topic() {
                                 <TopicSettings topic={t} />
                             )}
                         </div>
-                        <YourRights topic={t} me={me} />
                         <SampleMessage
                             topic={t}
                             sample={sample}
@@ -196,13 +196,14 @@ const ACL_TITLE = "ACL records for this topic";
 
 interface DetailsProps {
     topic: TopicInfo;
+    me: Me;
     /** Whether the message count stands (`countKnown`). */
     known: boolean;
     /** Opens the extensions dialog; without it, no Change button. */
     onChangeExtensions: (() => void) | undefined;
 }
 
-function Details({ topic, known, onChangeExtensions }: DetailsProps) {
+function Details({ topic, me, known, onChangeExtensions }: DetailsProps) {
     const shown =
         onChangeExtensions === undefined ? (
             extensions(topic)
@@ -224,6 +225,7 @@ function Details({ topic, known, onChangeExtensions }: DetailsProps) {
                     ["Messages", <MessageCount topic={topic} known={known} />],
                     ["Encryption", topic.encrypted ? "Encrypted at rest" : "Not encrypted"],
                     ["Extensions", shown],
+                    ["Your rights", <YourRights topic={topic} me={me} />],
                 ]}
             />
         </Card>
@@ -258,27 +260,22 @@ function TopicSettings({ topic }: { topic: TopicInfo }) {
 /** What the user's rules allow on the topic, as the ACL actions they hold. */
 function YourRights({ topic, me }: { topic: TopicInfo; me: Me }) {
     const held = (["admin", "publish", "consume"] as const).filter((a) => topic.can[a]);
-    let shown;
 
     if (!me.rightsKnown) {
-        shown = <p className={styles.muted}>Unknown: this cluster does not list rights.</p>;
-    } else if (held.length === 0) {
-        shown = <p className={styles.muted}>None</p>;
-    } else {
-        shown = (
-            <span className={styles.inline}>
-                {held.map((a) => (
-                    <Badge key={a} tone="success">
-                        {a}
-                    </Badge>
-                ))}
-            </span>
-        );
+        return <span className={styles.muted}>Unknown: this cluster does not list rights.</span>;
+    }
+
+    if (held.length === 0) {
+        return <span className={styles.muted}>None</span>;
     }
 
     return (
-        <Card title="Your rights" description="What your certificate may do on this topic.">
-            {shown}
-        </Card>
+        <span className={styles.inline}>
+            {held.map((a) => (
+                <Badge key={a} tone="success">
+                    {a}
+                </Badge>
+            ))}
+        </span>
     );
 }

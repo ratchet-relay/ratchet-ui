@@ -2,7 +2,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
-import { card, connected, DAY, findCard, noRights, rights, rowOf, topic } from "../test/clusters";
+import { card, connected, DAY, findCard, noRights, rights, topic } from "../test/clusters";
 import { problem, server } from "../test/server";
 import { renderApp } from "../test/setupApp";
 import type { Group, Me, Topic } from "./queries";
@@ -215,14 +215,9 @@ describe("creating a topic", () => {
             ),
         );
         renderApp("/c/1/topics");
-        const user = userEvent.setup();
 
         const list = await findCard("Topics you can see");
-        await user.click(
-            await rowOf(list, NAME).findByRole("button", { name: `Actions for ${NAME}` }),
-        );
-        expect(screen.getByRole("menuitem", { name: "Open" })).toBeVisible();
-        expect(screen.queryByRole("menuitem", { name: "Drop topic" })).toBeNull();
+        expect(await list.findByText(NAME)).toBeVisible();
         expect(screen.queryByRole("button", { name: "Create topic" })).toBeNull();
     });
 });
@@ -418,20 +413,5 @@ describe("dropping a topic", () => {
         ).toBeVisible();
         expect(await screen.findByRole("heading", { name: "Topics" })).toBeVisible();
         expect(deletes).toEqual(["dryRun=true", `confirm=${NAME}`]);
-    });
-
-    it("starts from a row's menu on the topics", async () => {
-        topicPage(rights());
-        server.use(http.delete(PATH, () => HttpResponse.json(dropped())));
-        renderApp("/c/1/topics");
-        const user = userEvent.setup();
-
-        const list = await findCard("Topics you can see");
-        await user.click(
-            await rowOf(list, NAME).findByRole("button", { name: `Actions for ${NAME}` }),
-        );
-        await user.click(screen.getByRole("menuitem", { name: "Drop topic" }));
-        const dialog = within(screen.getByRole("alertdialog", { name: `Drop ${NAME}?` }));
-        expect(await dialog.findByText("ACL records naming it exactly")).toBeVisible();
     });
 });

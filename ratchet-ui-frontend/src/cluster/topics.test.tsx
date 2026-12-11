@@ -146,10 +146,6 @@ describe("the topics", () => {
         expect(rowOf(list, "payments.ledger").getByText("256 KB")).toBeVisible();
         expect(rowOf(list, "telemetry.edge.raw").getByText("1 day")).toBeVisible();
         expect(rowOf(list, "inventory.snapshots").getByText("Server default")).toBeVisible();
-        expect(list.getByRole("link", { name: "orders.eu.created" })).toHaveAttribute(
-            "href",
-            "/c/1/topics/orders.eu.created",
-        );
 
         await user.type(screen.getByLabelText("Filter"), "ORDERS");
         expect(list.getByText("1 of 4 topics.", { exact: false })).toBeVisible();
@@ -165,6 +161,22 @@ describe("the topics", () => {
 
         await user.type(screen.getByLabelText("Filter"), "nothing");
         expect(list.getByText("No topic matches the filter.")).toBeVisible();
+    });
+
+    it("opens a topic from its row, which has no menu", async () => {
+        oneTopic(rights(), topic("orders.eu.created"), () => HttpResponse.json(sample()));
+        server.use(http.get("/api/clusters/1/topics", () => HttpResponse.json({ topics: TOPICS })));
+        const router = renderApp("/c/1/topics");
+        const user = userEvent.setup();
+
+        const list = await findCard("Topics you can see");
+        const row = await list.findByRole("row", { name: /^orders\.eu\.created / });
+        expect(within(row).queryByRole("button")).toBeNull();
+        expect(within(row).queryByRole("link")).toBeNull();
+        await user.click(row);
+
+        expect(router.state.location.pathname).toBe("/c/1/topics/orders.eu.created");
+        expect(await screen.findByRole("heading", { name: "orders.eu.created" })).toBeVisible();
     });
 
     it("opens filtered to the group in the address", async () => {
@@ -279,7 +291,7 @@ describe("a topic", () => {
         expect(settings.getByLabelText("Keep messages for")).toHaveValue("7");
         expect(settings.getByLabelText("Retention unit")).toHaveValue("days");
         expect(settings.getByLabelText("Segment size")).toHaveValue("64");
-        expect(card("Your rights").getByText("consume")).toBeVisible();
+        expect(card("Details").getByText("consume")).toBeVisible();
 
         const last = await findCard("Sample message");
         expect(await last.findByText("01JEX4R9Q7M2T8K3W5N6P0ZB1C")).toBeVisible();
@@ -362,8 +374,8 @@ describe("a topic", () => {
                 "Your certificate cannot consume this topic, so its messages stay hidden.",
             ),
         ).toBeVisible();
-        expect(card("Your rights").getByText("publish")).toBeVisible();
-        expect(card("Your rights").queryByText("consume")).toBeNull();
+        expect(card("Details").getByText("publish")).toBeVisible();
+        expect(card("Details").queryByText("consume")).toBeNull();
         expect(await findCard("ACL records for this topic")).toBeTruthy();
         expect(calls.sample).toEqual([]);
     });

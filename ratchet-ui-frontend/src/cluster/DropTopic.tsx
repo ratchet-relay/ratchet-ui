@@ -13,8 +13,8 @@ interface DropTopicProps {
     /** The topic to drop; null while the dialog is shut. */
     name: string | null;
     onClose: () => void;
-    /** Runs once it is gone, before the lists read again: the topic's own page leaves it. */
-    onDropped?: () => void;
+    /** Runs once it is gone, before the lists read again: the topic's page leaves it. */
+    onDropped: () => void;
 }
 
 /**
@@ -38,7 +38,7 @@ export function DropTopic({ name, onClose, onDropped }: DropTopicProps) {
         mutationFn: () => dropTopic(cluster.id, shown, false),
         onSuccess: async (done) => {
             onClose();
-            onDropped?.();
+            onDropped();
             toast.success("Topic dropped", droppedDetail(shown, done));
             await topicsChanged();
         },
