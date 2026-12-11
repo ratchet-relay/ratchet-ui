@@ -23,6 +23,18 @@ export interface Sort {
     direction: SortDirection;
 }
 
+/**
+ * A list one row of which is chosen at a time, its details shown apart (a list over a detail
+ * panel): a click anywhere on a row chooses it, and so does its radio button, which arrows move.
+ */
+export interface Selection<T> {
+    /** The chosen row's key; null when none is. */
+    selected: string | null;
+    onSelect: (row: T) => void;
+    /** What a row is, for its radio button's name: "Select 10.0.4.13:7480". */
+    label: (row: T) => string;
+}
+
 /** A paged table's state, as a query of pages has it. */
 export interface More {
     /** Another page exists. */
@@ -41,6 +53,8 @@ interface CommonProps<T> {
     description?: ReactNode;
     /** Buttons at the right of the heading (Add record). */
     actions?: ReactNode;
+    /** A row under the heading, over the rows: filters. */
+    toolbar?: ReactNode;
     columns: readonly Column<T>[];
     rows: readonly T[];
     rowKey: (row: T) => string;
@@ -51,6 +65,8 @@ interface CommonProps<T> {
      * action, in place of a menu and of links in the cells. Enter does it too on a focused row.
      */
     onRowClick?: (row: T) => void;
+    /** One row chosen at a time, for a detail panel; not with {@link onRowClick}. */
+    select?: Selection<T>;
     /** One quiet line across the table when it has no rows, such as why it is empty. */
     empty?: ReactNode;
 }
@@ -84,9 +100,12 @@ const TEXT = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" }
  * in a footer that loads more. Rows show hover; a row's actions sit in a menu at its end.
  */
 export function Table<T>(props: TableProps<T>) {
-    const { title, description, actions, columns, rows, rowKey, rowMenu, onRowClick, empty, more } =
+    const { title, description, actions, toolbar, columns, rows, rowKey, rowMenu, empty, more } =
         props;
     const titleId = useId();
+    const radios = useId();
+    const { select } = props;
+    const onRowClick = props.onRowClick ?? select?.onSelect;
     const [sort, setSort] = useState<Sort | undefined>(props.sort);
     const [page, setPage] = useState(0);
     const sortable = more === undefined;
@@ -115,10 +134,16 @@ export function Table<T>(props: TableProps<T>) {
                 </div>
                 {actions !== undefined && <div className={styles.actions}>{actions}</div>}
             </div>
+            {toolbar !== undefined && <div className={styles.toolbar}>{toolbar}</div>}
             <div className={styles.scroll}>
                 <table className={styles.table} aria-labelledby={titleId}>
                     <thead>
                         <tr>
+                            {select !== undefined && (
+                                <th scope="col" className={styles.choose}>
+                                    <span className={styles.hidden}>Selected</span>
+                                </th>
+                            )}
                             {columns.map((column) => (
                                 <Heading
                                     key={column.key}
@@ -137,7 +162,24 @@ export function Table<T>(props: TableProps<T>) {
                     </thead>
                     <tbody>
                         {shown.map((row) => (
-                            <tr key={rowKey(row)} {...clickable(row, onRowClick)}>
+                            <tr
+                                key={rowKey(row)}
+                                {...clickable(row, onRowClick, select === undefined)}
+                                {...chosen(row, rowKey, select)}
+                            >
+                                {select !== undefined && (
+                                    <td className={styles.choose}>
+                                        <input
+                                            type="radio"
+                                            name={radios}
+                                            aria-label={`Select ${select.label(row)}`}
+                                            checked={select.selected === rowKey(row)}
+                                            onChange={() => {
+                                                select.onSelect(row);
+                                            }}
+                                        />
+                                    </td>
+                                )}
                                 {columns.map((column) => (
                                     <td
                                         key={column.key}
@@ -155,7 +197,11 @@ export function Table<T>(props: TableProps<T>) {
                             <tr>
                                 <td
                                     className={styles.empty}
-                                    colSpan={columns.length + (rowMenu === undefined ? 0 : 1)}
+                                    colSpan={
+                                        columns.length +
+                                        (rowMenu === undefined ? 0 : 1) +
+                                        (select === undefined ? 0 : 1)
+                                    }
                                 >
                                     {empty}
                                 </td>
@@ -282,15 +328,18 @@ function Pager({ page, size, count, onPage }: PagerProps) {
     );
 }
 
-/** A row's click, Enter and look, when the rows open on a click; nothing otherwise. */
-function clickable<T>(row: T, onClick: ((row: T) => void) | undefined) {
+/**
+ * A row's click, Enter and look, when the rows open on a click; nothing otherwise. A chosen row
+ * takes no focus itself: its radio button does.
+ */
+function clickable<T>(row: T, onClick: ((row: T) => void) | undefined, focusable: boolean) {
     if (onClick === undefined) {
         return {};
     }
 
     return {
         className: styles.clickable,
-        tabIndex: 0,
+        tabIndex: focusable ? 0 : undefined,
         onClick: () => {
             onClick(row);
         },
@@ -300,6 +349,15 @@ function clickable<T>(row: T, onClick: ((row: T) => void) | undefined) {
             }
         },
     };
+}
+
+/** The chosen row's mark, for its look and for screen readers. */
+function chosen<T>(row: T, rowKey: (row: T) => string, select: Selection<T> | undefined) {
+    if (select === undefined) {
+        return {};
+    }
+
+    return { "aria-selected": select.selected === rowKey(row) };
 }
 
 /** The sort after a click on a column: the same column flips, another starts ascending. */

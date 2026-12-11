@@ -1,72 +1,47 @@
 import type { ReactNode } from "react";
-import { Link } from "react-router";
 import { Badge } from "../components/Badge/Badge";
-import { MenuLink, RowMenu } from "../components/Menu/Menu";
-import { Table, type Column } from "../components/Table/Table";
+import { Table, type Column, type Selection } from "../components/Table/Table";
 import styles from "./cluster.module.css";
-import { useClusterView } from "./ClusterFrame";
 import { count, nodeName, size } from "./format";
 import { PAGE_SIZE } from "./NodesTable";
 import type { Group, NodeInfo } from "./queries";
 
 interface GroupsTableProps {
-    title: string;
     description?: ReactNode;
-    actions?: ReactNode;
+    /** Filters over the rows. */
+    toolbar?: ReactNode;
     groups: readonly Group[];
     /** The cluster's nodes, to name leaders, voters and learners by address; empty: by id. */
     nodes: readonly NodeInfo[];
+    /** The chosen group, shown under the list. */
+    select?: Selection<Group>;
     /** The quiet line when there are no rows. */
     empty?: ReactNode;
 }
 
 /**
  * The data groups, in the cluster's order (the cluster group, the default, then the rest) until a
- * heading sorts them. A group's name opens its page; its menu also opens Topics filtered to it.
+ * heading sorts them.
  */
-export function GroupsTable({
-    title,
-    description,
-    actions,
-    groups,
-    nodes,
-    empty,
-}: GroupsTableProps) {
-    const { cluster } = useClusterView();
-    const base = `/c/${String(cluster.id)}`;
-    const menu = (g: Group) => (
-        <RowMenu name={g.name}>
-            <MenuLink to={groupPath(base, g.name)}>Open</MenuLink>
-            {g.topicCount > 0 && <MenuLink to={topicsPath(base, g.name)}>Show topics</MenuLink>}
-        </RowMenu>
-    );
+export function GroupsTable(props: GroupsTableProps) {
+    const { description, toolbar, groups, nodes, select, empty } = props;
     return (
         <Table
-            title={title}
+            title="Groups"
             description={description}
-            actions={actions}
-            columns={groupColumns(nodes, base)}
+            toolbar={toolbar}
+            columns={groupColumns(nodes)}
             rows={groups}
             rowKey={(g) => g.name}
-            rowMenu={menu}
+            select={select}
             pageSize={PAGE_SIZE}
             empty={empty}
         />
     );
 }
 
-/** A group's page, under the cluster's `base`. */
-export function groupPath(base: string, name: string): string {
-    return `${base}/groups/${encodeURIComponent(name)}`;
-}
-
-/** Topics filtered to a group, under the cluster's `base`. */
-export function topicsPath(base: string, group: string): string {
-    return `${base}/topics?${new URLSearchParams({ group }).toString()}`;
-}
-
-/** The columns, every one sorting; a group's name opens its page (under `base`). */
-function groupColumns(nodes: readonly NodeInfo[], base: string): Column<Group>[] {
+/** The columns, every one sorting. */
+function groupColumns(nodes: readonly NodeInfo[]): Column<Group>[] {
     const names = (ids: readonly number[]) => <NodeNames ids={ids} nodes={nodes} />;
     const leader = (g: Group) =>
         g.leader === null || g.leader === undefined ? "None" : nodeName(g.leader, nodes);
@@ -77,7 +52,7 @@ function groupColumns(nodes: readonly NodeInfo[], base: string): Column<Group>[]
             sortValue: (g) => g.name,
             cell: (g) => (
                 <span className={styles.inline}>
-                    <Link to={groupPath(base, g.name)}>{g.name}</Link>
+                    {g.name}
                     {g.cluster && <Badge>Cluster</Badge>}
                     {g.default && <Badge>Default</Badge>}
                 </span>
@@ -126,7 +101,7 @@ function groupColumns(nodes: readonly NodeInfo[], base: string): Column<Group>[]
 }
 
 /** Nodes by address, one per line; "None" when there are none. */
-export function NodeNames({ ids, nodes }: { ids: readonly number[]; nodes: readonly NodeInfo[] }) {
+function NodeNames({ ids, nodes }: { ids: readonly number[]; nodes: readonly NodeInfo[] }) {
     if (ids.length === 0) {
         return "None";
     }

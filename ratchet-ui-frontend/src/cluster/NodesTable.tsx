@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
-import { useNavigate } from "react-router";
 import { Badge } from "../components/Badge/Badge";
-import { Table, type Column, type Sort } from "../components/Table/Table";
+import { Table, type Column, type Selection } from "../components/Table/Table";
 import { useCluster, type ClusterDetail } from "../clusters/queries";
 import styles from "./cluster.module.css";
 import { useClusterView } from "./ClusterFrame";
@@ -11,16 +10,13 @@ import type { NodeInfo } from "./queries";
 /** Rows a page in the cluster pages' tables. */
 export const PAGE_SIZE = 10;
 
-/** The order a nodes table starts in where the page names none: by address. */
-const BY_ADDRESS: Sort = { column: "node", direction: "ascending" };
-
 interface NodesTableProps {
-    title: string;
     description?: ReactNode;
-    actions?: ReactNode;
+    /** Filters over the rows. */
+    toolbar?: ReactNode;
     nodes: readonly NodeInfo[];
-    /** The order shown first; by address when left out. */
-    sort?: Sort;
+    /** The chosen node, shown under the list. */
+    select?: Selection<NodeInfo>;
     /** The quiet line when there are no rows. */
     empty?: ReactNode;
 }
@@ -28,25 +24,22 @@ interface NodesTableProps {
 /**
  * The cluster's nodes, each named by its address (the server's ids are long random numbers, shown
  * apart): role (seed when the UI dials its address), whether it answered, its health and its last
- * report's age. Every column sorts; Health puts the worst first. A row opens the node's page, which
- * also says why a node is not OK.
+ * report's age. Every column sorts, Health the worst first; it starts by address.
  */
-export function NodesTable(props: NodesTableProps) {
-    const { title, description, actions, nodes, sort = BY_ADDRESS, empty } = props;
+export function NodesTable({ description, toolbar, nodes, select, empty }: NodesTableProps) {
     const { cluster } = useClusterView();
-    const navigate = useNavigate();
     // What the UI stores: its seeds. No cluster call; until it answers, no node is marked a seed.
     const stored = useCluster(cluster.id).data;
     return (
         <Table
-            title={title}
+            title="Nodes"
             description={description}
-            actions={actions}
+            toolbar={toolbar}
             columns={nodeColumns(stored)}
             rows={nodes}
             rowKey={(n) => String(n.id)}
-            onRowClick={(n) => void navigate(`/c/${String(cluster.id)}/nodes/${String(n.id)}`)}
-            sort={sort}
+            select={select}
+            sort={{ column: "node", direction: "ascending" }}
             pageSize={PAGE_SIZE}
             empty={empty}
         />
@@ -62,7 +55,16 @@ function nodeColumns(stored: ClusterDetail | undefined): Column<NodeInfo>[] {
             key: "node",
             header: "Node",
             sortValue: (n) => n.address,
-            cell: (n) => <span className={styles.mono}>{n.address}</span>,
+            cell: (n) => (
+                <span className={styles.inline}>
+                    <span className={styles.mono}>{n.address}</span>
+                    {n.answering && (
+                        <span title="The node this list came from">
+                            <Badge tone="info">Answered</Badge>
+                        </span>
+                    )}
+                </span>
+            ),
         },
         {
             key: "id",
@@ -81,12 +83,6 @@ function nodeColumns(stored: ClusterDetail | undefined): Column<NodeInfo>[] {
                     {seed(n) && <Badge>Seed</Badge>}
                 </span>
             ),
-        },
-        {
-            key: "answering",
-            header: "Answering",
-            sortValue: (n) => (n.answering ? 1 : 0),
-            cell: (n) => (n.answering ? "Yes" : "No"),
         },
         {
             key: "health",

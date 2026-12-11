@@ -21,7 +21,13 @@ describe("the chosen cluster", () => {
         const user = userEvent.setup();
         const router = renderApp("/c/1");
 
-        expect(await screen.findByText("Your certificate cannot read nodes here.")).toBeVisible();
+        expect(
+            (
+                await screen.findAllByText(
+                    "Your certificate cannot read the cluster's health here.",
+                )
+            )[0],
+        ).toBeVisible();
         await user.click(navigation().getByRole("link", { name: "Clusters" }));
 
         expect(router.state.location.pathname).toBe("/clusters");

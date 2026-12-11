@@ -16,7 +16,6 @@ import { useGroups, type Me } from "./queries";
 import { mayRead } from "./rights";
 import { createTopic, useTopicsChanged, type TopicCreate } from "./topicWrites";
 import { RetentionField, type RetentionChoice } from "./RetentionField";
-import { maxMessageHelp, useMaxFrameBytes } from "./limits";
 import { join, options, SIZE_UNITS, TIME_UNITS, wholeNumber, type Amount } from "./units";
 import { WriteFailed } from "./WriteFailed";
 
@@ -79,7 +78,6 @@ function CreateForm({ open, onOpenChange }: CreateTopicProps) {
     const [wrong, setWrong] = useState<Wrong>({});
     const [more, setMore] = useState(false);
     const groups = useGroups(cluster.id, open && mayRead(me, "groups"));
-    const maxFrame = useMaxFrameBytes(cluster.id, me, open);
     const listed = groups.data?.groups.filter((g) => !g.cluster).map((g) => g.name);
     const create = useMutation({
         mutationFn: (body: TopicCreate) => createTopic(cluster.id, body),
@@ -148,7 +146,7 @@ function CreateForm({ open, onOpenChange }: CreateTopicProps) {
                 label="Max message size"
                 unitLabel="Max message size unit"
                 placeholder="Server default"
-                help={maxMessageHelp(maxFrame)}
+                help="Empty for the server's default."
                 error={wrong.max}
                 amount={form.maxMessage.amount}
                 unit={form.maxMessage.unit}

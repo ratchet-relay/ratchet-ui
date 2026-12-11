@@ -194,7 +194,8 @@ export const CONNECTED = {
 
 /**
  * prod-eu, connected, answering `/me` with `answer` (with `refreshed` when asked to read them
- * again); counts the `/me` calls.
+ * again) and its ACL records, which every certificate may list, with none of its own (the
+ * Overview counts them); counts the `/me` calls.
  */
 export function connected(answer: Me, refreshed: Me = answer) {
     const user = session();
@@ -212,6 +213,9 @@ export function connected(answer: Me, refreshed: Me = answer) {
 
             return HttpResponse.json(answer);
         }),
+        http.get("/api/clusters/1/acls", () =>
+            HttpResponse.json({ version: 87, view: "own", rules: [] }),
+        ),
     );
     return calls;
 }

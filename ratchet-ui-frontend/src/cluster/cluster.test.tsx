@@ -18,6 +18,7 @@ import {
     PRINCIPAL,
     rights,
     rowOf,
+    topic,
 } from "../test/clusters";
 import { session } from "../test/fixtures";
 import { problem, server } from "../test/server";
@@ -30,7 +31,8 @@ function node(id: number, change: Partial<NodeInfo> = {}): NodeInfo {
         address: `10.0.4.1${String(id)}:7480`,
         voting: true,
         readOnly: false,
-        answering: true,
+        // The node the list came from: one per read.
+        answering: id === 1,
         health: "ok",
         healthReportAgeMs: 2000,
         ...change,
@@ -57,75 +59,229 @@ function group(name: string, change: Partial<Group> = {}): Group {
     };
 }
 
-/** The first cell of each body row in a table's card: the order shown. */
-function firstColumn(scope: ReturnType<typeof card>): (string | null | undefined)[] {
+/** One column's cell of each body row in a table's card (the first by default): the order shown. */
+function column(scope: ReturnType<typeof card>, at = 0): (string | null | undefined)[] {
     const rows = scope.getAllByRole("row").slice(1);
-    return rows.map((row) => within(row).getAllByRole("cell")[0]?.textContent);
+    return rows.map((row) => within(row).getAllByRole("cell")[at]?.textContent);
 }
 
 const NODES = [node(1), node(2), node(3, { health: "degraded", healthReportAgeMs: 12000 })];
 const HEALTH: ClusterHealth = { worst: "degraded", nodes: NODES };
 
+const GROUPS: Group[] = [
+    group("default", { default: true, topicCount: 28, leader: 3 }),
+    group("telemetry", {
+        degraded: true,
+        leader: 2,
+        voters: [1, 2, 99],
+        learners: [3],
+        members: [1, 2, 3, 99],
+        zoneFilter: "eu-1",
+        tagFilters: ["ssd"],
+    }),
+    group("audit", { voters: [1, 2], members: [1, 2] }),
+];
+
+const NO_TOPICS_LINE = "Your certificate has no rights on any topic here.";
+
+/** Every read the cluster pages make, answered for an admin. */
+function clusterReads() {
+    server.use(
+        http.get("/api/clusters/1/health", () => HttpResponse.json(HEALTH)),
+        http.get("/api/clusters/1/nodes", () => HttpResponse.json({ nodes: NODES })),
+        http.get("/api/clusters/1/groups", () => HttpResponse.json({ groups: GROUPS })),
+        http.get("/api/clusters/1/settings", () =>
+            HttpResponse.json({
+                maxFrameBytes: 4 * 1024 * 1024,
+                maxInflightAppends: 1024,
+                minVoters: 2,
+                maxGroups: 16,
+            }),
+        ),
+        http.get("/api/clusters/1/topics", () =>
+            HttpResponse.json({
+                topics: [
+                    topic("orders.eu.created", { group: "telemetry", messageCount: 120 }),
+                    topic("payments.ledger", { group: "default", messageCount: 4000 }),
+                ],
+            }),
+        ),
+        http.get("/api/clusters/1/acls", () =>
+            HttpResponse.json({
+                version: 87,
+                view: "all",
+                rules: [
+                    { principal: PRINCIPAL, topic: "*", actions: ["admin"] },
+                    {
+                        principal: "spiffe://corp.example/svc/a",
+                        topic: "orders.*",
+                        actions: ["consume"],
+                    },
+                ],
+            }),
+        ),
+    );
+}
+
 describe("a cluster's overview", () => {
-    it("shows an admin the health, the nodes, the groups and their own rights", async () => {
+    it("shows the health and what the cluster holds, each count opening its list", async () => {
         connected(rights());
-        server.use(
-            http.get("/api/clusters/1/health", () => HttpResponse.json(HEALTH)),
-            http.get("/api/clusters/1/groups", () =>
-                HttpResponse.json({
-                    groups: [
-                        group("default", { default: true, topicCount: 28 }),
-                        group("telemetry", {
-                            degraded: true,
-                            tagFilters: ["ssd"],
-                            voters: [1, 2, 99],
-                        }),
-                    ],
-                }),
-            ),
-        );
+        clusterReads();
         renderApp("/c/1");
 
         expect(await screen.findByRole("heading", { name: "Overview" })).toBeVisible();
-        const nodes = await findCard("Nodes");
-        expect(await nodes.findByText("10.0.4.11:7480")).toBeVisible();
-        // The worst health first.
-        expect(firstColumn(nodes)).toEqual(["10.0.4.13:7480", "10.0.4.11:7480", "10.0.4.12:7480"]);
-        // Node 1's address is one the UI dials: a seed.
-        expect(await rowOf(nodes, "10.0.4.11:7480").findByText("Seed")).toBeVisible();
-        expect(rowOf(nodes, "10.0.4.12:7480").queryByText("Seed")).toBeNull();
-        expect(rowOf(nodes, "10.0.4.13:7480").getByText("12 s")).toBeVisible();
-        const groups = await findCard("Groups");
-        expect(await groups.findByRole("link", { name: "telemetry" })).toHaveAttribute(
+        const health = await findCard("Health");
+        expect(await health.findByRole("link", { name: "Nodes not OK 1 of 3" })).toHaveAttribute(
             "href",
-            "/c/1/groups/telemetry",
+            "/c/1/nodes?health=notOk",
         );
-        expect(groups.getByText("tag ssd")).toBeVisible();
-        // Nodes go by address; one the node list does not hold, by its id.
-        expect(rowOf(groups, "telemetry").getAllByText("10.0.4.11:7480")).toHaveLength(2);
-        expect(rowOf(groups, "telemetry").getByText("Node 99")).toBeVisible();
-        expect(rowOf(groups, "telemetry").getByText("640 MB")).toBeVisible();
-        const yours = card("Your rights");
-        expect(yours.getByText(PRINCIPAL)).toBeVisible();
-        expect(yours.getByText("Admin on *: full rights on this cluster")).toBeVisible();
-        expect(yours.getByText(/ACL table version 87/)).toBeVisible();
+        expect(
+            await health.findByRole("link", { name: "Degraded data groups 1 of 3" }),
+        ).toHaveAttribute("href", "/c/1/groups?state=degraded");
+        const resources = card("Resources");
+        expect(
+            await resources.findByRole("link", {
+                name: "Nodes 3 voting · 0 read-only · keeps at least 2 voting 3",
+            }),
+        ).toHaveAttribute("href", "/c/1/nodes");
+        expect(await resources.findByRole("link", { name: "Groups Up to 16 3" })).toHaveAttribute(
+            "href",
+            "/c/1/groups",
+        );
+        // Warnings first, each with the list to act on it in.
+        const attention = await findCard("Needs attention (4)");
+        const findings = attention.getAllByRole("listitem").map((li) => li.textContent);
+        expect(findings).toEqual([
+            "▲Warning: 1 group is led by a node that is not OKGroups ›",
+            "▲Warning: audit has 2 voters; a group needs 3 to keep working if one failsGroups ›",
+            "▲Warning: 1 group has voters on nodes that are not OKNodes ›",
+            "●Note: 1 topic has no ACL records of its own: only principals with rights on * can use itTopics ›",
+        ]);
+        expect(attention.getByRole("link", { name: "Topics ›" })).toHaveAttribute(
+            "href",
+            "/c/1/topics?check=noRecords",
+        );
+        expect(
+            attention.getByText("Checked 3 nodes, 3 groups, 2 topics and 2 ACL records."),
+        ).toBeVisible();
+        // Each node with the data groups it leads, one not OK marked.
+        const leaders = card("Leadership");
+        expect(
+            leaders.getByText("Each data group has its own leader, which handles its writes."),
+        ).toBeVisible();
+        expect(
+            leaders.getByRole("link", { name: "10.0.4.13:7480 Degraded Leads default" }),
+        ).toHaveAttribute("href", "/c/1/nodes?node=3");
+        expect(leaders.getByRole("link", { name: "10.0.4.11:7480 Leads audit" })).toBeVisible();
+        // Each group's log and the messages in the topics the user sees.
+        const data = card("Data by group");
+        expect(
+            data.getByRole("link", { name: "default 640 MB · 4,000 messages · 33%" }),
+        ).toHaveAttribute("href", "/c/1/groups?group=default");
+        expect(data.getByRole("link", { name: "audit 640 MB · 0 messages · 33%" })).toBeVisible();
+        expect(
+            await resources.findByRole("link", { name: "Topics That your certificate can see 2" }),
+        ).toHaveAttribute("href", "/c/1/topics");
+        expect(
+            await resources.findByRole("link", { name: "ACL records All records 2" }),
+        ).toHaveAttribute("href", "/c/1/acls");
+        // The user's rights show once, in the sidebar's access box.
+        expect(screen.queryByRole("region", { name: "Your rights" })).toBeNull();
         const access = card("Your access to prod-eu");
+        expect(access.getByText(PRINCIPAL)).toBeVisible();
         expect(access.getByText("Valid until Mar 14, 2027")).toBeVisible();
         expect(access.getByText("Admin on *")).toBeVisible();
         expect(access.getByRole("link", { name: "Your certificate" })).toHaveAttribute(
             "href",
             "/clusters/1/certificate",
         );
+        await userEvent.click(screen.getByRole("button", { name: "Create topic" }));
+        expect(await screen.findByRole("dialog", { name: "Create topic" })).toBeVisible();
     });
 
-    it("leaves the sections a certificate may not read empty, with a quiet line, and calls nothing", async () => {
-        // No health or groups handler: a call would fail the test.
+    it("names the cluster leader apart, and lists only the nodes that lead a data group", async () => {
+        connected(rights());
+        clusterReads();
+        const cluster = group("cluster", {
+            cluster: true,
+            degraded: true,
+            leader: 2,
+            txlogBytes: 16 * 1024 * 1024,
+        });
+        const data = GROUPS.map((g) => ({ ...g, leader: 1 }));
+        server.use(
+            http.get("/api/clusters/1/groups", () =>
+                HttpResponse.json({ groups: [cluster, ...data] }),
+            ),
+        );
+        renderApp("/c/1");
+
+        // The cluster group's state on its own, not counted with the data groups.
+        const health = await findCard("Health");
+        expect(await health.findByRole("link", { name: "Cluster group Degraded" })).toHaveAttribute(
+            "href",
+            "/c/1/groups?group=cluster",
+        );
+        expect(health.getByRole("link", { name: "Degraded data groups 1 of 3" })).toBeVisible();
+        const leaders = card("Leadership");
+        expect(await leaders.findByRole("link", { name: "10.0.4.12:7480" })).toHaveAttribute(
+            "href",
+            "/c/1/nodes?node=2",
+        );
+        expect(leaders.getByText(/^Cluster leader:/)).toBeVisible();
+        const rows = within(leaders.getByRole("list", { name: "Data groups led by node" }));
+        expect(rows.getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+            "10.0.4.11:7480 Leads default, telemetry and audit",
+        ]);
+        // The cluster group's log is not data.
+        const groups = card("Data by group")
+            .getAllByRole("listitem")
+            .map((li) => li.textContent);
+        expect(groups).toHaveLength(3);
+        expect(groups.some((text) => text.startsWith("cluster"))).toBe(false);
+    });
+
+    it("marks a cluster group with no leader in red", async () => {
+        connected(rights());
+        clusterReads();
+        const cluster = group("cluster", { cluster: true, leader: null });
+        server.use(
+            http.get("/api/clusters/1/groups", () =>
+                HttpResponse.json({ groups: [cluster, ...GROUPS] }),
+            ),
+        );
+        renderApp("/c/1");
+
+        const health = await findCard("Health");
+        const row = await health.findByRole("link", { name: "Cluster group No leader" });
+        expect(within(row).getByText("No leader")).toHaveClass(/badge/, /danger/);
+        expect(card("Leadership").getByText("none")).toBeVisible();
+    });
+
+    it("marks the counts a certificate may not read, and reads only what it may", async () => {
+        // No health, groups or topics handler: a call would fail the test.
         connected(noRights());
         renderApp("/c/1");
 
-        expect(await screen.findByText("Your certificate cannot read nodes here.")).toBeVisible();
-        expect(screen.getByText("Your certificate cannot read data groups here.")).toBeVisible();
-        expect(card("Your rights").getByText("None name you")).toBeVisible();
+        const resources = await findCard("Resources");
+        expect(
+            await resources.findByRole("link", { name: "ACL records Only your own records 0" }),
+        ).toBeVisible();
+        expect(resources.getAllByText("No access")).toHaveLength(3);
+        expect(resources.queryByRole("link", { name: /^Nodes/ })).toBeNull();
+        expect(card("Health").getAllByText("No access")).toHaveLength(3);
+        // Nothing was checked, and the card says why for each read.
+        const attention = await findCard("Needs attention");
+        expect(attention.getByText("Nothing could be checked.")).toBeVisible();
+        expect(attention.getByText("No ACL records.")).toBeVisible();
+        expect(attention.getByText(`Not checked: Topics: ${NO_TOPICS_LINE}`)).toBeVisible();
+        expect(
+            card("Leadership").getByText("Your certificate cannot read the cluster's health here."),
+        ).toBeVisible();
+        expect(
+            card("Data by group").getByText("Your certificate cannot read data groups here."),
+        ).toBeVisible();
+        expect(screen.queryByRole("button", { name: "Create topic" })).toBeNull();
         expect(
             card("Your access to prod-eu").getByText("Your certificate has no rights here"),
         ).toBeVisible();
@@ -134,6 +290,7 @@ describe("a cluster's overview", () => {
 
     it("reads the rights again from the access box", async () => {
         const calls = connected(noRights(), rights({ admin: false }));
+        clusterReads();
         renderApp("/c/1");
         const user = userEvent.setup();
 
@@ -224,11 +381,10 @@ describe("a cluster without a usable certificate", () => {
 });
 
 describe("the infrastructure pages", () => {
-    it("opens a node's page from its row, where its own report says why it is not OK", async () => {
+    it("lists the nodes, filtered and sorted, and shows the one chosen under the list", async () => {
         connected(rights());
+        clusterReads();
         server.use(
-            http.get("/api/clusters/1/nodes", () => HttpResponse.json({ nodes: NODES })),
-            http.get("/api/clusters/1/groups", () => HttpResponse.json({ groups: [] })),
             http.get("/api/clusters/1/nodes/3/health", () =>
                 HttpResponse.json({
                     state: "degraded",
@@ -238,17 +394,70 @@ describe("the infrastructure pages", () => {
             ),
         );
         const user = userEvent.setup();
-        renderApp("/c/1/nodes");
+        const router = renderApp("/c/1/nodes");
 
-        expect(await screen.findByText("3 voting · 0 read-only")).toBeVisible();
-        expect(screen.queryByRole("button", { name: /^Actions for/ })).toBeNull();
-        await user.click(screen.getByText("10.0.4.13:7480"));
+        const list = await findCard("Nodes");
+        expect(await list.findByText("3 nodes · 3 voting · 0 read-only")).toBeVisible();
+        // The node the list came from is marked.
+        expect(column(list, 1)).toEqual([
+            "10.0.4.11:7480Answered",
+            "10.0.4.12:7480",
+            "10.0.4.13:7480",
+        ]);
+        await user.click(list.getByRole("button", { name: "Health" }));
+        expect(column(list, 1)[0]).toBe("10.0.4.13:7480");
+        await user.selectOptions(list.getByLabelText("Health"), "Not OK");
+        expect(column(list, 1)).toEqual(["10.0.4.13:7480"]);
+        expect(list.getByText("1 of 3 nodes shown · 3 voting · 0 read-only")).toBeVisible();
+        expect(router.state.location.search).toBe("?health=notOk");
 
-        expect(await screen.findByRole("heading", { name: "10.0.4.13:7480" })).toBeVisible();
+        // A click anywhere on the row chooses it.
+        await user.click(list.getByText("12 s"));
+        const panel = await findCard("Node 10.0.4.13:7480");
+        expect(list.getByRole("radio", { name: "Select 10.0.4.13:7480" })).toBeChecked();
+        expect(router.state.location.search).toBe("?health=notOk&node=3");
+        expect(panel.getByText("Voting member")).toBeVisible();
+        await user.click(panel.getByRole("tab", { name: "Health" }));
         expect(
-            await card("Health report").findByText(
-                "An extension a topic enables is not loaded on this node.",
-            ),
+            await panel.findByText("An extension a topic enables is not loaded on this node."),
+        ).toBeVisible();
+        await user.click(panel.getByRole("tab", { name: "Groups" }));
+        const groups = await findCard("Groups");
+        expect(rowOf(groups, "default").getByText("Leader")).toBeVisible();
+        expect(rowOf(groups, "telemetry").getByText("Learner")).toBeVisible();
+        expect(groups.queryByText("audit")).toBeNull();
+        await user.click(groups.getByText("telemetry"));
+        expect(await findCard("Group telemetry")).toBeTruthy();
+        expect(router.state.location.pathname).toBe("/c/1/groups");
+        expect(router.state.location.search).toBe("?group=telemetry");
+    });
+
+    it("finds a node by address or ID, and closes the chosen node's panel", async () => {
+        connected(rights());
+        clusterReads();
+        const user = userEvent.setup();
+        const router = renderApp("/c/1/nodes?node=2");
+
+        expect(await findCard("Node 10.0.4.12:7480")).toBeTruthy();
+        const list = card("Nodes");
+        await user.type(list.getByLabelText("Find"), "4.11");
+        expect(column(list, 1)).toEqual(["10.0.4.11:7480Answered"]);
+        await user.selectOptions(list.getByLabelText("Health"), "Not OK");
+        expect(list.getByText("No node matches the filters.")).toBeVisible();
+        expect(router.state.location.search).toBe("?node=2&health=notOk");
+        await user.selectOptions(list.getByLabelText("Health"), "Any");
+        await user.click(card("Node 10.0.4.12:7480").getByRole("button", { name: "Close" }));
+        expect(screen.queryByRole("region", { name: "Node 10.0.4.12:7480" })).toBeNull();
+        expect(router.state.location.search).toBe("");
+    });
+
+    it("says when the cluster lists no node with the chosen ID", async () => {
+        connected(rights());
+        clusterReads();
+        renderApp("/c/1/nodes?node=42");
+
+        expect(
+            await (await findCard("Node 42")).findByText("The cluster lists no node with this ID."),
         ).toBeVisible();
     });
 
@@ -293,144 +502,57 @@ describe("the infrastructure pages", () => {
         expect(
             await screen.findByText("Your certificate cannot read data groups here."),
         ).toBeVisible();
-        await screen.findByRole("heading", { name: "Groups" });
+        await screen.findByRole("heading", { name: "Groups", level: 1 });
         await expect.poll(() => calls.me).toBe(2);
     });
 
-    it("sorts the nodes by any column, the worst health first", async () => {
+    it("lists the groups and shows the one chosen: its details, its nodes and its topics", async () => {
         connected(rights());
-        server.use(http.get("/api/clusters/1/nodes", () => HttpResponse.json({ nodes: NODES })));
+        clusterReads();
         const user = userEvent.setup();
-        renderApp("/c/1/nodes");
-        const members = await findCard("Members");
+        const router = renderApp("/c/1/groups?state=degraded");
 
-        expect(await members.findByText("10.0.4.13:7480")).toBeVisible();
-        expect(firstColumn(members)).toEqual([
-            "10.0.4.11:7480",
-            "10.0.4.12:7480",
-            "10.0.4.13:7480",
-        ]);
-        await user.click(members.getByRole("button", { name: "Health" }));
-        expect(firstColumn(members)[0]).toBe("10.0.4.13:7480");
-        await user.click(members.getByRole("button", { name: "Answering" }));
-        expect(members.getByRole("columnheader", { name: "Answering" })).toHaveAttribute(
-            "aria-sort",
-            "ascending",
-        );
-    });
-
-    it("shows a node: what the cluster lists, its own health report and its groups", async () => {
-        connected(rights());
-        server.use(
-            http.get("/api/clusters/1/nodes", () => HttpResponse.json({ nodes: NODES })),
-            http.get("/api/clusters/1/nodes/3/health", () =>
-                HttpResponse.json({
-                    state: "degraded",
-                    reasons: ["applyStopped"],
-                    unknownReasonBits: 0,
-                }),
-            ),
-            http.get("/api/clusters/1/groups", () =>
-                HttpResponse.json({
-                    groups: [
-                        group("default", { default: true, leader: 3 }),
-                        group("telemetry", { voters: [1, 2], learners: [3], members: [1, 2, 3] }),
-                        group("audit", { voters: [1, 2], members: [1, 2] }),
-                    ],
-                }),
-            ),
-        );
-        renderApp("/c/1/nodes/3");
-
-        expect(await screen.findByRole("heading", { name: "10.0.4.13:7480" })).toBeVisible();
-        const details = await findCard("Details");
-        expect(details.getByText("Voting member")).toBeVisible();
-        expect(details.getByText("12 s")).toBeVisible();
-        expect(
-            await card("Health report").findByText("The node stopped applying for an extension."),
-        ).toBeVisible();
-        const groups = await findCard("Groups");
-        expect(await groups.findByRole("link", { name: "default" })).toHaveAttribute(
+        const list = await findCard("Groups");
+        expect(await list.findByText("1 of 3 groups shown.", { exact: false })).toBeVisible();
+        expect(list.getByText("zone eu-1, tag ssd")).toBeVisible();
+        // Nodes go by address; one the node list does not hold, by its id.
+        expect(rowOf(list, "telemetry").getByText("Node 99")).toBeVisible();
+        await user.click(list.getByRole("radio", { name: "Select telemetry" }));
+        const panel = await findCard("Group telemetry");
+        expect(panel.getByRole("link", { name: "10.0.4.12:7480" })).toHaveAttribute(
             "href",
-            "/c/1/groups/default",
+            "/c/1/nodes?node=2",
         );
-        expect(rowOf(groups, "default").getByText("Leader")).toBeVisible();
-        expect(rowOf(groups, "telemetry").getByText("Learner")).toBeVisible();
-        expect(groups.queryByText("audit")).toBeNull();
-    });
-
-    it("says when the cluster lists no node with the address's ID", async () => {
-        connected(rights());
-        server.use(
-            http.get("/api/clusters/1/nodes", () => HttpResponse.json({ nodes: NODES })),
-            http.get("/api/clusters/1/groups", () => HttpResponse.json({ groups: [] })),
-        );
-        renderApp("/c/1/nodes/42");
-
-        expect(await screen.findByRole("heading", { name: "No node 42" })).toBeVisible();
-        expect(screen.getByRole("link", { name: "All nodes" })).toHaveAttribute(
-            "href",
-            "/c/1/nodes",
-        );
-    });
-
-    it("shows a group: its details and its nodes, the leader first", async () => {
-        connected(rights());
-        server.use(
-            http.get("/api/clusters/1/nodes", () => HttpResponse.json({ nodes: NODES })),
-            http.get("/api/clusters/1/groups", () =>
-                HttpResponse.json({
-                    groups: [
-                        group("telemetry", {
-                            leader: 2,
-                            voters: [1, 2, 99],
-                            learners: [3],
-                            members: [1, 2, 3, 99],
-                            zoneFilter: "eu-1",
-                            tagFilters: ["ssd"],
-                        }),
-                    ],
-                }),
-            ),
-        );
-        renderApp("/c/1/groups/telemetry");
-
-        expect(await screen.findByRole("heading", { name: "telemetry" })).toBeVisible();
-        const details = await findCard("Details");
-        expect(details.getByRole("link", { name: "10.0.4.12:7480" })).toHaveAttribute(
-            "href",
-            "/c/1/nodes/2",
-        );
-        expect(details.getByRole("link", { name: "9 (show)" })).toHaveAttribute(
-            "href",
-            "/c/1/topics?group=telemetry",
-        );
-        expect(details.getByText("zone eu-1, tag ssd")).toBeVisible();
-        const nodes = card("Nodes");
-        expect(firstColumn(nodes)).toEqual([
+        await user.click(panel.getByRole("tab", { name: "Nodes" }));
+        const nodes = await findCard("Nodes");
+        expect(column(nodes)).toEqual([
             "10.0.4.12:7480",
             "10.0.4.11:7480",
             "Node 99",
             "10.0.4.13:7480",
         ]);
-        expect(rowOf(nodes, "10.0.4.13:7480").getByText("Learner")).toBeVisible();
         expect(rowOf(nodes, "10.0.4.13:7480").getByText("Degraded")).toBeVisible();
-        expect(rowOf(nodes, "Node 99").getAllByText("Not known")).toHaveLength(2);
-        // A row opens its node, from the keyboard too.
-        rowOf(nodes, "10.0.4.13:7480").getByText("Learner").closest("tr")?.focus();
-        await userEvent.keyboard("{Enter}");
-        expect(await screen.findByRole("heading", { name: "10.0.4.13:7480" })).toBeVisible();
+        expect(rowOf(nodes, "Node 99").getByText("Not known")).toBeVisible();
+        await user.click(panel.getByRole("tab", { name: "Topics" }));
+        const topics = await findCard("Topics");
+        expect(await topics.findByText("orders.eu.created")).toBeVisible();
+        expect(topics.queryByText("payments.ledger")).toBeNull();
+        // A row opens its topic, from the keyboard too.
+        rowOf(topics, "orders.eu.created").getByText("orders.eu.created").closest("tr")?.focus();
+        await user.keyboard("{Enter}");
+        expect(router.state.location.pathname).toBe("/c/1/topics/orders.eu.created");
     });
 
-    it("says when the cluster lists no group by the address's name", async () => {
+    it("says when the cluster lists no group by the chosen name", async () => {
         connected(rights());
-        server.use(
-            http.get("/api/clusters/1/nodes", () => HttpResponse.json({ nodes: NODES })),
-            http.get("/api/clusters/1/groups", () => HttpResponse.json({ groups: [] })),
-        );
-        renderApp("/c/1/groups/gone");
+        clusterReads();
+        renderApp("/c/1/groups?group=gone");
 
-        expect(await screen.findByRole("heading", { name: "No group gone" })).toBeVisible();
+        expect(
+            await (
+                await findCard("Group gone")
+            ).findByText("The cluster lists no data group by this name."),
+        ).toBeVisible();
     });
 
     it("shows the cluster settings, read only", async () => {
@@ -448,9 +570,11 @@ describe("the infrastructure pages", () => {
         renderApp("/c/1/settings");
 
         expect(
-            await screen.findByText("4 MB: the largest message any topic may allow"),
+            await screen.findByText(
+                "4 MB: the largest piece of a message in one frame between nodes; a larger message goes in several",
+            ),
         ).toBeVisible();
-        expect(screen.getByText("1,024 per partition leader")).toBeVisible();
+        expect(screen.getByText("1,024: appends one peer may leave unanswered")).toBeVisible();
         expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
     });
 });

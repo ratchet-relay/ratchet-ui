@@ -43,15 +43,15 @@ function Values({ settings }: { settings: ClusterSettings }) {
                 rows={[
                     [
                         "Max frame size",
-                        `${size(settings.maxFrameBytes)}: the largest message any topic may allow`,
+                        `${size(settings.maxFrameBytes)}: the largest piece of a message in one frame between nodes; a larger message goes in several`,
                     ],
                     [
                         "Max in-flight appends",
-                        `${count(settings.maxInflightAppends)} per partition leader`,
+                        `${count(settings.maxInflightAppends)}: appends one peer may leave unanswered`,
                     ],
                     [
                         "Min voters",
-                        `${count(settings.minVoters)}: writes stop below this many voting members`,
+                        `${count(settings.minVoters)}: removing a node below this many voting members is refused`,
                     ],
                     ["Max groups", count(settings.maxGroups)],
                 ]}

@@ -91,6 +91,36 @@
     cursor: pointer;
 }
 
+.table tbody tr[aria-selected="true"] td {
+    background: var(--color-accent-surface);
+}
+
+.table tbody tr[aria-selected="true"] td:first-child {
+    box-shadow: inset 3px 0 0 var(--color-accent);
+}
+
+/* The radio buttons of a list one row of which is chosen. */
+.table .choose {
+    width: 1%;
+    padding-right: 0;
+}
+
+.choose input {
+    margin: 0;
+    accent-color: var(--color-accent);
+    cursor: pointer;
+}
+
+/* Filters under the heading, over the rows. */
+.toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-5);
+    border-bottom: 1px solid var(--color-border);
+}
+
 .table tbody tr.clickable:focus-visible {
     outline: 2px solid var(--color-focus);
     outline-offset: -2px;

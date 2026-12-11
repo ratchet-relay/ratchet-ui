@@ -1,5 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { ApiProblem } from "../../api/problem";
 import { MenuItem, RowMenu } from "../Menu/Menu";
@@ -177,6 +178,39 @@ describe("Table", () => {
         await user.keyboard("{Enter}");
         expect(opened).toEqual(["b", "c"]);
         expect(screen.queryByRole("columnheader", { name: "Actions" })).toBeNull();
+    });
+
+    it("chooses one row by a click anywhere on it or by its radio button", async () => {
+        const user = userEvent.setup();
+        function Chosen() {
+            const [selected, setSelected] = useState<string | null>("a");
+            return (
+                <Table
+                    title="Nodes"
+                    toolbar={<span>Filters</span>}
+                    columns={COLUMNS}
+                    rows={NODES}
+                    rowKey={(node) => node.id}
+                    select={{
+                        selected,
+                        onSelect: (node) => {
+                            setSelected(node.id);
+                        },
+                        label: (node) => node.name,
+                    }}
+                />
+            );
+        }
+        render(<Chosen />);
+
+        expect(screen.getByText("Filters")).toBeVisible();
+        expect(screen.getByRole("radio", { name: "Select node-10" })).toBeChecked();
+        await user.click(screen.getByText("node-2"));
+        expect(screen.getByRole("radio", { name: "Select node-2" })).toBeChecked();
+        expect(screen.getByText("node-2").closest("tr")).toHaveAttribute("aria-selected", "true");
+        expect(screen.getByText("node-10").closest("tr")).toHaveAttribute("aria-selected", "false");
+        await user.click(screen.getByRole("radio", { name: "Select Node-1" }));
+        expect(screen.getByRole("radio", { name: "Select Node-1" })).toBeChecked();
     });
 
     it("shows no pager while the rows fit one page", () => {

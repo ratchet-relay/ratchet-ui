@@ -215,7 +215,7 @@ function FieldSpecimens() {
                 <UnitField
                     label="Max message size"
                     unitLabel="Max message size unit"
-                    help="Up to the cluster's max frame size, 4 MB."
+                    help="Empty for the server's default."
                     amount={size.amount}
                     unit={size.unit}
                     units={[

@@ -11,7 +11,8 @@ import { CreateTopic } from "./CreateTopic";
 import { DropTopic } from "./DropTopic";
 import { count, retention, size } from "./format";
 import { PageHead } from "./PageHead";
-import { useTopics, type Topic } from "./queries";
+import { topicPasses, type TopicCheck } from "./attention";
+import { useAcls, useTopics, type Topic } from "./queries";
 import { Reading } from "./Reading";
 import { Refresh } from "./Refresh";
 import { mayAdminister, mayCreateTopics, mayListTopics, NO_TOPICS } from "./rights";
@@ -22,8 +23,9 @@ const ABOUT = "The server lists only topics your certificate may publish, consum
 
 /**
  * The topics the certificate may see (the canvas's Topics): one read of the whole list, filtered in
- * the browser by name and by group (`?group=`, which the Groups page links to). Create topic for an
- * admin on `*` or of any topic pattern; a row's menu drops a topic its admin may drop.
+ * the browser by name, by group (`?group=`, which the Groups page links to) and by what the
+ * Overview's Needs attention card found (`?check=`). Create topic for an admin on `*` or of any
+ * topic pattern; a row's menu drops a topic its admin may drop.
  */
 export function Topics() {
     const { cluster, me } = useClusterView();
@@ -75,23 +77,48 @@ interface FilteredProps {
     onDrop: (name: string) => void;
 }
 
-/** The list under its two filters. */
+/** The Show filter's choices: what the Overview's Needs attention card links to. */
+const CHECKS: readonly (readonly [TopicCheck, string])[] = [
+    ["empty", "Holding no messages"],
+    ["forever", "Kept forever"],
+    ["noRecords", "Without ACL records of their own"],
+];
+
+/** The list under its three filters. */
 function Filtered({ topics, onDrop }: FilteredProps) {
+    const { cluster } = useClusterView();
     const [params, setParams] = useSearchParams();
     const [name, setName] = useState("");
     const group = params.get("group") ?? "";
+    const asked = params.get("check");
+    const acls = useAcls(cluster.id).data;
+    const rules = acls?.view === "all" ? acls.rules : undefined;
+    // A check the user's reads cannot answer is not offered.
+    const checks = CHECKS.filter(([c]) => c !== "noRecords" || rules !== undefined);
+    const check = checks.find(([c]) => c === asked)?.[0];
     // A group in the address that no topic is in still shows as chosen.
     const groups = [...new Set([...topics.map((t) => t.group), ...(group === "" ? [] : [group])])];
     const needle = name.trim().toLowerCase();
     const shown = topics.filter(
-        (t) => t.name.toLowerCase().includes(needle) && (group === "" || t.group === group),
+        (t) =>
+            t.name.toLowerCase().includes(needle) &&
+            (group === "" || t.group === group) &&
+            (check === undefined || topicPasses(check, t, rules)),
     );
     const filtered = shown.length !== topics.length;
     const counted = filtered
         ? `${count(shown.length)} of ${count(topics.length)} topics.`
         : `${count(topics.length)} ${topics.length === 1 ? "topic" : "topics"}.`;
-    const chooseGroup = (value: string) => {
-        setParams(value === "" ? {} : { group: value }, { replace: true });
+    const change = (key: string, value: string) => {
+        const next = new URLSearchParams(params);
+
+        if (value === "") {
+            next.delete(key);
+        } else {
+            next.set(key, value);
+        }
+
+        setParams(next, { replace: true });
     };
     return (
         <>
@@ -110,7 +137,15 @@ function Filtered({ topics, onDrop }: FilteredProps) {
                     value={group}
                     options={[["", "All groups"], ...groups.sort().map((g) => [g, g] as const)]}
                     onChange={(e) => {
-                        chooseGroup(e.target.value);
+                        change("group", e.target.value);
+                    }}
+                />
+                <SelectField
+                    label="Show"
+                    value={check ?? ""}
+                    options={[["", "All topics"], ...checks]}
+                    onChange={(e) => {
+                        change("check", e.target.value);
                     }}
                 />
             </div>
