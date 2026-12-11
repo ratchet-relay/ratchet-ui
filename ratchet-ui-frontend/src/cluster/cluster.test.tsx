@@ -152,15 +152,17 @@ describe("a cluster's overview", () => {
         const attention = await findCard("Needs attention (4)");
         const findings = attention.getAllByRole("listitem").map((li) => li.textContent);
         expect(findings).toEqual([
-            "▲Warning: 1 group is led by a node that is not OKGroups ›",
-            "▲Warning: audit has 2 voters; a group needs 3 to keep working if one failsGroups ›",
-            "▲Warning: 1 group has voters on nodes that are not OKNodes ›",
-            "●Note: 1 topic has no ACL records of its own: only principals with rights on * can use itTopics ›",
+            "▲Warning: 1 group is led by a node that is not OK Groups ›",
+            "▲Warning: audit has 2 voters; a group needs 3 to keep working if one fails Groups ›",
+            "▲Warning: 1 group has voters on nodes that are not OK Nodes ›",
+            "●Note: 1 topic has no ACL records of its own: only principals with rights on * can use it Topics ›",
         ]);
-        expect(attention.getByRole("link", { name: "Topics ›" })).toHaveAttribute(
-            "href",
-            "/c/1/topics?check=noRecords",
-        );
+        // The whole row opens the list, filtered to what it found.
+        expect(
+            attention.getByRole("link", {
+                name: "Note: 1 topic has no ACL records of its own: only principals with rights on * can use it Topics",
+            }),
+        ).toHaveAttribute("href", "/c/1/topics?check=noRecords");
         expect(
             attention.getByText("Checked 3 nodes, 3 groups, 2 topics and 2 ACL records."),
         ).toBeVisible();

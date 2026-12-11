@@ -103,18 +103,22 @@ const MARKS = { warning: "▲", info: "●" } as const;
 
 const LEVELS = { warning: "Warning", info: "Note" } as const;
 
+/** A finding, the whole row opening the list to act on it in, named at the right. */
 function FindingRow({ finding }: { finding: Finding }) {
     return (
-        <div className={styles.finding}>
+        <Link to={finding.to} className={styles.finding}>
             <span className={`${styles.findingMark} ${styles[finding.level]}`} aria-hidden="true">
                 {MARKS[finding.level]}
             </span>
             <span className={styles.findingText}>
-                <span className={styles.visuallyHidden}>{LEVELS[finding.level]}: </span>
+                <span className={styles.visuallyHidden}>{LEVELS[finding.level]}:</span>{" "}
                 {finding.text}
+            </span>{" "}
+            <span className={styles.findingPlace}>
+                {finding.place}
+                <span aria-hidden="true"> ›</span>
             </span>
-            <Link to={finding.to}>{finding.place} ›</Link>
-        </div>
+        </Link>
     );
 }
 
