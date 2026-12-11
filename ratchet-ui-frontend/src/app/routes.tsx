@@ -10,7 +10,9 @@ import { SignIn } from "../auth/SignIn";
 import { UnlockStep } from "../auth/UnlockStep";
 import { Acls } from "../cluster/Acls";
 import { ClusterFrame } from "../cluster/ClusterFrame";
+import { Group } from "../cluster/Group";
 import { Groups } from "../cluster/Groups";
+import { Node } from "../cluster/Node";
 import { Nodes } from "../cluster/Nodes";
 import { Overview } from "../cluster/Overview";
 import { Settings } from "../cluster/Settings";
@@ -95,7 +97,9 @@ const SHELL_ROUTES: RouteObject[] = [
         children: [
             { index: true, element: <Overview /> },
             { path: "nodes", element: <Nodes /> },
+            { path: "nodes/:nodeId", element: <Node /> },
             { path: "groups", element: <Groups /> },
+            { path: "groups/:name", element: <Group /> },
             { path: "topics", element: <Topics /> },
             { path: "topics/:name", element: <Topic /> },
             { path: "acls", element: <Acls /> },

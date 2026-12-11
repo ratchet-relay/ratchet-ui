@@ -127,6 +127,73 @@ describe("Table", () => {
         });
     });
 
+    it("shows a whole list a page at a time, and a new sort starts at the first page", async () => {
+        const many: Node[] = Array.from({ length: 12 }, (_, i) => ({
+            id: String(i),
+            name: `node-${String(i + 1)}`,
+            groups: 12 - i,
+        }));
+        const user = userEvent.setup();
+        render(
+            <Table
+                title="Nodes"
+                columns={COLUMNS}
+                rows={many}
+                rowKey={(node) => node.id}
+                sort={{ column: "name", direction: "ascending" }}
+                pageSize={5}
+            />,
+        );
+
+        expect(names()).toEqual(["node-1", "node-2", "node-3", "node-4", "node-5"]);
+        expect(screen.getByRole("status")).toHaveTextContent("1–5 of 12");
+        expect(screen.getByRole("button", { name: "Previous" })).toBeDisabled();
+        await user.click(screen.getByRole("button", { name: "Next" }));
+        await user.click(screen.getByRole("button", { name: "Next" }));
+        expect(names()).toEqual(["node-11", "node-12"]);
+        expect(screen.getByRole("status")).toHaveTextContent("11–12 of 12");
+        expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
+        // The sort orders the whole list, from its first page.
+        await user.click(screen.getByRole("button", { name: "Groups" }));
+        expect(names()).toEqual(["node-12", "node-11", "node-10", "node-9", "node-8"]);
+    });
+
+    it("opens a row on a click or Enter, with no menu and no links", async () => {
+        const opened: string[] = [];
+        const user = userEvent.setup();
+        render(
+            <Table
+                title="Nodes"
+                columns={COLUMNS}
+                rows={NODES}
+                rowKey={(node) => node.id}
+                onRowClick={(node) => opened.push(node.id)}
+            />,
+        );
+
+        await user.click(screen.getByText("node-2"));
+        // The clicked row has focus; Tab moves to the next row.
+        await user.tab();
+        await user.keyboard("{Enter}");
+        expect(opened).toEqual(["b", "c"]);
+        expect(screen.queryByRole("columnheader", { name: "Actions" })).toBeNull();
+    });
+
+    it("shows no pager while the rows fit one page", () => {
+        render(
+            <Table
+                title="Nodes"
+                columns={COLUMNS}
+                rows={NODES}
+                rowKey={(node) => node.id}
+                pageSize={5}
+            />,
+        );
+
+        expect(names()).toHaveLength(3);
+        expect(screen.queryByRole("button", { name: "Next" })).toBeNull();
+    });
+
     it("keeps a paged table in the server's order, with no sort buttons", () => {
         render(
             <Table

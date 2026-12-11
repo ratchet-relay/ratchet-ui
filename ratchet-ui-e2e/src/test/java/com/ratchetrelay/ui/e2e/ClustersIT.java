@@ -160,8 +160,10 @@ class ClustersIT {
   }
 
   /**
-   * The admin opens the cluster from the switcher: its overview shows the one node with its health,
-   * the default group and the admin's rights; Nodes and Cluster settings read the same cluster.
+   * The admin opens the cluster from the switcher: its overview shows the one node, the default
+   * group and the admin's rights; the node's address opens its page with its own health report and
+   * its groups, and a group's name opens the group with its leader; Nodes and Cluster settings read
+   * the same cluster.
    */
   private static void readsAsAdmin(Page page, ClustersPage clusters) {
     clusters.open("/clusters");
@@ -169,12 +171,22 @@ class ClustersIT {
     ClusterViewPage view = new ClusterViewPage(page);
 
     assertThat(view.heading("Overview")).isVisible();
-    assertThat(view.section("Nodes")).containsText("1 of 1 nodes OK");
-    assertThat(view.section("Nodes")).containsText(rrd.address().toString());
+    String address = rrd.address().toString();
+    assertThat(view.section("Nodes")).containsText(address);
     assertThat(view.section("Nodes")).containsText("Seed");
     assertThat(view.section("Groups")).containsText("default");
     assertThat(view.section("Your rights")).containsText(LocalRrd.CLIENT_ID);
     assertThat(view.access("prod")).containsText("Admin on *");
+
+    view.section("Nodes").getByRole(AriaRole.ROW).filter(hasText(address)).click();
+    assertThat(view.heading(address)).isVisible();
+    assertThat(view.section("Details")).containsText("Voting member");
+    assertThat(view.section("Health report")).containsText("The node gave no reason.");
+    assertThat(view.section("Groups")).containsText("Leader");
+    view.section("Groups").getByRole(AriaRole.LINK, name("default")).click();
+    assertThat(view.heading("default")).isVisible();
+    assertThat(view.section("Details")).containsText(address);
+    assertThat(view.section("Nodes")).containsText("Leader");
 
     view.go("Nodes");
     assertThat(view.heading("Nodes")).isVisible();
@@ -305,6 +317,10 @@ class ClustersIT {
     }
 
     Files.delete(dir);
+  }
+
+  private static Locator.FilterOptions hasText(String text) {
+    return new Locator.FilterOptions().setHasText(text);
   }
 
   private static Locator.FilterOptions prod() {

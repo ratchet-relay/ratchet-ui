@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronsUpDown, ChevronUp } from "lucide-react";
-import { useId, useMemo, useState, type ReactNode } from "react";
+import { useId, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Button } from "../Button/Button";
 import { describeFailure } from "../ErrorState/failure";
 import styles from "./Table.module.css";
@@ -46,6 +46,11 @@ interface CommonProps<T> {
     rowKey: (row: T) => string;
     /** A row's actions, usually a `RowMenu`, in a last column with no heading. */
     rowMenu?: (row: T) => ReactNode;
+    /**
+     * What a click on a row does, usually open its page: for a table whose rows have that one
+     * action, in place of a menu and of links in the cells. Enter does it too on a focused row.
+     */
+    onRowClick?: (row: T) => void;
     /** One quiet line across the table when it has no rows, such as why it is empty. */
     empty?: ReactNode;
 }
@@ -53,6 +58,11 @@ interface CommonProps<T> {
 interface WholeListProps<T> extends CommonProps<T> {
     /** The order shown first, on a column with a `sortValue`; a click on a heading changes it. */
     sort?: Sort;
+    /**
+     * Rows a page; with more rows than this, a footer steps through the pages. The sort orders the
+     * whole list, and a new sort starts again at the first page. Without it, every row shows.
+     */
+    pageSize?: number;
     more?: undefined;
 }
 
@@ -60,6 +70,7 @@ interface PagedProps<T> extends CommonProps<T> {
     /** The rows so far, in the server's order: a footer loads more, and nothing sorts. */
     more: More;
     sort?: undefined;
+    pageSize?: undefined;
 }
 
 export type TableProps<T> = WholeListProps<T> | PagedProps<T>;
@@ -68,21 +79,28 @@ export type TableProps<T> = WholeListProps<T> | PagedProps<T>;
 const TEXT = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
 
 /**
- * A table in a card, under its heading. A whole list sorts in the browser by its headings; a paged
- * list keeps the server's order and ends in a footer that loads more. Rows show hover; a row's
- * actions sit in a menu at its end.
+ * A table in a card, under its heading. A whole list sorts in the browser by its headings, and with
+ * a page size shows one page at a time; a list the server pages keeps the server's order and ends
+ * in a footer that loads more. Rows show hover; a row's actions sit in a menu at its end.
  */
 export function Table<T>(props: TableProps<T>) {
-    const { title, description, actions, columns, rows, rowKey, rowMenu, empty, more } = props;
+    const { title, description, actions, columns, rows, rowKey, rowMenu, onRowClick, empty, more } =
+        props;
     const titleId = useId();
     const [sort, setSort] = useState<Sort | undefined>(props.sort);
+    const [page, setPage] = useState(0);
     const sortable = more === undefined;
-    const shown = useMemo(
+    const ordered = useMemo(
         () => sorted(rows, columns, sortable ? sort : undefined),
         [rows, columns, sortable, sort],
     );
+    const size = props.pageSize ?? Math.max(rows.length, 1);
+    // A list that shrank keeps its last page in view.
+    const at = Math.min(page, Math.max(Math.ceil(rows.length / size) - 1, 0));
+    const shown = ordered.slice(at * size, (at + 1) * size);
     const choose = (column: string) => {
         setSort(next(sort, column));
+        setPage(0);
     };
     return (
         <section className={styles.card} aria-labelledby={titleId}>
@@ -119,7 +137,7 @@ export function Table<T>(props: TableProps<T>) {
                     </thead>
                     <tbody>
                         {shown.map((row) => (
-                            <tr key={rowKey(row)}>
+                            <tr key={rowKey(row)} {...clickable(row, onRowClick)}>
                                 {columns.map((column) => (
                                     <td
                                         key={column.key}
@@ -147,6 +165,9 @@ export function Table<T>(props: TableProps<T>) {
                 </table>
             </div>
             {more !== undefined && <Footer count={rows.length} more={more} />}
+            {rows.length > size && (
+                <Pager page={at} size={size} count={rows.length} onPage={setPage} />
+            )}
         </section>
     );
 }
@@ -217,6 +238,68 @@ function Footer({ count, more }: { count: number; more: More }) {
             )}
         </div>
     );
+}
+
+interface PagerProps {
+    /** The page shown, from 0. */
+    page: number;
+    size: number;
+    count: number;
+    onPage: (page: number) => void;
+}
+
+/** A whole list's last line, past one page: which rows show, and Previous and Next. */
+function Pager({ page, size, count, onPage }: PagerProps) {
+    const first = page * size + 1;
+    const last = Math.min((page + 1) * size, count);
+    const of = (n: number) => n.toLocaleString("en-US");
+    return (
+        <div className={styles.foot}>
+            <span role="status">
+                {of(first)}–{of(last)} of {of(count)}
+            </span>
+            <span className={styles.pages}>
+                <Button
+                    small
+                    disabled={page === 0}
+                    onClick={() => {
+                        onPage(page - 1);
+                    }}
+                >
+                    Previous
+                </Button>
+                <Button
+                    small
+                    disabled={last === count}
+                    onClick={() => {
+                        onPage(page + 1);
+                    }}
+                >
+                    Next
+                </Button>
+            </span>
+        </div>
+    );
+}
+
+/** A row's click, Enter and look, when the rows open on a click; nothing otherwise. */
+function clickable<T>(row: T, onClick: ((row: T) => void) | undefined) {
+    if (onClick === undefined) {
+        return {};
+    }
+
+    return {
+        className: styles.clickable,
+        tabIndex: 0,
+        onClick: () => {
+            onClick(row);
+        },
+        onKeyDown: (event: KeyboardEvent<HTMLTableRowElement>) => {
+            if (event.key === "Enter") {
+                onClick(row);
+            }
+        },
+    };
 }
 
 /** The sort after a click on a column: the same column flips, another starts ascending. */

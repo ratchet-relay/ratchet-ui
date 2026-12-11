@@ -157,7 +157,7 @@ describe("the topics", () => {
         expect(screen.queryByRole("alert")).toBeNull();
     });
 
-    it("links a group's topic count to its topics", async () => {
+    it("opens a group's topics from its row menu", async () => {
         connected(rights({ can: { ...rights().can, nodes: false } }));
         server.use(
             http.get("/api/clusters/1/groups", () =>
@@ -185,7 +185,8 @@ describe("the topics", () => {
         );
         renderApp("/c/1/groups");
 
-        expect(await screen.findByRole("link", { name: "Topics in payments" })).toHaveAttribute(
+        await userEvent.click(await screen.findByRole("button", { name: "Actions for payments" }));
+        expect(await screen.findByRole("menuitem", { name: "Show topics" })).toHaveAttribute(
             "href",
             "/c/1/topics?group=payments",
         );
