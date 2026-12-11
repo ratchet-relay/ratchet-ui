@@ -1,15 +1,18 @@
 import { useState } from "react";
+import { useSearchParams } from "react-router";
 import { Badge } from "../components/Badge/Badge";
+import { SelectField } from "../components/SelectField/SelectField";
 import { TextField } from "../components/TextField/TextField";
 import { AclTable } from "./AclTable";
+import { recordPasses, type AclCheck } from "./attention";
 import styles from "./cluster.module.css";
 import { useClusterView } from "./ClusterFrame";
 import { count } from "./format";
 import { PageHead } from "./PageHead";
-import { useAcls, type AclTable as Rules } from "./queries";
+import { useAcls, useTopics, type AclTable as Rules } from "./queries";
 import { Reading } from "./Reading";
 import { Refresh } from "./Refresh";
-import { NO_ACLS, viewOf } from "./rights";
+import { mayListTopics, NO_ACLS, viewOf } from "./rights";
 
 const TITLE = "Records";
 
@@ -18,8 +21,9 @@ const PATTERNS =
 
 /**
  * The ACL records the user may see (the canvas's ACLs, changes left for F6): the table's version,
- * which records the user's rights show, and two filters in the browser, by principal and by topic
- * pattern. Every certificate may read its part of the table.
+ * which records the user's rights show, and three filters in the browser: by principal, by topic
+ * pattern, and by what the Overview's Needs attention card found (`?check=`). Every certificate may
+ * read its part of the table.
  */
 export function Acls() {
     const { cluster } = useClusterView();
@@ -39,16 +43,30 @@ export function Acls() {
     );
 }
 
-/** The records under the two filters, with the view and the table's version above them. */
+/** The Show filter's choices: what the Overview's Needs attention card links to. */
+const CHECKS: readonly (readonly [AclCheck, string])[] = [
+    ["noTopic", "Matching no topic"],
+    ["adminAll", "Admin on *"],
+];
+
+/** The records under the three filters, with the view and the table's version above them. */
 function Filtered({ table }: { table: Rules }) {
+    const { cluster, me } = useClusterView();
+    const [params, setParams] = useSearchParams();
     const [principal, setPrincipal] = useState("");
     const [topic, setTopic] = useState("");
+    const topics = useTopics(cluster.id, mayListTopics(me) && table.view === "all").data?.topics;
+    // Matching no topic needs every record and the topics.
+    const checks = CHECKS.filter(([c]) => c !== "noTopic" || topics !== undefined);
+    const asked = params.get("check");
+    const check = checks.find(([c]) => c === asked)?.[0];
     const byPrincipal = principal.trim().toLowerCase();
     const byTopic = topic.trim().toLowerCase();
     const shown = table.rules.filter(
         (r) =>
             r.principal.toLowerCase().includes(byPrincipal) &&
-            r.topic.toLowerCase().includes(byTopic),
+            r.topic.toLowerCase().includes(byTopic) &&
+            (check === undefined || recordPasses(check, r, topics)),
     );
     const filtered = shown.length !== table.rules.length;
     const counted = filtered
@@ -80,6 +98,16 @@ function Filtered({ table }: { table: Rules }) {
                     value={topic}
                     onChange={(e) => {
                         setTopic(e.target.value);
+                    }}
+                />
+                <SelectField
+                    label="Show"
+                    value={check ?? ""}
+                    options={[["", "All records"], ...checks]}
+                    onChange={(e) => {
+                        setParams(e.target.value === "" ? {} : { check: e.target.value }, {
+                            replace: true,
+                        });
                     }}
                 />
             </div>

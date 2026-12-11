@@ -131,3 +131,134 @@
     flex-direction: column;
     gap: var(--space-4);
 }
+
+/* The Overview's counted rows (Health, Resources): a label, its note under it, the count at the right. */
+.stats {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.stats li + li {
+    border-top: 1px solid var(--color-border);
+}
+
+.stat {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-3) 0;
+    color: var(--color-text);
+    text-decoration: none;
+}
+
+a.stat:hover .statLabel {
+    text-decoration: underline;
+}
+
+.statText {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.statLabel {
+    color: var(--color-accent);
+}
+
+.statOff .statLabel {
+    color: var(--color-text-muted);
+}
+
+.statNote {
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+}
+
+.statValue {
+    font-weight: var(--weight-strong);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+/* A whole split into parts: a thin bar of segments with 2px gaps, over the list of parts. */
+.shareBar {
+    display: flex;
+    gap: 2px;
+    height: 8px;
+    overflow: hidden;
+    border-radius: var(--radius-pill);
+}
+
+.shareSegment {
+    flex-basis: 0;
+    min-width: 2px;
+}
+
+.shareName {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.swatch {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+}
+
+.shareFigures {
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+/* A count on the Health card that is not zero. */
+.statValue.warning {
+    color: var(--color-warning);
+}
+
+.statValue.danger {
+    color: var(--color-danger);
+}
+
+/* The Needs attention card's findings: a mark, the sentence, and where to act. */
+.finding {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-3);
+    padding: var(--space-3) 0;
+}
+
+.findingText {
+    flex: 1;
+}
+
+.findingMark {
+    flex: none;
+    font-size: var(--text-xs);
+}
+
+.findingMark.warning {
+    color: var(--color-warning);
+}
+
+.findingMark.info {
+    color: var(--color-info);
+}
+
+/* Read to screen readers only: a finding's level, which the mark shows. */
+.visuallyHidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}

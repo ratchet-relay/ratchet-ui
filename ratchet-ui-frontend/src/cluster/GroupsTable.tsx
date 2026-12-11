@@ -1,49 +1,50 @@
 import type { ReactNode } from "react";
-import { Link } from "react-router";
 import { Badge } from "../components/Badge/Badge";
-import { Table, type Column } from "../components/Table/Table";
+import { Table, type Column, type Selection } from "../components/Table/Table";
 import styles from "./cluster.module.css";
-import { useClusterView } from "./ClusterFrame";
 import { count, nodeName, size } from "./format";
+import { PAGE_SIZE } from "./NodesTable";
 import type { Group, NodeInfo } from "./queries";
 
 interface GroupsTableProps {
-    title: string;
     description?: ReactNode;
-    actions?: ReactNode;
+    /** Filters over the rows. */
+    toolbar?: ReactNode;
     groups: readonly Group[];
     /** The cluster's nodes, to name leaders, voters and learners by address; empty: by id. */
     nodes: readonly NodeInfo[];
+    /** The chosen group, shown under the list. */
+    select?: Selection<Group>;
     /** The quiet line when there are no rows. */
     empty?: ReactNode;
 }
 
-/** The data groups, in the cluster's order: the cluster group, the default, then the rest. */
-export function GroupsTable({
-    title,
-    description,
-    actions,
-    groups,
-    nodes,
-    empty,
-}: GroupsTableProps) {
-    const { cluster } = useClusterView();
+/**
+ * The data groups, in the cluster's order (the cluster group, the default, then the rest) until a
+ * heading sorts them.
+ */
+export function GroupsTable(props: GroupsTableProps) {
+    const { description, toolbar, groups, nodes, select, empty } = props;
     return (
         <Table
-            title={title}
+            title="Groups"
             description={description}
-            actions={actions}
-            columns={columns(nodes, `/c/${String(cluster.id)}/topics`)}
+            toolbar={toolbar}
+            columns={groupColumns(nodes)}
             rows={groups}
             rowKey={(g) => g.name}
+            select={select}
+            pageSize={PAGE_SIZE}
             empty={empty}
         />
     );
 }
 
-/** The columns; a group's topic count opens Topics filtered to the group (under `topics`). */
-function columns(nodes: readonly NodeInfo[], topics: string): Column<Group>[] {
+/** The columns, every one sorting. */
+function groupColumns(nodes: readonly NodeInfo[]): Column<Group>[] {
     const names = (ids: readonly number[]) => <NodeNames ids={ids} nodes={nodes} />;
+    const leader = (g: Group) =>
+        g.leader === null || g.leader === undefined ? "None" : nodeName(g.leader, nodes);
     return [
         {
             key: "group",
@@ -60,26 +61,27 @@ function columns(nodes: readonly NodeInfo[], topics: string): Column<Group>[] {
         {
             key: "leader",
             header: "Leader",
+            sortValue: leader,
             cell: (g) => (g.leader === null || g.leader === undefined ? "None" : names([g.leader])),
         },
-        { key: "voters", header: "Voters", cell: (g) => names(g.voters) },
-        { key: "learners", header: "Learners", cell: (g) => names(g.learners) },
+        {
+            key: "voters",
+            header: "Voters",
+            sortValue: (g) => g.voters.length,
+            cell: (g) => names(g.voters),
+        },
+        {
+            key: "learners",
+            header: "Learners",
+            sortValue: (g) => g.learners.length,
+            cell: (g) => names(g.learners),
+        },
         {
             key: "topics",
             header: "Topics",
             numeric: true,
             sortValue: (g) => g.topicCount,
-            cell: (g) =>
-                g.topicCount === 0 ? (
-                    "0"
-                ) : (
-                    <Link
-                        to={`${topics}?${new URLSearchParams({ group: g.name }).toString()}`}
-                        aria-label={`Topics in ${g.name}`}
-                    >
-                        {count(g.topicCount)}
-                    </Link>
-                ),
+            cell: (g) => count(g.topicCount),
         },
         {
             key: "log",
@@ -88,8 +90,13 @@ function columns(nodes: readonly NodeInfo[], topics: string): Column<Group>[] {
             sortValue: (g) => g.txlogBytes,
             cell: (g) => size(g.txlogBytes),
         },
-        { key: "placement", header: "Placement", cell: placement },
-        { key: "state", header: "State", cell: state },
+        { key: "placement", header: "Placement", sortValue: placement, cell: placement },
+        {
+            key: "state",
+            header: "State",
+            sortValue: stateRank,
+            cell: (g) => <GroupState group={g} />,
+        },
     ];
 }
 
@@ -111,7 +118,7 @@ function NodeNames({ ids, nodes }: { ids: readonly number[]; nodes: readonly Nod
 }
 
 /** Where the group's nodes may be: its zone and tags, or None. */
-function placement(g: Group): string {
+export function placement(g: Group): string {
     const parts: string[] = [];
 
     if (g.zoneFilter !== null && g.zoneFilter !== undefined) {
@@ -125,11 +132,25 @@ function placement(g: Group): string {
     return parts.length === 0 ? "None" : parts.join(", ");
 }
 
-function state(g: Group): ReactNode {
+/** The worst first: degraded, then a leader moving, then OK. */
+function stateRank(g: Group): number {
+    if (g.degraded) {
+        return 0;
+    }
+
+    return g.transferRunning ? 1 : 2;
+}
+
+/** Degraded or OK, and Leader moving while a leader transfer runs. */
+export function GroupState({ group }: { group: Group }) {
     return (
         <span className={styles.inline}>
-            {g.degraded ? <Badge tone="warning">Degraded</Badge> : <Badge tone="success">OK</Badge>}
-            {g.transferRunning && <Badge tone="info">Leader moving</Badge>}
+            {group.degraded ? (
+                <Badge tone="warning">Degraded</Badge>
+            ) : (
+                <Badge tone="success">OK</Badge>
+            )}
+            {group.transferRunning && <Badge tone="info">Leader moving</Badge>}
         </span>
     );
 }

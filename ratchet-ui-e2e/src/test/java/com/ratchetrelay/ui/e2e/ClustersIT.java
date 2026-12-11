@@ -24,6 +24,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Assumptions;
@@ -132,9 +133,10 @@ class ClustersIT {
     clusters.link("Open prod").click();
     ClusterViewPage view = new ClusterViewPage(page);
     assertThat(view.heading("Overview")).isVisible();
-    assertThat(view.section("Nodes")).containsText("Your certificate cannot read nodes here.");
-    assertThat(view.section("Groups"))
-        .containsText("Your certificate cannot read data groups here.");
+    assertThat(view.section("Resources")).containsText("No access");
+    assertThat(view.section("Health")).containsText("No access");
+    assertThat(view.section("Leadership"))
+        .containsText("Your certificate cannot read the cluster's health here.");
     assertThat(view.access("prod")).containsText(LocalRrd.PEER_ID);
     assertThat(view.access("prod")).containsText("Your certificate has no rights here");
     readsAsTopicAdmin(page, view);
@@ -160,8 +162,11 @@ class ClustersIT {
   }
 
   /**
-   * The admin opens the cluster from the switcher: its overview shows the one node with its health,
-   * the default group and the admin's rights; Nodes and Cluster settings read the same cluster.
+   * The admin opens the cluster from the switcher: its overview says the cluster is OK with no node
+   * or group in trouble, counts the one node, the groups and the topics, and shows the admin's
+   * rights; the Nodes count opens the list, where choosing the node shows its details, its own
+   * health report and its groups, and a group opens in Groups with its leader; Cluster settings
+   * reads the same cluster.
    */
   private static void readsAsAdmin(Page page, ClustersPage clusters) {
     clusters.open("/clusters");
@@ -169,16 +174,45 @@ class ClustersIT {
     ClusterViewPage view = new ClusterViewPage(page);
 
     assertThat(view.heading("Overview")).isVisible();
-    assertThat(view.section("Nodes")).containsText("1 of 1 nodes OK");
-    assertThat(view.section("Nodes")).containsText(rrd.address().toString());
-    assertThat(view.section("Nodes")).containsText("Seed");
-    assertThat(view.section("Groups")).containsText("default");
-    assertThat(view.section("Your rights")).containsText(LocalRrd.CLIENT_ID);
+    String address = rrd.address().toString();
+    Locator resources = view.section("Resources");
+    assertThat(resources.getByRole(AriaRole.LINK, name("Topics That your certificate can see 3")))
+        .isVisible();
+    Locator health = view.section("Health");
+    assertThat(health.getByRole(AriaRole.LINK, name("Nodes not OK 0 of 1"))).isVisible();
+    assertThat(health.getByRole(AriaRole.LINK, name("Cluster group OK"))).isVisible();
+    assertThat(health.getByRole(AriaRole.LINK, name("Degraded data groups 0 of 1"))).isVisible();
+    assertThat(view.access("prod")).containsText(LocalRrd.CLIENT_ID);
     assertThat(view.access("prod")).containsText("Admin on *");
+    Locator attention =
+        page.getByRole(
+            AriaRole.REGION,
+            new Page.GetByRoleOptions().setName(Pattern.compile("^Needs attention")));
+    assertThat(attention).containsText("With 1 voting node, no group keeps working if one fails");
+    assertThat(attention).containsText("Checked 1 node, 2 groups, 3 topics");
+    assertThat(view.section("Leadership")).containsText("With one node, " + address + " leads");
+    assertThat(view.section("Data by group")).isVisible();
 
-    view.go("Nodes");
+    resources
+        .getByRole(
+            AriaRole.LINK,
+            new Locator.GetByRoleOptions()
+                .setName(Pattern.compile("^Nodes 1 voting · 0 read-only")))
+        .click();
     assertThat(view.heading("Nodes")).isVisible();
-    assertThat(view.section("Members")).containsText("1 voting · 0 read-only");
+    assertThat(view.section("Nodes")).containsText("1 node · 1 voting · 0 read-only");
+    assertThat(view.section("Nodes")).containsText("Seed");
+    view.section("Nodes").getByRole(AriaRole.ROW).filter(hasText(address)).click();
+    Locator node = view.section("Node " + address);
+    assertThat(node).containsText("Voting member");
+    node.getByRole(AriaRole.TAB, new Locator.GetByRoleOptions().setName("Health")).click();
+    assertThat(node).containsText("The node gave no reason.");
+    node.getByRole(AriaRole.TAB, new Locator.GetByRoleOptions().setName("Groups")).click();
+    assertThat(view.section("Groups")).containsText("Leader");
+    view.section("Groups").getByRole(AriaRole.ROW).filter(hasText("default")).first().click();
+    assertThat(view.heading("Groups")).isVisible();
+    assertThat(view.section("Group default")).containsText(address);
+
     view.go("Cluster settings");
     assertThat(view.section("Settings")).containsText("Max frame size");
 
@@ -305,6 +339,10 @@ class ClustersIT {
     }
 
     Files.delete(dir);
+  }
+
+  private static Locator.FilterOptions hasText(String text) {
+    return new Locator.FilterOptions().setHasText(text);
   }
 
   private static Locator.FilterOptions prod() {

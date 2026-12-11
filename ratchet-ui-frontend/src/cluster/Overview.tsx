@@ -1,127 +1,364 @@
+import type { UseQueryResult } from "@tanstack/react-query";
+import { useState } from "react";
 import { Link } from "react-router";
+import { ApiProblem } from "../api/problem";
 import type { HealthState } from "../api/values";
-import { moment } from "../account/dates";
-import { Badge } from "../components/Badge/Badge";
+import { Badge, type BadgeTone } from "../components/Badge/Badge";
+import { Button } from "../components/Button/Button";
 import { Card } from "../components/Card/Card";
-import { KeyValue } from "../components/KeyValue/KeyValue";
+import { describeFailure } from "../components/ErrorState/failure";
+import type { Read } from "./attention";
 import styles from "./cluster.module.css";
 import { useClusterView } from "./ClusterFrame";
-import { healthOf } from "./format";
-import { GroupsTable } from "./GroupsTable";
-import { NodesTable } from "./NodesTable";
+import { CreateTopic } from "./CreateTopic";
+import { count } from "./format";
+import { DEGRADED } from "./Groups";
+import { NOT_OK } from "./Nodes";
+import { DataByGroup, Leadership, NeedsAttention } from "./OverviewCards";
 import { PageHead } from "./PageHead";
-import { useGroups, useHealth, type ClusterHealth, type Me } from "./queries";
-import { Reading } from "./Reading";
+import { groupPath } from "./paths";
+import {
+    useAcls,
+    useGroups,
+    useHealth,
+    useSettings,
+    useTopics,
+    type AclTable,
+    type ClusterHealth,
+    type ClusterSettings,
+    type Group,
+    type Me,
+    type Topic,
+} from "./queries";
 import { Refresh } from "./Refresh";
-import { mayRead, rightsLine, WITHHELD } from "./rights";
+import { mayCreateTopics, mayListTopics, mayRead, NO_TOPICS, viewOf, WITHHELD } from "./rights";
+
+/** The Overview's reads. */
+interface OverviewReads {
+    health: UseQueryResult<ClusterHealth>;
+    groups: UseQueryResult<{ groups: Group[] }>;
+    topics: UseQueryResult<{ topics: Topic[] }>;
+    acls: UseQueryResult<AclTable>;
+    settings: UseQueryResult<ClusterSettings>;
+}
 
 /**
- * A cluster at a glance (the canvas's Main, its actions left for F6): health and the nodes, the
- * data groups, and the user's own rights. A section the certificate may not read stays, empty, with
- * one quiet line why.
+ * A cluster at a glance (the canvas's Main): its health and what it holds, what needs attention,
+ * who leads the groups and where the data is. Every count and row opens its list, filtered to what
+ * it counts; Create topic in the head. The user's rights are in the sidebar's access box.
  */
 export function Overview() {
     const { cluster, me } = useClusterView();
+    const [creating, setCreating] = useState(false);
+    const q: OverviewReads = {
+        health: useHealth(cluster.id, mayRead(me, "health")),
+        groups: useGroups(cluster.id, mayRead(me, "groups")),
+        topics: useTopics(cluster.id, mayListTopics(me)),
+        acls: useAcls(cluster.id),
+        settings: useSettings(cluster.id, mayRead(me, "settings")),
+    };
+    const ran = [
+        ...(mayRead(me, "health") ? [q.health] : []),
+        ...(mayRead(me, "groups") ? [q.groups] : []),
+        ...(mayListTopics(me) ? [q.topics] : []),
+        ...(mayRead(me, "settings") ? [q.settings] : []),
+        q.acls,
+    ];
     const base = `/c/${String(cluster.id)}`;
-    const readsHealth = mayRead(me, "health");
-    const readsGroups = mayRead(me, "groups");
-    const health = useHealth(cluster.id, readsHealth);
-    const groups = useGroups(cluster.id, readsGroups);
-    const ran = [...(readsHealth ? [health] : []), ...(readsGroups ? [groups] : [])];
+    const reads = {
+        nodes: asRead(q.health, mayRead(me, "health"), WITHHELD.health, (h) => h.nodes),
+        groups: asRead(q.groups, mayRead(me, "groups"), WITHHELD.groups, (g) => g.groups),
+        topics: asRead(q.topics, mayListTopics(me), NO_TOPICS, (t) => t.topics),
+        acls: asRead(q.acls, true, "Your certificate cannot read ACL records here.", (a) => a),
+        settings: asRead(q.settings, mayRead(me, "settings"), WITHHELD.settings, (s) => s),
+    };
+    const create = (
+        <Button
+            variant="primary"
+            small
+            onClick={() => {
+                setCreating(true);
+            }}
+        >
+            Create topic
+        </Button>
+    );
     return (
         <div className={styles.page}>
-            <PageHead title="Overview" actions={<Refresh queries={ran} />} />
-            <Reading
-                query={health}
-                allowed={readsHealth}
-                loading="Loading nodes"
-                withheld={<NodesTable title="Nodes" nodes={[]} empty={WITHHELD.nodes} />}
-            >
-                {(h) => (
-                    <NodesTable
-                        title="Nodes"
-                        description={<HealthLine health={h} />}
-                        actions={<Link to={`${base}/nodes`}>All nodes</Link>}
-                        nodes={h.nodes}
-                        empty="The cluster listed no nodes."
-                    />
-                )}
-            </Reading>
-            <Reading
-                query={groups}
-                allowed={readsGroups}
-                loading="Loading groups"
-                withheld={
-                    <GroupsTable title="Groups" groups={[]} nodes={[]} empty={WITHHELD.groups} />
+            <PageHead
+                title="Overview"
+                actions={
+                    <>
+                        <Refresh queries={ran} />
+                        {mayCreateTopics(me) && create}
+                    </>
                 }
-            >
-                {(g) => (
-                    <GroupsTable
-                        title="Groups"
-                        actions={<Link to={`${base}/groups`}>All groups</Link>}
-                        groups={g.groups}
-                        nodes={health.data?.nodes ?? []}
-                        empty="The cluster listed no data groups."
-                    />
-                )}
-            </Reading>
-            <YourRights me={me} acls={`${base}/acls`} />
+            />
+            <div className={styles.columns}>
+                <Card title="Health">
+                    <Stats label="Health" stats={healthStats(base, q, me)} />
+                </Card>
+                <Card title="Resources">
+                    <Stats label="Resources" stats={resourceStats(base, q, me)} />
+                </Card>
+            </div>
+            <NeedsAttention base={base} reads={reads} />
+            <div className={styles.columns}>
+                <Leadership base={base} nodes={reads.nodes} groups={reads.groups} />
+                <DataByGroup base={base} groups={reads.groups} topics={reads.topics} />
+            </div>
+            <CreateTopic open={creating} onOpenChange={setCreating} />
         </div>
     );
 }
 
-/** The worst node's state, and how many nodes are OK: "Degraded · 4 of 5 nodes OK". */
-function HealthLine({ health }: { health: ClusterHealth }) {
-    const worst = healthOf(health.worst);
-    const ok = health.nodes.filter((n) => (n.health as HealthState) === "ok").length;
-    return (
-        <span className={styles.inline}>
-            <Badge tone={worst.tone}>{worst.name}</Badge>
-            {String(ok)} of {String(health.nodes.length)} nodes OK
-        </span>
-    );
-}
+/**
+ * A read as the cards take it: its data, why there is none (withheld, denied, failed), or
+ * undefined while it loads.
+ */
+function asRead<T, U>(
+    query: UseQueryResult<T>,
+    allowed: boolean,
+    withheld: string,
+    pick: (data: T) => U,
+): Read<U> | undefined {
+    const denied = query.error instanceof ApiProblem && query.error.is("denied");
 
-/** The user's rights on the cluster as last read, with their own ACL records. */
-function YourRights({ me, acls }: { me: Me; acls: string }) {
-    return (
-        <Card
-            title="Your rights"
-            description={rightsLine(me)}
-            actions={<Link to={acls}>ACLs</Link>}
-        >
-            <KeyValue
-                rows={[
-                    ["Principal", <span className={styles.mono}>{me.principal}</span>],
-                    ["Admin", me.admin ? "Admin on *: full rights on this cluster" : "No"],
-                    ["Monitor", me.monitor ? "Yes" : "No"],
-                    ["ACL records", <Records me={me} />],
-                    ["Checked", checked(me)],
-                ]}
-            />
-        </Card>
-    );
-}
-
-function Records({ me }: { me: Me }) {
-    if (me.rules.length === 0) {
-        return <span className={styles.muted}>None name you</span>;
+    if (!allowed || denied) {
+        return { missing: withheld };
     }
 
+    if (query.isError) {
+        return { missing: `Couldn't read: ${describeFailure(query.error).title}` };
+    }
+
+    return query.isPending ? undefined : { data: pick(query.data) };
+}
+
+/**
+ * The Health card's rows: the cluster group's state, then how many nodes and data groups are in
+ * trouble. A node that is down shows as not OK (its health unknown); red when one is unhealthy.
+ */
+function healthStats(base: string, q: OverviewReads, me: Me): StatProps[] {
+    const states = (h: ClusterHealth) => h.nodes.map((n) => n.health as HealthState);
+    const nodes = (h: ClusterHealth) => {
+        const notOk = states(h).filter((s) => s !== "ok").length;
+        const tone = states(h).includes("unhealthy") ? "danger" : "warning";
+        return trouble(notOk, h.nodes.length, tone);
+    };
+    const data = (g: { groups: Group[] }) => {
+        const groups = g.groups.filter((x) => !x.cluster);
+        return trouble(groups.filter((x) => x.degraded).length, groups.length, "warning");
+    };
+    const cluster = q.groups.data?.groups.find((x) => x.cluster);
+    return [
+        stat(
+            "Cluster group",
+            groupPath(base, cluster?.name ?? "cluster"),
+            q.groups,
+            mayRead(me, "groups"),
+            (g) => clusterState(g.groups.find((x) => x.cluster)),
+        ),
+        stat(
+            "Nodes not OK",
+            `${base}/nodes?health=${NOT_OK}`,
+            q.health,
+            mayRead(me, "health"),
+            nodes,
+        ),
+        stat(
+            "Degraded data groups",
+            `${base}/groups?state=${DEGRADED}`,
+            q.groups,
+            mayRead(me, "groups"),
+            data,
+        ),
+    ];
+}
+
+/**
+ * The cluster group's state as a badge: red with no leader (members and settings cannot change),
+ * amber when degraded (a voter unhealthy or not reporting), green when OK.
+ */
+function clusterState(group: Group | undefined): Value {
+    if (group === undefined) {
+        return { text: "Not listed" };
+    }
+
+    if (group.leader === null || group.leader === undefined) {
+        return { text: "No leader", badge: "danger" };
+    }
+
+    return group.degraded
+        ? { text: "Degraded", badge: "warning" }
+        : { text: "OK", badge: "success" };
+}
+
+/** "1 of 5", in the trouble's color when not zero; "None listed" when there are none at all. */
+function trouble(part: number, all: number, tone: Tone): Value {
+    if (all === 0) {
+        return { text: "None listed" };
+    }
+
+    return { text: `${count(part)} of ${count(all)}`, tone: part > 0 ? tone : undefined };
+}
+
+/** The Resources card's rows: what the cluster holds. */
+function resourceStats(base: string, q: OverviewReads, me: Me): StatProps[] {
+    const limits = q.settings.data;
+    return [
+        stat(
+            "Nodes",
+            `${base}/nodes`,
+            q.health,
+            mayRead(me, "health"),
+            (h) => ({ text: count(h.nodes.length) }),
+            (h) => members(h, limits),
+        ),
+        stat(
+            "Groups",
+            `${base}/groups`,
+            q.groups,
+            mayRead(me, "groups"),
+            (g) => ({ text: count(g.groups.length) }),
+            () => (limits === undefined ? undefined : `Up to ${count(limits.maxGroups)}`),
+        ),
+        stat(
+            "Topics",
+            `${base}/topics`,
+            q.topics,
+            mayListTopics(me),
+            (t) => ({ text: count(t.topics.length) }),
+            () => "That your certificate can see",
+        ),
+        stat(
+            "ACL records",
+            `${base}/acls`,
+            q.acls,
+            true,
+            (a) => ({ text: count(a.rules.length) }),
+            (a) => viewOf(a.view).name,
+        ),
+    ];
+}
+
+/**
+ * "3 voting · 2 read-only", and the fewest voting members the cluster keeps (removing a node below
+ * it is refused) where the settings are readable.
+ */
+function members(h: ClusterHealth, settings: ClusterSettings | undefined): string {
+    const voting = h.nodes.filter((n) => n.voting).length;
+    const line = `${count(voting)} voting · ${count(h.nodes.length - voting)} read-only`;
+    return settings === undefined
+        ? line
+        : `${line} · keeps at least ${count(settings.minVoters)} voting`;
+}
+
+type Tone = "warning" | "danger";
+
+/** A row's count, and its color when it is trouble; or a state shown as a badge. */
+interface Value {
+    text: string;
+    tone?: Tone;
+    /** Show the text as a badge of this tone ("OK" green, "Degraded" amber, "No leader" red). */
+    badge?: BadgeTone;
+}
+
+/** One counted row: what it counts, the count, and the list it opens. */
+interface StatProps {
+    label: string;
+    /** The list it opens, filtered to what it counts. */
+    to: string;
+    /** The count as shown; a state when there is none to show. */
+    value: Value | { state: "loading" | "withheld" | "failed" };
+    /** A line under the label: "3 voting · 2 read-only". */
+    note?: string;
+}
+
+/** A row's count from its read: withheld when the user may not read it, or the cluster said no. */
+function stat<T>(
+    label: string,
+    to: string,
+    query: UseQueryResult<T>,
+    allowed: boolean,
+    pick: (data: T) => Value,
+    note?: (data: T) => string | undefined,
+): StatProps {
+    const denied = query.error instanceof ApiProblem && query.error.is("denied");
+
+    if (!allowed || denied) {
+        return { label, to, value: { state: "withheld" } };
+    }
+
+    if (query.isError) {
+        return { label, to, value: { state: "failed" } };
+    }
+
+    if (query.isPending) {
+        return { label, to, value: { state: "loading" } };
+    }
+
+    return { label, to, value: pick(query.data), note: note?.(query.data) };
+}
+
+/** Counted rows, one under the other, each opening its list. */
+function Stats({ label, stats }: { label: string; stats: readonly StatProps[] }) {
     return (
-        <ul className={styles.reasons}>
-            {me.rules.map((r) => (
-                <li key={`${r.principal} ${r.topic}`} className={styles.mono}>
-                    {r.principal} · {r.topic} · {r.actions.join(", ")}
+        <ul className={styles.stats} aria-label={label}>
+            {stats.map((s) => (
+                <li key={s.label}>
+                    <Stat {...s} />
                 </li>
             ))}
         </ul>
     );
 }
 
-function checked(me: Me): string {
-    const at = moment(me.checkedAt);
-    return me.tableVersion === null || me.tableVersion === undefined
-        ? at
-        : `${at} · ACL table version ${String(me.tableVersion)}`;
+const STATES = { loading: "…", withheld: "No access", failed: "Couldn't read" } as const;
+
+const TONES: Record<Tone, string | undefined> = {
+    warning: styles.warning,
+    danger: styles.danger,
+};
+
+/** A count that opens its list; one the user may not read, muted and not a link. */
+function Stat({ label, to, value, note }: StatProps) {
+    const text = (
+        <span className={styles.statText}>
+            <span className={styles.statLabel}>{label}</span>
+            {note !== undefined && (
+                <>
+                    {" "}
+                    <span className={styles.statNote}>{note}</span>
+                </>
+            )}
+        </span>
+    );
+
+    if ("state" in value && value.state === "withheld") {
+        return (
+            <div className={`${styles.stat} ${styles.statOff}`}>
+                {text} <span className={styles.statNote}>{STATES.withheld}</span>
+            </div>
+        );
+    }
+
+    return (
+        <Link className={styles.stat} to={to}>
+            {text} <StatValue value={value} />
+        </Link>
+    );
+}
+
+function StatValue({ value }: { value: StatProps["value"] }) {
+    if ("state" in value) {
+        return <span className={styles.statNote}>{STATES[value.state]}</span>;
+    }
+
+    if (value.badge !== undefined) {
+        return <Badge tone={value.badge}>{value.text}</Badge>;
+    }
+
+    const tone = value.tone === undefined ? "" : (TONES[value.tone] ?? "");
+    return <span className={`${styles.statValue} ${tone}`}>{value.text}</span>;
 }

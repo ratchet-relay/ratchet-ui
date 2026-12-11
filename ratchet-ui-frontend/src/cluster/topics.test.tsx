@@ -146,6 +146,28 @@ describe("the topics", () => {
         expect(screen.getByLabelText("Group")).toHaveValue("telemetry");
     });
 
+    it("opens filtered to what the Overview found", async () => {
+        connected(rights());
+        server.use(
+            http.get("/api/clusters/1/topics", () => HttpResponse.json({ topics: TOPICS })),
+            http.get("/api/clusters/1/settings", () => HttpResponse.json(SETTINGS)),
+            http.get("/api/clusters/1/acls", () => HttpResponse.json(table())),
+        );
+        renderApp("/c/1/topics?check=forever");
+        const user = userEvent.setup();
+
+        const list = await findCard("Topics you can see");
+        expect(await list.findByText("payments.ledger")).toBeVisible();
+        expect(list.getByText("1 of 4 topics.", { exact: false })).toBeVisible();
+        expect(screen.getByLabelText("Show")).toHaveValue("forever");
+
+        // No record but admin on * names telemetry.edge.raw or inventory.snapshots.
+        await user.selectOptions(screen.getByLabelText("Show"), "noRecords");
+        expect(await list.findByText("2 of 4 topics.", { exact: false })).toBeVisible();
+        expect(list.getByText("telemetry.edge.raw")).toBeVisible();
+        expect(list.getByText("inventory.snapshots")).toBeVisible();
+    });
+
     it("says why the list is empty for a certificate with no topic right, and calls nothing", async () => {
         // No topics handler: a call would fail the test.
         connected(noRights());
@@ -155,40 +177,6 @@ describe("the topics", () => {
             await screen.findByText("Your certificate has no rights on any topic here."),
         ).toBeVisible();
         expect(screen.queryByRole("alert")).toBeNull();
-    });
-
-    it("links a group's topic count to its topics", async () => {
-        connected(rights({ can: { ...rights().can, nodes: false } }));
-        server.use(
-            http.get("/api/clusters/1/groups", () =>
-                HttpResponse.json({
-                    groups: [
-                        {
-                            name: "payments",
-                            cluster: false,
-                            default: false,
-                            degraded: false,
-                            hostedByAnsweringNode: true,
-                            leader: 1,
-                            voters: [1],
-                            learners: [],
-                            members: [1],
-                            tagFilters: [],
-                            topicCount: 2,
-                            transferRunning: false,
-                            txlogBytes: 1024,
-                            zoneFilter: null,
-                        },
-                    ],
-                }),
-            ),
-        );
-        renderApp("/c/1/groups");
-
-        expect(await screen.findByRole("link", { name: "Topics in payments" })).toHaveAttribute(
-            "href",
-            "/c/1/topics?group=payments",
-        );
     });
 });
 
@@ -210,9 +198,6 @@ describe("a topic", () => {
         expect(settings.getByLabelText("Keep messages for")).toHaveValue("7");
         expect(settings.getByLabelText("Retention unit")).toHaveValue("days");
         expect(settings.getByLabelText("Segment size")).toHaveValue("64");
-        expect(
-            await settings.findByText("Up to the cluster's max frame size, 4 MB."),
-        ).toBeVisible();
         expect(card("Your rights").getByText("consume")).toBeVisible();
 
         const last = await findCard("Sample message");
@@ -341,6 +326,31 @@ describe("the ACLs", () => {
         await user.type(screen.getByLabelText("Topic"), "payments");
         expect(records.getByText("spiffe://corp.example/svc/ledger")).toBeVisible();
         expect(records.queryByText("spiffe://corp.example/svc/checkout")).toBeNull();
+    });
+
+    it("opens filtered to what the Overview found", async () => {
+        connected(rights());
+        const billing = {
+            principal: "spiffe://corp.example/svc/billing",
+            topic: "billing.*",
+            actions: ["consume"],
+        };
+        server.use(
+            http.get("/api/clusters/1/acls", () =>
+                HttpResponse.json(table({ rules: [...table().rules, billing] })),
+            ),
+            http.get("/api/clusters/1/topics", () => HttpResponse.json({ topics: TOPICS })),
+        );
+        renderApp("/c/1/acls?check=noTopic");
+        const user = userEvent.setup();
+
+        const records = await findCard("Records");
+        expect(await records.findByText("spiffe://corp.example/svc/billing")).toBeVisible();
+        expect(records.getByText("1 of 4 records.", { exact: false })).toBeVisible();
+
+        await user.selectOptions(screen.getByLabelText("Show"), "adminAll");
+        expect(records.getByText(PRINCIPAL)).toBeVisible();
+        expect(records.getByText("1 of 4 records.", { exact: false })).toBeVisible();
     });
 
     it("says so when the cluster refuses the list", async () => {

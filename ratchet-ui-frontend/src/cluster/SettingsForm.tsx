@@ -12,7 +12,6 @@ import { UnitField } from "../components/UnitField/UnitField";
 import styles from "./cluster.module.css";
 import { useClusterView } from "./ClusterFrame";
 import { count, retention, size } from "./format";
-import { maxMessageHelp, useMaxFrameBytes } from "./limits";
 import type { Topic } from "./queries";
 import { RetentionField, type RetentionChoice } from "./RetentionField";
 import { alterTopic, useTopicsChanged, type TopicChange, type TopicEdit } from "./topicWrites";
@@ -40,10 +39,9 @@ interface SettingsFormProps {
  * by the settings version, so a change read back starts a new form.
  */
 export function SettingsForm({ topic, onReload }: SettingsFormProps) {
-    const { cluster, me } = useClusterView();
+    const { cluster } = useClusterView();
     const toast = useToast();
     const topicsChanged = useTopicsChanged(cluster.id);
-    const maxFrame = useMaxFrameBytes(cluster.id, me, true);
     const [form, setForm] = useState<Form>(() => formOf(topic));
     const [wrong, setWrong] = useState<Wrong>({});
     const [preview, setPreview] = useState<TopicChange | null>(null);
@@ -123,7 +121,6 @@ export function SettingsForm({ topic, onReload }: SettingsFormProps) {
                 <UnitField
                     label="Max message size"
                     unitLabel="Max message size unit"
-                    help={maxMessageHelp(maxFrame, false)}
                     error={wrong.max}
                     amount={form.maxMessage.amount}
                     unit={form.maxMessage.unit}

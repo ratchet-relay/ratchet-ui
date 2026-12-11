@@ -3,15 +3,16 @@ import type { HealthReason, HealthState } from "../api/values";
 import type { ClusterDetail } from "../clusters/queries";
 import type { NodeInfo } from "./queries";
 
-const HEALTH: Record<HealthState, { name: string; tone: BadgeTone }> = {
-    ok: { name: "OK", tone: "success" },
-    degraded: { name: "Degraded", tone: "warning" },
-    unhealthy: { name: "Unhealthy", tone: "danger" },
-    unknown: { name: "Unknown", tone: "neutral" },
+/** Each state for people, its badge's tone, and its place when sorted: the worst first. */
+const HEALTH: Record<HealthState, { name: string; tone: BadgeTone; rank: number }> = {
+    unhealthy: { name: "Unhealthy", tone: "danger", rank: 0 },
+    degraded: { name: "Degraded", tone: "warning", rank: 1 },
+    unknown: { name: "Unknown", tone: "neutral", rank: 2 },
+    ok: { name: "OK", tone: "success", rank: 3 },
 };
 
 /** A health state for people, and its badge's tone; a state this UI does not know is Unknown. */
-export function healthOf(state: string): { name: string; tone: BadgeTone } {
+export function healthOf(state: string): { name: string; tone: BadgeTone; rank: number } {
     return state in HEALTH ? HEALTH[state as HealthState] : HEALTH.unknown;
 }
 

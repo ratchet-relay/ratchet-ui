@@ -19,8 +19,11 @@ There is no shared admin identity behind the UI.
 - **Guided setup** - a first-run wizard, opened with a one-time token from the server log.
 
 Status: pre-release. The backend and its REST API (`/api`) are built and tested against a real
-server. The screens are not: the page served today only shows the setup state. The UI issuing
-short-lived certificates itself, as an intermediate CA of the cluster, is designed and comes next.
+server. The UI has its setup, sign-in, administration and cluster screens: clusters with uploaded
+or issued certificates, and each cluster's overview (its health, what needs attention, who leads
+and where the data is), nodes, groups, settings, topics (create, change and drop) and ACL records.
+Still to come in the UI: publishing a message, changing ACL records, adding, promoting and removing
+nodes, moving a group's leader, and transactions.
 
 ## Requirements
 
