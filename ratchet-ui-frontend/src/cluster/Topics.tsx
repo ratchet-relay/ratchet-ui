@@ -11,7 +11,8 @@ import { CreateTopic } from "./CreateTopic";
 import { DropTopic } from "./DropTopic";
 import { count, retention, size } from "./format";
 import { PageHead } from "./PageHead";
-import { topicPasses, type TopicCheck } from "./attention";
+import { countKnown, topicPasses, type TopicCheck, type TopicReads } from "./attention";
+import { MessageCount, useGroupReads } from "./Unsure";
 import { useAcls, useTopics, type Topic } from "./queries";
 import { Reading } from "./Reading";
 import { Refresh } from "./Refresh";
@@ -56,7 +57,9 @@ export function Topics() {
                 query={topics}
                 allowed={allowed}
                 loading="Loading topics"
-                withheld={<TopicsTable topics={[]} description={ABOUT} empty={NO_TOPICS} />}
+                withheld={
+                    <TopicsTable topics={[]} reads={{}} description={ABOUT} empty={NO_TOPICS} />
+                }
             >
                 {(t) => <Filtered topics={t.topics} onDrop={setDropping} />}
             </Reading>
@@ -86,15 +89,13 @@ const CHECKS: readonly (readonly [TopicCheck, string])[] = [
 
 /** The list under its three filters. */
 function Filtered({ topics, onDrop }: FilteredProps) {
-    const { cluster } = useClusterView();
+    const reads = useTopicReads();
     const [params, setParams] = useSearchParams();
     const [name, setName] = useState("");
     const group = params.get("group") ?? "";
     const asked = params.get("check");
-    const acls = useAcls(cluster.id).data;
-    const rules = acls?.view === "all" ? acls.rules : undefined;
     // A check the user's reads cannot answer is not offered.
-    const checks = CHECKS.filter(([c]) => c !== "noRecords" || rules !== undefined);
+    const checks = CHECKS.filter(([c]) => offered(c, reads));
     const check = checks.find(([c]) => c === asked)?.[0];
     // A group in the address that no topic is in still shows as chosen.
     const groups = [...new Set([...topics.map((t) => t.group), ...(group === "" ? [] : [group])])];
@@ -103,7 +104,7 @@ function Filtered({ topics, onDrop }: FilteredProps) {
         (t) =>
             t.name.toLowerCase().includes(needle) &&
             (group === "" || t.group === group) &&
-            (check === undefined || topicPasses(check, t, rules)),
+            (check === undefined || topicPasses(check, t, reads)),
     );
     const filtered = shown.length !== topics.length;
     const counted = filtered
@@ -151,6 +152,7 @@ function Filtered({ topics, onDrop }: FilteredProps) {
             </div>
             <TopicsTable
                 topics={shown}
+                reads={reads}
                 onDrop={onDrop}
                 description={`${counted} ${ABOUT}`}
                 empty={
@@ -163,15 +165,39 @@ function Filtered({ topics, onDrop }: FilteredProps) {
     );
 }
 
+/**
+ * What the Show filter and the message counts read besides the topics: the whole ACL table, and
+ * the groups and nodes (monitor or admin on `*`), each undefined where it is not read.
+ */
+function useTopicReads(): TopicReads {
+    const { cluster } = useClusterView();
+    const acls = useAcls(cluster.id).data;
+    return { rules: acls?.view === "all" ? acls.rules : undefined, ...useGroupReads() };
+}
+
+/** Whether the reads can answer a check: records need the whole table, empty the groups. */
+function offered(check: TopicCheck, reads: TopicReads): boolean {
+    switch (check) {
+        case "noRecords":
+            return reads.rules !== undefined;
+        case "empty":
+            return reads.groups !== undefined && reads.nodes !== undefined;
+        case "forever":
+            return true;
+    }
+}
+
 interface TopicsTableProps {
     topics: readonly Topic[];
+    /** For the message counts: whether a 0 stands. */
+    reads: TopicReads;
     description: string;
     empty: string;
     /** Opens the drop dialog; without it the rows have no menu. */
     onDrop?: (name: string) => void;
 }
 
-function TopicsTable({ topics, description, empty, onDrop }: TopicsTableProps) {
+function TopicsTable({ topics, reads, description, empty, onDrop }: TopicsTableProps) {
     const { cluster, me } = useClusterView();
     const base = `/c/${String(cluster.id)}/topics/`;
     const menu = (t: Topic) => (
@@ -196,7 +222,7 @@ function TopicsTable({ topics, description, empty, onDrop }: TopicsTableProps) {
         <Table
             title={TITLE}
             description={description}
-            columns={columns(base)}
+            columns={columns(base, reads)}
             rows={topics}
             rowMenu={menu}
             rowKey={(t) => t.name}
@@ -206,7 +232,7 @@ function TopicsTable({ topics, description, empty, onDrop }: TopicsTableProps) {
     );
 }
 
-function columns(base: string): Column<Topic>[] {
+function columns(base: string, reads: TopicReads): Column<Topic>[] {
     return [
         {
             key: "name",
@@ -231,7 +257,7 @@ function columns(base: string): Column<Topic>[] {
             header: "Messages",
             numeric: true,
             sortValue: (t) => t.messageCount,
-            cell: (t) => count(t.messageCount),
+            cell: (t) => <MessageCount topic={t} known={countKnown(t, reads)} />,
         },
         { key: "retention", header: "Retention", cell: (t) => retention(t.retentionMs) },
         {

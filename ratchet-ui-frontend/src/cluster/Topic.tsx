@@ -7,6 +7,7 @@ import { Card } from "../components/Card/Card";
 import { EmptyState } from "../components/EmptyState/EmptyState";
 import { KeyValue } from "../components/KeyValue/KeyValue";
 import { AclTable } from "./AclTable";
+import { countKnown } from "./attention";
 import styles from "./cluster.module.css";
 import { useClusterView } from "./ClusterFrame";
 import { DropTopic } from "./DropTopic";
@@ -26,6 +27,7 @@ import { Reading } from "./Reading";
 import { Refresh } from "./Refresh";
 import { mayAdminister, mayListTopics, NO_ACLS, NO_TOPICS, viewOf } from "./rights";
 import { SettingsForm } from "./SettingsForm";
+import { MessageCount, useGroupReads } from "./Unsure";
 
 /**
  * One topic (the canvas's Topic): its details and settings, what the user's certificate may do on
@@ -42,6 +44,7 @@ export function Topic() {
     const allowed = mayListTopics(me);
     const topic = useTopic(cluster.id, name, allowed);
     const [budget, setBudget] = useState(SAMPLE_BYTES);
+    const where = useGroupReads();
     const read = topic.data;
     // Where the cluster does not say the rights, ask anyway and let its answer decide.
     const consumes = read !== undefined && (read.can.consume || !me.rightsKnown);
@@ -93,6 +96,7 @@ export function Topic() {
                         <div className={styles.columns}>
                             <Details
                                 topic={t}
+                                known={countKnown(t, where)}
                                 onChangeExtensions={
                                     mayAdminister(me, t)
                                         ? () => {
@@ -133,6 +137,7 @@ export function Topic() {
                         {mayAdminister(me, t) && (
                             <DangerZone
                                 topic={t}
+                                known={countKnown(t, where)}
                                 onDrop={() => {
                                     setDropping(true);
                                 }}
@@ -162,17 +167,20 @@ export function Topic() {
 
 interface DangerZoneProps {
     topic: TopicInfo;
+    /** Whether the message count stands (`countKnown`). */
+    known: boolean;
     onDrop: () => void;
 }
 
 /** The topic's drop, apart from everything else on the page. */
-function DangerZone({ topic, onDrop }: DangerZoneProps) {
+function DangerZone({ topic, known, onDrop }: DangerZoneProps) {
+    const messages = known ? `its ${count(topic.messageCount)} messages` : "its messages";
     return (
         <Card title="Danger zone">
             <div className={styles.stack}>
                 <p className={styles.muted}>
-                    Removes the topic, its {count(topic.messageCount)} messages and its cursors. You
-                    see everything it removes before you confirm.
+                    Removes the topic, {messages} and its cursors. You see everything it removes
+                    before you confirm.
                 </p>
                 <div>
                     <Button variant="dangerOutline" onClick={onDrop}>
@@ -188,11 +196,13 @@ const ACL_TITLE = "ACL records for this topic";
 
 interface DetailsProps {
     topic: TopicInfo;
+    /** Whether the message count stands (`countKnown`). */
+    known: boolean;
     /** Opens the extensions dialog; without it, no Change button. */
     onChangeExtensions: (() => void) | undefined;
 }
 
-function Details({ topic, onChangeExtensions }: DetailsProps) {
+function Details({ topic, known, onChangeExtensions }: DetailsProps) {
     const shown =
         onChangeExtensions === undefined ? (
             extensions(topic)
@@ -211,7 +221,7 @@ function Details({ topic, onChangeExtensions }: DetailsProps) {
                     ["Topic ID", <span className={styles.mono}>{String(topic.id)}</span>],
                     ["Group", topic.group],
                     ["Partitions", count(topic.partitions)],
-                    ["Messages", count(topic.messageCount)],
+                    ["Messages", <MessageCount topic={topic} known={known} />],
                     ["Encryption", topic.encrypted ? "Encrypted at rest" : "Not encrypted"],
                     ["Extensions", shown],
                 ]}

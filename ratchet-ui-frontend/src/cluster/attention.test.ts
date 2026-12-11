@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { topic } from "../test/clusters";
-import { attention, patternMatches, type Reads } from "./attention";
+import { attention, countKnown, patternMatches, type Reads } from "./attention";
 import type { AclRule, Group, NodeInfo } from "./queries";
 
 function node(id: number, change: Partial<NodeInfo> = {}): NodeInfo {
@@ -73,6 +73,25 @@ describe("the server's pattern rule", () => {
     });
 });
 
+describe("whether a topic's message count stands", () => {
+    const nodes = [node(1), node(2), node(3)];
+
+    it("takes a count above 0 as it is, whoever reads it", () => {
+        expect(countKnown(topic("t", { messageCount: 5 }), {})).toBe(true);
+    });
+
+    it("takes a 0 only where the group runs on every node, as a node running it says", () => {
+        const empty = topic("t", { group: "g", messageCount: 0 });
+
+        expect(countKnown(empty, { groups: [group("g")], nodes })).toBe(true);
+        expect(countKnown(empty, { groups: [group("g", { members: [1, 2] })], nodes })).toBe(false);
+        const elsewhere = group("g", { hostedByAnsweringNode: false, members: [] });
+        expect(countKnown(empty, { groups: [elsewhere], nodes })).toBe(false);
+        expect(countKnown(empty, { groups: [group("g")], nodes: [] })).toBe(false);
+        expect(countKnown(empty, {})).toBe(false);
+    });
+});
+
 describe("what needs attention", () => {
     it("finds nothing on a healthy, balanced cluster, and says what it checked", () => {
         const found = attention("/c/1", reads());
@@ -135,7 +154,9 @@ describe("what needs attention", () => {
             topic("orders.idle", { maxMessageBytes: 1024, messageCount: 0 }),
             topic("audit.log", { maxMessageBytes: 1024, retentionMs: -1, messageCount: 7 }),
         ];
-        const found = attention("/c/1", reads({ topics: { data: topics } })).findings;
+        // The topics' group runs on every node, so their counts stand, 0 included.
+        const groups = { data: [group("a"), group("b", { leader: 2 }), group("default")] };
+        const found = attention("/c/1", reads({ topics: { data: topics }, groups })).findings;
 
         // A message larger than the max frame goes in several frames: nothing to report.
         expect(found.map((f) => [f.text, f.to])).toEqual([
@@ -146,6 +167,54 @@ describe("what needs attention", () => {
                 "/c/1/topics?check=noRecords",
             ],
         ]);
+    });
+
+    it("leaves a 0 out where the answering node may not run the topic's group, and says so", () => {
+        const topics = [
+            topic("orders.idle", { messageCount: 0 }),
+            topic("audit.log", { retentionMs: -1, messageCount: 0 }),
+        ];
+        // The default group runs on nodes 1 and 2 only: a node 3 that answered would list 0.
+        const partial = { data: [group("default", { members: [1, 2], voters: [1, 2] })] };
+        const result = attention("/c/1", reads({ topics: { data: topics }, groups: partial }));
+
+        expect(result.findings.map((f) => f.key)).not.toContain("empty");
+        expect(result.findings.find((f) => f.key === "forever")?.text).toBe(
+            "1 topic keeps messages forever",
+        );
+        expect(result.notChecked).toContain(
+            "Empty topics: 2 topics read as 0 from a node that may not run their groups.",
+        );
+
+        // Without the groups (no monitor on *), no 0 stands.
+        const blind = attention(
+            "/c/1",
+            reads({ topics: { data: topics.slice(0, 1) }, groups: { missing: "No rights." } }),
+        );
+        expect(blind.findings.map((f) => f.key)).not.toContain("empty");
+        expect(blind.notChecked).toContain(
+            "Empty topics: 1 topic reads as 0 from a node that may not run its group.",
+        );
+    });
+
+    it("checks leaders and voters only of groups the answering node runs", () => {
+        // From a node that does not run it, a group comes with no leader and no members.
+        const elsewhere = group("x", {
+            hostedByAnsweringNode: false,
+            leader: null,
+            voters: [],
+            members: [],
+            txlogBytes: 0,
+        });
+        const result = attention(
+            "/c/1",
+            reads({ groups: { data: [group("a"), group("b", { leader: 2 }), elsewhere] } }),
+        );
+
+        expect(result.findings).toEqual([]);
+        expect(result.notChecked).toContain(
+            "Leaders and voters of 1 group: the node that answered does not run it.",
+        );
     });
 
     it("lists records matching no topic and more than one admin on *", () => {

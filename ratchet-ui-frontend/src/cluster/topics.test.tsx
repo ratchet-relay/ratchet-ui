@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
@@ -15,7 +15,7 @@ import {
 } from "../test/clusters";
 import { problem, server } from "../test/server";
 import { renderApp } from "../test/setupApp";
-import type { AclTable, Me, Topic, TopicSample } from "./queries";
+import type { AclTable, Group, Me, NodeInfo, Topic, TopicSample } from "./queries";
 
 const SETTINGS = {
     maxFrameBytes: 4 * 1024 * 1024,
@@ -30,6 +30,35 @@ const TOPICS = [
     topic("telemetry.edge.raw", { group: "telemetry", retentionMs: DAY, partitions: 24 }),
     topic("inventory.snapshots", { retentionMs: null }),
 ];
+
+/** Three nodes, as the cluster lists them. */
+const NODES: NodeInfo[] = [1, 2, 3].map((id) => ({
+    id,
+    address: `10.0.4.1${String(id)}:7480`,
+    voting: true,
+    readOnly: false,
+    answering: id === 1,
+    health: "ok",
+    healthReportAgeMs: 2000,
+}));
+
+/** The default group, run by the answering node and by all three nodes. */
+const GROUP_DEFAULT: Group = {
+    name: "default",
+    cluster: false,
+    default: true,
+    degraded: false,
+    hostedByAnsweringNode: true,
+    leader: 1,
+    voters: [1, 2, 3],
+    learners: [],
+    members: [1, 2, 3],
+    tagFilters: [],
+    topicCount: 1,
+    transferRunning: false,
+    txlogBytes: 1024,
+    zoneFilter: null,
+};
 
 /** The bytes as the API sends a value. */
 function base64(bytes: Uint8Array): string {
@@ -128,8 +157,11 @@ describe("the topics", () => {
 
         await user.clear(screen.getByLabelText("Filter"));
         await user.selectOptions(screen.getByLabelText("Group"), "payments");
+        // The group goes in the address, which the list follows once it is drawn again.
+        await waitFor(() => {
+            expect(list.queryByText("orders.eu.created")).toBeNull();
+        });
         expect(list.getByText("payments.ledger")).toBeVisible();
-        expect(list.queryByText("orders.eu.created")).toBeNull();
 
         await user.type(screen.getByLabelText("Filter"), "nothing");
         expect(list.getByText("No topic matches the filter.")).toBeVisible();
@@ -166,6 +198,55 @@ describe("the topics", () => {
         expect(await list.findByText("2 of 4 topics.", { exact: false })).toBeVisible();
         expect(list.getByText("telemetry.edge.raw")).toBeVisible();
         expect(list.getByText("inventory.snapshots")).toBeVisible();
+    });
+
+    it("marks a 0 that may come from a node not running the topic's group, and checks only the rest", async () => {
+        connected(rights());
+        const idle = [
+            topic("orders.eu.created", { messageCount: 0 }),
+            topic("telemetry.edge.raw", { group: "telemetry", messageCount: 0 }),
+        ];
+        // default runs on all three nodes; telemetry on two, so a node 3 that answered lists 0.
+        const groups = [GROUP_DEFAULT, { ...GROUP_DEFAULT, name: "telemetry", members: [1, 2] }];
+        server.use(
+            http.get("/api/clusters/1/topics", () => HttpResponse.json({ topics: idle })),
+            http.get("/api/clusters/1/groups", () => HttpResponse.json({ groups })),
+            http.get("/api/clusters/1/nodes", () => HttpResponse.json({ nodes: NODES })),
+        );
+        renderApp("/c/1/topics");
+        const user = userEvent.setup();
+
+        const list = await findCard("Topics you can see");
+        await list.findByText("orders.eu.created");
+        // Once the groups and nodes are read, the default group's 0 stands.
+        expect(await rowOf(list, "orders.eu.created").findByText("0")).toBeVisible();
+        expect(list.getAllByText("0?")).toHaveLength(1);
+        expect(rowOf(list, "telemetry.edge.raw").getByText("0?")).toHaveAttribute(
+            "title",
+            "Read from one node: 0, or the node that answered does not run telemetry.",
+        );
+
+        await user.selectOptions(screen.getByLabelText("Show"), "empty");
+        expect(await list.findByText("1 of 2 topics.", { exact: false })).toBeVisible();
+        expect(list.getByText("orders.eu.created")).toBeVisible();
+        expect(list.queryByText("telemetry.edge.raw")).toBeNull();
+    });
+
+    it("cannot tell an empty topic without the groups, so marks every 0 and offers no empty filter", async () => {
+        const reader = rights();
+        connected({ ...reader, can: { ...reader.can, groups: false, nodes: false } });
+        server.use(
+            http.get("/api/clusters/1/topics", () =>
+                HttpResponse.json({ topics: [topic("orders.eu.created", { messageCount: 0 })] }),
+            ),
+        );
+        renderApp("/c/1/topics");
+
+        const list = await findCard("Topics you can see");
+        expect(await list.findByText("0?")).toBeVisible();
+        const show = screen.getByLabelText("Show");
+        expect(within(show).queryByRole("option", { name: "Holding no messages" })).toBeNull();
+        expect(within(show).getByRole("option", { name: "Kept forever" })).toBeInTheDocument();
     });
 
     it("says why the list is empty for a certificate with no topic right, and calls nothing", async () => {
@@ -349,7 +430,7 @@ describe("the ACLs", () => {
         expect(records.getByText("1 of 4 records.", { exact: false })).toBeVisible();
 
         await user.selectOptions(screen.getByLabelText("Show"), "adminAll");
-        expect(records.getByText(PRINCIPAL)).toBeVisible();
+        expect(await records.findByText(PRINCIPAL)).toBeVisible();
         expect(records.getByText("1 of 4 records.", { exact: false })).toBeVisible();
     });
 

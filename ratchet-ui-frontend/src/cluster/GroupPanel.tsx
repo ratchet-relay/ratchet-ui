@@ -5,14 +5,16 @@ import { KeyValue } from "../components/KeyValue/KeyValue";
 import { Table, type Column } from "../components/Table/Table";
 import styles from "./cluster.module.css";
 import { useClusterView } from "./ClusterFrame";
+import { countKnown, hosted, NOT_HOSTED } from "./attention";
 import { DetailPanel } from "./DetailPanel";
-import { count, healthOf, nodeName, size } from "./format";
-import { GroupState, placement } from "./GroupsTable";
+import { count, healthOf, nodeName } from "./format";
+import { GroupState, LogReserved, placement } from "./GroupsTable";
 import { PAGE_SIZE } from "./NodesTable";
 import { nodePath, topicPath } from "./paths";
 import { useTopics, type Group, type NodeInfo, type Topic } from "./queries";
 import { Reading } from "./Reading";
 import { mayListTopics, NO_TOPICS } from "./rights";
+import { MessageCount, NotKnown } from "./Unsure";
 
 /** A node of the group, its part in it, and what the cluster lists for it (when readable). */
 interface Member {
@@ -49,7 +51,11 @@ export function GroupPanel({ name, group, nodes, tab, onTab, onClose }: GroupPan
     const tabs = [
         { value: "details", label: "Details", content: <Details group={group} nodes={nodes} /> },
         { value: "nodes", label: "Nodes", content: <Members group={group} nodes={nodes} /> },
-        { value: "topics", label: "Topics", content: <GroupTopics group={group} /> },
+        {
+            value: "topics",
+            label: "Topics",
+            content: <GroupTopics group={group} nodes={nodes} />,
+        },
     ];
     return (
         <DetailPanel
@@ -69,8 +75,6 @@ interface GroupProps {
 
 /** What the cluster lists for the group; its leader opens in Nodes. */
 function Details({ group, nodes }: GroupProps) {
-    const { cluster } = useClusterView();
-    const leader = group.leader;
     return (
         <KeyValue
             rows={[
@@ -83,24 +87,32 @@ function Details({ group, nodes }: GroupProps) {
                     </span>,
                 ],
                 ["State", <GroupState group={group} />],
-                [
-                    "Leader",
-                    leader === null || leader === undefined ? (
-                        "None"
-                    ) : (
-                        <Link
-                            className={styles.mono}
-                            to={nodePath(`/c/${String(cluster.id)}`, leader)}
-                        >
-                            {nodeName(leader, nodes)}
-                        </Link>
-                    ),
-                ],
+                ["Leader", <Leader group={group} nodes={nodes} />],
                 ["Topics", count(group.topicCount)],
-                ["Log size", size(group.txlogBytes)],
+                ["Log reserved", hosted(group) ? <LogReserved group={group} /> : <NotKnown />],
                 ["Placement", placement(group)],
             ]}
         />
+    );
+}
+
+/** The group's leader, a link to it in Nodes; None, or Not known from a node not running it. */
+function Leader({ group, nodes }: GroupProps) {
+    const { cluster } = useClusterView();
+    const leader = group.leader;
+
+    if (!hosted(group)) {
+        return <NotKnown />;
+    }
+
+    if (leader === null || leader === undefined) {
+        return "None";
+    }
+
+    return (
+        <Link className={styles.mono} to={nodePath(`/c/${String(cluster.id)}`, leader)}>
+            {nodeName(leader, nodes)}
+        </Link>
     );
 }
 
@@ -168,14 +180,29 @@ function Members({ group, nodes }: GroupProps) {
             title="Nodes"
             description="The nodes that hold this group's data."
             columns={columns}
-            rows={members(group, nodes)}
+            rows={hosted(group) ? members(group, nodes) : []}
             rowKey={(m) => String(m.id)}
             onRowClick={(m) => void navigate(nodePath(`/c/${String(cluster.id)}`, m.id))}
             sort={{ column: "role", direction: "ascending" }}
             pageSize={PAGE_SIZE}
-            empty="The group has no nodes."
+            empty={hosted(group) ? "The group has no nodes." : NOT_HOSTED}
         />
     );
+}
+
+/** The topic columns; a 0 that may come from a node not running the group is "0?". */
+function topicColumns(group: Group, nodes: readonly NodeInfo[]): Column<Topic>[] {
+    const known = (t: Topic) => countKnown(t, { groups: [group], nodes });
+    return [
+        ...TOPIC_COLUMNS,
+        {
+            key: "messages",
+            header: "Messages",
+            numeric: true,
+            sortValue: (t) => t.messageCount,
+            cell: (t) => <MessageCount topic={t} known={known(t)} />,
+        },
+    ];
 }
 
 const TOPIC_COLUMNS: readonly Column<Topic>[] = [
@@ -192,17 +219,10 @@ const TOPIC_COLUMNS: readonly Column<Topic>[] = [
         sortValue: (t) => t.partitions,
         cell: (t) => count(t.partitions),
     },
-    {
-        key: "messages",
-        header: "Messages",
-        numeric: true,
-        sortValue: (t) => t.messageCount,
-        cell: (t) => count(t.messageCount),
-    },
 ];
 
 /** The group's topics the certificate may see; a row opens the topic. */
-function GroupTopics({ group }: { group: Group }) {
+function GroupTopics({ group, nodes }: GroupProps) {
     const { cluster, me } = useClusterView();
     const navigate = useNavigate();
     const allowed = mayListTopics(me);
@@ -211,7 +231,7 @@ function GroupTopics({ group }: { group: Group }) {
         <Table
             title="Topics"
             description="The topics in this group that your certificate can see."
-            columns={TOPIC_COLUMNS}
+            columns={topicColumns(group, nodes)}
             rows={rows.filter((t) => t.group === group.name)}
             rowKey={(t) => t.name}
             onRowClick={(t) => void navigate(topicPath(`/c/${String(cluster.id)}`, t.name))}
