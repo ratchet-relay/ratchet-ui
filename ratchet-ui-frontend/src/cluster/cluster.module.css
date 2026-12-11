@@ -228,12 +228,35 @@ a.stat:hover .statLabel {
     color: var(--color-danger);
 }
 
-/* The Needs attention card's findings: a mark, the sentence, and where to act. */
+/* The Needs attention card's findings: a mark, the sentence, and where to act, the whole row a link. */
 .finding {
     display: flex;
     align-items: baseline;
     gap: var(--space-3);
-    padding: var(--space-3) 0;
+    padding: var(--space-3) var(--space-2);
+    margin: 0 calc(-1 * var(--space-2));
+    border-radius: var(--radius-sm);
+    color: var(--color-text);
+    text-decoration: none;
+}
+
+.finding:hover {
+    background: var(--color-surface-hover);
+    color: var(--color-text);
+}
+
+.finding:hover .findingPlace {
+    text-decoration: underline;
+}
+
+.finding:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: -2px;
+}
+
+.findingPlace {
+    flex: none;
+    color: var(--color-accent);
 }
 
 .findingText {
