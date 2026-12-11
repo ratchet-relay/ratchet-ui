@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
@@ -445,7 +445,10 @@ describe("the infrastructure pages", () => {
         await user.click(list.getByRole("button", { name: "Health" }));
         expect(column(list, 1)[0]).toBe("10.0.4.13:7480");
         await user.selectOptions(list.getByLabelText("Health"), "Not OK");
-        expect(column(list, 1)).toEqual(["10.0.4.13:7480"]);
+        // The filter goes in the address, which the list follows once it is drawn again.
+        await waitFor(() => {
+            expect(column(list, 1)).toEqual(["10.0.4.13:7480"]);
+        });
         expect(list.getByText("1 of 3 nodes shown · 3 voting · 0 read-only")).toBeVisible();
         expect(router.state.location.search).toBe("?health=notOk");
 
@@ -481,11 +484,13 @@ describe("the infrastructure pages", () => {
         await user.type(list.getByLabelText("Find"), "4.11");
         expect(column(list, 1)).toEqual(["10.0.4.11:7480Answered"]);
         await user.selectOptions(list.getByLabelText("Health"), "Not OK");
-        expect(list.getByText("No node matches the filters.")).toBeVisible();
+        expect(await list.findByText("No node matches the filters.")).toBeVisible();
         expect(router.state.location.search).toBe("?node=2&health=notOk");
         await user.selectOptions(list.getByLabelText("Health"), "Any");
         await user.click(card("Node 10.0.4.12:7480").getByRole("button", { name: "Close" }));
-        expect(screen.queryByRole("region", { name: "Node 10.0.4.12:7480" })).toBeNull();
+        await waitFor(() => {
+            expect(screen.queryByRole("region", { name: "Node 10.0.4.12:7480" })).toBeNull();
+        });
         expect(router.state.location.search).toBe("");
     });
 

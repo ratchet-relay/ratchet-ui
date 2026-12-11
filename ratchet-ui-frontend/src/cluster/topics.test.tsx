@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
@@ -157,8 +157,11 @@ describe("the topics", () => {
 
         await user.clear(screen.getByLabelText("Filter"));
         await user.selectOptions(screen.getByLabelText("Group"), "payments");
+        // The group goes in the address, which the list follows once it is drawn again.
+        await waitFor(() => {
+            expect(list.queryByText("orders.eu.created")).toBeNull();
+        });
         expect(list.getByText("payments.ledger")).toBeVisible();
-        expect(list.queryByText("orders.eu.created")).toBeNull();
 
         await user.type(screen.getByLabelText("Filter"), "nothing");
         expect(list.getByText("No topic matches the filter.")).toBeVisible();
@@ -427,7 +430,7 @@ describe("the ACLs", () => {
         expect(records.getByText("1 of 4 records.", { exact: false })).toBeVisible();
 
         await user.selectOptions(screen.getByLabelText("Show"), "adminAll");
-        expect(records.getByText(PRINCIPAL)).toBeVisible();
+        expect(await records.findByText(PRINCIPAL)).toBeVisible();
         expect(records.getByText("1 of 4 records.", { exact: false })).toBeVisible();
     });
 
