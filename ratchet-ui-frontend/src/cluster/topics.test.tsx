@@ -52,6 +52,7 @@ const GROUP_DEFAULT: Group = {
     leader: 1,
     voters: [1, 2, 3],
     learners: [],
+    membersNotOpen: [],
     members: [1, 2, 3],
     tagFilters: [],
     topicCount: 1,

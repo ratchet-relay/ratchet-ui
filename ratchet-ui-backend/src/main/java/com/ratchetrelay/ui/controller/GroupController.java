@@ -53,6 +53,7 @@ public class GroupController {
               g.members(),
               g.voters(),
               g.learners(),
+              g.membersNotOpen(),
               g.topicCount(),
               g.txlogBytes(),
               g.zoneFilter().orElse(null),

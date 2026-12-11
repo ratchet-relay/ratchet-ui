@@ -19,6 +19,8 @@ export function healthOf(state: string): { name: string; tone: BadgeTone; rank: 
 const REASONS: Record<HealthReason, string> = {
     extensionMissing: "An extension a topic enables is not loaded on this node.",
     applyStopped: "The node stopped applying for an extension.",
+    groupNotOpen:
+        "A data group this node is a member of is not open on it: its copy is closed, lost or held out.",
 };
 
 /** Why a node is not OK, as a sentence; a reason this UI does not know by its name. */

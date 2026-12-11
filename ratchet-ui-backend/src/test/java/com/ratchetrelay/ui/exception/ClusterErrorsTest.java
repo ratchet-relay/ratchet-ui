@@ -65,7 +65,6 @@ public class ClusterErrorsTest {
           ErrorCode.MIN_VOTERS_FLOOR,
           ErrorCode.MIN_VOTERS_ABOVE,
           ErrorCode.NOT_VOTER,
-          ErrorCode.NO_CANDIDATE,
           ErrorCode.CONFIRM_REQUIRED,
           ErrorCode.CURSOR_BEHIND_RETENTION,
           ErrorCode.SELF_NOT_IN_LIST,
@@ -83,6 +82,7 @@ public class ClusterErrorsTest {
           ErrorCode.MEMBER_IS_LEADER,
           ErrorCode.FORMING,
           ErrorCode.FOUNDED,
+          ErrorCode.NO_CANDIDATE,
           ErrorCode.TOO_MANY_CONNECTIONS
         }) {
       m.put(c, Reason.RETRY);

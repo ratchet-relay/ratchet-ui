@@ -49,6 +49,7 @@ function group(name: string, change: Partial<Group> = {}): Group {
         leader: 1,
         voters: [1, 2, 3],
         learners: [],
+        membersNotOpen: [],
         members: [1, 2, 3],
         tagFilters: [],
         topicCount: 9,
@@ -75,6 +76,7 @@ const GROUPS: Group[] = [
         leader: 2,
         voters: [1, 2, 99],
         learners: [3],
+        membersNotOpen: [3],
         members: [1, 2, 3, 99],
         zoneFilter: "eu-1",
         tagFilters: ["ssd"],
@@ -149,10 +151,11 @@ describe("a cluster's overview", () => {
             "/c/1/groups",
         );
         // Warnings first, each with the list to act on it in.
-        const attention = await findCard("Needs attention (4)");
+        const attention = await findCard("Needs attention (5)");
         const findings = attention.getAllByRole("listitem").map((li) => li.textContent);
         expect(findings).toEqual([
             "▲Warning: 1 group is led by a node that is not OK Groups ›",
+            "▲Warning: telemetry is not open on 10.0.4.13:7480 Groups ›",
             "▲Warning: audit has 2 voters; a group needs 3 to keep working if one fails Groups ›",
             "▲Warning: 1 group has voters on nodes that are not OK Nodes ›",
             "●Note: 1 topic has no ACL records of its own: only principals with rights on * can use it Topics ›",
@@ -465,7 +468,7 @@ describe("the infrastructure pages", () => {
             http.get("/api/clusters/1/nodes/3/health", () =>
                 HttpResponse.json({
                     state: "degraded",
-                    reasons: ["extensionMissing"],
+                    reasons: ["extensionMissing", "groupNotOpen"],
                     unknownReasonBits: 0,
                 }),
             ),
@@ -501,10 +504,18 @@ describe("the infrastructure pages", () => {
         expect(
             await panel.findByText("An extension a topic enables is not loaded on this node."),
         ).toBeVisible();
+        expect(
+            panel.getByText(
+                "A data group this node is a member of is not open on it: its copy is closed, lost or held out.",
+            ),
+        ).toBeVisible();
         await user.click(panel.getByRole("tab", { name: "Groups" }));
         const groups = await findCard("Groups");
         expect(rowOf(groups, "default").getByText("Leader")).toBeVisible();
         expect(rowOf(groups, "telemetry").getByText("Learner")).toBeVisible();
+        // The group the node reported as not open on it is named here.
+        expect(rowOf(groups, "telemetry").getByText("Not open")).toBeVisible();
+        expect(rowOf(groups, "default").getByText("Open")).toBeVisible();
         expect(groups.queryByText("audit")).toBeNull();
         await user.click(groups.getByText("telemetry"));
         expect(await findCard("Group telemetry")).toBeTruthy();
@@ -628,6 +639,8 @@ describe("the infrastructure pages", () => {
             "10.0.4.13:7480",
         ]);
         expect(rowOf(nodes, "10.0.4.13:7480").getByText("Degraded")).toBeVisible();
+        expect(rowOf(nodes, "10.0.4.13:7480").getByText("Not open")).toBeVisible();
+        expect(rowOf(nodes, "10.0.4.12:7480").getByText("Open")).toBeVisible();
         expect(rowOf(nodes, "Node 99").getByText("Not known")).toBeVisible();
         await user.click(panel.getByRole("tab", { name: "Topics" }));
         const topics = await findCard("Topics");
