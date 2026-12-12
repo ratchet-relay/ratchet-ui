@@ -2,6 +2,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 import { api, read } from "../api/client";
 import type { components } from "../api/schema.gen";
+import { CLUSTERS_KEY } from "../clusters/queries";
+import { BANNERS_KEY } from "../layout/banners";
+import { useReboot } from "../session/useBoot";
 
 /** The user's rights on a cluster, as read from it with their certificate. */
 export type Me = components["schemas"]["MeResponse"];
@@ -68,9 +71,33 @@ export function useMe(id: number, enabled = true) {
     });
 }
 
-/** Reads the rights from the cluster again, past the backend's copy: the access box's refresh. */
+/**
+ * Reads again what the UI builds from the user's stored rights, once the backend has read them
+ * again: the directory (the certificate's `adminAll`: Edit, the issuer's actions), boot (the
+ * session's `admin` and `canAddCluster`) and the banners (a lost UI admin).
+ */
+function useRightsRead() {
+    const client = useQueryClient();
+    const reboot = useReboot();
+    return useCallback(
+        () =>
+            Promise.all([
+                client.invalidateQueries({ queryKey: CLUSTERS_KEY }),
+                client.invalidateQueries({ queryKey: BANNERS_KEY }),
+                reboot(),
+            ]),
+        [client, reboot],
+    );
+}
+
+/**
+ * Reads the rights from the cluster again, past the backend's copy: the access box's refresh. Then
+ * reads again what is built from them ({@link useRightsRead}), and the cluster's own reads, so a
+ * section the old rights withheld loads.
+ */
 export function useRefreshMe(id: number) {
     const client = useQueryClient();
+    const rightsRead = useRightsRead();
     const [refreshing, setRefreshing] = useState(false);
     const refresh = useCallback(async () => {
         setRefreshing(true);
@@ -82,17 +109,32 @@ export function useRefreshMe(id: number) {
                 }),
             );
             client.setQueryData(meKey(id), me);
+            await Promise.all([
+                rightsRead(),
+                client.invalidateQueries({
+                    queryKey: clusterKey(id),
+                    predicate: (query) => query.queryKey[2] !== "me",
+                }),
+            ]);
         } finally {
             setRefreshing(false);
         }
-    }, [client, id]);
+    }, [client, id, rightsRead]);
     return { refresh, refreshing };
 }
 
-/** Reads the rights again after a denial that changed them (the problem's `rightsChanged`). */
+/**
+ * Reads the rights again after a denial that changed them (the problem's `rightsChanged`), and
+ * what is built from them ({@link useRightsRead}). Not the cluster's own reads: the denied one
+ * would be asked again, and every section follows the new rights anyway.
+ */
 export function useRightsChanged(id: number) {
     const client = useQueryClient();
-    return useCallback(() => client.invalidateQueries({ queryKey: meKey(id) }), [client, id]);
+    const rightsRead = useRightsRead();
+    return useCallback(
+        () => Promise.all([client.invalidateQueries({ queryKey: meKey(id) }), rightsRead()]),
+        [client, id, rightsRead],
+    );
 }
 
 /** The cluster's health, with every node. */

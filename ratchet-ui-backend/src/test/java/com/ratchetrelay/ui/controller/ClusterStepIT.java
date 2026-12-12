@@ -166,6 +166,12 @@ public class ClusterStepIT {
               .find(AuditQuery.builder().action("certificate.admin-changed").build());
       assertEquals(1, flipped.size());
       assertEquals("false", flipped.get(0).details().get("admin-all"));
+      JsonNode lost = expect(200, ui.get("/api/banners")).json().get("banners").get(0);
+      assertEquals("adminLost", lost.get("kind").asString());
+      assertEquals("dropped", lost.get("cause").asString());
+      assertEquals(id, lost.get("clusterId").asLong());
+      assertEquals(LocalRrd.CLIENT_ID, lost.get("principal").asString());
+      assertTrue(lost.get("rightsKnown").asBoolean());
     }
   }
 

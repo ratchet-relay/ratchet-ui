@@ -6,6 +6,7 @@ import com.ratchetrelay.ui.repository.AclRepository;
 import com.ratchetrelay.ui.repository.ClusterRepository;
 import com.ratchetrelay.ui.repository.IssuerRepository;
 import com.ratchetrelay.ui.repository.UserCertRepository;
+import com.ratchetrelay.ui.service.AccessSettingService;
 import com.ratchetrelay.ui.service.AuditService;
 import com.ratchetrelay.ui.service.CertificateUploadService;
 import com.ratchetrelay.ui.service.ClientCredentialService;
@@ -69,7 +70,8 @@ public class CertificateConfiguration {
       AuditService audit,
       Clock clock,
       ApplicationEventPublisher events,
-      AclRepository acls) {
+      AclRepository acls,
+      AccessSettingService settings) {
     return new UserCertificateServiceImpl(
         database,
         certificates,
@@ -83,7 +85,8 @@ public class CertificateConfiguration {
         audit,
         clock,
         events,
-        acls);
+        acls,
+        settings);
   }
 
   @Bean

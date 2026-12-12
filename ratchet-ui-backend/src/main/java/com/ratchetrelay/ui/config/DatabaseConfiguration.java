@@ -2,6 +2,7 @@ package com.ratchetrelay.ui.config;
 
 import com.ratchetrelay.ui.config.impl.DatabaseImpl;
 import com.ratchetrelay.ui.model.setup.DatabaseConfig;
+import com.ratchetrelay.ui.repository.AdminLossRepository;
 import com.ratchetrelay.ui.repository.AuditRepository;
 import com.ratchetrelay.ui.repository.ClusterRepository;
 import com.ratchetrelay.ui.repository.EmailTokenRepository;
@@ -13,6 +14,7 @@ import com.ratchetrelay.ui.repository.SettingRepository;
 import com.ratchetrelay.ui.repository.UnlockMethodRepository;
 import com.ratchetrelay.ui.repository.UserCertRepository;
 import com.ratchetrelay.ui.repository.UserRepository;
+import com.ratchetrelay.ui.repository.impl.AdminLossRepositoryImpl;
 import com.ratchetrelay.ui.repository.impl.AuditRepositoryImpl;
 import com.ratchetrelay.ui.repository.impl.ClusterRepositoryImpl;
 import com.ratchetrelay.ui.repository.impl.EmailTokenRepositoryImpl;
@@ -128,5 +130,10 @@ public class DatabaseConfiguration {
   @Bean
   RecoveryRepository recoveryRepository(Database database) {
     return new RecoveryRepositoryImpl(database);
+  }
+
+  @Bean
+  AdminLossRepository adminLossRepository(Database database) {
+    return new AdminLossRepositoryImpl(database);
   }
 }

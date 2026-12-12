@@ -1,7 +1,7 @@
 {
   "openapi" : "3.1.0",
   "info" : {
-    "description" : "The REST API of the Ratchet UI. JSON; errors are RFC 9457 problem details, with a `reason` in lower camel case. Sessions use a cookie; every call but GET sends the CSRF token from the XSRF-TOKEN cookie in the X-XSRF-TOKEN header. Any endpoint may also answer 401 `notSignedIn`, 403 (not allowed), 503 with no reason (setup mode) and 503 `recovery` (recovery mode); only answers particular to an endpoint are listed with it.",
+    "description" : "The REST API of the Ratchet UI. JSON; errors are RFC 9457 problem details, with a `reason` in lower camel case. Sessions use a cookie; every call but GET sends the CSRF token from the XSRF-TOKEN cookie in the X-XSRF-TOKEN header. Any endpoint may also answer 401 `notSignedIn`, 403 `notAllowed` (a route rule) or `csrfToken` (the CSRF token is missing or wrong), 503 with no reason (setup mode) and 503 `recovery` (recovery mode); only answers particular to an endpoint are listed with it.",
     "license" : {
       "name" : "AGPL-3.0-only"
     },
@@ -1435,7 +1435,7 @@
     },
     "/api/banners" : {
       "get" : {
-        "description" : "Recovery runs (UI admins only) and the issuers' intermediates; polled.",
+        "description" : "A lost UI admin (others only), recovery runs (UI admins only) and the issuers' intermediates; polled.",
         "operationId" : "banners",
         "responses" : {
           "200" : {
@@ -1450,6 +1450,18 @@
           }
         },
         "summary" : "The banners to show",
+        "tags" : [ "Banners" ]
+      }
+    },
+    "/api/banners/admin-lost/dismiss" : {
+      "post" : {
+        "operationId" : "dismissAdminLost",
+        "responses" : {
+          "204" : {
+            "description" : "Dismissed (also when there was none)."
+          }
+        },
+        "summary" : "Dismiss the banner of a dropped UI admin",
         "tags" : [ "Banners" ]
       }
     },
@@ -7374,8 +7386,18 @@
       "BannerResponse" : {
         "type" : "object",
         "properties" : {
+          "bootstrapOnly" : {
+            "type" : [ "boolean", "null" ]
+          },
           "canAct" : {
             "type" : [ "boolean", "null" ]
+          },
+          "cause" : {
+            "type" : [ "string", "null" ]
+          },
+          "checkedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
           },
           "claimedBy" : {
             "type" : [ "string", "null" ]
@@ -7408,6 +7430,16 @@
           "notAfter" : {
             "type" : [ "string", "null" ],
             "format" : "date-time"
+          },
+          "principal" : {
+            "type" : [ "string", "null" ]
+          },
+          "proofHours" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
+          "rightsKnown" : {
+            "type" : [ "boolean", "null" ]
           },
           "runId" : {
             "type" : [ "integer", "null" ],

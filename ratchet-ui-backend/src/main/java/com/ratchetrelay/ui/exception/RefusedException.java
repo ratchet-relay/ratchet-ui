@@ -147,7 +147,16 @@ public final class RefusedException extends RuntimeException {
      * The route needs a signed-in user and the session has none, such as a setup or recovery
      * token's session alone (401).
      */
-    NOT_SIGNED_IN;
+    NOT_SIGNED_IN,
+    /**
+     * The session lacks what the route needs, such as a UI admin's rights or a setup session: one
+     * answer for every route rule (403).
+     */
+    NOT_ALLOWED,
+    /**
+     * The request's CSRF token is missing or does not match the session's: reload the page (403).
+     */
+    CSRF_TOKEN;
 
     /**
      * @return the form in problem details, lower camel case

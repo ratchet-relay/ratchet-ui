@@ -1,6 +1,7 @@
 package com.ratchetrelay.ui.service;
 
 import com.ratchetrelay.ui.exception.RefusedException;
+import com.ratchetrelay.ui.model.banner.AdminLostBanner;
 import com.ratchetrelay.ui.model.banner.Banner;
 import com.ratchetrelay.ui.model.banner.RecoveryBanner;
 import java.util.List;
@@ -40,4 +41,25 @@ public interface BannerService {
    * @throws RefusedException NOT_FOUND for an unknown run
    */
   void dismissRecovery(long runId, long userId);
+
+  /**
+   * Why a user who is not a UI admin lost it, when a certificate of theirs proved admin on {@code
+   * *}: the rights read that found the rule gone (kept until dismissed, or until a later read
+   * proves admin again), then the newest proof of admin on {@code *} that is older than {@code
+   * admin.proof-hours} on a certificate that has not ended. Certificates ended or removed are left
+   * out.
+   *
+   * @param userId the user, not a UI admin
+   * @return the banners: dropped first, then stale; empty when neither applies
+   */
+  List<AdminLostBanner> adminLostBanners(long userId);
+
+  /**
+   * Dismisses the user's dropped admin banner; again, or with none, is fine. Not audited (the
+   * {@code certificate.admin-changed} audit event keeps the loss). A stale banner is not dismissed:
+   * reading the rights again renews the proof.
+   *
+   * @param userId the user
+   */
+  void dismissAdminLost(long userId);
 }

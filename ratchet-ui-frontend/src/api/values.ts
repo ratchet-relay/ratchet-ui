@@ -56,7 +56,10 @@ export type UserState = "pending" | "active" | "disabled";
 export type AuditOutcome = "ok" | "denied" | "failed" | "pending";
 
 /** A banner's `kind`: `BannerKind`. */
-export type BannerKind = "issuerExpiring" | "issuerExpired" | "recoveryRun";
+export type BannerKind = "issuerExpiring" | "issuerExpired" | "recoveryRun" | "adminLost";
+
+/** An `adminLost` banner's `cause`: `AdminLostCause`. */
+export type AdminLostCause = "dropped" | "stale";
 
 /** The registration mode (`GET /api/setup/registration` `mode`): `RegistrationMode`. */
 export type RegistrationMode = "open" | "approval";
@@ -120,6 +123,7 @@ export const REASONS = [
     "confirmReduction",
     "conflict",
     "connectionFailed",
+    "csrfToken",
     "databaseAuthFailed",
     "databaseError",
     "databaseNotFound",
@@ -159,6 +163,7 @@ export const REASONS = [
     "noUnlockMethod",
     "nodeHoldsMemberList",
     "notAdmin",
+    "notAllowed",
     "notAvailable",
     "notFound",
     "nothingToConfirm",

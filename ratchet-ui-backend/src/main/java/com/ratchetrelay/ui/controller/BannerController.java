@@ -2,6 +2,7 @@ package com.ratchetrelay.ui.controller;
 
 import com.ratchetrelay.ui.dto.banner.BannerListResponse;
 import com.ratchetrelay.ui.exception.RefusedException;
+import com.ratchetrelay.ui.model.banner.AdminLostBanner;
 import com.ratchetrelay.ui.model.banner.RecoveryBanner;
 import com.ratchetrelay.ui.security.Authorities;
 import com.ratchetrelay.ui.security.SessionUser;
@@ -20,9 +21,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * {@code GET /api/banners}: the banners every page shows, for any signed-in user (recovery runs to
- * UI admins only). No cluster call; the browser polls it. {@code POST
- * /api/banners/recovery/{id}/dismiss}: a UI admin dismisses a recovery run's banner (204; 404 for
- * an unknown run). Neither is audited.
+ * UI admins only, a lost UI admin to others only). No cluster call; the browser polls it. {@code
+ * POST /api/banners/recovery/{id}/dismiss}: a UI admin dismisses a recovery run's banner (204; 404
+ * for an unknown run). {@code POST /api/banners/admin-lost/dismiss}: a user dismisses their dropped
+ * UI admin's banner (204). None is audited.
  */
 @RestController
 @Tag(name = "Banners", description = "The banners every page shows.")
@@ -37,14 +39,17 @@ public class BannerController {
   @GetMapping("/api/banners")
   @Operation(
       summary = "The banners to show",
-      description = "Recovery runs (UI admins only) and the issuers' intermediates; polled.")
+      description =
+          "A lost UI admin (others only), recovery runs (UI admins only) and the issuers'"
+              + " intermediates; polled.")
   @ApiResponse(responseCode = "200", description = "The banners.")
   BannerListResponse banners() {
     long userId = userId();
     boolean admin =
         Sessions.has(SecurityContextHolder.getContext().getAuthentication(), Authorities.ADMIN);
+    List<AdminLostBanner> lost = admin ? List.of() : banners.adminLostBanners(userId);
     List<RecoveryBanner> runs = admin ? banners.recoveryBanners(userId) : List.of();
-    return BannerListResponse.of(runs, banners.banners(userId, admin));
+    return BannerListResponse.of(lost, runs, banners.banners(userId, admin));
   }
 
   @PostMapping("/api/banners/recovery/{id}/dismiss")
@@ -53,6 +58,14 @@ public class BannerController {
   @ApiResponse(responseCode = "404", description = "`notFound`: no such run.")
   ResponseEntity<Void> dismissRecovery(@PathVariable long id) {
     banners.dismissRecovery(id, userId());
+    return ResponseEntity.noContent().build();
+  }
+
+  @PostMapping("/api/banners/admin-lost/dismiss")
+  @Operation(summary = "Dismiss the banner of a dropped UI admin")
+  @ApiResponse(responseCode = "204", description = "Dismissed (also when there was none).")
+  ResponseEntity<Void> dismissAdminLost() {
+    banners.dismissAdminLost(userId());
     return ResponseEntity.noContent().build();
   }
 

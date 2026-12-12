@@ -4,6 +4,7 @@ import com.ratchetrelay.ui.crypto.CertificateMinter;
 import com.ratchetrelay.ui.crypto.IssuerKeySeal;
 import com.ratchetrelay.ui.crypto.Keyring;
 import com.ratchetrelay.ui.crypto.Pkcs11Token;
+import com.ratchetrelay.ui.repository.AdminLossRepository;
 import com.ratchetrelay.ui.repository.ClusterRepository;
 import com.ratchetrelay.ui.repository.IssuerRepository;
 import com.ratchetrelay.ui.repository.RecoveryRepository;
@@ -153,7 +154,7 @@ public class IssuerConfiguration {
     return new IllegalStateException("Cannot start: " + message);
   }
 
-  /** The banners ({@code GET /api/banners}). */
+  /** The banners ({@code GET /api/banners}), and the losses of UI admin they tell of. */
   @Bean
   BannerService bannerService(
       IssuerRepository issuers,
@@ -163,8 +164,9 @@ public class IssuerConfiguration {
       RecoveryRepository runs,
       RecoveryService recovery,
       UserRepository users,
+      AdminLossRepository losses,
       Clock clock) {
     return new BannerServiceImpl(
-        issuers, clusters, certificates, settings, runs, recovery, users, clock);
+        issuers, clusters, certificates, settings, runs, recovery, users, losses, clock);
   }
 }

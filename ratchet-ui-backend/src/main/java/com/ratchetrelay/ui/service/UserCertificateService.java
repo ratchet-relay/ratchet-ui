@@ -93,7 +93,8 @@ public interface UserCertificateService {
 
   /**
    * Records the rights just read as the proof of admin on {@code *}; a proof that flips is audited
-   * and publishes {@link AdminProofChangedEvent}.
+   * and publishes {@link AdminProofChangedEvent}, and so does a proof of admin that renews one read
+   * longer ago than {@code admin.proof-hours}.
    *
    * @param userId the user
    * @param rights the rights

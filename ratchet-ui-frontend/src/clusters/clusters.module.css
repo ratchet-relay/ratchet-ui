@@ -73,10 +73,6 @@
     font-weight: var(--weight-strong);
 }
 
-.name:hover {
-    color: var(--color-accent-hover);
-}
-
 .lines {
     display: flex;
     flex-direction: column;
