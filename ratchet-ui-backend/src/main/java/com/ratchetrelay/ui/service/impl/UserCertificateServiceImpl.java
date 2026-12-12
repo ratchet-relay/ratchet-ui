@@ -29,6 +29,7 @@ import com.ratchetrelay.ui.model.cluster.ClusterMode;
 import com.ratchetrelay.ui.repository.AclRepository;
 import com.ratchetrelay.ui.repository.ClusterRepository;
 import com.ratchetrelay.ui.repository.UserCertRepository;
+import com.ratchetrelay.ui.service.AccessSettingService;
 import com.ratchetrelay.ui.service.AuditService;
 import com.ratchetrelay.ui.service.CertificateUploadService;
 import com.ratchetrelay.ui.service.UnlockMethodService;
@@ -65,6 +66,7 @@ public final class UserCertificateServiceImpl implements UserCertificateService 
   private final Clock clock;
   private final ApplicationEventPublisher events;
   private final AclRepository acls;
+  private final AccessSettingService settings;
 
   /**
    * @param database the database (transactions)
@@ -80,6 +82,7 @@ public final class UserCertificateServiceImpl implements UserCertificateService 
    * @param clock the clock
    * @param events publishes {@link CertificateChangedEvent} and {@link AdminProofChangedEvent}
    * @param acls reads the ACL table through a client
+   * @param settings the settings (how long a proof of admin counts)
    */
   public UserCertificateServiceImpl(
       Database database,
@@ -94,7 +97,8 @@ public final class UserCertificateServiceImpl implements UserCertificateService 
       AuditService audit,
       Clock clock,
       ApplicationEventPublisher events,
-      AclRepository acls) {
+      AclRepository acls,
+      AccessSettingService settings) {
     this.database = database;
     this.certificates = certificates;
     this.clusters = clusters;
@@ -108,6 +112,7 @@ public final class UserCertificateServiceImpl implements UserCertificateService 
     this.clock = clock;
     this.events = events;
     this.acls = acls;
+    this.settings = settings;
   }
 
   @Override
@@ -296,9 +301,13 @@ public final class UserCertificateServiceImpl implements UserCertificateService 
     }
 
     certificates.recordProof(userId, rights.clusterId(), rights.admin(), rights.checkedAt());
+    boolean flipped = old.get().adminAll() != rights.admin();
 
-    if (old.get().adminAll() != rights.admin()) {
-      events.publishEvent(new AdminProofChangedEvent(userId, rights.clusterId(), rights.admin()));
+    if (flipped || (rights.admin() && lapsed(old.get(), rights.checkedAt()))) {
+      events.publishEvent(new AdminProofChangedEvent(userId, rights));
+    }
+
+    if (flipped) {
       audit.record(
           AuditEvent.builder(ADMIN_CHANGED, AuditOutcome.OK)
               .userId(userId)
@@ -309,6 +318,12 @@ public final class UserCertificateServiceImpl implements UserCertificateService 
               .detail("rights-known", Boolean.toString(rights.rightsKnown()))
               .build());
     }
+  }
+
+  /** Whether a stored proof was read longer ago than a proof of admin counts. */
+  private boolean lapsed(UserCertificate stored, Instant now) {
+    Instant since = now.minus(settings.current().adminProof());
+    return stored.rightsCheckedAt().map(at -> at.isBefore(since)).orElse(true);
   }
 
   /**

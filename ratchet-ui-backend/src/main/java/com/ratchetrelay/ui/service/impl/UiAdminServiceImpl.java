@@ -18,8 +18,8 @@ import org.springframework.context.event.EventListener;
  * The real {@link UiAdminService} (u3.md section 6): a user holding a certificate, not expired, on
  * a cluster that exists, whose stored proof says admin on {@code *} and was read within the setting
  * {@code admin.proof-hours} (24). One query, its answer cached per user for 30 s; the entry goes
- * when the user's certificate changes, when a proof of theirs flips, when the proof time changes,
- * and for every user when a cluster changes.
+ * when the user's certificate changes, when a proof of theirs flips or renews a lapsed one, when
+ * the proof time changes, and for every user when a cluster changes.
  */
 public final class UiAdminServiceImpl implements UiAdminService {
 
@@ -75,7 +75,7 @@ public final class UiAdminServiceImpl implements UiAdminService {
   }
 
   /**
-   * @param event a proof that flipped
+   * @param event a proof that flipped, or renewed after it lapsed
    */
   @EventListener
   public void adminProofChanged(AdminProofChangedEvent event) {

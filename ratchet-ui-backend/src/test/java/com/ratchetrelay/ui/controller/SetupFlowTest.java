@@ -142,6 +142,7 @@ public class SetupFlowTest {
 
     assertEquals(
         List.of(
+            "admin_lost",
             "app_user",
             "audit_event",
             "auth_provider",

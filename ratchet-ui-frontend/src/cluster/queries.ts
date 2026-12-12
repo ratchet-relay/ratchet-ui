@@ -3,6 +3,7 @@ import { useCallback, useState } from "react";
 import { api, read } from "../api/client";
 import type { components } from "../api/schema.gen";
 import { CLUSTERS_KEY } from "../clusters/queries";
+import { BANNERS_KEY } from "../layout/banners";
 import { useReboot } from "../session/useBoot";
 
 /** The user's rights on a cluster, as read from it with their certificate. */
@@ -72,14 +73,19 @@ export function useMe(id: number, enabled = true) {
 
 /**
  * Reads again what the UI builds from the user's stored rights, once the backend has read them
- * again: the directory (the certificate's `adminAll`: Edit, the issuer's actions) and boot (the
- * session's `admin` and `canAddCluster`).
+ * again: the directory (the certificate's `adminAll`: Edit, the issuer's actions), boot (the
+ * session's `admin` and `canAddCluster`) and the banners (a lost UI admin).
  */
 function useRightsRead() {
     const client = useQueryClient();
     const reboot = useReboot();
     return useCallback(
-        () => Promise.all([client.invalidateQueries({ queryKey: CLUSTERS_KEY }), reboot()]),
+        () =>
+            Promise.all([
+                client.invalidateQueries({ queryKey: CLUSTERS_KEY }),
+                client.invalidateQueries({ queryKey: BANNERS_KEY }),
+                reboot(),
+            ]),
         [client, reboot],
     );
 }

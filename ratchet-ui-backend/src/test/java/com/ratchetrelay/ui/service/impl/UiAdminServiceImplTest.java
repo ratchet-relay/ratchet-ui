@@ -8,6 +8,7 @@ import com.ratchetrelay.ui.TestProperties;
 import com.ratchetrelay.ui.event.AdminProofChangedEvent;
 import com.ratchetrelay.ui.event.CertificateChangedEvent;
 import com.ratchetrelay.ui.event.ClusterChangedEvent;
+import com.ratchetrelay.ui.model.acl.Rights;
 import com.ratchetrelay.ui.repository.SettingRepository;
 import com.ratchetrelay.ui.repository.UserCertRepository;
 import java.lang.reflect.Proxy;
@@ -68,7 +69,9 @@ public class UiAdminServiceImplTest {
     admins.certificateChanged(new CertificateChangedEvent(1, 7));
     assertEquals(1, admins.size(), "only that user");
     admins.isAdmin(1);
-    admins.adminProofChanged(new AdminProofChangedEvent(1, 7, false));
+    admins.adminProofChanged(
+        new AdminProofChangedEvent(
+            1, Rights.builder(7, "spiffe://example.org/u", clock.instant()).build()));
     assertEquals(1, admins.size());
     admins.isAdmin(1);
     admins.clusterChanged(new ClusterChangedEvent(7, true));

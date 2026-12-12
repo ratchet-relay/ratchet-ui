@@ -1435,7 +1435,7 @@
     },
     "/api/banners" : {
       "get" : {
-        "description" : "Recovery runs (UI admins only) and the issuers' intermediates; polled.",
+        "description" : "A lost UI admin (others only), recovery runs (UI admins only) and the issuers' intermediates; polled.",
         "operationId" : "banners",
         "responses" : {
           "200" : {
@@ -1450,6 +1450,18 @@
           }
         },
         "summary" : "The banners to show",
+        "tags" : [ "Banners" ]
+      }
+    },
+    "/api/banners/admin-lost/dismiss" : {
+      "post" : {
+        "operationId" : "dismissAdminLost",
+        "responses" : {
+          "204" : {
+            "description" : "Dismissed (also when there was none)."
+          }
+        },
+        "summary" : "Dismiss the banner of a dropped UI admin",
         "tags" : [ "Banners" ]
       }
     },
@@ -7374,8 +7386,18 @@
       "BannerResponse" : {
         "type" : "object",
         "properties" : {
+          "bootstrapOnly" : {
+            "type" : [ "boolean", "null" ]
+          },
           "canAct" : {
             "type" : [ "boolean", "null" ]
+          },
+          "cause" : {
+            "type" : [ "string", "null" ]
+          },
+          "checkedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
           },
           "claimedBy" : {
             "type" : [ "string", "null" ]
@@ -7408,6 +7430,16 @@
           "notAfter" : {
             "type" : [ "string", "null" ],
             "format" : "date-time"
+          },
+          "principal" : {
+            "type" : [ "string", "null" ]
+          },
+          "proofHours" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
+          "rightsKnown" : {
+            "type" : [ "boolean", "null" ]
           },
           "runId" : {
             "type" : [ "integer", "null" ],
