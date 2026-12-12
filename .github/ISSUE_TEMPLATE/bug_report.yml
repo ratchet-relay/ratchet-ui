@@ -1,0 +1,70 @@
+name: Bug report
+description: Something in Ratchet UI, its API or its images does not work as documented.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Never paste keys, tokens, passwords, client secrets or message payloads here. A security
+        problem goes to the private report form, not a public issue.
+  - type: input
+    id: version
+    attributes:
+      label: Ratchet UI version
+      description: The image tag, or the commit you built.
+      placeholder: ghcr.io/ratchet-relay/ratchet-ui:0.1.0
+    validations:
+      required: true
+  - type: input
+    id: server
+    attributes:
+      label: Ratchet Server version
+      description: The output of `rrd --version` on the cluster the UI manages, if it matters.
+      placeholder: rrd 0.1.0-rc.1
+  - type: dropdown
+    id: install
+    attributes:
+      label: How the UI runs
+      options:
+        - Local image (ghcr.io/ratchet-relay/ratchet-ui:local)
+        - Server image (ghcr.io/ratchet-relay/ratchet-ui)
+        - Jar built from source
+        - Other (say below)
+    validations:
+      required: true
+  - type: input
+    id: postgres
+    attributes:
+      label: PostgreSQL version
+      placeholder: "16.4"
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and OS
+      description: Needed for a problem in the browser (pages, sign-in, passkeys).
+      placeholder: Firefox 146, macOS 26
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The pages and actions, or the API calls.
+    validations:
+      required: true
+  - type: textarea
+    id: config
+    attributes:
+      label: Relevant config file sections
+      description: Only the sections that matter. Addresses and paths are fine; secrets are not.
+      render: yaml
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log lines and problem details
+      description: The log lines around the problem, and the API's problem body if one came back.
+      render: text
