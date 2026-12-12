@@ -1,0 +1,39 @@
+name: Feature or design request
+description: A new page, a REST endpoint, a setting or a change to how Ratchet UI works.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A new REST endpoint, table, public interface or module, or a larger design change, is
+        discussed here before any code (see CONTRIBUTING.md).
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What you are trying to do and what stops you today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you propose
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      multiple: true
+      options:
+        - Pages and navigation
+        - Accounts, sign-in and roles
+        - Clusters, topics and ACLs
+        - REST API
+        - Configuration and setup
+        - Images and deployment
+        - Other
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered

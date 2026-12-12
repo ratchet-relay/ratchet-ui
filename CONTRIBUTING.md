@@ -10,6 +10,22 @@ with GitHub, once, and the check passes. The agreement lets the project keep its
 open, for example to offer Ratchet UI under another license later. You keep the copyright in your
 work.
 
+## Issues
+
+Report a bug, an accessibility barrier or a feature request through the issue forms. Report a
+security problem privately, through
+[the security report form](https://github.com/ratchet-relay/ratchet-ui/security/advisories/new),
+never in a public issue.
+
+## Checks
+
+Every push to a pull request runs the format checks, Checkstyle and the tests, with the
+integration tests against a server built from the commit in `.github/ratchet-server.ref`. A change
+only to the frontend runs the frontend's checks and tests alone. A new push cancels the run still
+in progress. When you merge, the merge queue also runs the browser tests before `main` moves; a
+failure there is reported on the pull request. A change that touches no code (docs, Docker files,
+workflows) skips the builds and tests: the checks still report and pass.
+
 ## Before you open a pull request
 
 - Discuss a new REST endpoint, table, public interface or module, or a larger design change, in

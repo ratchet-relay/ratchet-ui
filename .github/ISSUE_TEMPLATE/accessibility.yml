@@ -1,0 +1,33 @@
+name: Accessibility barrier
+description: Something in Ratchet UI you cannot use, or use only with difficulty, with assistive technology.
+labels: [accessibility, bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Ratchet UI version
+      description: The image tag, or the commit you built.
+      placeholder: ghcr.io/ratchet-relay/ratchet-ui:0.1.0
+    validations:
+      required: true
+  - type: input
+    id: tools
+    attributes:
+      label: Browser, OS and assistive technology
+      placeholder: Firefox 146, Windows 11, NVDA 2026.1
+    validations:
+      required: true
+  - type: input
+    id: page
+    attributes:
+      label: Page
+      description: The address after `/#/`, or the page's name.
+    validations:
+      required: true
+  - type: textarea
+    id: barrier
+    attributes:
+      label: The barrier
+      description: What you tried to do, what happened, and what you expected.
+    validations:
+      required: true
